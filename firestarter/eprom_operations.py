@@ -67,7 +67,7 @@ from firestarter.messages import (
     MSG_WARN_SDP_UNLOCK_SKIPPED,
 )
 from firestarter.page_size_gate import require_page_alignment, require_page_size
-from firestarter.ram_test import RamTestFailure, parse_failure
+from firestarter.ram_test import RamTestFailure, failure_from_params
 from firestarter.sdp_capability import SDP_PROTOCOL_ID
 from firestarter.serial_comm import (
     CONNECTION_STABILIZE_DELAY,
@@ -159,9 +159,12 @@ def _raise_for_error_response(response, message: str) -> None:
     """
     from firestarter.messages import MSG_ERR_PROTOCOL_NOT_IMPLEMENTED
 
+    params = tuple(response.params or ())
     if response.id == MSG_ERR_PROTOCOL_NOT_IMPLEMENTED:
-        raise ProtocolNotImplementedError(response.message, error_code=response.id)
-    raise EpromOperationError(message, error_code=response.id)
+        raise ProtocolNotImplementedError(
+            response.message, error_code=response.id, params=params
+        )
+    raise EpromOperationError(message, error_code=response.id, params=params)
 
 
 # Boot-block region size: W29C040 §6.6 defines two 16K boot blocks (first and last).
@@ -499,6 +502,7 @@ class EpromOperator:
         # host device path and it has no firmware message id to report.
         self.last_firmware_error_code: int | None = None
         self.last_firmware_error_message: str | None = None
+        self.last_firmware_error_params: tuple = ()
         # WRITE-01 (Phase 203): the pre-write blank guard's own verdict --
         # 0 blank/proceeded, 1 not blank/refused, 2 transport or setup
         # failure, None when the guard was skipped entirely (no region,
@@ -789,7 +793,14 @@ class EpromOperator:
 
         ``preferred_port``/``restrict_to_port`` (203-CR-01): forwarded
         verbatim to ``_setup_operation``. See that method's docstring.
+
+        Clears the ``last_firmware_error_*`` fields first: a setup failure
+        returns before ``_run_state_machine`` clears them, and no caller may
+        then read an earlier operation's error.
         """
+        self.last_firmware_error_code = None
+        self.last_firmware_error_message = None
+        self.last_firmware_error_params = ()
         command_dict, buffer_size = self._setup_operation(
             eprom_name,
             eprom_data_dict,
@@ -891,6 +902,7 @@ class EpromOperator:
         # operation's failure.
         self.last_firmware_error_code = None
         self.last_firmware_error_message = None
+        self.last_firmware_error_params = ()
         self._read_abort_stopped_at = None
         self._read_abort_accepted = False
         from tqdm.contrib.logging import logging_redirect_tqdm
@@ -935,6 +947,7 @@ class EpromOperator:
             # emitting `error_code: null, reason: ""`.
             self.last_firmware_error_code = e.error_code
             self.last_firmware_error_message = str(e)
+            self.last_firmware_error_params = e.params
             return False, str(e)
         finally:
             progress.close()
@@ -1035,7 +1048,7 @@ class EpromOperator:
         ``ack_data=False`` renders DATA progress frames without acking them.
         The RAM test needs it: the firmware sends one progress frame per
         batch from a simple operation, which reads no serial input in MAIN,
-        so an ack would wait in its input and answer a later ACK wait.
+        so an ack would wait in its input and answer the END phase's ACK wait.
         """
         final_msg = None
         while True:
@@ -1047,9 +1060,7 @@ class EpromOperator:
                 _raise_for_error_response(response, response.message)
             if response.type == "OK" and final_msg is None:
                 final_msg = response.message  # Capture final message from MAIN's OK
-            # MAIN phase: DATA frames are progress. Ack them unless the caller
-            # passes ack_data=False. The RAM test does: its firmware reads no
-            # input in MAIN, so an ack would answer the END ACK wait too early.
+            # MAIN phase: DATA frames are progress (see ack_data above).
             self._handle_progress_response(response, progress, ack_data=ack_data)
         return final_msg
 
@@ -3474,10 +3485,6 @@ class EpromOperator:
         (`ram_test.refusal_reason`); the firmware refuses a non-RAM protocol
         again with MSG_ERR_NOT_SUPPORTED.
         """
-        # A setup failure returns before _run_state_machine clears these, so
-        # clear them here: no caller may see an earlier operation's error.
-        self.last_firmware_error_code = None
-        self.last_firmware_error_message = None
         with self._operation_context(
             eprom_name, eprom_data_dict, COMMAND_RAM_TEST, 0
         ) as (cmd_data, _, op_name):
@@ -3498,7 +3505,8 @@ class EpromOperator:
                     "'firestarter fw --install'."
                 )
             if self.last_firmware_error_code == MSG_ERR_RAM_TEST:
-                return False, parse_failure(self.last_firmware_error_message), message
+                failure = failure_from_params(self.last_firmware_error_params)
+                return False, failure, message
             return False, None, message
 
 

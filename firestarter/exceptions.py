@@ -9,6 +9,8 @@ AvrdudeNotFoundError and AvrdudeConfigNotFoundError stay in avr_tool.py
 (different domain — avrdude binary discovery).
 """
 
+from typing import Any
+
 
 class SerialError(Exception):
     """Custom exception for serial communication errors."""
@@ -77,11 +79,21 @@ class HardwareRevisionUnsupportedError(SerialError):
 
 
 class EpromOperationError(Exception):
-    """Custom exception for EPROM operation failures."""
+    """Custom exception for EPROM operation failures.
 
-    def __init__(self, *args: object, error_code: int | None = None) -> None:
+    `params` holds the decoded parameters of the firmware's error frame, when
+    there was one.
+    """
+
+    def __init__(
+        self,
+        *args: object,
+        error_code: int | None = None,
+        params: tuple[Any, ...] = (),
+    ) -> None:
         super().__init__(*args)
         self.error_code = error_code
+        self.params = params
 
 
 class ProtocolNotImplementedError(EpromOperationError):

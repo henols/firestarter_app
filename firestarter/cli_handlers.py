@@ -236,8 +236,19 @@ def _reject_py32_only_option(name: str, given: bool) -> None:
     _reject_gated_option(name, given, _PY32_ENABLED)
 
 
-def map_typed_errors(f: Callable[..., Any]) -> Callable[..., Any]:
-    """Map service-layer typed exceptions to ClickException + stable exit codes."""
+def map_typed_errors(f: Callable[..., Any] | None = None, *, exit_code: int = 1) -> Any:
+    """Map service-layer typed exceptions to ClickException + stable exit codes.
+
+    Use it bare (exit code 1), or as ``@map_typed_errors(exit_code=2)`` for a
+    command whose exit code 1 means something else.
+    """
+    if f is None:
+        return functools.partial(map_typed_errors, exit_code=exit_code)
+
+    def fail(message: str) -> click.ClickException:
+        exc = click.ClickException(message)
+        exc.exit_code = exit_code
+        return exc
 
     @functools.wraps(f)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
@@ -257,24 +268,24 @@ def map_typed_errors(f: Callable[..., Any]) -> Callable[..., Any]:
             # They are rendered verbatim, ahead of the arms below that would
             # prefix them ("Programmer error: " would read as a hardware
             # fault).
-            raise click.ClickException(str(e)) from e
+            raise fail(str(e)) from e
         except FirmwareFrameVersionError as e:
-            raise click.ClickException(f"Command frame version mismatch: {e}") from e
+            raise fail(f"Command frame version mismatch: {e}") from e
         except FirmwareOutdatedError as e:
-            raise click.ClickException(f"Firmware outdated: {e}") from e
+            raise fail(f"Firmware outdated: {e}") from e
         except SerialError as e:
-            raise click.ClickException(f"Communication error: {e}") from e
+            raise fail(f"Communication error: {e}") from e
         except ProtocolNotImplementedError as e:
-            raise click.ClickException(
+            raise fail(
                 f"Unsupported protocol: {e} — this protocol is recognized but not yet implemented in the firmware."
             ) from e
         except CommandEncodeError as e:
             # The host refused the command before any byte reached the port.
-            raise click.ClickException(f"Refused before sending: {e}") from e
+            raise fail(f"Refused before sending: {e}") from e
         except EpromOperationError as e:
-            raise click.ClickException(f"Programmer error: {e}") from e
+            raise fail(f"Programmer error: {e}") from e
         except HardwareOperationError as e:
-            raise click.ClickException(f"Hardware error: {e}") from e
+            raise fail(f"Hardware error: {e}") from e
 
     return wrapper
 
@@ -1560,6 +1571,7 @@ def chip_id(app: AppContext, eprom: str, force: bool) -> None:
     help="Also test a non-volatile part. All data on the part is lost.",
 )
 @click.pass_obj
+@map_typed_errors(exit_code=2)
 def ram_test_cmd(app: AppContext, eprom: str, force: bool) -> None:
     """Tests an SRAM with the March C- algorithm.
 
@@ -1577,32 +1589,19 @@ def ram_test_cmd(app: AppContext, eprom: str, force: bool) -> None:
     when the test cannot run to the end: a refused part, outdated firmware,
     or a communication or setup failure.
     """
-    # The typed errors are caught here, not by map_typed_errors: its
-    # ClickException exits 1, and 1 must mean a bad cell only.
-    try:
-        eprom_data = resolve_chip(eprom, db=app.db)
-        entry = app.db.get_eprom(eprom) or {}
-        reason = ram_test.refusal_reason(entry, eprom, force=force)
-        if reason:
-            click.echo(reason)
-            sys.exit(2)
-        if ram_test.is_non_volatile(entry):
-            click.echo(
-                f"{eprom.upper()} is non-volatile: all data on this part will "
-                "be overwritten."
-            )
-        passed, failure, reason = app.eprom_operator.ram_test(eprom, eprom_data)
-    except FirmwareOutdatedError as e:
-        click.echo(f"Firmware outdated: {e}")
-        raise SystemExit(2) from e
-    except (
-        ChipNotFoundError,
-        SerialError,
-        EpromOperationError,
-        HardwareOperationError,
-    ) as e:
-        click.echo(str(e))
-        raise SystemExit(2) from e
+    # Exit code 1 means a bad cell only, so every mapped error exits 2.
+    eprom_data = resolve_chip(eprom, db=app.db)
+    entry = app.db.get_eprom(eprom) or {}
+    reason = ram_test.refusal_reason(entry, eprom, force=force)
+    if reason:
+        click.echo(reason)
+        sys.exit(2)
+    if ram_test.is_non_volatile(entry):
+        click.echo(
+            f"{eprom.upper()} is non-volatile: all data on this part will "
+            "be overwritten."
+        )
+    passed, failure, reason = app.eprom_operator.ram_test(eprom, eprom_data)
 
     if passed:
         click.echo(
