@@ -20,7 +20,9 @@ upstream commit. `build_db.py` and `diff_db.py` use the same marker.
 a8efaedc236c1d9718bd28299dfbb99536b010ff
 ```
 
-The short form is **`a8efaedc`**. All `[VERIFIED: ... @ a8efaedc]` markers in `build_db.py`,
+The catalog and the source files that the markers cite (`database.c`, `database.h` and the
+constants header `minipro.h`) are in the minipro repository,
+`https://gitlab.com/DavidGriffith/minipro`, at that commit. The short form is **`a8efaedc`**. All `[VERIFIED: ... @ a8efaedc]` markers in `build_db.py`,
 `diff_db.py` and this document refer to this commit.
 
 This repository has no copy of `infoic.xml`. The pinned SHA is what makes a regeneration

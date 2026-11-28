@@ -326,7 +326,7 @@ def decode_vpp_mv(voltages):
 def vpp_byte_vcc_mv(voltages):
     """The VCC that the low nibble of the VPP byte selects, or None.
 
-    the upstream implementation sends that nibble to the T48/T56 as its own byte, except when the
+    The upstream implementation sends that nibble to the T48/T56 as its own byte, except when the
     VPP byte is 0xF0-0xFF, where the whole byte is the VPP index. Its values
     are VCC_VOLTAGES indices: 0x1 (3.3V) on the LV/BV/VF parts, 0x8 (3.0V) on
     SST39VF040. See DECODE-NOTES.md §9.6.
@@ -497,7 +497,7 @@ def classify(type_int, proto_id, pm_idx, flags, pinout_key, mem_size):
     Keyed on the fields the upstream implementation classifies by: `type` (MP_MEMORY=0x01 /
     MP_SRAM=0x04), `protocol_id` (the algorithm/dispatch axis), `pm_idx`
     (layout cluster, also used by resolve_pinout_key) and `flags` (bit 0x10 =
-    electrically erasable). The variant HIGH byte is the upstream implementation’s T56/T76
+    electrically erasable). The variant HIGH byte is the upstream implementation's T56/T76
     `algo_number` and is deliberately NOT an input — see DECODE-NOTES.md §2.
 
     Returns (etype, algorithm, pinout_key) where:
@@ -1110,7 +1110,7 @@ def main():
                 if _unsupported_reason:
                     chip_entry["unsupported_reason"] = _unsupported_reason
 
-                # Static-memory parts have ONE supply rail, so the upstream implementation’s
+                # Static-memory parts have ONE supply rail, so the upstream implementation's
                 # vcc (read) vs vdd (program) split is meaningless for them and
                 # upstream's lower test-rail vcc misreports the real supply. The
                 # shield feeds SRAM-class parts a fixed 5V, which is vdd.

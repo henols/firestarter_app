@@ -44,7 +44,7 @@ GATE-02 Per-chip Diff Report
           classify() arm 4b. Display-only: the chip stays
           support_status=protocol-not-implemented and non-dispatchable; algorithm
           (0x34) and pinout unchanged.
-    The variant HIGH byte is the upstream implementation’s T56/T76 algo-file selector, NOT a
+    The variant HIGH byte is the upstream implementation's T56/T76 algo-file selector, NOT a
     classification axis — classify() keys on type/proto/pm_idx/flags.
     [VERIFIED: upstream database.c#L1918 @ a8efaedc —
      uint8_t algo_number = (uint8_t)(device->variant >> 8)]
