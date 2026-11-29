@@ -55,10 +55,8 @@ measures coverage of `tools/`. The tests do run `tools/build_db.py` and its JSON
 rule selection is `E`, `F`, `I` and `UP`, and the config ignores `E501`. A `# noqa` code outside that
 selection has no effect.
 
-**`mypy` is strict on fourteen modules.** An override in `pyproject.toml` sets
-`disallow_untyped_defs` and `check_untyped_defs` for `main`, `cli_handlers`, `chip_resolver`,
-`frame_parser`, `codec`, `address_parser`, `exceptions`, `serial_comm`, `sdp_honesty`, `log_capture`,
-`compare`, `jumper_table`, `vpp_display` and `erase_support`. After a refactor, read the override list in `pyproject.toml`. Do not trust this list.
+**`mypy` is strict on some modules only.** An override in `pyproject.toml` lists the modules that
+`mypy` checks strictly.
 
 ## Architecture
 
@@ -143,11 +141,7 @@ Key fields per chip entry:
 
 - `algorithm` — the upstream `protocol_id` integer. The firmware dispatches on it.
 - `vpp_mv` — the VPP voltage in millivolts, decoded from the `voltages` field.
-- `pinout` — the DIP pinout key. The shipped database uses 20 keys: `DIP24_2532`, `DIP24_2716`,
-  `DIP24_2732`, `DIP24_2816`, `DIP24_6116`, `DIP28_27011`, `DIP28_27128`, `DIP28_27256`,
-  `DIP28_27512`, `DIP28_2764`, `DIP28_28C64`, `DIP28_28C256`, `DIP28_6264`,
-  `DIP32_27C020`, `DIP32_27C301`, `DIP32_27C801`, `DIP32_28C040`, `DIP32_28F020`,
-  `DIP32_SST39SF040` and `DIP32_STD`.
+- `pinout` — the DIP pinout key. The key set is in `chip_database.json`.
 - `vcc_mv` — the operating VCC. A 3 V part names it in the low nibble of the VPP byte. A row below
   4.5 V is `protocol-not-implemented`, because the shield supplies 5 V. See
   `tools/DECODE-NOTES.md` §9.6.
