@@ -2,8 +2,8 @@
 
 The refusal cases use real rows of the committed `chip_database.json`. The
 decode cases feed a real `MSG_ERR_RAM_TEST` frame through the host's own
-frame decoder, so the regex is tested against the catalog's rendered text,
-not against a hand-copied string.
+frame decoder, so the failure is read from the catalog's decoded parameters,
+not from a hand-copied list.
 
 Validation ceiling: software only. No SRAM part was on the bench.
 """
@@ -91,23 +91,23 @@ def test_0x0e_rows_are_refused() -> None:
 # --- decoding the firmware's first failure ---
 
 
-def test_failure_decodes_from_the_rendered_frame(make_comm, fake_serial) -> None:
+def test_failure_decodes_from_the_frame_params(make_comm, fake_serial) -> None:
     comm = make_comm()
     fake_serial.feed(_failure_frame(3, 0x5A5A, 0xFF, 0xFD))
     response = comm.get_response(timeout=1.0)
     assert response.type == "ERROR"
     assert response.id == MSG_ERR_RAM_TEST
 
-    failure = ram_test.parse_failure(response.message)
+    failure = ram_test.failure_from_params(response.params)
     assert failure == ram_test.RamTestFailure(
         element=3, address=0x5A5A, expected=0xFF, actual=0xFD
     )
     assert failure.bad_bits == 0x02
 
 
-def test_unrelated_text_is_not_a_failure() -> None:
-    assert ram_test.parse_failure("0x00 != 0xff at 0x000000") is None
-    assert ram_test.parse_failure(None) is None
+def test_params_of_another_shape_are_not_a_failure() -> None:
+    assert ram_test.failure_from_params(()) is None
+    assert ram_test.failure_from_params((1, 2, 3)) is None
 
 
 def test_render_names_element_address_and_bad_bits() -> None:
@@ -135,13 +135,13 @@ def test_element_index_counts_over_all_backgrounds(
     element: int, background: str, step: str
 ) -> None:
     """The firmware's element byte is background * 6 + March C- element."""
-    assert ram_test.background_text(element) == background
-    assert ram_test.element_text(element) == step
+    assert ram_test.describe_element(element) == (background, step)
 
 
 def test_an_element_past_the_last_background_is_not_decoded() -> None:
-    assert ram_test.background_text(24) == "unknown"
-    assert "not a March C- element" in ram_test.element_text(24)
+    background, step = ram_test.describe_element(24)
+    assert background == "unknown"
+    assert "not a March C- element" in step
 
 
 # --- the operator seam: frames in, verdict out ---
@@ -201,17 +201,13 @@ def test_unknown_command_raises_firmware_outdated(make_comm, fake_serial) -> Non
 
 def test_a_setup_failure_says_so_and_clears_an_earlier_error() -> None:
     """A setup failure returns before the state machine clears the error
-    fields, so ram_test clears them itself: an earlier operation's firmware
-    text must not read as this test's result."""
+    fields, so the operation context clears them: an earlier operation's
+    firmware error must not read as this test's result."""
     operator = EpromOperator(ConfigManager())
     operator.last_firmware_error_code = MSG_ERR_UNKNOWN_CMD
     operator.last_firmware_error_message = "an earlier operation failed"
-
-    @contextmanager
-    def _context(*_args, **_kwargs):
-        yield None, 0, "RAM_TEST"
-
-    operator._operation_context = _context  # type: ignore[method-assign]
+    operator.last_firmware_error_params = (1, 2, 3, 4)
+    operator._setup_operation = Mock(return_value=(None, 0))  # type: ignore[method-assign]
 
     assert operator.ram_test("62256", {}) == (
         False,
@@ -220,3 +216,4 @@ def test_a_setup_failure_says_so_and_clears_an_earlier_error() -> None:
     )
     assert operator.last_firmware_error_code is None
     assert operator.last_firmware_error_message is None
+    assert operator.last_firmware_error_params == ()
