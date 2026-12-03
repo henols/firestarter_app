@@ -41,7 +41,9 @@ class Avrdude:
         port,
         avrdude_config_path=None,
         avrdude_path=None,
+        verbose=False,
     ):
+        self.verbose = verbose
         self.partno = partno
         self.programmer_id = programmer_id
         self.baud_rate = baud_rate
@@ -110,7 +112,11 @@ class Avrdude:
         except TimeoutExpired as e:
             stderr = e.stderr
             returncode = -1
-        return stderr.decode("ISO-8859-1"), returncode
+        output = stderr.decode("ISO-8859-1")
+        if self.verbose:
+            for line in output.splitlines():
+                logger.debug(f"avrdude: {line}")
+        return output, returncode
 
     def _trigger_reset(self):
         """Trigger a reset for certain microcontrollers."""
@@ -125,7 +131,6 @@ class Avrdude:
     def build_options(self, extra_flags=None):
         """Build common avrdude command-line options."""
         options = [
-            "-v",
             "-p",
             self.partno,
             "-c",
@@ -135,6 +140,8 @@ class Avrdude:
             "-P",
             self.port,
         ]
+        if self.verbose:
+            options.insert(0, "-v")
         if self.config:
             options += ["-C", str(self.config.absolute())]
         if extra_flags:

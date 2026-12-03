@@ -9,6 +9,7 @@ import hashlib
 import json
 import logging
 import os
+import platform
 import sys
 import time
 from collections.abc import Callable
@@ -143,6 +144,13 @@ def _setup_logging(verbose: bool) -> None:
         formatter = logging.Formatter("%(message)s")
     handler.setFormatter(formatter)
     root_logger.handlers = [handler]
+
+
+def _log_environment() -> None:
+    """Log version, interpreter, platform and command line (verbose mode only)."""
+    logger.debug(f"Firestarter {version}")
+    logger.debug(f"Python {sys.version.split()[0]} on {platform.platform()}")
+    logger.debug(f"Command line: {' '.join(sys.argv)}")
 
 
 @dataclass
@@ -494,6 +502,8 @@ def cli(ctx: click.Context, verbose: bool, port: str | None) -> None:
         return
 
     _setup_logging(verbose)
+    if verbose:
+        _log_environment()
 
     config_manager = ConfigManager()
     if port:
