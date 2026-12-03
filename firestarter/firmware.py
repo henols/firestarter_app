@@ -676,6 +676,7 @@ class FirmwareManager:
                     port=port_to_flash,
                     avrdude_path=avrdude_path,
                     avrdude_config_path=avrdude_config_path,
+                    verbose=logger.isEnabledFor(logging.DEBUG),
                 )
 
                 stderr_output, return_code = avrdude.flash_firmware(
