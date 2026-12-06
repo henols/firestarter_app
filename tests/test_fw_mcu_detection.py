@@ -1,0 +1,183 @@
+"""MCU-signature detection for a blind firmware install (issue #165)."""
+
+from unittest.mock import MagicMock
+
+import pytest
+
+from firestarter import firmware
+from firestarter.constants import FLAG_FORCE
+from firestarter.firmware import FirmwareManager, detect_avr_board, parse_signature
+
+PORT = "/dev/ttyACM1"
+
+
+def _out(sig):
+    return f"avrdude: Device signature = 0x{sig}\navrdude done.  Thank you."
+
+
+class TestParseSignature:
+    def test_modern_and_legacy_output(self):
+        assert (
+            parse_signature("avrdude: Device signature = 0x1e950f (probably m328p)")
+            == "1e950f"
+        )
+        assert parse_signature("avrdude: Device signature = 0x1E9516") == "1e9516"
+
+    def test_forced_mismatch_warning_still_parses(self):
+        text = (
+            "avrdude warning: expected signature for ATmega328P is 1E 95 0F\n"
+            + _out("1e9516")
+        )
+        assert parse_signature(text) == "1e9516"
+
+    @pytest.mark.parametrize("text", ["", None, "garbage", "Device signature = 0x12"])
+    def test_garbage(self, text):
+        assert parse_signature(text) is None
+
+
+def _fake_avrdude(monkeypatch, answers):
+    """answers: partno -> output text, or an Exception to raise."""
+    probed = []
+
+    class Fake:
+        def __init__(self, partno, **kw):
+            self.partno = partno
+            probed.append((partno, kw["programmer_id"], kw["baud_rate"]))
+
+        def test_connection(self, extra_flags=None, timeout=30):
+            assert extra_flags == ["-F"]
+            ans = answers.get(self.partno, "")
+            if isinstance(ans, Exception):
+                raise ans
+            return ans, 1
+
+    monkeypatch.setattr(firmware, "Avrdude", Fake)
+    return probed
+
+
+class TestDetectAvrBoard:
+    @pytest.mark.parametrize(
+        ("partno", "sig", "board"),
+        [
+            ("atmega328pb", "1e9516", "uno328pb"),
+            ("atmega328p", "1e950f", "uno"),
+            ("atmega32u4", "1e9587", "leonardo"),
+        ],
+    )
+    def test_maps_signature(self, monkeypatch, partno, sig, board):
+        _fake_avrdude(monkeypatch, {partno: _out(sig)})
+        assert detect_avr_board(PORT) == (board, sig)
+
+    def test_stops_at_first_hit_and_probes_328pb_first(self, monkeypatch):
+        probed = _fake_avrdude(monkeypatch, {"atmega328pb": _out("1e9516")})
+        detect_avr_board(PORT)
+        assert probed == [("atmega328pb", "urclock", 115200)]
+
+    def test_leonardo_probed_last(self, monkeypatch):
+        probed = _fake_avrdude(monkeypatch, {"atmega32u4": _out("1e9587")})
+        detect_avr_board(PORT)
+        assert [p[0] for p in probed] == ["atmega328pb", "atmega328p", "atmega32u4"]
+
+    def test_failures_are_swallowed(self, monkeypatch):
+        _fake_avrdude(monkeypatch, {"atmega328pb": RuntimeError("boom")})
+        assert detect_avr_board(PORT) is None
+
+    def test_unknown_signature_is_none(self, monkeypatch):
+        _fake_avrdude(monkeypatch, {"atmega328pb": _out("1e9999")})
+        assert detect_avr_board(PORT) is None
+
+
+def _manager(monkeypatch, detected):
+    monkeypatch.setattr("firestarter.__version__", "3.3.0b20")
+    fm = FirmwareManager(config_manager=MagicMock())
+    monkeypatch.setattr(fm, "check_current_firmware", lambda **_kw: (None, None, None))
+    monkeypatch.setattr(
+        fm,
+        "fetch_release_info",
+        lambda channel="stable", version=None, board="uno", **_kw: (
+            "3.3.0b19",
+            f"https://example.invalid/{board}.hex",
+        ),
+    )
+    monkeypatch.setattr(fm, "_download_firmware_file", lambda url: "/tmp/x.hex")
+    installed = {}
+    monkeypatch.setattr(
+        fm, "_install_firmware", lambda **kw: installed.update(kw) or True
+    )
+    calls = []
+
+    def fake_detect(port, *a, **k):
+        calls.append(port)
+        return detected
+
+    monkeypatch.setattr(firmware, "detect_avr_board", fake_detect)
+    return fm, installed, calls
+
+
+class TestBlindInstallWiring:
+    def test_auto_detects_board(self, monkeypatch):
+        fm, installed, _ = _manager(monkeypatch, ("uno328pb", "1e9516"))
+        assert fm.manage_firmware_update(install_flag=True, port_override=PORT)
+        assert installed["board"] == "uno328pb"
+
+    def test_no_signature_keeps_old_refusal(self, monkeypatch, caplog):
+        fm, installed, _ = _manager(monkeypatch, None)
+        with caplog.at_level("ERROR"):
+            ok = fm.manage_firmware_update(install_flag=True, port_override=PORT)
+        assert ok is False and not installed
+        assert "cannot be chosen automatically" in caplog.text
+
+    def test_mismatch_refused(self, monkeypatch, caplog):
+        fm, installed, _ = _manager(monkeypatch, ("uno328pb", "1e9516"))
+        with caplog.at_level("ERROR"):
+            ok = fm.manage_firmware_update(
+                install_flag=True,
+                port_override=PORT,
+                board_override="uno",
+                board_explicit=True,
+            )
+        assert ok is False and not installed
+        assert "uno328pb" in caplog.text and "uno" in caplog.text
+
+    def test_mismatch_with_force_proceeds(self, monkeypatch):
+        fm, installed, _ = _manager(monkeypatch, ("uno328pb", "1e9516"))
+        ok = fm.manage_firmware_update(
+            install_flag=True,
+            port_override=PORT,
+            board_override="uno",
+            board_explicit=True,
+            flags=FLAG_FORCE,
+        )
+        assert ok is True and installed["board"] == "uno"
+
+    def test_explicit_match_unchanged(self, monkeypatch):
+        fm, installed, _ = _manager(monkeypatch, ("leonardo", "1e9587"))
+        assert fm.manage_firmware_update(
+            install_flag=True,
+            port_override=PORT,
+            board_override="leonardo",
+            board_explicit=True,
+        )
+        assert installed["board"] == "leonardo"
+
+    def test_dfu_board_never_probes(self, monkeypatch):
+        fm, _, calls = _manager(monkeypatch, ("uno", "1e950f"))
+        monkeypatch.setattr(firmware, "_PY32_ENABLED", True, raising=False)
+        monkeypatch.setattr("firestarter.channel.is_prerelease_build", lambda: True)
+        fm.manage_firmware_update(
+            install_flag=True, board_override="py32f071", board_explicit=True
+        )
+        assert calls == []
+
+    def test_identified_firmware_never_probes(self, monkeypatch):
+        fm, _, calls = _manager(monkeypatch, ("uno", "1e950f"))
+        monkeypatch.setattr(
+            fm, "check_current_firmware", lambda **_kw: (PORT, "3.3.0b1", "uno")
+        )
+        fm.manage_firmware_update(install_flag=True)
+        assert calls == []
+
+    def test_no_install_requested_never_probes(self, monkeypatch):
+        fm, _, calls = _manager(monkeypatch, ("uno", "1e950f"))
+        fm.manage_firmware_update(port_override=PORT)
+        assert calls == []

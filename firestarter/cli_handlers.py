@@ -1922,7 +1922,12 @@ def _maybe_auto_route_to_pre_click(
     "--board",
     type=click.Choice(_BOARD_CHOICES),
     default="uno",
-    help="Microcontroller board (optional), defaults to 'uno'.",
+    help=(
+        "Microcontroller board (optional), defaults to 'uno'. An AVR install "
+        "on a programmer with no readable firmware detects the board from the "
+        "MCU signature; a --board that disagrees with it is refused unless "
+        "--force."
+    ),
 )
 @click.option(
     "--usb-id",

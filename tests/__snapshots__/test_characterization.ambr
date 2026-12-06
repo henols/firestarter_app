@@ -233,7 +233,10 @@
                                     configured board.
     -b, --board [uno|uno328pb|leonardo|py32f071|micropetal_uno]
                                     Microcontroller board (optional), defaults
-                                    to 'uno'.
+                                    to 'uno'. An AVR install on a programmer
+                                    with no readable firmware detects the board
+                                    from the MCU signature; a --board that
+                                    disagrees with it is refused unless --force.
     --usb-id VID:PID                Restrict USB DFU install to one device, e.g.
                                     1a86:8012 (board py32f071 only).
     --dfu-probe                     List attached USB DFU devices and exit
@@ -270,7 +273,10 @@
                                     configured board.
     -b, --board [uno|uno328pb|leonardo]
                                     Microcontroller board (optional), defaults
-                                    to 'uno'.
+                                    to 'uno'. An AVR install on a programmer
+                                    with no readable firmware detects the board
+                                    from the MCU signature; a --board that
+                                    disagrees with it is refused unless --force.
     --avrdude-path TEXT             Full path to avrdude (optional), set if
                                     avrdude is not found.
     -c, --avrdude-config-path TEXT  Full path to avrdude config (optional), set
