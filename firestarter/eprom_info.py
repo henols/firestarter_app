@@ -435,10 +435,14 @@ def print_eprom_list_table(
         name = raw_name
         if not has_bus_config:
             name = (name[:11] + "[!]") if len(name) > 11 else f"{name}[!]"
-        if read_only:
-            name = (name[:15] + "[RO]") if len(name) > 15 else f"{name}[RO]"
         cap = 19 if marked else 20
-        if len(name) > cap:
+        if read_only:
+            # Shorten the name, not the marker, so '[RO]' always stays visible.
+            room = cap - len("[RO]")
+            if len(name) > room:
+                name = name[: room - 1] + "…"
+            name += "[RO]"
+        elif len(name) > cap:
             name = name[: cap - 1] + "…"  # ellipsis counts toward the cap
         return name + "*" if marked else name
 
