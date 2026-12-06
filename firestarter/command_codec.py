@@ -21,6 +21,7 @@ import struct
 from typing import Any
 
 from firestarter import command_frame as cf
+from firestarter.constants import OPERATION_VOLTAGES_KEY
 from firestarter.exceptions import EpromOperationError
 
 COMMAND_KEYS = ("cmd", "state")
@@ -154,6 +155,7 @@ def command_ordinal(command: dict) -> int:
 
 def encode_command(command: dict) -> bytes:
     """Encode a host command dict as one binary command frame (no COBS, no CRC)."""
+    command = {k: v for k, v in command.items() if k != OPERATION_VOLTAGES_KEY}
     cmd = command_ordinal(command)
     flags = _int("flags", command.get("flags", 0), "H")
     if flags & ~cf.FLAGS_MASK:

@@ -157,6 +157,19 @@ FLAG_SKIP_SDP_UNLOCK = 0x100
 # back on the host. Firmware without it ignores the bit and verifies anyway.
 FLAG_SKIP_FINAL_VERIFY = 0x200
 
+# Firmware sync: firestarter.h FLAG_OP_VOLTAGE. Says that `vpp_mv` in this
+# frame is the validated voltage for THIS operation (erase or chip-ID read),
+# not the programming voltage. A DAC-regulated board (MicroPetal Uno with the
+# VPP DAC option, issue #194) refuses a standalone erase or chip-ID command
+# without it. A manual board ignores it. The host sets it only for a chip
+# whose database row names that operation's voltage; no shipped row does yet.
+FLAG_OP_VOLTAGE = 0x400
+
+# Non-wire hint carried by `convert_to_programmer` output: the database's
+# per-operation voltages, {"erase": mV, "chip-id": mV}. `_setup_operation`
+# applies it; the command encoder drops it.
+OPERATION_VOLTAGES_KEY = "operation-voltages"
+
 # Command-dict keys are generated: command_frame.KEY_* (from the meta repo's
 # tools/protocol/command_frame.toml). Absent-semantics of two of them:
 # - KEY_PAGE_SIZE: emitted by database.convert_to_programmer only when the DB

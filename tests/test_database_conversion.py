@@ -242,3 +242,16 @@ def test_fm1608_flag_can_erase_off(db: EpromDatabase) -> None:
         "FM1608 FRAM must NOT carry FLAG_CAN_ERASE; "
         "FRAM ∉ {EEPROM, Flash/EEPROM} — relabel must be label-only (D-40)"
     )
+
+
+def test_operation_voltages_absent_for_shipped_rows(db: EpromDatabase) -> None:
+    """No shipped row names an erase or chip-ID voltage (issue #194)."""
+    out = db.convert_to_programmer(db.get_eprom("W27C512"))
+    assert "operation-voltages" not in out
+
+
+def test_operation_voltages_follow_datasheet_fields(db: EpromDatabase) -> None:
+    full = dict(db.get_eprom("W27C512"))
+    full["operation-voltages"] = {"erase": 11500}
+    out = db.convert_to_programmer(full)
+    assert out["operation-voltages"] == {"erase": 11500}
