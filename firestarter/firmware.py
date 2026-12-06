@@ -126,6 +126,70 @@ def flash_method(board: str | None) -> str:
     return _BOARD_FLASH_METHODS.get((board or "").lower(), FLASH_METHOD_AVRDUDE)
 
 
+# ---------------------------------------------------------------------------
+# MCU detection for a blind install
+#
+# Probe order matters: the 328PB bootloader rejects the plain `arduino`
+# protocol, so it goes first. The 1200-baud reset that a 32U4 probe triggers
+# goes last, so it only runs on a port that answered neither probe before it.
+# `-F` lets avrdude print the signature instead of aborting on a mismatch.
+# Uno and MicroPetal Uno share the 328P signature; detection reports `uno`.
+# ---------------------------------------------------------------------------
+
+_AVR_PROBES = (
+    ("atmega328pb", "urclock", 115200),
+    ("atmega328p", "arduino", 115200),
+    ("atmega32u4", "avr109", 57600),
+)
+_AVR_SIGNATURE_BOARDS = {
+    "1e9516": "uno328pb",
+    "1e950f": "uno",
+    "1e9587": "leonardo",
+}
+_AVR_PROBE_TIMEOUT_S = 8
+_SIGNATURE_RE = re.compile(r"device signature\s*=\s*0x([0-9a-fA-F]{6})", re.IGNORECASE)
+
+
+def parse_signature(output: str) -> str | None:
+    """Return the 6-digit lowercase hex signature in avrdude output, or None."""
+    match = _SIGNATURE_RE.search(output or "")
+    return match.group(1).lower() if match else None
+
+
+def detect_avr_board(
+    port: str,
+    avrdude_path: str | None = None,
+    avrdude_config_path: str | None = None,
+) -> tuple[str, str] | None:
+    """Read the MCU signature on `port` and return (board, signature).
+
+    Returns None when no probe yields a signature or the signature is not one
+    of the supported AVR boards. Never raises.
+    """
+    for partno, programmer_id, baud_rate in _AVR_PROBES:
+        try:
+            avrdude = Avrdude(
+                partno=partno,
+                programmer_id=programmer_id,
+                baud_rate=baud_rate,
+                port=port,
+                avrdude_path=avrdude_path,
+                avrdude_config_path=avrdude_config_path,
+            )
+            output, _ = avrdude.test_connection(["-F"], timeout=_AVR_PROBE_TIMEOUT_S)
+        except Exception as e:
+            logger.debug(f"MCU probe {partno}/{programmer_id} failed: {e}")
+            continue
+        signature = parse_signature(output)
+        if signature:
+            board = _AVR_SIGNATURE_BOARDS.get(signature)
+            if board:
+                return board, signature
+            logger.debug(f"Unsupported MCU signature 0x{signature}")
+            return None
+    return None
+
+
 def manual_install_message(board: str) -> str:
     """The refusal text for a board that the CLI cannot install on."""
     return (
@@ -933,6 +997,41 @@ class FirmwareManager:
             )
             self._hint_dfu_board()
             return False
+
+        # MCU detection. Only when no firmware identified itself, an install was
+        # asked for, and the board is flashed by avrdude. The signature picks
+        # the board when --board was not given, and guards it when it was.
+        if (
+            not current_board
+            and (install_flag or force_install)
+            and port_to_use
+            and method == FLASH_METHOD_AVRDUDE
+        ):
+            detected = detect_avr_board(
+                port_to_use,
+                avrdude_path_override or self.config_manager.get_value("avrdude-path"),
+                avrdude_config_override
+                or self.config_manager.get_value("avrdude-config-path"),
+            )
+            if detected:
+                detected_board, signature = detected
+                if not board_explicit:
+                    logger.info(
+                        f"Detected {detected_board} (MCU signature 0x{signature})."
+                    )
+                    board_to_use = detected_board
+                    board_explicit = True
+                elif (board_override or "").lower() != detected_board:
+                    message = (
+                        f"--board {board_override} was requested but the MCU "
+                        f"signature 0x{signature} on {port_to_use} is a "
+                        f"{detected_board}. Installing the wrong image can "
+                        "damage the firmware."
+                    )
+                    if not force_install:
+                        logger.error(message + " Use --force to install anyway.")
+                        return False
+                    logger.warning(message + " Continuing because of --force.")
 
         if app_version is None:
             # Dereferenced at call time, not bound at import, so a test can

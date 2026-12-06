@@ -215,6 +215,7 @@ class TestNamedPortRestrictsTheSearch:
 
 def _manager_that_cannot_identify(monkeypatch):
     """A FirmwareManager whose identification step yields nothing."""
+    monkeypatch.setattr("firestarter.firmware.detect_avr_board", lambda *a, **k: None)
     monkeypatch.setattr("firestarter.__version__", "3.3.0b20")
     fm = FirmwareManager(config_manager=MagicMock())
     monkeypatch.setattr(fm, "check_current_firmware", lambda **_kw: (None, None, None))

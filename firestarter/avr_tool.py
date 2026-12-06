@@ -96,7 +96,7 @@ class Avrdude:
         logger.warning("Could not determine avrdude version.")
         return None
 
-    def _execute_command(self, options):
+    def _execute_command(self, options, timeout=30):
         """Execute an avrdude command with the provided options."""
         cmd = [self.command] + options
 
@@ -107,10 +107,11 @@ class Avrdude:
         logger.debug(f"Executing command: {' '.join(cmd)}")
         process = Popen(cmd, stdout=PIPE, stderr=PIPE, stdin=PIPE)
         try:
-            stdout, stderr = process.communicate(timeout=30)
+            stdout, stderr = process.communicate(timeout=timeout)
             returncode = process.returncode
         except TimeoutExpired as e:
-            stderr = e.stderr
+            process.kill()
+            stderr = e.stderr or b""
             returncode = -1
         output = stderr.decode("ISO-8859-1")
         if self.verbose:
@@ -157,7 +158,7 @@ class Avrdude:
         ]
         return self._execute_command(options)
 
-    def test_connection(self, extra_flags=None):
+    def test_connection(self, extra_flags=None, timeout=30):
         """Test the connection to the microcontroller."""
         options = self.build_options(extra_flags)
-        return self._execute_command(options)
+        return self._execute_command(options, timeout=timeout)
