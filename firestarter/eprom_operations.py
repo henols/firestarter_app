@@ -11,6 +11,7 @@ import hashlib
 import logging
 import os
 import shutil
+import tempfile
 import time
 from collections.abc import Callable
 from contextlib import contextmanager
@@ -51,6 +52,7 @@ from firestarter.exceptions import (
     EpromOperationError,
     FirmwareOutdatedError,
     HardwareRevisionUnsupportedError,
+    PageAlignmentError,
     ProgrammerNotFoundError,
     ProtocolNotImplementedError,
     SerialError,
@@ -66,7 +68,12 @@ from firestarter.messages import (
     MSG_ERR_UNKNOWN_CMD,
     MSG_WARN_SDP_UNLOCK_SKIPPED,
 )
-from firestarter.page_size_gate import require_page_alignment, require_page_size
+from firestarter.page_size_gate import (
+    plan_aligned_region,
+    require_page_alignment,
+    require_page_size,
+    requires_page_size,
+)
 from firestarter.ram_test import RamTestFailure, failure_from_params
 from firestarter.sdp_capability import SDP_PROTOCOL_ID
 from firestarter.serial_comm import (
@@ -2481,6 +2488,119 @@ class EpromOperator:
         finally:
             self.progress_callback = prior_callback
 
+    @staticmethod
+    def _is_unaligned_page_write(
+        eprom_data_dict: dict, address_str: str | None, input_file_path: str
+    ) -> bool:
+        """True for a protocol 0x05 write with a non-empty payload whose start
+        or length is not a whole multiple of the page size. An input that
+        cannot be resolved returns False, so `require_page_alignment` still
+        owns the refusal."""
+        if not requires_page_size(eprom_data_dict):
+            return False
+        page_size = eprom_data_dict.get(cf.KEY_PAGE_SIZE)
+        if not page_size:
+            return False
+        try:
+            start = parse_address(address_str) or 0
+            length = os.path.getsize(input_file_path)
+        except (ValueError, OSError):
+            return False
+        return length > 0 and (start % page_size != 0 or length % page_size != 0)
+
+    def _write_unaligned_pages(
+        self,
+        eprom_name: str,
+        eprom_data_dict: dict,
+        input_file_path: str,
+        operation_flags: int,
+        address_str: str | None,
+        *,
+        pin1_hazard_acknowledged: bool,
+        suppress_verdict_line: bool,
+        blank_check_requested: bool,
+    ) -> bool:
+        """Write an unaligned payload to a protocol 0x05 part by read-modify-write.
+
+        A page commit erases every byte of the page that the host did not
+        send. This method reads the partial head and tail pages, splices the
+        payload between them, and writes the page-aligned range. If a read
+        fails, nothing is written. The read-back uses separate connections, so
+        a chip that changes between the read and the write is not detected.
+        """
+        page_size = int(eprom_data_dict[cf.KEY_PAGE_SIZE])
+        start = parse_address(address_str) or 0
+        with open(input_file_path, "rb") as f:
+            payload = f.read()
+        aligned_start, aligned_end, head_len, tail_len = plan_aligned_region(
+            start, len(payload), page_size
+        )
+        mem_size = eprom_data_dict.get(cf.KEY_MEM_SIZE, 0)
+        if mem_size and aligned_end > mem_size:
+            raise PageAlignmentError(
+                f"{eprom_name.upper()}: the write ends at {start + len(payload):#x}, "
+                f"and its last page ends at {aligned_end:#x}, which is after the "
+                f"end of the chip ({mem_size:#x})."
+            )
+        logger.info(
+            f"{eprom_name.upper()}: the write is not page aligned (page size "
+            f"{page_size}). Reading {head_len} byte(s) before and {tail_len} "
+            f"byte(s) after the data, then writing {aligned_start:#x}-"
+            f"{aligned_end:#x}."
+        )
+        tmp_dir = tempfile.mkdtemp(prefix="firestarter_rmw_")
+        try:
+            head = b""
+            tail = b""
+            for offset, count, label in (
+                (aligned_start, head_len, "head"),
+                (start + len(payload), tail_len, "tail"),
+            ):
+                if not count:
+                    continue
+                part_path = os.path.join(tmp_dir, f"{label}.bin")
+                if not self.read_eprom(
+                    eprom_name,
+                    eprom_data_dict,
+                    part_path,
+                    address_str=hex(offset),
+                    size_str=str(count),
+                ):
+                    logger.error(
+                        f"Could not read the {label} page of {eprom_name.upper()}. "
+                        "Nothing was written."
+                    )
+                    self.last_write_attempt_verdict = 2
+                    return False
+                with open(part_path, "rb") as f:
+                    data = f.read()
+                if len(data) != count:
+                    logger.error(
+                        f"The {label} page read of {eprom_name.upper()} returned "
+                        f"{len(data)} byte(s), not {count}. Nothing was written."
+                    )
+                    self.last_write_attempt_verdict = 2
+                    return False
+                if label == "head":
+                    head = data
+                else:
+                    tail = data
+            spliced_path = os.path.join(tmp_dir, "spliced.bin")
+            with open(spliced_path, "wb") as f:
+                f.write(head + payload + tail)
+            return self.write_eprom(
+                eprom_name,
+                eprom_data_dict,
+                spliced_path,
+                operation_flags,
+                address_str=hex(aligned_start),
+                pin1_hazard_acknowledged=pin1_hazard_acknowledged,
+                suppress_verdict_line=suppress_verdict_line,
+                blank_check_requested=blank_check_requested,
+            )
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
     def write_eprom(
         self,
         eprom_name: str,
@@ -2574,6 +2694,17 @@ class EpromOperator:
         # unparseable address, so the alignment gate below still owns the
         # could-not-parse error.
         require_non_negative_address(eprom_name, address_str)
+        if self._is_unaligned_page_write(eprom_data_dict, address_str, input_file_path):
+            return self._write_unaligned_pages(
+                eprom_name,
+                eprom_data_dict,
+                input_file_path,
+                operation_flags,
+                address_str,
+                pin1_hazard_acknowledged=pin1_hazard_acknowledged,
+                suppress_verdict_line=suppress_verdict_line,
+                blank_check_requested=blank_check_requested,
+            )
         require_page_alignment(
             eprom_name, eprom_data_dict, "write", address_str, input_file_path
         )

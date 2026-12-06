@@ -181,3 +181,27 @@ def require_page_alignment(
                 length=length,
             )
         )
+
+
+def plan_aligned_region(
+    start: int, length: int, page_size: int
+) -> tuple[int, int, int, int]:
+    """Plan the read-modify-write of an unaligned protocol 0x05 write.
+
+    Returns `(aligned_start, aligned_end, head_len, tail_len)`:
+
+    - `aligned_start` is `start` rounded down to a page boundary.
+    - `aligned_end` is `start + length` rounded up to a page boundary.
+    - `head_len` is the count of chip bytes before the payload that the
+      write must keep (`start - aligned_start`).
+    - `tail_len` is the count of chip bytes after the payload that the
+      write must keep (`aligned_end - (start + length)`).
+
+    A zero `length` returns an empty region, because it drives no page cycle.
+    """
+    if length == 0:
+        return start, start, 0, 0
+    aligned_start = start - start % page_size
+    end = start + length
+    aligned_end = end + (-end) % page_size
+    return aligned_start, aligned_end, start - aligned_start, aligned_end - end

@@ -98,84 +98,35 @@ def _flash4_rows_by_page_size() -> dict[int, tuple[str, dict]]:
     return picked
 
 
-def test_write_eprom_unaligned_start_refuses_before_the_port_opens(tmp_path):
-    eprom_data = _w29c020_data()
-    assert eprom_data.get("page-size") == 128
-
-    payload = tmp_path / "probe64.bin"
-    payload.write_bytes(b"\x55" * 64)
-
-    operator = _make_operator()
-    with patch(_FIND_AND_CONNECT) as connect_mock:
-        with pytest.raises(PageAlignmentError) as exc_info:
-            operator.write_eprom(
-                "W29C020", eprom_data, str(payload), address_str="0x40"
-            )
-        connect_mock.assert_not_called()
-
-    assert "W29C020" in str(exc_info.value)
-
-
-def test_write_eprom_unaligned_start_with_aligned_length_refuses_before_the_port_opens(
-    tmp_path,
+@pytest.mark.parametrize(
+    "address_str,length",
+    [("0x40", 64), ("0x40", 128), (None, 64)],
+    ids=["unaligned-start-and-length", "unaligned-start", "partial-length"],
+)
+def test_write_eprom_unaligned_write_reads_before_it_writes(
+    tmp_path, address_str, length
 ):
-    """Start 64 is not a multiple of the 128 page size; length 128 is."""
+    """An unaligned write is no longer refused: it starts a read-modify-write.
+    A failed page read stops it before the write opens the port."""
     eprom_data = _w29c020_data()
     assert eprom_data.get("page-size") == 128
 
-    payload = tmp_path / "aligned_length.bin"
-    payload.write_bytes(b"\x55" * 128)
+    payload = tmp_path / "unaligned.bin"
+    payload.write_bytes(b"\x55" * length)
 
     operator = _make_operator()
-    with patch(_FIND_AND_CONNECT) as connect_mock:
-        with pytest.raises(PageAlignmentError) as exc_info:
-            operator.write_eprom(
-                "W29C020", eprom_data, str(payload), address_str="0x40"
-            )
+    with (
+        patch(_FIND_AND_CONNECT) as connect_mock,
+        patch.object(EpromOperator, "read_eprom", return_value=False) as read_mock,
+    ):
+        ok = operator.write_eprom(
+            "W29C020", eprom_data, str(payload), address_str=address_str
+        )
         connect_mock.assert_not_called()
 
-    assert "W29C020" in str(exc_info.value)
-
-
-def test_write_eprom_aligned_start_with_partial_length_refuses_before_the_port_opens(
-    tmp_path,
-):
-    """Start 0 is a multiple of every page size; length 64 is not a
-    multiple of the 128 page size."""
-    eprom_data = _w29c020_data()
-    assert eprom_data.get("page-size") == 128
-
-    payload = tmp_path / "partial_length.bin"
-    payload.write_bytes(b"\x55" * 64)
-
-    operator = _make_operator()
-    with patch(_FIND_AND_CONNECT) as connect_mock:
-        with pytest.raises(PageAlignmentError) as exc_info:
-            operator.write_eprom("W29C020", eprom_data, str(payload))
-        connect_mock.assert_not_called()
-
-    assert "W29C020" in str(exc_info.value)
-
-
-def test_write_eprom_unaligned_start_and_partial_length_refuses_before_the_port_opens(
-    tmp_path,
-):
-    """Both start 64 and length 64 fail the 128-page-size multiple test."""
-    eprom_data = _w29c020_data()
-    assert eprom_data.get("page-size") == 128
-
-    payload = tmp_path / "both_unaligned.bin"
-    payload.write_bytes(b"\x55" * 64)
-
-    operator = _make_operator()
-    with patch(_FIND_AND_CONNECT) as connect_mock:
-        with pytest.raises(PageAlignmentError) as exc_info:
-            operator.write_eprom(
-                "W29C020", eprom_data, str(payload), address_str="0x40"
-            )
-        connect_mock.assert_not_called()
-
-    assert "W29C020" in str(exc_info.value)
+    assert ok is False
+    assert read_mock.call_count == 1
+    assert operator.last_write_attempt_verdict == 2
 
 
 def test_write_eprom_unparseable_address_refuses_before_the_port_opens(tmp_path):

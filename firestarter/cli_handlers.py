@@ -940,9 +940,9 @@ def write(
     # unparseable address, so the alignment gate below still owns the
     # could-not-parse error.
     write_blank_guard.require_non_negative_address(eprom, address)
-    page_size_gate.require_page_alignment(
-        eprom, eprom_data, "write", address, input_file
-    )
+    # An unaligned protocol 0x05 write is no longer refused here: `write_eprom`
+    # reads the partial head and tail pages and writes the aligned range. It
+    # still applies `require_page_alignment` to every input it cannot plan.
 
     ok = app.eprom_operator.write_eprom(
         eprom,
