@@ -393,3 +393,16 @@ def test_read_only_ok_does_not_unlock_other_refused_rows():
     db = EpromDatabase(skip_local_override=True)
     with pytest.raises(ChipNotImplementedError):
         resolve_chip("X88C64P", db=db, read_only_ok=True)
+
+
+def test_list_marks_the_read_only_row(db, caplog):
+    import logging
+
+    from firestarter.eprom_info import print_eprom_list_table
+
+    rows = [r for r in db.get_eproms() if r["name"].startswith("SST28SF040")]
+    assert rows and all(r["support_status"] == "read-only" for r in rows)
+    spec = type("S", (), {"db": db, "resolve_type_label": lambda *a: "Flash"})()
+    with caplog.at_level(logging.INFO):
+        print_eprom_list_table(rows, spec)
+    assert "[RO]" in caplog.text

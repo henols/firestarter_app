@@ -410,6 +410,7 @@ def print_eprom_list_table(
     gives an example.
 
     Column layout:
+    - A read-only row (read allowed, write refused) gets an '[RO]' suffix on its Name.
     - Name: dynamic width clamped to [13, 20]; names longer than 20 chars are
       truncated with a trailing ellipsis ('…') that counts toward the 20-char cap.
     - Manufacturer: fixed 17; Pins: fixed 5; Chip ID: fixed 11; Type: fixed 12.
@@ -427,11 +428,15 @@ def print_eprom_list_table(
     # truncated to 19 chars + '…' (ellipsis counts toward the 20-char cap).
     qualified_names = qualified_names or {}
 
-    def _render_name(raw_name: str, has_bus_config: bool, marked: bool) -> str:
+    def _render_name(
+        raw_name: str, has_bus_config: bool, marked: bool, read_only: bool = False
+    ) -> str:
         """Return the name string as it will be rendered in the table cell."""
         name = raw_name
         if not has_bus_config:
             name = (name[:11] + "[!]") if len(name) > 11 else f"{name}[!]"
+        if read_only:
+            name = (name[:15] + "[RO]") if len(name) > 15 else f"{name}[RO]"
         cap = 19 if marked else 20
         if len(name) > cap:
             name = name[: cap - 1] + "…"  # ellipsis counts toward the cap
@@ -442,7 +447,12 @@ def print_eprom_list_table(
         for ic in eproms_data
     ]
     rendered_names = [
-        _render_name(ic.get("name", ""), bool(ic.get("bus-config")), marked)
+        _render_name(
+            ic.get("name", ""),
+            bool(ic.get("bus-config")),
+            marked,
+            ic.get("support_status") == "read-only",
+        )
         for ic, marked in zip(eproms_data, marked_rows)
     ]
     name_w = max(13, min(20, max((len(n) for n in rendered_names), default=13)))

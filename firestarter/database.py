@@ -460,6 +460,9 @@ class EpromDatabase:
             )
             if bus_config:
                 data["bus-config"] = bus_config
+        # Only the list view reads this; convert_to_programmer copies named keys.
+        if ic.get("support_status") == "read-only":
+            data["support_status"] = "read-only"
         return data
 
     def get_eproms(self) -> list:
