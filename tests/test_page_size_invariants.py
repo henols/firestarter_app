@@ -172,10 +172,22 @@ _REFUSED_FOR_LOW_VCC = frozenset(
     }
 )
 
+# Promoted DIP28_28C64 rows whose page size comes from a vendored datasheet
+# through tools/datasheet_overrides.json, not from infoic provenance. The
+# firmware would otherwise write them with its 64-byte floor, which wraps
+# inside a smaller page and corrupts data (issue #157).
+_DATASHEET_PAGE_SIZE_IDENTITIES = frozenset(
+    {
+        ("CATALYST(CSI)", "CAT28C64B"),
+        ("XICOR", "X2864AP"),
+    }
+)
+
 _ALL_PROVENANCE_CORROBORATED_IDENTITIES = (
     _NATIVE_0X0D_PAGE_SIZE_IDENTITIES
     | _NATIVE_0X05_PAGE_SIZE_IDENTITIES
     | _DIP24_2816_PAGE_SIZE_IDENTITIES
+    | _DATASHEET_PAGE_SIZE_IDENTITIES
 )
 
 _AT28C256_PART_NUMBER_PREFIX = "AT28C256,"
@@ -256,7 +268,11 @@ def test_algorithm_0x0d_page_size_carriers_are_the_named_rows() -> None:
         for mfr, chip in a13
         if "page_size" in chip["programming"]
     }
-    expected = _NATIVE_0X0D_PAGE_SIZE_IDENTITIES | _DIP24_2816_PAGE_SIZE_IDENTITIES
+    expected = (
+        _NATIVE_0X0D_PAGE_SIZE_IDENTITIES
+        | _DIP24_2816_PAGE_SIZE_IDENTITIES
+        | _DATASHEET_PAGE_SIZE_IDENTITIES
+    )
     assert carriers == expected, (
         "the algorithm==13 page_size carriers drifted from the named set -- "
         f"symmetric difference: {carriers ^ expected}"
@@ -327,7 +343,8 @@ def test_every_page_size_carrier_is_curated_or_native_0x0d() -> None:
     assert not offenders, (
         f"every page_size carrier must be one of the 18 named "
         f"upstream-native 0x0D rows, one of the 27 named upstream-native "
-        f"0x05 rows or one of the 19 DIP24_2816 rows; offenders: {offenders}"
+        f"0x05 rows, one of the 19 DIP24_2816 rows or one of the datasheet-"
+        f"curated rows; offenders: {offenders}"
     )
 
 

@@ -3779,6 +3779,7 @@
         "chip_id_check": false,
         "chip_id_value": "0x00000000",
         "infoic_page_size_raw": 32,
+        "page_size": 32,
         "protect_off_before": true,
         "protect_on_after": true,
         "pulse_duration_us": 0
@@ -17567,6 +17568,7 @@
         "chip_id_check": false,
         "chip_id_value": "0x00000000",
         "infoic_page_size_raw": 16,
+        "page_size": 16,
         "protect_off_before": false,
         "protect_on_after": false,
         "pulse_duration_us": 0
