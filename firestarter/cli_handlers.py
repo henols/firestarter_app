@@ -619,7 +619,7 @@ def read(
     size: str | None,
 ) -> None:
     """Reads the content from an EPROM."""
-    eprom_data = resolve_chip(eprom, db=app.db)
+    eprom_data = resolve_chip(eprom, db=app.db, read_only_ok=True)
     refusal = _address_size_refusal_exit_code(eprom=eprom, address=address, size=size)
     if refusal is not None:
         sys.exit(refusal)
@@ -2220,7 +2220,7 @@ def dev_read(
     force: bool,
 ) -> None:
     """Reads the content from an EPROM and prints data to console."""
-    eprom_data = resolve_chip(eprom, db=app.db)
+    eprom_data = resolve_chip(eprom, db=app.db, read_only_ok=True)
     refusal = _address_size_refusal_exit_code(eprom=eprom, address=address, size=size)
     if refusal is not None:
         sys.exit(refusal)

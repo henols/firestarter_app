@@ -61,7 +61,9 @@ def describe_ambiguity(name: str, db: EpromDatabase) -> str | None:
     )
 
 
-def resolve_chip(name: str, db: EpromDatabase | None = None) -> dict[str, Any]:
+def resolve_chip(
+    name: str, db: EpromDatabase | None = None, read_only_ok: bool = False
+) -> dict[str, Any]:
     """Resolve a chip name to its programmer-config dict.
 
     Looks ``name`` up in the EPROM database and converts the full record to the
@@ -87,6 +89,11 @@ def resolve_chip(name: str, db: EpromDatabase | None = None) -> dict[str, Any]:
     or serial I/O are involved. In production ``db`` is ``None`` and a default
     ``EpromDatabase()`` is constructed, which DOES honor ``~/.firestarter``
     overrides (bench/prod parity).
+
+    A row with ``support_status`` ``read-only`` is safe to read and unsafe to
+    write or erase. It resolves only when the caller passes
+    ``read_only_ok=True``. The default refuses it, so a new command is safe
+    until it opts in.
     """
     if db is None:
         db = EpromDatabase()
@@ -104,7 +111,9 @@ def resolve_chip(name: str, db: EpromDatabase | None = None) -> dict[str, Any]:
     # for non-supported chips BEFORE convert_to_programmer builds any wire dict.
     # Driven by support_status, not the incidental electrical.type string.
     support_status = raw_config.get("support_status", "supported")
-    if support_status != "supported":
+    if support_status == "read-only" and read_only_ok:
+        pass
+    elif support_status != "supported":
         reason = raw_config.get("unsupported_reason", "unsupported on this hardware")
         raise ChipNotImplementedError(f"{name}: {reason}")
 
@@ -168,7 +177,15 @@ def resolve_chip(name: str, db: EpromDatabase | None = None) -> dict[str, Any]:
     # that pin (A18 on the SST28SF040 family) would take 12V on an address
     # line. Only a 32-pin chip has a pin there: a smaller chip sits
     # bottom-aligned, and none of its pins converts to the socket pin 1 line.
-    if bus and algorithm == _INTEL_28F_ALGORITHM and pin_conversions[32][1] in bus:
+    # A read never starts the 0x10 high-voltage step, so a read-only row that the
+    # caller opened for read passes.
+    read_only_pass = support_status == "read-only" and read_only_ok
+    if (
+        bus
+        and not read_only_pass
+        and algorithm == _INTEL_28F_ALGORITHM
+        and pin_conversions[32][1] in bus
+    ):
         raise ChipNotImplementedError(
             f"{name}: algorithm 0x10 puts 12V on socket pin 1, but the chip's pin "
             "map uses pin 1 as an address line. The programmer refuses the chip."
