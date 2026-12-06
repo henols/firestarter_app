@@ -608,6 +608,7 @@ _OVERRIDABLE_DECODED_FIELDS = (
     "electrical.vcc_mv",
     "electrical.vdd_mv",
     "programming.pulse_duration_us",
+    "programming.page_size",
 )
 
 
@@ -946,6 +947,13 @@ def main():
                 )
                 _d_vdd_mv = VCC_VOLTAGES.get((voltages >> 12) & 0x0F, 5000)
                 _d_pulse = interpret_timing(ic.get("pulse_delay"), proto_id)
+                # 0 = no page size delivered; the firmware keeps its floor.
+                _d_page_size = (
+                    raw_page_size
+                    if _upstream_proto_id in (0x0D, 0x05)
+                    or pinout_key == "DIP24_2816"
+                    else 0
+                )
 
                 _decoded_view = {
                     "electrical.size_bytes": mem_size,
@@ -954,6 +962,7 @@ def main():
                     "electrical.vcc_mv": _d_vcc_mv,
                     "electrical.vdd_mv": _d_vdd_mv,
                     "programming.pulse_duration_us": _d_pulse,
+                    "programming.page_size": _d_page_size,
                 }
                 apply_datasheet_override(
                     _datasheet_overrides,
@@ -968,6 +977,7 @@ def main():
                 _d_vcc_mv = _decoded_view["electrical.vcc_mv"]
                 _d_vdd_mv = _decoded_view["electrical.vdd_mv"]
                 _d_pulse = _decoded_view["programming.pulse_duration_us"]
+                _d_page_size = _decoded_view["programming.page_size"]
 
                 if _d_vpp_mv > RURP_VPP_CEILING_MV:
                     _support_status = "vpp-exceeds-max"
@@ -1075,12 +1085,7 @@ def main():
                         # X2816B/C and XLE28C16B), and without it the 0x0D
                         # handler's 64-byte floor loads bytes during the write
                         # cycle of a byte-write part, so every write fails.
-                        **(
-                            {"page_size": raw_page_size}
-                            if _upstream_proto_id in (0x0D, 0x05)
-                            or pinout_key == "DIP24_2816"
-                            else {}
-                        ),
+                        **({"page_size": _d_page_size} if _d_page_size else {}),
                     },
                     "pinout": pinout_key,
                 }

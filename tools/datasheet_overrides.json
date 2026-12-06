@@ -1,4 +1,11 @@
 {
+  "CATALYST(CSI)/CAT28C64B": {
+    "datasheet": "datasheets/CAT28C64B.pdf",
+    "note": "The first page lists the CAT28C64B as a 32 BYTE PAGE automatic page-write device. Infoic carries the same 32 as a raw page size, but this row is promoted to protocol 0x0D from upstream protocol 0x31, so the generator does not deliver it and the firmware writes with its 64-byte floor. A 64-byte page on a 32-byte part wraps inside the page and corrupts data. Deliver the datasheet value.",
+    "fields": {
+      "programming.page_size": { "was": 0, "is": 32 }
+    }
+  },
   "EXEL/XL2804A": {
     "datasheet": "UNSOURCED",
     "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the XL2804A, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No EXEL datasheet for the XL2804A is vendored in this repository. Closed by: EXEL's own datasheet for the XL2804A, vendored and git-tracked under datasheets/.",
@@ -191,6 +198,13 @@
     "note": "Winbond W27E257 datasheet, Revision A3, January 1997, page 7, DC PROGRAMMING CHARACTERISTICS: VPP Program Voltage 11.75/12.0/12.25 V and VCC Supply Voltage (Program) 4.5/5.0/5.5 V. The TABLE OF OPERATING MODES on page 3 gives VPP = 12V for Program and Program Verify, and VPE = 14V only for Erase and Erase Verify. The features list on page 1 reads '+14V erase/+12V programming voltage'. The decoded 13500 mV (voltages index 0x80) is above the 12.25 V program maximum. Absolute maximum VPP is 14.5 V (page 4). Reported in henols/firestarter#23.",
     "fields": {
       "electrical.vpp_mv": { "was": 13500, "is": 12000 }
+    }
+  },
+  "XICOR/X2864AP": {
+    "datasheet": "datasheets/X2864A.pdf",
+    "note": "The X2864A data sheet (Xicor 1985 Data Book, section pages 3-41 to 3-48, vendored as an extract) states that the X2864A supports a 16-byte page write operation. Infoic carries the same 16 as a raw page size, but this row is promoted to protocol 0x0D from upstream protocol 0x31, so the generator does not deliver it and the firmware writes with its 64-byte floor. A 64-byte page on a 16-byte part wraps inside the page and corrupts data. Deliver the datasheet value.",
+    "fields": {
+      "programming.page_size": { "was": 0, "is": 16 }
     }
   }
 }

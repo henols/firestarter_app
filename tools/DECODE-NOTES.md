@@ -872,6 +872,14 @@ for the specific part before changing its behavior.
 AT28C64B has a 64-byte page and the catalog row has a 128-byte write buffer.
 Check the datasheet for the exact model; CAT28C64B has a 32-byte page.
 
+A promoted `0x0D` row does not get `page_size` from `infoic.xml`, so the firmware writes it with
+its 64-byte floor. A part with a smaller real page would wrap inside the page. A datasheet
+override in `tools/datasheet_overrides.json` can set `programming.page_size` (`"was": 0` means
+that none is delivered). Two rows have one: CAT28C64B (32 bytes, `datasheets/CAT28C64B.pdf`) and
+X2864AP (16 bytes, `datasheets/X2864A.pdf`, an extract of the Xicor 1985 Data Book). The other
+DIP28_28C64 rows with a raw page of 16 or 32 have no vendored datasheet and keep the floor. Add
+an override for one only when its datasheet is vendored (henols/firestarter#157).
+
 ### 13.3 Other fields
 
 - `blank_value` is not used to configure Firestarter's blank check. If adding a device with

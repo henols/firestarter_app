@@ -4972,6 +4972,7 @@
       "chip-id": 0,
       "flags": 2,
       "memory-size": 8192,
+      "page-size": 32,
       "pin-count": 28,
       "pulse-delay": 0,
       "vpp_mv": 12000
@@ -22755,6 +22756,7 @@
       "chip-id": 0,
       "flags": 2,
       "memory-size": 8192,
+      "page-size": 16,
       "pin-count": 28,
       "pulse-delay": 0,
       "vpp_mv": 12000

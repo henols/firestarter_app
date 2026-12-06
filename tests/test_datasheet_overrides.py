@@ -139,6 +139,13 @@ def test_happy_path_substitutes_named_field_only():
     assert untouched == expected_untouched, untouched
 
 
+def test_page_size_is_overridable_from_the_not_delivered_sentinel():
+    overrides = {_ROW_KEY: {"fields": {"programming.page_size": {"was": 0, "is": 32}}}}
+    decoded = {**_decoded(), "programming.page_size": 0}
+    build_db.apply_datasheet_override(overrides, "FUJITSU", _ALIAS_SET, decoded)
+    assert decoded["programming.page_size"] == 32, decoded
+
+
 def test_stale_recorded_prior_raises():
     overrides = {
         _ROW_KEY: {"fields": {"programming.pulse_duration_us": {"was": 999, "is": 500}}}
@@ -352,7 +359,7 @@ _DATASHEET_OVERRIDES_FILE = Path(
 
 _UNSOURCED = "UNSOURCED"
 _EXPECTED_UNSOURCED_COUNT = 18
-_EXPECTED_ENTRY_COUNT = 26
+_EXPECTED_ENTRY_COUNT = 28
 
 _MBM27C4001_ALIAS_SET = {"MBM27C4001"}
 
