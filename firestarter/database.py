@@ -436,6 +436,17 @@ class EpromDatabase:
         if "non_volatile" in electrical:
             data["non-volatile"] = electrical["non_volatile"]
 
+        # Per-operation voltages, only where a datasheet-backed row gives one.
+        # The firmware's DAC regulation needs them for erase and chip-ID
+        # (issue #194). No shipped row has them.
+        operation_voltages = {
+            op: int(electrical[key])
+            for op, key in (("erase", "erase_mv"), ("chip-id", "chip_id_mv"))
+            if electrical.get(key)
+        }
+        if operation_voltages:
+            data["operation-voltages"] = operation_voltages
+
         chip_id_val = programming.get("chip_id_value")
         if chip_id_val:
             data["chip-id"] = int(chip_id_val, 16)
@@ -665,6 +676,11 @@ class EpromDatabase:
 
         if "chip-id" in full_eprom_data:
             programmer_data["chip-id"] = full_eprom_data["chip-id"]
+
+        if full_eprom_data.get("operation-voltages"):
+            programmer_data["operation-voltages"] = dict(
+                full_eprom_data["operation-voltages"]
+            )
 
         if "bus-config" in full_eprom_data:
             programmer_data["bus-config"] = full_eprom_data["bus-config"]

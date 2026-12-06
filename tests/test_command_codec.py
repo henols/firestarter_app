@@ -30,6 +30,7 @@ from firestarter.constants import (
     COMMAND_NAMES,
     COMMAND_READ,
     COMMAND_WRITE,
+    FLAG_OP_VOLTAGE,
     FLAG_SKIP_FINAL_VERIFY,
     FLAG_SKIP_SDP_UNLOCK,
 )
@@ -290,7 +291,8 @@ def test_undefined_flag_bits_are_refused():
     encode_command({**_READ_27C512, "flags": cf.FLAGS_MASK})
     encode_command({**_READ_27C512, "flags": FLAG_SKIP_SDP_UNLOCK})
     encode_command({**_READ_27C512, "flags": FLAG_SKIP_FINAL_VERIFY})
-    for bit in (0x08, 0x400, 0x8000):
+    encode_command({**_READ_27C512, "flags": FLAG_OP_VOLTAGE})
+    for bit in (0x08, 0x800, 0x8000):
         with pytest.raises(CommandEncodeError, match="outside"):
             encode_command({**_READ_27C512, "flags": bit})
 
@@ -312,3 +314,12 @@ def test_binary_magic_cannot_start_a_json_text():
     """JSON-era firmware rejects the frame on byte 0 alone: jsmn refuses any
     byte outside 32..126 when it scans a primitive."""
     assert not 32 <= cf.MAGIC <= 126
+
+
+def test_operation_voltage_hint_is_not_a_wire_key():
+    """The host-only per-operation voltage hint is dropped, not refused."""
+    from firestarter.constants import OPERATION_VOLTAGES_KEY
+
+    plain = encode_command(_READ_27C512)
+    hinted = encode_command({**_READ_27C512, OPERATION_VOLTAGES_KEY: {"erase": 1}})
+    assert plain == hinted

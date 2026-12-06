@@ -41,11 +41,13 @@ from firestarter.constants import (
     COMMAND_SDP_UNLOCK,
     COMMAND_WRITE,
     FLAG_FORCE,
+    FLAG_OP_VOLTAGE,
     FLAG_SKIP_ERASE,
     FLAG_SKIP_FINAL_VERIFY,
     FLAG_SKIP_SDP_UNLOCK,
     FLAG_VERBOSE,
     FLAG_VPE_AS_VPP,
+    OPERATION_VOLTAGES_KEY,
 )
 from firestarter.exceptions import (
     EpromOperationError,
@@ -654,6 +656,17 @@ class EpromOperator:
         command_dict["cmd"] = cmd
         # Combine base flags from EPROM data with operation-specific flags
         command_dict["flags"] = eprom_data_dict.get("flags", 0) | operation_flags
+        # A row that names this operation's voltage sends it as vpp_mv and says
+        # so with FLAG_OP_VOLTAGE (a DAC board refuses erase / chip-ID without
+        # it). The hint never reaches the wire.
+        operation_voltages = command_dict.pop(OPERATION_VOLTAGES_KEY, None) or {}
+        op_mv = {
+            COMMAND_ERASE: operation_voltages.get("erase"),
+            COMMAND_CHECK_CHIP_ID: operation_voltages.get("chip-id"),
+        }.get(cmd)
+        if op_mv:
+            command_dict[cf.KEY_VPP_MV] = op_mv
+            command_dict["flags"] |= FLAG_OP_VOLTAGE
         addr = 0
         if address:
             try:
