@@ -658,7 +658,8 @@ class EpromOperator:
         command_dict["flags"] = eprom_data_dict.get("flags", 0) | operation_flags
         # A row that names this operation's voltage sends it as vpp_mv and says
         # so with FLAG_OP_VOLTAGE (a DAC board refuses erase / chip-ID without
-        # it). The hint never reaches the wire.
+        # it). The row's voltage replaces vpp_mv for this command on every board;
+        # a manual board ignores the flag. The hint never reaches the wire.
         operation_voltages = command_dict.pop(OPERATION_VOLTAGES_KEY, None) or {}
         op_mv = {
             COMMAND_ERASE: operation_voltages.get("erase"),

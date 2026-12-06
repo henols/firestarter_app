@@ -389,6 +389,63 @@ def test_region_end_absent_for_read(make_comm, fake_serial) -> None:
     assert cf.KEY_REGION_END not in captured[0]
 
 
+def _setup_with_op_voltages(make_comm, cmd, voltages):
+    from firestarter import command_frame as cf
+
+    data = dict(_MINIMAL_EPROM_DATA)
+    data["vpp_mv"] = 13000
+    if voltages is not None:
+        data["operation-voltages"] = voltages
+    operator = EpromOperator(ConfigManager())
+    with connect_via(make_comm) as captured:
+        operator._setup_operation("W27C512", data, cmd)
+    assert "operation-voltages" not in captured[0]
+    return captured[0][cf.KEY_VPP_MV], captured[0]["flags"]
+
+
+def test_erase_and_chip_id_send_their_operation_voltage(make_comm, fake_serial) -> None:
+    """A row that names erase / chip-ID voltages sends each as vpp_mv with
+    FLAG_OP_VOLTAGE (issue #194). The row's voltage replaces vpp_mv for that
+    command on every board: a manual board ignores the flag."""
+    from firestarter.constants import (
+        COMMAND_CHECK_CHIP_ID,
+        COMMAND_ERASE,
+        FLAG_OP_VOLTAGE,
+    )
+
+    volts = {"erase": 11500, "chip-id": 9000}
+    mv, flags = _setup_with_op_voltages(make_comm, COMMAND_ERASE, volts)
+    assert (mv, bool(flags & FLAG_OP_VOLTAGE)) == (11500, True)
+    mv, flags = _setup_with_op_voltages(make_comm, COMMAND_CHECK_CHIP_ID, volts)
+    assert (mv, bool(flags & FLAG_OP_VOLTAGE)) == (9000, True)
+
+
+def test_other_commands_never_carry_the_operation_voltage(
+    make_comm, fake_serial
+) -> None:
+    from firestarter.constants import COMMAND_READ, COMMAND_WRITE, FLAG_OP_VOLTAGE
+
+    volts = {"erase": 11500, "chip-id": 9000}
+    for cmd in (COMMAND_READ, COMMAND_WRITE):
+        mv, flags = _setup_with_op_voltages(make_comm, cmd, volts)
+        assert mv == 13000
+        assert not flags & FLAG_OP_VOLTAGE
+
+
+def test_row_without_operation_voltages_sends_neither(make_comm, fake_serial) -> None:
+    from firestarter.constants import (
+        COMMAND_CHECK_CHIP_ID,
+        COMMAND_ERASE,
+        FLAG_OP_VOLTAGE,
+    )
+
+    for cmd in (COMMAND_ERASE, COMMAND_CHECK_CHIP_ID):
+        for voltages in (None, {}, {"chip-id": 9000} if cmd == COMMAND_ERASE else {}):
+            mv, flags = _setup_with_op_voltages(make_comm, cmd, voltages)
+            assert mv == 13000
+            assert not flags & FLAG_OP_VOLTAGE
+
+
 class TestVerifyEpromHostSideRead:
     """CMP-01 / phase 202 success criterion 1: `firestarter verify <chip>
     <file>` completes against firmware without ever composing a command
