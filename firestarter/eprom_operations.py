@@ -2572,8 +2572,11 @@ class EpromOperator:
                     )
                     self.last_write_attempt_verdict = 2
                     return False
+                # read_eprom writes each byte at its chip address, so the
+                # requested bytes are at `offset` in the output file.
                 with open(part_path, "rb") as f:
-                    data = f.read()
+                    f.seek(offset)
+                    data = f.read(count)
                 if len(data) != count:
                     logger.error(
                         f"The {label} page read of {eprom_name.upper()} returned "

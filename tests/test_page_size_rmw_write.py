@@ -37,6 +37,7 @@ def _fake_read(reads, fail_on=None):
         if fail_on is not None and len(reads) == fail_on:
             return False
         with open(output_file, "wb") as f:
+            f.seek(start)  # like read_eprom: data lands at its chip address
             f.write(_CHIP[start : start + size])
         return True
 
@@ -97,7 +98,11 @@ def test_partial_length_only_reads_the_tail(tmp_path):
 def test_unaligned_start_only_reads_the_head(tmp_path):
     payload = b"\x22" * 64
     ok, reads, writes = _run(tmp_path, 0x40, payload + b"\x22" * 64)
+    assert ok is True
     assert reads == [(0, 0x40), (0x40 + 128, 0x40)]
+    assert (
+        writes[0][1] == _CHIP[0:0x40] + payload * 1 + b"\x22" * 64 + _CHIP[0xC0:0x100]
+    )
 
 
 def test_failed_head_read_writes_nothing(tmp_path):
