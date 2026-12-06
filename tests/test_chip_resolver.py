@@ -286,6 +286,16 @@ def test_a_5v_class_vpp_byte_vcc_keeps_the_row_supported(db):
     assert resolve_chip("AT29C040", db)["algorithm"] == 0x05
 
 
+def test_a_wide_voltage_part_with_a_datasheet_override_is_supported(db):
+    """FM16W08's VPP byte names 3.3V but the datasheet range is 2.7-5.5V, so a
+    cited override sets vcc_mv to the 5V rail and the row resolves
+    (henols/firestarter#171)."""
+    raw, _ = db.get_eprom_config("FM16W08")
+    assert raw["support_status"] == "supported"
+    assert raw["electrical"]["vcc_mv"] == 5000
+    resolve_chip("FM16W08", db)
+
+
 def test_resolve_chip_refuses_a_3v_part_that_an_override_marks_supported(db):
     raw, _ = db.get_eprom_config("SST39VF040")
     raw["support_status"] = "supported"

@@ -11725,7 +11725,7 @@
         "pin_count": 28,
         "size_bytes": 8192,
         "type": "SRAM",
-        "vcc_mv": 3300,
+        "vcc_mv": 5000,
         "vdd_mv": 5000,
         "vpp_mv": 12000
       },
@@ -11740,8 +11740,7 @@
         "protect_on_after": false,
         "pulse_duration_us": 0
       },
-      "support_status": "protocol-not-implemented",
-      "unsupported_reason": "protocol not implemented: the chip's operating VCC is 3.3V, but the shield supplies 5V. The programmer refuses every operation on this chip."
+      "support_status": "supported"
     },
     {
       "electrical": {

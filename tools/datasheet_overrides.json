@@ -113,6 +113,16 @@
       "electrical.vdd_mv": { "was": 5500, "is": 6000 }
     }
   },
+  "RAMTRON/FM16W08": {
+    "datasheet": "datasheets/FM16W08.pdf",
+    "note": "The FM16W08 is a wide-voltage F-RAM with an operating supply of VDD = 2.7 V to 5.5 V (datasheet 001-86210 Rev. *F, page 1 features and page 7 recommended operating conditions). The infoic VPP byte names 3.3 V, which the generator reads as the only operating VCC, so the 4.5 V rule refused a part that runs on the 5 V shield. 5000 mV is the shield rail and lies inside the datasheet range.",
+    "fields": {
+      "electrical.vcc_mv": {
+        "was": 3300,
+        "is": 5000
+      }
+    }
+  },
   "SGS-THOMSON/M2716": {
     "datasheet": "UNSOURCED",
     "note": "Value 25000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, which sourced this figure from an Intel datasheet for the Intel NMOS 2716 and applied it to this SGS-THOMSON row with no SGS-THOMSON-specific datasheet backing it. No SGS-THOMSON datasheet for this part is vendored in this repository. Closed by: SGS-THOMSON's own datasheet for ETC2716/M2716, vendored and git-tracked under datasheets/.",
