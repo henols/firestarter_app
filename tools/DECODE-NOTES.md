@@ -12,9 +12,10 @@ upstream commit. `build_db.py` and `diff_db.py` use the same marker.
 
 ---
 
-## 0. The pinned upstream commit
+## 0. The reference upstream commit
 
-`build_db.py` downloads the chip catalog. `CHIP_CATALOG_URL` pins the download to this revision:
+`build_db.py` downloads the chip catalog. `CHIP_CATALOG_URL` follows upstream `master`. The decode
+logic was last verified against this revision:
 
 ```
 a8efaedc236c1d9718bd28299dfbb99536b010ff
@@ -25,8 +26,8 @@ constants header `minipro.h`) are in the minipro repository,
 `https://gitlab.com/DavidGriffith/minipro`, at that commit. The short form is **`a8efaedc`**. All `[VERIFIED: ... @ a8efaedc]` markers in `build_db.py`,
 `diff_db.py` and this document refer to this commit.
 
-This repository has no copy of `infoic.xml`. The pinned SHA is what makes a regeneration
-reproducible. The `diff_db.py` gate runs against the same upstream snapshot.
+This repository has no copy of `infoic.xml`. Regeneration is no longer reproducible, because
+upstream `master` can change. Review the database diff before you commit it.
 
 ---
 
@@ -167,12 +168,12 @@ as FM1608 and AT28C64 (shared `0x4126`) need a different `electrical.type`. Use
 
 ---
 
-## 3. The URL pin in `build_db.py`
+## 3. The catalog URL in `build_db.py`
 
-- The pinned SHA `a8efaedc236c1d9718bd28299dfbb99536b010ff` (§0) is the provenance of each
-  regeneration.
-- `CHIP_CATALOG_URL` in `build_db.py` uses `/-/raw/a8efaedc236c1d9718bd28299dfbb99536b010ff/`, not
-  `/-/raw/master/`. The download is therefore deterministic.
+- `CHIP_CATALOG_URL` in `build_db.py` uses `/-/raw/master/`. The download is therefore not
+  deterministic.
+- The reference commit `a8efaedc236c1d9718bd28299dfbb99536b010ff` (§0) is the revision that the
+  decode logic was last verified against. It is not the provenance of each regeneration.
 
 ---
 
