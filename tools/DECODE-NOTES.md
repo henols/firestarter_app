@@ -530,14 +530,17 @@ rewrite (`vcc_mv = vdd_mv`) does not run on a row whose nibble names a low VCC, 
 **The refusal.** The shield supplies a fixed 5 V. A row whose final `vcc_mv` is below 4500 is
 `protocol-not-implemented`, and the reason names the voltage. `resolve_chip` makes the same check,
 so a user override that marks such a row `supported` is still refused. In the shipped database
-119 rows that were `supported` are refused. 18 of them already decoded 3300 from the vcc nibble
+118 rows that were `supported` are refused. 18 of them already decoded 3300 from the vcc nibble
 (HT27LC, NM27LV, MX27L, SST37VF, MB85R256H) and were supported anyway.
 
 **Limits.**
 
 - The nibble is the only evidence for most of these rows. No datasheet is vendored for them.
-- A wide-range part is refused even if it runs at 5 V. Example: Ramtron FM16W08, a wide-voltage
-  (2.7-5.5 V) FRAM. A vendored datasheet and an override entry can restore such a row.
+- A wide-range part is refused even if it runs at 5 V, because the nibble names one nominal VCC and
+  infoic has no maximum-VCC field. A vendored datasheet and an override entry restore such a row.
+  Ramtron FM16W08, a wide-voltage (2.7-5.5 V) FRAM, is restored this way
+  (`datasheets/FM16W08.pdf`, henols/firestarter#171). The other 3.3 V rows have not been checked
+  against their datasheets for 5 V tolerance.
 
 ---
 
