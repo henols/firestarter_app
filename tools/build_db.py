@@ -7,13 +7,11 @@ import requests
 
 # 1. CONFIGURATION
 # ==========================================
-# Pinned to the SHA recorded in tools/DECODE-NOTES.md §0/§3 so the fetch is
-# deterministic and the baseline re-pin is reproducible. Was /-/raw/master/ —
-# switched to the pinned commit at DECODE-NOTES.md §3 discretion. Short form:
-# a8efaedc.
+# The catalog follows upstream master. The [VERIFIED: ... @ a8efaedc] markers
+# record the revision against which the decode was last checked (see
+# tools/DECODE-NOTES.md §0).
 CHIP_CATALOG_URL = (
-    "https://gitlab.com/DavidGriffith/minipro/-/raw/"
-    "a8efaedc236c1d9718bd28299dfbb99536b010ff/infoic.xml"
+    "https://gitlab.com/DavidGriffith/minipro/-/raw/master/infoic.xml"
 )
 _DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "firestarter", "data")
 OUTPUT_FILE = os.path.join(_DATA_DIR, "chip_database.json")
@@ -758,7 +756,7 @@ def apply_datasheet_override(
 
 
 def main():
-    print("Downloading pinned chip catalog (infoic.xml)...")
+    print("Downloading latest chip catalog (infoic.xml)...")
     try:
         r = requests.get(CHIP_CATALOG_URL, timeout=30)
         r.raise_for_status()

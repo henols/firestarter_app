@@ -11,7 +11,7 @@ naming both the protocol and the offending raw value) instead of silently
 defaulting to `0` -- so a returned `0` has exactly one meaning going forward.
 
 Per 148-RESEARCH.md's "D-08 reachability" finding, the fatal branch is
-PROVABLY DEAD against the pinned infoic.xml commit (a8efaedc): an exhaustive
+PROVABLY DEAD against the reference infoic.xml commit (a8efaedc): an exhaustive
 scan of all 27,862 `<ic>` elements found 0 missing and 0 unparseable
 `pulse_delay` values. That means a green `python3 tools/build_db.py` run
 proves NOTHING about this branch -- this module is its ONLY coverage.
