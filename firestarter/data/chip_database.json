@@ -13389,7 +13389,7 @@
         "pulse_duration_us": 0
       },
       "support_status": "protocol-not-implemented",
-      "unsupported_reason": "protocol not implemented: algorithm 0x10 puts 12V on socket pin 1, but pin map DIP32_SST39SF040 uses chip pin 1 as an address line. The programmer refuses every operation on this chip."
+      "unsupported_reason": "protocol not implemented: the chip's operating VCC is 3.3V, but the shield supplies 5V. The programmer refuses every operation on this chip."
     },
     {
       "electrical": {
@@ -13411,8 +13411,8 @@
         "protect_on_after": false,
         "pulse_duration_us": 0
       },
-      "support_status": "protocol-not-implemented",
-      "unsupported_reason": "protocol not implemented: algorithm 0x10 puts 12V on socket pin 1, but pin map DIP32_SST39SF040 uses chip pin 1 as an address line. The programmer refuses every operation on this chip."
+      "support_status": "read-only",
+      "unsupported_reason": "read-only: algorithm 0x10 puts 12V on socket pin 1 during write and erase, but pin map DIP32_SST39SF040 uses chip pin 1 as an address line. The programmer refuses write and erase on this chip. Read is allowed."
     },
     {
       "electrical": {

@@ -205,15 +205,30 @@ def test_resolve_chip_refuses_an_address_line_on_a_ce_or_oe_pin(db, name):
         resolve_chip(name, db)
 
 
-@pytest.mark.parametrize("name", ["SST28SF040", "SST28LF040", "SST28VF040"])
-def test_the_sst28_rows_are_not_supported(db, name):
+@pytest.mark.parametrize(
+    ("name", "status", "match"),
+    [
+        ("SST28SF040", "read-only", "12V on socket pin 1"),
+        ("SST28LF040", "protocol-not-implemented", "operating VCC is 3.3V"),
+        ("SST28VF040", "protocol-not-implemented", "operating VCC is 3.3V"),
+    ],
+)
+def test_the_sst28_rows_are_not_supported(db, name, status, match):
     """Algorithm 0x10 puts 12V on socket pin 1, which is A18 on these parts
-    (henols/firestarter#154). The generator gives the rows a status that says
-    so, and resolve_chip refuses them on it."""
+    (henols/firestarter#154). The 5V row is read-only; the 3V rows are refused.
+    resolve_chip refuses each of them unless the caller opens a read."""
     raw, _ = db.get_eprom_config(name)
-    assert raw["support_status"] == "protocol-not-implemented"
-    with pytest.raises(ChipNotImplementedError, match="12V on socket pin 1"):
+    assert raw["support_status"] == status
+    with pytest.raises(ChipNotImplementedError, match=match):
         resolve_chip(name, db)
+
+
+def test_a_supported_override_of_a_read_only_row_is_still_refused_on_pin_1(db):
+    """read_only_ok never lifts the 0x10 pin-1 guard for a row marked supported."""
+    raw, _ = db.get_eprom_config("SST28SF040")
+    raw["support_status"] = "supported"
+    with pytest.raises(ChipNotImplementedError, match="uses pin 1 as an address"):
+        resolve_chip("SST28SF040", db, read_only_ok=True)
 
 
 def test_resolve_chip_refuses_an_intel_28f_chip_with_a_bus_line_on_pin_1(db):
@@ -251,7 +266,9 @@ def test_the_0x10_guard_refuses_exactly_the_rows_the_generator_refuses(db):
     ]
     assert rows
     for mfg, chip in rows:
-        flagged = "socket pin 1" in chip.get("unsupported_reason", "")
+        # The generator gives the 5V row the pin-1 reason and the 3V row the VCC
+        # reason; both sit on the pin map that puts A18 on pin 1.
+        flagged = chip["pinout"] == "DIP32_SST39SF040"
         chip["support_status"] = "supported"
         chip.pop("unsupported_reason", None)
         # SST28LF040 is a 3V part; hold VCC at 5V so only the pin-1 rule acts.
@@ -357,3 +374,35 @@ def test_every_supported_intel_28f_chip_drives_we_on_pin_31(db):
 
 def test_resolve_chip_accepts_a_bus_that_covers_the_chip(db):
     assert len(resolve_chip("AM27C010", db)["bus-config"]["bus"]) == 17
+
+
+def test_read_only_row_is_refused_by_default():
+    """A read-only row (SST28SF040) is refused unless the caller opts in."""
+    db = EpromDatabase(skip_local_override=True)
+    with pytest.raises(ChipNotImplementedError):
+        resolve_chip("SST28SF040", db=db)
+
+
+def test_read_only_row_resolves_with_read_only_ok():
+    db = EpromDatabase(skip_local_override=True)
+    assert resolve_chip("SST28SF040", db=db, read_only_ok=True)
+
+
+def test_read_only_ok_does_not_unlock_other_refused_rows():
+    """read_only_ok only admits the read-only status, not 3V or adapter rows."""
+    db = EpromDatabase(skip_local_override=True)
+    with pytest.raises(ChipNotImplementedError):
+        resolve_chip("X88C64P", db=db, read_only_ok=True)
+
+
+def test_list_marks_the_read_only_row(db, caplog):
+    import logging
+
+    from firestarter.eprom_info import print_eprom_list_table
+
+    rows = [r for r in db.get_eproms() if r["name"].startswith("SST28SF040")]
+    assert rows and all(r["support_status"] == "read-only" for r in rows)
+    spec = type("S", (), {"db": db, "resolve_type_label": lambda *a: "Flash"})()
+    with caplog.at_level(logging.INFO):
+        print_eprom_list_table(rows, spec)
+    assert "[RO]" in caplog.text

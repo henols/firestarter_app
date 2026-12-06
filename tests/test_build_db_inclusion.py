@@ -183,20 +183,22 @@ class TestIntel28fVppOnAddressPin:
 
     _SST28 = {"SST28SF040", "SST28LF040", "SST28VF040"}
 
-    def test_the_sst28_rows_are_not_implemented(self):
-        found = [
-            (mfg, chip)
-            for mfg, chip in _all_chips(_load_db())
+    def test_the_5v_sst28_row_is_read_only_and_the_3v_row_is_refused(self):
+        found = {
+            chip["part_number"]: chip
+            for _, chip in _all_chips(_load_db())
             if _aliases(chip) & self._SST28
-        ]
+        }
         assert len(found) == 2
-        for mfg, chip in found:
-            assert chip["support_status"] == "protocol-not-implemented", (
-                f"{mfg}/{chip['part_number']}"
-            )
+        for pn, chip in found.items():
             assert chip["programming"]["algorithm"] == 0x10
-            assert chip["unsupported_reason"].startswith("protocol not implemented")
-            assert "socket pin 1" in chip["unsupported_reason"]
+            if "SST28SF040" in pn.split(","):
+                assert chip["support_status"] == "read-only"
+                assert chip["unsupported_reason"].startswith("read-only")
+                assert "socket pin 1" in chip["unsupported_reason"]
+            else:
+                assert chip["support_status"] == "protocol-not-implemented"
+                assert "VCC" in chip["unsupported_reason"]
 
     def test_the_sst28_rows_have_a18_on_pin_1(self):
         """infoic map 13 is the SST39SF040 layout: A18 on pin 1, WE on pin 31."""

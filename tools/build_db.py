@@ -1026,12 +1026,13 @@ def main():
                     and proto_id == 0x10
                     and intel28f_vpp_conflict_pins(pinout_key, pin_count, _width)
                 ):
-                    _support_status = "protocol-not-implemented"
+                    _support_status = "read-only"
                     _unsupported_reason = (
-                        f"protocol not implemented: algorithm 0x10 puts 12V on "
-                        f"socket pin 1, but pin map {pinout_key} uses chip pin "
-                        f"{INTEL_28F_VPP_PIN} as an address line. The programmer "
-                        f"refuses every operation on this chip."
+                        f"read-only: algorithm 0x10 puts 12V on socket pin 1 "
+                        f"during write and erase, but pin map {pinout_key} uses "
+                        f"chip pin {INTEL_28F_VPP_PIN} as an address line. The "
+                        f"programmer refuses write and erase on this chip. Read "
+                        f"is allowed."
                     )
 
                 chip_entry = {
@@ -1149,7 +1150,7 @@ def main():
                 # The shield supplies 5V. resolve_chip refuses the row too.
                 _vcc_mv = chip_entry["electrical"]["vcc_mv"]
                 if (
-                    chip_entry["support_status"] == "supported"
+                    chip_entry["support_status"] in ("supported", "read-only")
                     and _vcc_mv < SHIELD_MIN_VCC_MV
                 ):
                     chip_entry["support_status"] = "protocol-not-implemented"

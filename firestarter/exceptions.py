@@ -106,8 +106,10 @@ class ChipNotImplementedError(EpromOperationError):
     """Raised when the host refuses a program-capable operation on a non-supported chip.
 
     Fired by chip_resolver.resolve_chip when the chip's support_status is not
-    "supported" (covers all three non-supported statuses: protocol-not-implemented,
-    adapter-required, vpp-exceeds-max).  The guard fires BEFORE any wire dict is
+    "supported" (covers every non-supported status: protocol-not-implemented,
+    adapter-required, vpp-exceeds-max, read-only). A ``read-only`` row resolves
+    for the commands that pass ``read_only_ok=True`` (``read``) and is refused
+    for every other command.  The guard fires BEFORE any wire dict is
     built or serial byte emitted — the host will not drive hardware for a
     non-supported chip.
 
