@@ -638,8 +638,8 @@ class TestBoardRouting:
             ("leonardo", firmware.FLASH_METHOD_AVRDUDE),
             ("LEONARDO", firmware.FLASH_METHOD_AVRDUDE),
             ("py32f071", firmware.FLASH_METHOD_DFU),
-            ("micropetal_uno", firmware.FLASH_METHOD_MANUAL),
-            ("MICROPETAL_UNO", firmware.FLASH_METHOD_MANUAL),
+            ("micropetal_uno", firmware.FLASH_METHOD_HID_ISP),
+            ("MICROPETAL_UNO", firmware.FLASH_METHOD_HID_ISP),
             ("PY32F071", firmware.FLASH_METHOD_DFU),
             ("some-future-avr", firmware.FLASH_METHOD_AVRDUDE),
             (None, firmware.FLASH_METHOD_AVRDUDE),
@@ -945,54 +945,63 @@ class TestPortlessInstall:
         assert called["avrdude"]["board"] == "leonardo"
 
 
-class TestMicroPetalManualInstall:
-    """MicroPetal Uno uses the USB-HID ISP procedure on the wiki, not DFU."""
+class TestMicroPetalHidIspInstall:
+    """MicroPetal Uno installs over the PY32 ROM USB-HID loader, not DFU."""
 
     @pytest.fixture(autouse=True)
     def _prerelease_cli(self, monkeypatch):
         monkeypatch.setattr("firestarter.__version__", "3.3.0b20")
 
-    def _manager(self, monkeypatch, identity):
+    def _manager(self, monkeypatch, identity, loader_ready=True):
         fm = FirmwareManager(config_manager=MagicMock())
         monkeypatch.setattr(fm, "check_current_firmware", lambda *a, **kw: identity)
         monkeypatch.setattr(
             fm, "fetch_release_info", lambda **kw: ("3.3.0b12", "http://x/fw.hex")
         )
         monkeypatch.setattr(
-            fm, "_download_firmware_file", lambda url: pytest.fail("downloaded")
+            FirmwareManager, "_hid_isp_loader_ready", staticmethod(lambda: loader_ready)
         )
+        monkeypatch.setattr(fm, "_download_firmware_file", lambda url: "/tmp/fw.hex")
         monkeypatch.setattr(
             fm, "_install_with_dfu", lambda *a, **kw: pytest.fail("DFU attempted")
         )
         monkeypatch.setattr(
             fm, "_install_with_avrdude", lambda **kw: pytest.fail("avrdude attempted")
         )
+        self.installed: list[tuple] = []
+        monkeypatch.setattr(
+            fm,
+            "_install_with_hid_isp",
+            lambda path, board: self.installed.append((path, board)) or True,
+        )
         return fm
 
     @pytest.mark.parametrize(
-        "identity",
-        [
-            (None, None, None),
-            ("/dev/ttyACM0", "3.3.0b11", "micropetal_uno"),
-            ("/dev/ttyACM0", "3.3.0b12", "micropetal_uno"),
-        ],
-    )
-    @pytest.mark.parametrize(
         ("install_flag", "flags"), [(True, 0), (False, firmware.FLAG_FORCE)]
     )
-    def test_install_is_refused_with_wiki_pointer(
-        self, monkeypatch, caplog, identity, install_flag, flags
+    def test_board_in_loader_installs_without_a_port(
+        self, monkeypatch, install_flag, flags
     ):
-        fm = self._manager(monkeypatch, identity)
-        with caplog.at_level("ERROR"):
-            ok = fm.manage_firmware_update(
-                install_flag=install_flag,
-                flags=flags,
-                board_override="micropetal_uno",
-                board_explicit=True,
-            )
+        fm = self._manager(monkeypatch, (None, None, None))
+        ok = fm.manage_firmware_update(
+            install_flag=install_flag,
+            flags=flags,
+            board_override="micropetal_uno",
+            board_explicit=True,
+        )
+        assert ok is True
+        assert self.installed == [("/tmp/fw.hex", "micropetal_uno")]
+
+    def test_no_loader_is_refused_before_the_download(self, monkeypatch, caplog):
+        fm = self._manager(monkeypatch, (None, None, None), loader_ready=False)
+        monkeypatch.setattr(
+            fm, "_download_firmware_file", lambda url: pytest.fail("downloaded")
+        )
+        ok = fm.manage_firmware_update(
+            install_flag=True, board_override="micropetal_uno", board_explicit=True
+        )
         assert ok is False
-        assert firmware.MICROPETAL_WIKI_URL in caplog.text
+        assert self.installed == []
 
     def test_version_check_reports_up_to_date(self, monkeypatch, caplog):
         fm = self._manager(monkeypatch, ("/dev/ttyACM0", "3.3.0b12", "micropetal_uno"))
@@ -1000,7 +1009,7 @@ class TestMicroPetalManualInstall:
             assert fm.manage_firmware_update() is True
         assert "already up to date" in caplog.text
 
-    def test_version_check_points_to_wiki_and_does_not_prompt(
+    def test_version_check_explains_the_loader_and_does_not_prompt(
         self, monkeypatch, caplog
     ):
         fm = self._manager(monkeypatch, ("/dev/ttyACM0", "3.3.0b11", "micropetal_uno"))
@@ -1010,20 +1019,23 @@ class TestMicroPetalManualInstall:
         with caplog.at_level("INFO"):
             assert fm.manage_firmware_update() is True
         assert "3.3.0b12" in caplog.text
+        assert "BOOT jumper" in caplog.text
         assert firmware.MICROPETAL_WIKI_URL in caplog.text
+        assert self.installed == []
 
-    def test_library_install_call_is_refused(self, monkeypatch):
+    def test_library_install_call_routes_to_hid_isp(self, monkeypatch):
         fm = self._manager(monkeypatch, (None, None, None))
-        with pytest.raises(FirmwareOperationError, match="MicroPetal-Uno"):
-            fm._install_firmware(
-                hex_file_path="/tmp/fw.hex",
-                board="micropetal_uno",
-                avrdude_path_override=None,
-                avrdude_config_override=None,
-                target_port="/dev/ttyACM0",
-            )
+        assert fm._install_firmware(
+            hex_file_path="/tmp/fw.hex",
+            board="micropetal_uno",
+            avrdude_path_override=None,
+            avrdude_config_override=None,
+            target_port="/dev/ttyACM0",
+        )
+        assert self.installed == [("/tmp/fw.hex", "micropetal_uno")]
 
-    def test_micropetal_accepts_only_the_hex_asset(self):
+    def test_micropetal_accepts_hex_and_bin_assets(self):
         assert firmware.asset_candidates("micropetal_uno") == [
-            "firestarter_micropetal_uno.hex"
+            "firestarter_micropetal_uno.hex",
+            "firestarter_micropetal_uno.bin",
         ]
