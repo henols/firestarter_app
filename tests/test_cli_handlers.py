@@ -88,6 +88,31 @@ def test_info_chip_resolution_happy_path(runner: CliRunner) -> None:
     assert result.exit_code == 0
 
 
+def test_info_config_outputs_only_json(runner: CliRunner) -> None:
+    """`info -c` prints one JSON document: database entry and pin map, no prose."""
+    import json
+
+    db = EpromDatabase(skip_local_override=True)
+    app = make_app_context(db=db, eprom_presenter=EpromConsolePresenter(db))
+    result = runner.invoke(cli, ["info", "W27C512", "-c", "-a"], obj=app)
+    assert result.exit_code == 0
+    doc = json.loads(result.stdout)
+    assert set(doc) == {"database", "pinmap"}
+    assert doc["database"]["WINBOND"][0]["pinout"] in doc["pinmap"]
+
+
+def test_info_config_keeps_stdout_json_for_ambiguous_name(runner: CliRunner) -> None:
+    """An ambiguous name sends its note to stderr, so stdout stays one JSON document."""
+    import json
+
+    db = EpromDatabase(skip_local_override=True)
+    app = make_app_context(db=db, eprom_presenter=EpromConsolePresenter(db))
+    result = runner.invoke(cli, ["info", "27C512", "-c"], obj=app)
+    assert result.exit_code == 0
+    assert "also names chips" in result.stderr
+    assert set(json.loads(result.stdout)) <= {"database", "pinmap"}
+
+
 def test_info_unknown_chip_error_path(runner: CliRunner) -> None:
     """`firestarter info NOPE_NOT_A_CHIP` exits 1 with chip-not-found error."""
     result = runner.invoke(cli, ["info", "NOPE_NOT_A_CHIP"])
@@ -1514,3 +1539,28 @@ def test_read_protocol_not_implemented_status_refusal(runner: CliRunner) -> None
     assert "not implemented" in result.output.lower()
     assert "Chip not usable:" not in result.output
     assert "Traceback (most recent call last)" not in result.output
+
+
+def test_info_config_verbose_keeps_stdout_json_only_through_real_startup():
+    """No `obj=` bypass: the group callback's own logging setup must send
+    verbose diagnostics to stderr when `info --config` is requested."""
+    import json
+    import subprocess
+    import sys
+
+    proc = subprocess.run(
+        [sys.executable, "-m", "firestarter.main", "-v", "info", "W27C512", "--config"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "database" in json.loads(proc.stdout)
+    assert "DEBUG" in proc.stderr
+
+    plain = subprocess.run(
+        [sys.executable, "-m", "firestarter.main", "-v", "info", "W27C512"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "DEBUG" in plain.stdout

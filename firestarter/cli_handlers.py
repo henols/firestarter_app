@@ -123,7 +123,7 @@ from firestarter.timestamps import iso_cet
 logger = logging.getLogger("Firestarter")
 
 
-def _setup_logging(verbose: bool) -> None:
+def _setup_logging(verbose: bool, to_stderr: bool = False) -> None:
     """Set up logging in the same shape main.py uses today.
 
     Mirrors the verbose/non-verbose split + SingleLineStatusHandler replacement
@@ -135,7 +135,7 @@ def _setup_logging(verbose: bool) -> None:
     root_logger = logging.getLogger()
     root_logger.setLevel(log_level)
 
-    handler = SingleLineStatusHandler()
+    handler = SingleLineStatusHandler(sys.stderr if to_stderr else None)
     if verbose:
         formatter = logging.Formatter(
             "%(levelname)-7s:%(name)-13s:%(lineno)4d: %(message)s"
@@ -476,8 +476,24 @@ def _cli_start_time() -> float | None:
     return ctx.meta.get(_CLI_START_MONOTONIC_META_KEY)
 
 
+_JSON_STDOUT_META_KEY = "_firestarter_json_stdout"
+
+
+class _CliGroup(click.Group):
+    """Top-level group that notes, before the group callback runs, whether the
+    subcommand is `info --config`, whose stdout must carry only JSON."""
+
+    def resolve_command(self, ctx, args):
+        cmd_name, cmd, rest = super().resolve_command(ctx, args)
+        if cmd_name == "info" and cmd is not None:
+            sub_ctx = cmd.make_context("info", list(rest), resilient_parsing=True)
+            ctx.meta[_JSON_STDOUT_META_KEY] = bool(sub_ctx.params.get("config"))
+        return cmd_name, cmd, rest
+
+
 @click.group(
-    help="EPROM programmer for Arduino and Relatively-Universal-ROM-Programmer shield."
+    cls=_CliGroup,
+    help="EPROM programmer for Arduino and Relatively-Universal-ROM-Programmer shield.",
 )
 @click.option("-v", "--verbose", is_flag=True, help="Enable verbose mode")
 @click.option(
@@ -501,7 +517,9 @@ def cli(ctx: click.Context, verbose: bool, port: str | None) -> None:
     if ctx.obj is not None and isinstance(ctx.obj, AppContext):
         return
 
-    _setup_logging(verbose)
+    # `info --config` prints one JSON document on stdout, so every diagnostic
+    # (including startup and verbose logging) goes to stderr from the start.
+    _setup_logging(verbose, to_stderr=ctx.meta.get(_JSON_STDOUT_META_KEY, False))
     if verbose:
         _log_environment()
 
@@ -538,7 +556,12 @@ def _list_cmd(app: AppContext) -> None:
 
 @cli.command(name="info")
 @click.argument("eprom", shell_complete=_complete_eprom)
-@click.option("-c", "--config", is_flag=True, help="Show EPROM config.")
+@click.option(
+    "-c",
+    "--config",
+    is_flag=True,
+    help="Print the EPROM database entry and pin map as JSON only.",
+)
 @click.option("-a", "--adapter", is_flag=True, help="Show adapter pin wiring table.")
 @click.pass_obj
 @map_typed_errors
@@ -551,7 +574,10 @@ def info(app: AppContext, eprom: str, config: bool, adapter: bool) -> None:
 
     ambiguity = describe_ambiguity(eprom, app.db)
     if ambiguity:
-        logger.warning(ambiguity)
+        if config:
+            click.echo(ambiguity, err=True)
+        else:
+            logger.warning(ambiguity)
     eprom_data_for_programmer = app.db.convert_to_programmer(eprom_details)
     raw_config_data, manufacturer = app.db.get_eprom_config(eprom)
 
@@ -565,9 +591,14 @@ def info(app: AppContext, eprom: str, config: bool, adapter: bool) -> None:
         include_adapter=adapter,
     )
     if structured_details:
+        if config:
+            export = structured_details.get("export_config")
+            if not export:
+                sys.exit(1)
+            click.echo(app.eprom_presenter.export_config_json(export))
+            sys.exit(0)
         app.eprom_presenter.present_eprom_details(
             structured_details,
-            show_export_config=config,
             show_adapter=adapter,
         )
         sys.exit(0)

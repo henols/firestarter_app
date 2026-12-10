@@ -11,6 +11,7 @@ import copy
 import json
 import logging
 import re
+import sys
 
 from firestarter.database import EpromDatabase, format_mv  # Changed import
 from firestarter.ic_layout import (
@@ -218,7 +219,8 @@ class EpromConsolePresenter:
         eprom_name: str,
     ) -> dict | None:
         """
-        Prepare the chip's database entry and its pin map for export.
+        Prepare the chip's database entry (`database`) and its pin map
+        (`pinmap`, when the chip has one) for JSON export.
 
         The entry is the row exactly as the shipped database holds it, so a
         copy in ~/.firestarter/database.json loads and replaces that row.
@@ -228,35 +230,27 @@ class EpromConsolePresenter:
             return None
 
         entry = copy.deepcopy(raw_config_data)
-        export_data_to_return = {
-            "eprom_config_title": (
-                f"{entry.get('part_number', eprom_name)} database entry "
-                "(for ~/.firestarter/database.json):"
-            ),
-            "eprom_config_json_str": self._json_output_formatted(
-                {manufacturer: [entry]}
-            ),
-        }
+        export_data_to_return: dict = {"database": {manufacturer: [entry]}}
 
         pinout_key = entry.get("pinout")
         pin_map = self.db.pin_maps.get(pinout_key) if pinout_key else None
         if pin_map:
-            export_data_to_return["pin_map_config_title"] = (
-                f"{pinout_key} pin map (for ~/.firestarter/pin-maps.json):"
-            )
-            export_data_to_return["pin_map_config_json_str"] = (
-                self._json_output_formatted({pinout_key: copy.deepcopy(pin_map)})
-            )
+            export_data_to_return["pinmap"] = {pinout_key: copy.deepcopy(pin_map)}
         elif pinout_key:
-            logger.warning(
-                f"Pin map '{pinout_key}' for {eprom_name} not found for export."
+            # stdout carries the JSON document, so the warning goes to stderr.
+            print(
+                f"Pin map '{pinout_key}' for {eprom_name} not found for export.",
+                file=sys.stderr,
             )
         return export_data_to_return
+
+    def export_config_json(self, export_config: dict) -> str:
+        """Render the export data as one JSON document."""
+        return self._json_output_formatted(export_config)
 
     def present_eprom_details(
         self,
         chip_data: dict | None,
-        show_export_config: bool = False,
         show_adapter: bool = False,
     ):
         """
@@ -384,16 +378,6 @@ class EpromConsolePresenter:
                 right_pin, right_sig = rows[n - 1 - i]
                 logger.info(
                     f"  {left_pin:>4}  {left_sig:<10}    {right_pin:>4}  {right_sig}"
-                )
-
-        if show_export_config and "export_config" in chip_data:
-            export_details = chip_data["export_config"]
-            logger.info(
-                f"\n{export_details['eprom_config_title']}\n{export_details['eprom_config_json_str']}"
-            )
-            if "pin_map_config_title" in export_details:
-                logger.info(
-                    f"\n{export_details['pin_map_config_title']}\n{export_details['pin_map_config_json_str']}"
                 )
 
 
