@@ -101,6 +101,18 @@ def test_info_config_outputs_only_json(runner: CliRunner) -> None:
     assert doc["database"]["WINBOND"][0]["pinout"] in doc["pinmap"]
 
 
+def test_info_config_keeps_stdout_json_for_ambiguous_name(runner: CliRunner) -> None:
+    """An ambiguous name sends its note to stderr, so stdout stays one JSON document."""
+    import json
+
+    db = EpromDatabase(skip_local_override=True)
+    app = make_app_context(db=db, eprom_presenter=EpromConsolePresenter(db))
+    result = runner.invoke(cli, ["info", "27C512", "-c"], obj=app)
+    assert result.exit_code == 0
+    assert "also names chips" in result.stderr
+    assert set(json.loads(result.stdout)) <= {"database", "pinmap"}
+
+
 def test_info_unknown_chip_error_path(runner: CliRunner) -> None:
     """`firestarter info NOPE_NOT_A_CHIP` exits 1 with chip-not-found error."""
     result = runner.invoke(cli, ["info", "NOPE_NOT_A_CHIP"])
