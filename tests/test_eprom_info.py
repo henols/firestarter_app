@@ -11,7 +11,6 @@ That snapshot is the GATE-1.8b witness; the bug is deferred to v1.9.
 """
 
 import copy
-import json
 
 import pytest
 
@@ -60,10 +59,8 @@ def test_export_is_the_shipped_row_under_its_manufacturer(
     """`info -c` exports the database row unchanged, in the 3.x schema."""
     raw, manufacturer = db.get_eprom_config("W27C512")
     out = presenter._prepare_export_configuration_data(raw, manufacturer, "W27C512")
-    exported = json.loads(out["eprom_config_json_str"])
-    assert exported == {manufacturer: [raw]}
-    assert "database.json" in out["eprom_config_title"]
-    assert "Unknown" not in out["eprom_config_json_str"]
+    assert out["database"] == {manufacturer: [raw]}
+    assert "Unknown" not in presenter.export_config_json(out)
 
 
 def test_export_carries_the_rows_pin_map(
@@ -71,8 +68,7 @@ def test_export_carries_the_rows_pin_map(
 ) -> None:
     raw, manufacturer = db.get_eprom_config("W27C512")
     out = presenter._prepare_export_configuration_data(raw, manufacturer, "W27C512")
-    pin_map = json.loads(out["pin_map_config_json_str"])
-    assert pin_map == {raw["pinout"]: db.pin_maps[raw["pinout"]]}
+    assert out["pinmap"] == {raw["pinout"]: db.pin_maps[raw["pinout"]]}
 
 
 def test_export_does_not_alias_the_database(

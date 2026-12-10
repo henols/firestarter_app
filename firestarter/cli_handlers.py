@@ -538,7 +538,12 @@ def _list_cmd(app: AppContext) -> None:
 
 @cli.command(name="info")
 @click.argument("eprom", shell_complete=_complete_eprom)
-@click.option("-c", "--config", is_flag=True, help="Show EPROM config.")
+@click.option(
+    "-c",
+    "--config",
+    is_flag=True,
+    help="Print the EPROM database entry and pin map as JSON only.",
+)
 @click.option("-a", "--adapter", is_flag=True, help="Show adapter pin wiring table.")
 @click.pass_obj
 @map_typed_errors
@@ -551,7 +556,10 @@ def info(app: AppContext, eprom: str, config: bool, adapter: bool) -> None:
 
     ambiguity = describe_ambiguity(eprom, app.db)
     if ambiguity:
-        logger.warning(ambiguity)
+        if config:
+            click.echo(ambiguity, err=True)
+        else:
+            logger.warning(ambiguity)
     eprom_data_for_programmer = app.db.convert_to_programmer(eprom_details)
     raw_config_data, manufacturer = app.db.get_eprom_config(eprom)
 
@@ -565,9 +573,14 @@ def info(app: AppContext, eprom: str, config: bool, adapter: bool) -> None:
         include_adapter=adapter,
     )
     if structured_details:
+        if config:
+            export = structured_details.get("export_config")
+            if not export:
+                sys.exit(1)
+            click.echo(app.eprom_presenter.export_config_json(export))
+            sys.exit(0)
         app.eprom_presenter.present_eprom_details(
             structured_details,
-            show_export_config=config,
             show_adapter=adapter,
         )
         sys.exit(0)
