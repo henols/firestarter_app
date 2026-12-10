@@ -658,13 +658,18 @@ class SerialCommunicator:
         system_ports = serial.tools.list_ports.comports()
         for p in system_ports:
             if p.device not in ports:  # Avoid duplicates
-                # Common keywords for Arduino, FTDI, CH340, etc.
+                # Common keywords for Arduino, FTDI, CH340, etc. "Firestarter"
+                # is the manufacturer string of the firmware's own USB CDC
+                # device (PY32F071 boards such as the MicroPetal Uno). Match the
+                # string, not the VID:PID: 1209:0001 is a pid.codes test PID
+                # that changes when a PID is allocated.
                 if (
                     p.manufacturer
                     and (
                         "Arduino" in p.manufacturer
                         or "FTDI" in p.manufacturer
                         or "CH340" in p.manufacturer
+                        or "Firestarter" in p.manufacturer
                     )
                 ) or (p.description and "USB Serial" in p.description):
                     ports.append(p.device)
