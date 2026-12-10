@@ -67,6 +67,10 @@ selection has no effect.
   the write guard all use it.
 - `firestarter/py32_dfu.py` — the USB DFU firmware-install backend for the `py32f071` board.
   **No test on real silicon covers it.**
+- `firestarter/py32_hid_isp.py` — the USB-HID ISP firmware-install backend for the
+  `micropetal_uno` board (PY32F071 ROM loader, `ffff:0448`). It needs the `micropetal` extra
+  (hidapi). It keeps the config region at 0x0801E000 and the option bytes, and saves the whole
+  flash to `~/.firestarter/backups/` before the mass erase.
 
 ### Release-Channel Gate
 
