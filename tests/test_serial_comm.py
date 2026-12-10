@@ -138,6 +138,24 @@ def test_list_potential_ports_filters_by_manufacturer(monkeypatch) -> None:
     assert "/dev/ttyS0" not in ports
 
 
+def test_list_potential_ports_finds_firestarter_cdc_device(monkeypatch) -> None:
+    """A PY32F071 board running Firestarter (MicroPetal Uno) is found without --port.
+
+    The values are what pyserial reports on macOS for the firmware's own USB
+    CDC device: manufacturer "Firestarter", product "Firestarter PY32F071",
+    and a description that does not contain "USB Serial".
+    """
+    from collections import namedtuple
+
+    Port = namedtuple("Port", ["device", "manufacturer", "description"])
+    fake_ports = [
+        Port("/dev/cu.usbmodem000000011", "Firestarter", "Firestarter PY32F071"),
+        Port("/dev/cu.Bluetooth-Incoming-Port", None, "n/a"),  # filtered out
+    ]
+    monkeypatch.setattr("serial.tools.list_ports.comports", lambda: fake_ports)
+    assert SerialCommunicator._list_potential_ports() == ["/dev/cu.usbmodem000000011"]
+
+
 def test_send_string_routes_through_send_bytes(make_comm) -> None:
     """send_string encodes ASCII bytes via send_bytes."""
     comm = make_comm()
