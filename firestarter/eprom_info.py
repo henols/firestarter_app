@@ -11,6 +11,7 @@ import copy
 import json
 import logging
 import re
+import sys
 
 from firestarter.database import EpromDatabase, format_mv  # Changed import
 from firestarter.ic_layout import (
@@ -236,8 +237,10 @@ class EpromConsolePresenter:
         if pin_map:
             export_data_to_return["pinmap"] = {pinout_key: copy.deepcopy(pin_map)}
         elif pinout_key:
-            logger.warning(
-                f"Pin map '{pinout_key}' for {eprom_name} not found for export."
+            # stdout carries the JSON document, so the warning goes to stderr.
+            print(
+                f"Pin map '{pinout_key}' for {eprom_name} not found for export.",
+                file=sys.stderr,
             )
         return export_data_to_return
 

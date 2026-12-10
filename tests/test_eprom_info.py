@@ -142,6 +142,21 @@ def test_prepare_export_configuration_with_missing_inputs_returns_none(
     assert presenter._prepare_export_configuration_data({}, None, "name") is None
 
 
+def test_export_without_pin_map_has_only_database(
+    db: EpromDatabase,
+    presenter: EpromConsolePresenter,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A chip whose pinout has no pin map exports only `database`; the warning stays off stdout."""
+    raw, manufacturer = db.get_eprom_config("W27C512")
+    raw = {**raw, "pinout": "NO_SUCH_PINOUT"}
+    out = presenter._prepare_export_configuration_data(raw, manufacturer, "W27C512")
+    assert out == {"database": {manufacturer: [raw]}}
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "NO_SUCH_PINOUT" in captured.err
+
+
 def test_present_eprom_details_none_returns_early(
     presenter: EpromConsolePresenter, capsys
 ) -> None:
