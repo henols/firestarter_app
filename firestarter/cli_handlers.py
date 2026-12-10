@@ -123,7 +123,7 @@ from firestarter.timestamps import iso_cet
 logger = logging.getLogger("Firestarter")
 
 
-def _setup_logging(verbose: bool) -> None:
+def _setup_logging(verbose: bool, to_stderr: bool = False) -> None:
     """Set up logging in the same shape main.py uses today.
 
     Mirrors the verbose/non-verbose split + SingleLineStatusHandler replacement
@@ -135,7 +135,7 @@ def _setup_logging(verbose: bool) -> None:
     root_logger = logging.getLogger()
     root_logger.setLevel(log_level)
 
-    handler = SingleLineStatusHandler()
+    handler = SingleLineStatusHandler(sys.stderr if to_stderr else None)
     if verbose:
         formatter = logging.Formatter(
             "%(levelname)-7s:%(name)-13s:%(lineno)4d: %(message)s"
@@ -476,8 +476,24 @@ def _cli_start_time() -> float | None:
     return ctx.meta.get(_CLI_START_MONOTONIC_META_KEY)
 
 
+_JSON_STDOUT_META_KEY = "_firestarter_json_stdout"
+
+
+class _CliGroup(click.Group):
+    """Top-level group that notes, before the group callback runs, whether the
+    subcommand is `info --config`, whose stdout must carry only JSON."""
+
+    def resolve_command(self, ctx, args):
+        cmd_name, cmd, rest = super().resolve_command(ctx, args)
+        if cmd_name == "info" and cmd is not None:
+            sub_ctx = cmd.make_context("info", list(rest), resilient_parsing=True)
+            ctx.meta[_JSON_STDOUT_META_KEY] = bool(sub_ctx.params.get("config"))
+        return cmd_name, cmd, rest
+
+
 @click.group(
-    help="EPROM programmer for Arduino and Relatively-Universal-ROM-Programmer shield."
+    cls=_CliGroup,
+    help="EPROM programmer for Arduino and Relatively-Universal-ROM-Programmer shield.",
 )
 @click.option("-v", "--verbose", is_flag=True, help="Enable verbose mode")
 @click.option(
@@ -501,7 +517,9 @@ def cli(ctx: click.Context, verbose: bool, port: str | None) -> None:
     if ctx.obj is not None and isinstance(ctx.obj, AppContext):
         return
 
-    _setup_logging(verbose)
+    # `info --config` prints one JSON document on stdout, so every diagnostic
+    # (including startup and verbose logging) goes to stderr from the start.
+    _setup_logging(verbose, to_stderr=ctx.meta.get(_JSON_STDOUT_META_KEY, False))
     if verbose:
         _log_environment()
 

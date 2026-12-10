@@ -1539,3 +1539,28 @@ def test_read_protocol_not_implemented_status_refusal(runner: CliRunner) -> None
     assert "not implemented" in result.output.lower()
     assert "Chip not usable:" not in result.output
     assert "Traceback (most recent call last)" not in result.output
+
+
+def test_info_config_verbose_keeps_stdout_json_only_through_real_startup():
+    """No `obj=` bypass: the group callback's own logging setup must send
+    verbose diagnostics to stderr when `info --config` is requested."""
+    import json
+    import subprocess
+    import sys
+
+    proc = subprocess.run(
+        [sys.executable, "-m", "firestarter.main", "-v", "info", "W27C512", "--config"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "database" in json.loads(proc.stdout)
+    assert "DEBUG" in proc.stderr
+
+    plain = subprocess.run(
+        [sys.executable, "-m", "firestarter.main", "-v", "info", "W27C512"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "DEBUG" in plain.stdout
