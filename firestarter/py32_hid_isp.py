@@ -1,0 +1,433 @@
+"""
+Project Name: Firestarter
+Copyright (c) 2026 Henrik Olsson
+
+Permission is hereby granted under MIT license.
+
+Firmware install over the PY32F07x factory USB-HID ISP bootloader.
+
+The MicroPetal Uno has no DFU bootloader. With BOOT0 pulled high at reset, the
+PY32F071's ROM loader enumerates as a USB HID device (VID:PID ffff:0448) and
+speaks the PUYA serial bootloader protocol (an STM32 AN3155 dialect) inside
+64-byte HID reports. This module implements the subset that an install needs:
+sync, GET, GET ID, READ MEMORY, WRITE MEMORY, mass ERASE and GO.
+
+The report framing mirrors puyaisp (Stefan Wagner, MIT,
+https://github.com/wagiminator/MCU-Flash-Tools), which is the uploader that
+the MicroPetal Uno has been flashed with on the bench.
+
+An install keeps everything that is not the application:
+
+* The top `CONFIG_REGION_SIZE` bytes (0x0801E000) hold the firmware's saved
+  configuration. The ROM loader only offers a mass erase, so the region is read
+  before the erase, written back after it and verified.
+* The option bytes are never written. They are read before and after the
+  install, and the install fails if they changed.
+* The whole flash is read before the erase and handed back to the caller, so a
+  sketch or an older image can be restored if anything goes wrong.
+
+hidapi is an optional dependency (`pip install 'firestarter[micropetal]'`). It is
+imported lazily so that no other board needs it.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+from firestarter.py32_dfu import (
+    APP_REGION_END,
+    CONFIG_REGION_SIZE,
+    FLASH_BASE,
+    FLASH_SIZE,
+    ImageError,
+    load_image,
+)
+
+logger = logging.getLogger("Py32HidIsp")
+
+# USB identity of the PY32F07x ROM loader in HID mode.
+HID_ISP_VID = 0xFFFF
+HID_ISP_PID = 0x0448
+
+# Bootloader product ID that GET ID returns for PY32F07x/F040.
+CHIP_PID_PY32F07X = 0x0448
+
+REPORT_SIZE = 64
+BLOCK_SIZE = 128  # READ/WRITE MEMORY carry at most this many bytes
+
+OPTION_ADDR = 0x1FFF3100
+OPTION_SIZE = 32
+CONFIG_REGION_START = APP_REGION_END
+
+CMD_GET = 0x00
+CMD_GET_ID = 0x02
+CMD_READ = 0x11
+CMD_GO = 0x21
+CMD_WRITE = 0x31
+CMD_ERASE = 0x44
+
+REPLY_ACK = 0x79
+REPLY_NACK = 0x1F
+REPLY_BUSY = 0xAA
+SYNC = 0x7F
+
+_HID_TIMEOUT_MS = 5000
+_ERASE_TIMEOUT_S = 10.0
+
+MICROPETAL_WIKI_URL = "https://github.com/henols/firestarter/wiki/MicroPetal-Uno"
+
+BOOTLOADER_HELP = (
+    "Put the MicroPetal Uno in its factory bootloader: remove every chip from "
+    "the socket, disconnect USB, fit the BOOT jumper, then reconnect USB. After "
+    "the install, disconnect USB, remove the BOOT jumper and reconnect. The "
+    f"jumper position is on the wiki page: {MICROPETAL_WIKI_URL}"
+)
+
+
+class HidIspError(Exception):
+    """Base class for every failure in this module."""
+
+
+class HidapiMissingError(HidIspError):
+    """The hidapi package is not importable."""
+
+
+class HidIspDeviceNotFoundError(HidIspError):
+    """No PY32 ROM loader is on the bus, or more than one is."""
+
+
+class HidIspProtocolError(HidIspError):
+    """The loader refused a command or answered something unexpected."""
+
+
+class HidIspVerifyError(HidIspError):
+    """A readback after the write did not match what was written."""
+
+
+class HidDevice(Protocol):
+    """The part of the hidapi `hid.device` API that this module uses."""
+
+    def write(self, data: bytes) -> int: ...
+
+    def read(self, size: int, timeout_ms: int = 0) -> list[int]: ...
+
+    def close(self) -> None: ...
+
+
+def _require_hid() -> Any:
+    try:
+        import hid  # type: ignore[import-not-found]
+    except ImportError as e:  # pragma: no cover - exercised via monkeypatch
+        raise HidapiMissingError(
+            "Installing firmware on the MicroPetal Uno needs the hidapi package. "
+            "Install it with: pip install 'firestarter[micropetal]'"
+        ) from e
+    return hid
+
+
+def open_loader() -> tuple[HidDevice, str]:
+    """Open the one attached PY32 ROM loader. Returns (device, serial)."""
+    hid = _require_hid()
+    found = list(hid.enumerate(HID_ISP_VID, HID_ISP_PID))
+    if not found:
+        raise HidIspDeviceNotFoundError(
+            f"No PY32 bootloader (USB HID {HID_ISP_VID:04x}:{HID_ISP_PID:04x}) "
+            f"was found. {BOOTLOADER_HELP}"
+        )
+    if len(found) > 1:
+        raise HidIspDeviceNotFoundError(
+            f"{len(found)} PY32 bootloaders are attached. Connect only the board "
+            "to install on."
+        )
+    info = found[0]
+    device = hid.device()
+    device.open_path(info["path"])
+    try:
+        device.set_nonblocking(False)
+    except Exception:  # not every hidapi build has it; blocking is the default
+        pass
+    return device, str(info.get("serial_number") or "")
+
+
+def loader_count() -> int:
+    """Number of attached PY32 ROM loaders. Raises HidapiMissingError."""
+    hid = _require_hid()
+    return len(hid.enumerate(HID_ISP_VID, HID_ISP_PID))
+
+
+def loader_present() -> bool:
+    """True when a PY32 ROM loader is on the bus. Never raises."""
+    try:
+        return loader_count() > 0
+    except Exception:
+        return False
+
+
+@dataclass
+class InstallResult:
+    image_bytes: int
+    previous_flash: bytes
+    config_restored: bool
+    elapsed_s: float
+
+
+class Py32HidIspFlasher:
+    """Install an application image through the PY32F07x ROM HID loader."""
+
+    def __init__(
+        self,
+        opener: Callable[[], tuple[HidDevice, str]] | None = None,
+        timeout_ms: int = _HID_TIMEOUT_MS,
+    ) -> None:
+        # Looked up at call time, so a test can replace `open_loader`.
+        self._opener = opener or (lambda: open_loader())
+        self._timeout_ms = timeout_ms
+        self._dev: HidDevice | None = None
+        self.serial = ""
+
+    # ------------------------------------------------------------------ public
+
+    def flash(
+        self,
+        image_path: str,
+        backup: Callable[[bytes], None] | None = None,
+    ) -> InstallResult:
+        """Write `image_path` and start it. Raises HidIspError on any failure.
+
+        `backup` receives the complete flash contents read before the erase. It
+        runs before anything is erased, and an exception in it aborts the
+        install.
+        """
+        base, payload = load_image(image_path)
+        self._check_envelope(base, len(payload))
+        image = _pad4(payload)
+
+        start = time.time()
+        self._dev, self.serial = self._opener()
+        try:
+            self._sync()
+            chip = self._get_id()
+            if chip != CHIP_PID_PY32F07X:
+                raise HidIspProtocolError(
+                    f"The bootloader reports chip ID 0x{chip:04x}, not a PY32F07x "
+                    f"(0x{CHIP_PID_PY32F07X:04x}). Refusing to install."
+                )
+            options = self._read_options()
+            previous = self._read(FLASH_BASE, FLASH_SIZE)
+            if backup is not None:
+                backup(previous)
+            config = previous[CONFIG_REGION_START - FLASH_BASE :]
+            keep_config = any(b != 0xFF for b in config)
+
+            logger.info("Erasing flash...")
+            self._mass_erase()
+            logger.info(f"Writing {len(payload)} bytes...")
+            self._write(FLASH_BASE, image)
+            if keep_config:
+                self._write(CONFIG_REGION_START, config)
+
+            if self._read(FLASH_BASE, len(image)) != image:
+                raise HidIspVerifyError(
+                    "The flash readback does not match the image. The board is "
+                    "not running Firestarter. Run the install again."
+                )
+            if keep_config and self._read(CONFIG_REGION_START, len(config)) != config:
+                raise HidIspVerifyError(
+                    "The saved configuration did not read back as written. The "
+                    "flash backup from before the install has a copy."
+                )
+            if self._read_options() != options:
+                raise HidIspVerifyError(
+                    "The option bytes changed during the install. Check the "
+                    "board before using it."
+                )
+            self._go(FLASH_BASE)
+        finally:
+            self._close()
+        return InstallResult(
+            image_bytes=len(payload),
+            previous_flash=previous,
+            config_restored=keep_config,
+            elapsed_s=time.time() - start,
+        )
+
+    # ---------------------------------------------------------------- checks
+
+    @staticmethod
+    def _check_envelope(base: int, length: int) -> None:
+        if base != FLASH_BASE:
+            raise ImageError(
+                f"The image starts at 0x{base:08X}. The MicroPetal Uno application "
+                f"starts at 0x{FLASH_BASE:08X}."
+            )
+        if length == 0 or base + length > APP_REGION_END:
+            raise ImageError(
+                f"The image ({length} bytes) does not fit the application region "
+                f"0x{FLASH_BASE:08X}..0x{APP_REGION_END:08X}. The top "
+                f"{CONFIG_REGION_SIZE // 1024} KiB hold the saved configuration."
+            )
+
+    # -------------------------------------------------------------- transport
+
+    @property
+    def _device(self) -> HidDevice:
+        if self._dev is None:
+            raise HidIspProtocolError("The bootloader is not open.")
+        return self._dev
+
+    def _close(self) -> None:
+        if self._dev is not None:
+            try:
+                self._dev.close()
+            finally:
+                self._dev = None
+
+    def _report(self, data: bytes) -> None:
+        report = bytes(data) + bytes(REPORT_SIZE - len(data))
+        written = self._device.write(bytes([0]) + report)
+        if written < REPORT_SIZE:
+            raise HidIspProtocolError("Short HID write to the bootloader.")
+
+    def _send(self, data: bytes) -> None:
+        for offset in range(0, len(data), REPORT_SIZE):
+            self._report(data[offset : offset + REPORT_SIZE])
+
+    def _receive(self, size: int) -> bytes:
+        data = b""
+        while len(data) < size:
+            report = bytes(self._device.read(REPORT_SIZE, self._timeout_ms))
+            if not report:
+                break
+            data += report[: size - len(data)]
+        return data
+
+    def _reply(self) -> int | None:
+        reply = self._receive(1)
+        return reply[0] if reply else None
+
+    def _command(self, command: int) -> None:
+        self._send(bytes([command, command ^ 0xFF]))
+        reply = self._reply()
+        if reply != REPLY_ACK:
+            raise HidIspProtocolError(
+                f"The bootloader refused command 0x{command:02X} (reply {_fmt(reply)})."
+            )
+
+    def _address(self, address: int) -> None:
+        stream = address.to_bytes(4, "big")
+        parity = stream[0] ^ stream[1] ^ stream[2] ^ stream[3]
+        self._send(stream + bytes([parity]))
+        reply = self._reply()
+        if reply != REPLY_ACK:
+            raise HidIspProtocolError(
+                f"The bootloader refused address 0x{address:08X} (reply {_fmt(reply)})."
+            )
+
+    # ------------------------------------------------------------- protocol
+
+    def _sync(self) -> None:
+        for _ in range(8):  # drain stale input reports
+            try:
+                if not self._device.read(REPORT_SIZE, 10):
+                    break
+            except Exception:
+                break
+        self._report(bytes([SYNC]) * REPORT_SIZE)
+        reply = self._reply()
+        # NACK means the loader was already synchronised.
+        if reply not in (REPLY_ACK, REPLY_NACK):
+            raise HidIspProtocolError(
+                f"The PY32 bootloader did not answer the sync (reply {_fmt(reply)})."
+            )
+
+    def _info(self, command: int) -> bytes:
+        """GET-style command: ACK report, then one report [n, n+1 bytes, ACK]."""
+        self._command(command)
+        report = bytes(self._device.read(REPORT_SIZE, self._timeout_ms))
+        if not report:
+            raise HidIspProtocolError(f"No reply to command 0x{command:02X}.")
+        size = report[0]
+        if len(report) <= size + 2 or report[size + 2] != REPLY_ACK:
+            raise HidIspProtocolError(f"Short reply to command 0x{command:02X}.")
+        return report[1 : size + 2]
+
+    def _get_id(self) -> int:
+        version = self._info(CMD_GET)[0]
+        logger.debug(f"PY32 bootloader version {version >> 4}.{version & 0x0F}")
+        return int.from_bytes(self._info(CMD_GET_ID), "big")
+
+    def _read(self, address: int, size: int) -> bytes:
+        data = bytearray()
+        while size > 0:
+            block = min(size, BLOCK_SIZE)
+            try:
+                self._command(CMD_READ)
+            except HidIspProtocolError as e:
+                raise HidIspProtocolError(
+                    "The bootloader refused to read the flash. The chip is "
+                    "probably read-protected. Firestarter does not remove read "
+                    "protection."
+                ) from e
+            self._address(address)
+            self._command(block - 1)
+            chunk = self._receive(block)
+            if len(chunk) != block:
+                raise HidIspProtocolError(
+                    f"Short read at 0x{address:08X} ({len(chunk)} of {block} bytes)."
+                )
+            data += chunk
+            address += block
+            size -= block
+        return bytes(data)
+
+    def _read_options(self) -> bytes:
+        return self._read(OPTION_ADDR, OPTION_SIZE)
+
+    def _write(self, address: int, data: bytes) -> None:
+        for offset in range(0, len(data), BLOCK_SIZE):
+            block = data[offset : offset + BLOCK_SIZE]
+            if all(b == 0xFF for b in block):
+                continue  # erased flash already reads 0xFF
+            parity = len(block) - 1
+            for b in block:
+                parity ^= b
+            self._command(CMD_WRITE)
+            self._address(address + offset)
+            self._send(bytes([len(block) - 1]))
+            self._send(block + bytes([parity]))
+            reply = self._reply()
+            if reply != REPLY_ACK:
+                raise HidIspProtocolError(
+                    f"Write refused at 0x{address + offset:08X} (reply {_fmt(reply)})."
+                )
+
+    def _mass_erase(self) -> None:
+        self._command(CMD_ERASE)
+        self._send(b"\xff\xff")
+        self._send(b"\x00")
+        deadline = time.monotonic() + _ERASE_TIMEOUT_S
+        while time.monotonic() < deadline:
+            reply = self._reply()
+            if reply in (REPLY_BUSY, None):
+                continue
+            if reply == REPLY_ACK:
+                return
+            break
+        raise HidIspProtocolError("The bootloader did not finish the erase.")
+
+    def _go(self, address: int) -> None:
+        self._command(CMD_GO)
+        self._address(address)
+
+
+def _pad4(data: bytes) -> bytes:
+    remainder = len(data) % 4
+    return data + b"\xff" * (4 - remainder) if remainder else data
+
+
+def _fmt(reply: int | None) -> str:
+    return "none" if reply is None else f"0x{reply:02X}"

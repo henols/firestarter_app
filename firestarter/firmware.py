@@ -83,15 +83,16 @@ HOME_PATH = os.path.join(os.path.expanduser("~"), ".firestarter")
 # firestarter/py32_dfu.py, which needs no external binary. Unknown boards
 # default to avrdude so adding another AVR variant needs no change here.
 #
-# MicroPetal Uno does not use DFU. It uses the factory USB-HID ISP procedure
-# in the MicroPetal wiki page. The CLI cannot install on it and refuses with
-# a pointer to that page.
+# MicroPetal Uno does not use DFU. Its PY32F071 ROM loader enumerates as a
+# USB HID device when BOOT0 is high at reset, and firestarter/py32_hid_isp.py
+# flashes it over that loader. It needs hidapi, no external binary.
 # ---------------------------------------------------------------------------
 
 FLASH_METHOD_AVRDUDE = "avrdude"
 FLASH_METHOD_DFU = "dfu"
-FLASH_METHOD_MANUAL = "manual"
+FLASH_METHOD_HID_ISP = "hid_isp"
 
+# Also in py32_hid_isp, which this module imports lazily; a test keeps them equal.
 MICROPETAL_WIKI_URL = "https://github.com/henols/firestarter/wiki/MicroPetal-Uno"
 
 _BOARD_FLASH_METHODS = {
@@ -99,13 +100,13 @@ _BOARD_FLASH_METHODS = {
     "uno328pb": FLASH_METHOD_AVRDUDE,
     "leonardo": FLASH_METHOD_AVRDUDE,
     "py32f071": FLASH_METHOD_DFU,
-    "micropetal_uno": FLASH_METHOD_MANUAL,
+    "micropetal_uno": FLASH_METHOD_HID_ISP,
 }
 
 # Methods that talk to the chip over USB directly and therefore need no serial
-# port. A board sitting in its DFU bootloader exposes no CDC port at all, so
-# manage_firmware_update must not demand one.
-_PORTLESS_FLASH_METHODS = frozenset({FLASH_METHOD_DFU})
+# port. A board sitting in its DFU or HID bootloader exposes no CDC port at
+# all, so manage_firmware_update must not demand one.
+_PORTLESS_FLASH_METHODS = frozenset({FLASH_METHOD_DFU, FLASH_METHOD_HID_ISP})
 
 
 # accepted deviation, not a defect to fix.
@@ -190,11 +191,12 @@ def detect_avr_board(
     return None
 
 
-def manual_install_message(board: str) -> str:
-    """The refusal text for a board that the CLI cannot install on."""
+def hid_isp_install_hint() -> str:
+    """How to put a MicroPetal Uno in its loader and install."""
+    from firestarter.py32_hid_isp import BOOTLOADER_HELP
+
     return (
-        f"The CLI cannot install firmware on board {board!r}. Use the "
-        f"USB-HID ISP procedure on the wiki page: {MICROPETAL_WIKI_URL}"
+        f"{BOOTLOADER_HELP} Then run: firestarter fw --install --board micropetal_uno"
     )
 
 
@@ -207,11 +209,11 @@ def asset_candidates(board: str) -> list[str]:
     and the flash-envelope guard then validates, whereas a raw `.bin` can only be
     *assumed* to start at `FLASH_BASE`.
 
-    DFU boards additionally accept a raw `.bin`, which is what a local CMake
+    USB-flashed boards (DFU and HID ISP) additionally accept a raw `.bin`, which is what a local CMake
     build produces alongside the hex, so a developer can flash an unreleased
     image without converting it.
     """
-    if flash_method(board) == FLASH_METHOD_DFU:
+    if flash_method(board) in _PORTLESS_FLASH_METHODS:
         return [f"firestarter_{board}.hex", f"firestarter_{board}.bin"]
     return [f"firestarter_{board}.hex"]
 
@@ -842,6 +844,91 @@ class FirmwareManager:
                 )
         return ok
 
+    def _install_with_hid_isp(self, image_path: str, board: str) -> bool:
+        """Install firmware through the PY32 ROM USB-HID ISP loader.
+
+        The board must already be in its loader (BOOT jumper fitted at
+        power-up). The complete flash is saved to ~/.firestarter/backups
+        before anything is erased. The saved configuration at the top of the
+        flash and the option bytes are kept.
+        """
+        # Channel gate at the choke point, as for DFU: library callers never
+        # pass through Click.
+        if not is_board_available(board):
+            raise FirmwareOperationError(beta_only_message(board))
+
+        from firestarter.py32_hid_isp import HidIspError, Py32HidIspFlasher
+
+        backup_dir = os.path.join(HOME_PATH, "backups")
+        backup_path: list[str] = []
+
+        def save_backup(flash: bytes) -> None:
+            os.makedirs(backup_dir, exist_ok=True)
+            stamp = time.strftime("%Y%m%d-%H%M%S")
+            serial = flasher.serial or "unknown"
+            path = os.path.join(backup_dir, f"{board}-{serial}-{stamp}.bin")
+            with open(path, "wb") as handle:
+                handle.write(flash)
+            backup_path.append(path)
+            logger.info(f"Saved the current flash to {path}")
+
+        logger.info(f"Installing firmware on {board} over the USB-HID bootloader...")
+        flasher = Py32HidIspFlasher()
+        try:
+            result = flasher.flash(image_path, backup=save_backup)
+        except HidIspError as e:
+            if backup_path:
+                logger.error(
+                    f"The flash from before the install is in {backup_path[0]}"
+                )
+            raise FirmwareOperationError(str(e)) from e
+        except OSError as e:
+            raise FirmwareOperationError(
+                f"Could not save the flash backup, nothing was erased: {e}"
+            ) from e
+
+        kept = (
+            "kept the saved configuration"
+            if result.config_restored
+            else "no saved configuration to keep"
+        )
+        logger.info(
+            f"Firmware written and verified on {board} ({result.image_bytes} bytes, "
+            f"{kept}, {result.elapsed_s:.2f}s)."
+        )
+        logger.info(
+            "Disconnect USB, remove the BOOT jumper and reconnect before you use "
+            "the programmer."
+        )
+        return True
+
+    @staticmethod
+    def _hid_isp_loader_ready() -> bool:
+        """True when hidapi is installed and exactly one PY32 loader is attached.
+
+        Logs the reason and returns False otherwise. Never raises.
+        """
+        try:
+            from firestarter.py32_hid_isp import HidapiMissingError, loader_count
+
+            count = loader_count()
+        except HidapiMissingError as e:
+            logger.error(str(e))
+            return False
+        except Exception as e:
+            logger.error(f"Could not list USB HID devices: {e}")
+            return False
+        if count == 1:
+            return True
+        if count == 0:
+            logger.error(f"No PY32 bootloader was found. {hid_isp_install_hint()}")
+        else:
+            logger.error(
+                f"{count} PY32 bootloaders are attached. Connect only the board "
+                "to install on."
+            )
+        return False
+
     @staticmethod
     def _hint_dfu_board() -> None:
         """If a USB DFU device is on the bus, say so — never raise.
@@ -858,6 +945,17 @@ class FirmwareManager:
                     "A USB DFU device is attached. If this is a py32f071 board in "
                     "DFU bootloader mode, install with: firestarter fw --install "
                     "--board py32f071"
+                )
+        except Exception:  # a hint must never break the flow
+            pass
+        try:
+            from firestarter.py32_hid_isp import loader_present
+
+            if loader_present():
+                logger.info(
+                    "A PY32 USB-HID bootloader is attached. If this is a "
+                    "MicroPetal Uno, install with: firestarter fw --install "
+                    "--board micropetal_uno"
                 )
         except Exception:  # a hint must never break the flow
             pass
@@ -899,8 +997,8 @@ class FirmwareManager:
         The AVR path is unchanged and still owns its own port/profile handling;
         only the choice of flasher moved out of `manage_firmware_update`.
         """
-        if flash_method(board) == FLASH_METHOD_MANUAL:
-            raise FirmwareOperationError(manual_install_message(board))
+        if flash_method(board) == FLASH_METHOD_HID_ISP:
+            return self._install_with_hid_isp(hex_file_path, board)
         if flash_method(board) == FLASH_METHOD_DFU:
             return self._install_with_dfu(hex_file_path, board, usb_id=usb_id)
         return self._install_with_avrdude(
@@ -965,13 +1063,16 @@ class FirmwareManager:
             )
             return False
 
-        # The CLI has no install path for a manual board. Refuse before the
-        # release lookup and the download.
         method = flash_method(board_to_use)
         force_install = flags & FLAG_FORCE
-        if method == FLASH_METHOD_MANUAL and (install_flag or force_install):
-            logger.error(manual_install_message(board_to_use or ""))
-            return False
+
+        # An HID ISP board can only be flashed from its ROM loader. Check for
+        # the loader before the release lookup and the download, so a board
+        # that is still running its firmware gets the jumper instructions
+        # instead of a download followed by a failure.
+        if method == FLASH_METHOD_HID_ISP and (install_flag or force_install):
+            if not self._hid_isp_loader_ready():
+                return False
 
         # Flash the port the identity CAME FROM; fall back to the override only
         # when nothing was identified (the blind-install path below).
@@ -1151,11 +1252,12 @@ class FirmwareManager:
         elif (
             not is_up_to_date and current_version and latest_version
         ):  # No flags, but update available
-            if method == FLASH_METHOD_MANUAL:
+            if method == FLASH_METHOD_HID_ISP:
+                # A running board is not in its loader, so a yes here could
+                # only fail. Say how to install instead of prompting.
                 logger.info(
                     f"New firmware {latest_version} available for {board_to_use} "
-                    f"(current: {current_version}). "
-                    f"{manual_install_message(board_to_use or '')}"
+                    f"(current: {current_version}). {hid_isp_install_hint()}"
                 )
                 return True
             prompt = (
