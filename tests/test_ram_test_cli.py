@@ -11,6 +11,7 @@ end. Each leg checks the printed text together with the code.
 
 from __future__ import annotations
 
+import re
 from unittest.mock import MagicMock
 
 import pytest
@@ -49,6 +50,7 @@ def test_pass_exits_zero(runner: CliRunner) -> None:
     assert "RAM test PASSED: 62256" in result.output
     assert "32768 bytes" in result.output
     operator.ram_test.assert_called_once()
+    assert re.search(r"32768 bytes, \d+\.\d\ds\)", result.output)
 
 
 def test_bad_cell_exits_one_with_the_failure(runner: CliRunner) -> None:
