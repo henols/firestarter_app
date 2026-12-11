@@ -3042,6 +3042,7 @@ if _DEV_TOOLS_ENABLED:
 
             eprom_data = resolve_chip(rep_chip, db=app.db)
 
+            family_start = time.time()
             # Compose write_cycle_eprom -- no re-implementation of write+readback.
             verdict_int = app.eprom_operator.write_cycle_eprom(
                 rep_chip,
@@ -3050,6 +3051,11 @@ if _DEV_TOOLS_ENABLED:
                 runs=1,
                 output_dir=output_dir,
                 operation_flags=0,
+            )
+            logger.info(
+                "Family %s: validation cycle took %.2fs",
+                fam["id"],
+                time.time() - family_start,
             )
 
             # Derive evidence SHA from source image for the cell record.
