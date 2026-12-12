@@ -32,9 +32,11 @@ from __future__ import annotations
 import enum
 import logging
 import re
+import sys
 import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger("Py32Dfu")
@@ -398,6 +400,24 @@ _USB_ACCESS_HINT = (
 )
 
 
+_PYUSB_REQUIREMENT = "pyusb>=1.3.1,<2"
+
+# pipx writes this file in the root of every venv it manages.
+_PIPX_METADATA_FILE = "pipx_metadata.json"
+
+
+def _pyusb_install_command() -> str:
+    """Return the command that installs pyusb into the running environment.
+
+    Under pipx, a plain ``pip install`` reaches a different environment, so the
+    command is ``pipx inject`` with the name of the pipx venv.
+    """
+    prefix = Path(sys.prefix)
+    if (prefix / _PIPX_METADATA_FILE).is_file():
+        return f"pipx inject {prefix.name} '{_PYUSB_REQUIREMENT}'"
+    return f"pip install '{_PYUSB_REQUIREMENT}'"
+
+
 def _require_usb() -> Any:
     """Import pyusb lazily, so that AVR-only commands never load it."""
     try:
@@ -407,7 +427,7 @@ def _require_usb() -> Any:
         raise PyusbMissingError(
             "USB firmware install needs pyusb, which installs with firestarter. "
             "This installation does not have it. Install it with:\n"
-            "    pip install 'pyusb>=1.3.1,<2'\n" + _USB_ACCESS_HINT
+            f"    {_pyusb_install_command()}\n" + _USB_ACCESS_HINT
         ) from exc
     return usb
 
