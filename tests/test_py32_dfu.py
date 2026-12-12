@@ -684,7 +684,7 @@ class TestBetaChannelGate:
     """py32f071 install is beta-only: enabled off `beta`, disabled off `main`.
 
     The channel is the app's own version — a PEP 440 pre-release means a beta
-    build, the same predicate D-23 uses to auto-route `--install` to `--pre`.
+    build, the same predicate `_resolve_fw_channel` uses to pick the pre channel.
     """
 
     @pytest.mark.parametrize(

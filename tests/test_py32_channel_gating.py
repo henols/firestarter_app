@@ -101,21 +101,9 @@ def test_simulated_stable_board_choice_rejects_py32f071() -> None:
     assert result.exit_code == 2
 
 
-def test_simulated_stable_help_omits_pre() -> None:
+def test_simulated_stable_help_names_no_prerelease_version() -> None:
     result = run_cli_fresh(_STABLE_VERSION, "fw", "--help")
-    assert "--pre" not in result.output
     assert "3.1.0b2" not in result.output
-
-
-@pytest.mark.parametrize(
-    "argv",
-    [("fw", "--pre"), ("fw", "--list", "--pre"), ("fw", "--pre", "--stable")],
-)
-def test_simulated_stable_pre_rejected(argv) -> None:
-    """Refused before the --list exit and before the channel mutex."""
-    result = run_cli_fresh(_STABLE_VERSION, *argv)
-    assert result.exit_code == 2
-    assert "no such option: --pre" in result.output
 
 
 # Simulated pre-release (`__version__ = "3.0.0b1"`)
@@ -137,11 +125,6 @@ def test_simulated_prerelease_help_includes_py32_surface() -> None:
     assert "py32f071" in result.output
     assert "--usb-id" in result.output
     assert "--dfu-probe" in result.output
-
-
-def test_simulated_prerelease_help_includes_pre() -> None:
-    result = run_cli_fresh(_PRERELEASE_VERSION, "fw", "--help")
-    assert "--pre" in result.output
 
 
 def test_simulated_prerelease_dfu_probe_and_usb_id_not_refused() -> None:

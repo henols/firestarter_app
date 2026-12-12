@@ -436,25 +436,10 @@ def test_error_write_missing_args(snapshot):
     assert stderr == snapshot
 
 
-def test_error_fw_pre_stable_mutex(snapshot):
-    """fw --pre --stable → mutually exclusive, exit 2.
-
-    On a pre-release CLI: a stable CLI refuses --pre itself.
-    """
+def test_error_fw_firmware_version_stable_mutex(snapshot):
+    """fw --firmware-version --stable → mutually exclusive, exit 2."""
     stdout, stderr, rc = _run_firestarter_at_version(
-        "3.0.0b1", "fw", "--pre", "--stable"
-    )
-    assert rc == 2
-    assert stderr == snapshot
-
-
-def test_error_fw_pre_firmware_version_mutex(snapshot):
-    """fw --pre --firmware-version → mutually exclusive, exit 2.
-
-    On a pre-release CLI: a stable CLI refuses --pre itself.
-    """
-    stdout, stderr, rc = _run_firestarter_at_version(
-        "3.0.0b1", "fw", "--pre", "--firmware-version", "3.0.0"
+        "3.0.0b1", "fw", "--firmware-version", "3.0.0", "--stable"
     )
     assert rc == 2
     assert stderr == snapshot
