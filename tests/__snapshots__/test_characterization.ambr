@@ -321,7 +321,7 @@
     EPROM info.
   
   Options:
-    -c, --config   Show EPROM config.
+    -c, --config   Print the EPROM database entry and pin map as JSON only.
     -a, --adapter  Show adapter pin wiring table.
     --help         Show this message and exit.
   
