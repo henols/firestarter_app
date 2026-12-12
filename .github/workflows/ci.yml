@@ -64,7 +64,7 @@ jobs:
         # fails CLOSED -- it enables them only when set to exactly "1".
         #
         # This does not blind the channel gates. Board gating (BETA_ONLY_BOARDS,
-        # e.g. py32f071) keys on is_prerelease_build(), which this does not
+        # e.g. micropetal) keys on is_prerelease_build(), which this does not
         # touch, and the tests that assert stable-build behaviour set the
         # version they are testing explicitly rather than inheriting it.
         env:

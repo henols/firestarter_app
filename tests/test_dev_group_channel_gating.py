@@ -14,9 +14,9 @@ in-process assertion that "stable hides `reg`" can only ever observe the
 beta branch -- it is vacuous by construction (136-RESEARCH.md §2, measured,
 not theorised). Worse, `cli_handlers.py`'s `_DEV_TOOLS_ENABLED` is computed
 ONCE, at import time, from `channel.is_dev_tools_enabled()` -- mirroring
-`_PY32_ENABLED`/`_BOARD_CHOICES` in the same file (see
+`_BOARD_CHOICES` in the same file (see
 `tests/test_py32_channel_gating.py`'s own module docstring for the identical
-reasoning about those two globals). A monkeypatch of `firestarter.__version__`
+reasoning about that global). A monkeypatch of `firestarter.__version__`
 performed after `firestarter.cli_handlers` has already been imported in THIS
 test process would leave `_DEV_TOOLS_ENABLED` frozen at whatever channel was
 live the first time this module (or any other test module) imported
@@ -32,9 +32,8 @@ module body in place rebuilds Click command objects from scratch, but
 the *old* objects. Only a fresh process makes the import-time computation a
 structural fact.
 
-**Determinism.** Every assertion below holds identically whether or not
-`pyusb` is importable in this interpreter -- none of this module's assertions
-reach the network or an attached device. No skip marker of any kind.
+**Determinism.** None of this module's assertions reach the network or an
+attached device. No skip marker of any kind.
 """
 
 from __future__ import annotations

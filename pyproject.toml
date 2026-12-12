@@ -48,13 +48,9 @@ dependencies = [
     "click>=8.5",  # 8.5 adds PowerShell completion
     "rich>=14.0",
     "packaging>=21.0",
-    # USB DFU firmware install for the PY32F071 board target. pyusb is pure
-    # Python with no dependencies; the libusb library it needs at run time is a
-    # system package that pip never installs.
-    # Floor 1.3.1 (HOST-07 / D-19): Requires-Python >=3.9.0.
-    # Upper bound <2 refuses a future major that could reorder ctrl_transfer's
-    # parameters, which tests/test_pyusb_api_surface.py pins against 1.3.1's shape.
-    "pyusb>=1.3.1,<2",
+    # USB-HID firmware install for the MicroPetal Uno (PY32F071 ROM loader),
+    # firestarter/py32_hid_isp.py.
+    "hidapi>=0.14",
 ]
 
 urls = { "Homepage" = "https://github.com/henols/firestarter_app", "Changelog" = "https://github.com/henols/firestarter/blob/main/CHANGELOG.md", "Documentation" = "https://github.com/henols/firestarter/wiki" }
@@ -63,14 +59,10 @@ urls = { "Homepage" = "https://github.com/henols/firestarter_app", "Changelog" =
 dev = [
     "pytest>=7.0",
 ]
-# Empty since pyusb became a default dependency. Kept so that existing
-# `pip install 'firestarter[py32]'` instructions still work.
+# Empty: hidapi is a default dependency. Kept so that existing
+# `pip install 'firestarter[py32]'` and `[micropetal]` instructions still work.
 py32 = []
-# USB-HID ISP firmware install for the MicroPetal Uno (PY32F071 factory loader).
-# Optional for the same reason as py32: only that board needs it.
-micropetal = [
-    "hidapi>=0.14",
-]
+micropetal = []
 test = [
     "pytest>=8.0",
     "syrupy>=5.0,<7",

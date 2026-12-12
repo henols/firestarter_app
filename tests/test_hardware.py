@@ -461,7 +461,6 @@ def test_sample_vpp_mv_sends_done_before_disconnect(
     [
         ("3.3.0:uno", 5600, 1),  # implausible: warned once, not per sample
         ("3.3.0:uno", 4999, 0),  # in the band
-        ("3.3.0:py32f071", 3300, 0),  # a 3.3 V board has no 5 V band
     ],
 )
 def test_the_host_warns_about_an_implausible_vcc_once(
@@ -501,7 +500,7 @@ def test_micropetal_vcc_warning_does_not_point_at_calibration(
     for _ in range(3):
         fake_serial.feed(_mv_frame(MSG_DATA_VPP_MV, 13000, vcc_mv))
     comm = make_comm()
-    comm.firmware_identity = "3.3.1:micropetal_uno"
+    comm.firmware_identity = "3.3.1:micropetal"
 
     with connect_via(lambda: comm):
         assert HardwareManager(hw_config).sample_vpp_mv() == 13000

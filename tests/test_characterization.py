@@ -27,10 +27,9 @@ D-05a (determinism): All subprocess output is pre-processed by normalize_output(
      strings.
 
 Phase 127 Plan 04 (approved added scope): ``test_help_fw`` is the ONE exception
-     to D-01's "board-independent" premise. The Phase 127 merge added
-     ``py32f071`` to ``_ALL_BOARDS``, so ``fw --help``'s ``--board`` choices and
-     ``--usb-id``/``--dfu-probe`` visibility are channel-dependent
-     (HOST-02/HOST-08), computed once at import from ``firestarter.__version__``.
+     to D-01's "board-independent" premise. ``_ALL_BOARDS`` includes the
+     beta-only ``micropetal`` board, so ``fw --help``'s ``--board`` choices are
+     channel-dependent, computed once at import from ``firestarter.__version__``.
      A single golden pinned against whichever channel happens to be
      pip-installed can only ever be correct for one channel — it is fixed here
      by simulating BOTH channels via ``_run_fw_help_at_version()``, the same
@@ -270,9 +269,8 @@ def _run_firestarter_at_version(version: str, *args: str) -> tuple[str, str, int
 def test_help_fw(snapshot):
     """Pin `fw --help` on BOTH release channels (HOST-02 / HOST-08).
 
-    Phase 127 Plan 04 approved added scope: the merge landed in 127-01 added
-    `py32f071` to `_ALL_BOARDS`, so `--board`'s choices and the
-    `--usb-id`/`--dfu-probe` options are channel-dependent, and a single
+    `_ALL_BOARDS` includes the beta-only `micropetal` board, so `--board`'s
+    choices are channel-dependent, and a single
     golden pinned against whichever channel happened to be pip-installed can
     only ever be correct for one channel. Both version literals below are
     written here, not read from `firestarter.__version__` -- the point is to
@@ -284,15 +282,14 @@ def test_help_fw(snapshot):
     two assertions goes red -- neither is derived from the other.
     """
     stable = _run_fw_help_at_version("3.0.0")
-    assert "py32f071" not in stable
-    assert "--usb-id" not in stable
-    assert "--dfu-probe" not in stable
+    assert "micropetal" not in stable
     assert stable == snapshot(name="test_help_fw_stable")
 
     prerelease = _run_fw_help_at_version("3.0.0b1")
-    assert "py32f071" in prerelease
-    assert "--usb-id" in prerelease
-    assert "--dfu-probe" in prerelease
+    assert "micropetal" in prerelease
+    assert "py32f071" not in prerelease
+    assert "--usb-id" not in prerelease
+    assert "--dfu-probe" not in prerelease
     assert prerelease == snapshot(name="test_help_fw_prerelease")
 
 

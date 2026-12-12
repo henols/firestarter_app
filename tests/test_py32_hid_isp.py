@@ -13,12 +13,12 @@ replies send the ACK and the data in two reports.
 from __future__ import annotations
 
 import os
+import sys
 
 import pytest
 
 from firestarter import firmware, py32_hid_isp
 from firestarter.exceptions import FirmwareOperationError
-from firestarter.py32_dfu import ImageError
 from firestarter.py32_hid_isp import (
     APP_REGION_END,
     CONFIG_REGION_START,
@@ -32,6 +32,7 @@ from firestarter.py32_hid_isp import (
     HidIspVerifyError,
     Py32HidIspFlasher,
 )
+from firestarter.py32_image import ImageError
 
 ACK, NACK = 0x79, 0x1F
 
@@ -181,7 +182,7 @@ def _flasher(loader: FakeLoader) -> Py32HidIspFlasher:
 @pytest.fixture
 def image(tmp_path) -> tuple[str, bytes]:
     payload = bytes((i * 13 + 5) & 0xFF for i in range(1001))  # not a multiple of 4
-    path = tmp_path / "firestarter_micropetal_uno.bin"
+    path = tmp_path / "firestarter_micropetal.bin"
     path.write_bytes(payload)
     return str(path), payload
 
@@ -319,15 +320,38 @@ class TestDiscovery:
         with pytest.raises(HidIspDeviceNotFoundError, match="2 PY32"):
             py32_hid_isp.open_loader()
 
-    def test_missing_hidapi_names_the_extra(self, monkeypatch):
+    def test_missing_hidapi_is_not_a_crash(self, monkeypatch):
         def missing():
-            raise py32_hid_isp.HidapiMissingError(
-                "pip install 'firestarter[micropetal]'"
-            )
+            raise py32_hid_isp.HidapiMissingError("pip install 'hidapi>=0.14'")
 
         monkeypatch.setattr(py32_hid_isp, "_require_hid", missing)
         assert py32_hid_isp.loader_present() is False
         assert firmware.FirmwareManager._hid_isp_loader_ready() is False
+
+    def test_missing_hidapi_outside_pipx_says_pip_install(self, monkeypatch, tmp_path):
+        """hidapi installs with firestarter, so its absence is a broken install.
+        The hint installs it into the running environment."""
+        monkeypatch.setattr(sys, "prefix", str(tmp_path))
+        monkeypatch.setitem(sys.modules, "hid", None)
+        with pytest.raises(py32_hid_isp.HidapiMissingError) as excinfo:
+            py32_hid_isp._require_hid()
+        message = str(excinfo.value)
+        assert "pip install 'hidapi>=0.14'" in message
+        assert "pipx" not in message
+        assert isinstance(excinfo.value.__cause__, ImportError)
+
+    def test_missing_hidapi_under_pipx_says_pipx_inject(self, monkeypatch, tmp_path):
+        """Under pipx, `pip install` reaches the wrong environment."""
+        venv = tmp_path / "firestarter"
+        venv.mkdir()
+        (venv / "pipx_metadata.json").write_text("{}")
+        monkeypatch.setattr(sys, "prefix", str(venv))
+        monkeypatch.setitem(sys.modules, "hid", None)
+        with pytest.raises(py32_hid_isp.HidapiMissingError) as excinfo:
+            py32_hid_isp._require_hid()
+        message = str(excinfo.value)
+        assert "pipx inject firestarter 'hidapi>=0.14'" in message
+        assert "pip install" not in message
 
     def test_wiki_url_matches_firmware_module(self):
         assert py32_hid_isp.MICROPETAL_WIKI_URL == firmware.MICROPETAL_WIKI_URL
@@ -345,9 +369,9 @@ class TestFirmwareManagerInstall:
         loader = FakeLoader(_sketch_flash())
         monkeypatch.setattr(py32_hid_isp, "open_loader", lambda: (loader, "SER1"))
         fm = self._manager(monkeypatch, tmp_path)
-        assert fm._install_with_hid_isp(path, "micropetal_uno") is True
+        assert fm._install_with_hid_isp(path, "micropetal") is True
         backups = os.listdir(tmp_path / "backups")
-        assert len(backups) == 1 and backups[0].startswith("micropetal_uno-SER1-")
+        assert len(backups) == 1 and backups[0].startswith("micropetal-SER1-")
         assert (tmp_path / "backups" / backups[0]).read_bytes() == _sketch_flash()
         assert loader.flash[: len(payload)] == payload
 
@@ -360,11 +384,23 @@ class TestFirmwareManagerInstall:
         monkeypatch.setattr(py32_hid_isp, "open_loader", lambda: (loader, "SER1"))
         fm = self._manager(monkeypatch, tmp_path)
         with pytest.raises(FirmwareOperationError, match="readback"):
-            fm._install_with_hid_isp(path, "micropetal_uno")
+            fm._install_with_hid_isp(path, "micropetal")
+
+    def test_bad_image_becomes_firmware_operation_error(self, monkeypatch, tmp_path):
+        """An image outside the application region is refused with the
+        operator-facing message, not an uncaught ImageError."""
+        hex_path = tmp_path / "firestarter_micropetal.hex"
+        # One byte at 0x00000000: not at FLASH_BASE.
+        hex_path.write_text(":0100000001FE\n:00000001FF\n")
+        loader = FakeLoader(_sketch_flash())
+        monkeypatch.setattr(py32_hid_isp, "open_loader", lambda: (loader, "SER1"))
+        fm = self._manager(monkeypatch, tmp_path)
+        with pytest.raises(FirmwareOperationError, match="starts at"):
+            fm._install_with_hid_isp(str(hex_path), "micropetal")
 
     def test_beta_gate_refuses_on_stable(self, monkeypatch, tmp_path, image):
         path, _ = image
         fm = self._manager(monkeypatch, tmp_path)
         monkeypatch.setattr(firmware, "is_board_available", lambda board: False)
         with pytest.raises(FirmwareOperationError):
-            fm._install_with_hid_isp(path, "micropetal_uno")
+            fm._install_with_hid_isp(path, "micropetal")

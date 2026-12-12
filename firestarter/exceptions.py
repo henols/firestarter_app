@@ -207,7 +207,7 @@ class FirmwareReleaseRefusedError(FirmwareOperationError):
     `--firmware-version` path it fires in cli_handlers.fw before any port opens
     and before any HTTP request. On every other path it fires in
     FirmwareManager.manage_firmware_update, after the release metadata fetch and
-    before the download -- no byte reaches avrdude or the DFU backend.
+    before the download -- no byte reaches avrdude or the USB-HID loader.
 
     Raised when the release's feature version (major, minor) is above this
     CLI's, or when either version cannot be read. `--allow-newer-firmware`

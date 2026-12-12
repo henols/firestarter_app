@@ -100,23 +100,15 @@ def _config_value_refusal(
 # 4.75-5.25 V (USB 2.0 section 7.2.2) and the board derives VCC from it
 # through a series switch, so a reading outside this band is the stored
 # bandgap or supply needing investigation. A bad reference scales every VPP/VPE
-# reading. The band applies to 5 V Uno boards, including MicroPetal Uno
-# with its default 5 V VCC jumper. The generic py32f071 target has no
-# specified 5 V USB supply and gets no such check.
+# reading. The band applies to every board: the 5 V Uno boards, including the
+# MicroPetal Uno with its default 5 V VCC jumper.
 VCC_PLAUSIBLE_MIN_MV = 4400
 VCC_PLAUSIBLE_MAX_MV = 5250
-# Boards with no defined 5 V VCC supply. They get no VCC plausibility check.
-NON_5V_VCC_BOARDS: tuple[str, ...] = ("py32f071",)
 
 
 def _identity_board(firmware_identity: str | None) -> str:
     """The board name from a "<version>:<board>" firmware identity."""
     return (firmware_identity or "").rsplit(":", 1)[-1]
-
-
-def _vcc_is_checked(firmware_identity: str | None) -> bool:
-    """Check boards with a defined 5 V VCC supply, including MicroPetal."""
-    return _identity_board(firmware_identity) not in NON_5V_VCC_BOARDS
 
 
 def _warn_if_vcc_implausible(vcc_mv: int, firmware_identity: str | None = None) -> bool:
@@ -355,7 +347,7 @@ class HardwareManager:
         """Read r1, r2, the calibrated bandgap and the raw bandgap count.
 
         `bandgap_adc` is the count that `bandgap_from_measured_vcc` needs. It
-        is 0 on a board that takes no calibration (py32f071). The revision
+        is 0 on a board that takes no calibration (the PY32F071 boards). The revision
         override is not returned: `firestarter hw` is where to read it.
 
         Returns None on any transport error, or when the reply is not a
@@ -468,7 +460,7 @@ class HardwareManager:
 
             # The VCC warning is printed once per command, not once per
             # reading: the condition cannot change between samples.
-            vcc_warned = not _vcc_is_checked(comm.firmware_identity)
+            vcc_warned = False
             start_time = time.time()
             while True:
                 response = comm.get_response()
@@ -604,7 +596,7 @@ class HardwareManager:
                 return None
 
             comm.send_ack()  # start the reading loop on the firmware
-            vcc_warned = not _vcc_is_checked(comm.firmware_identity)
+            vcc_warned = False
 
             for _ in range(n):
                 response = comm.get_response()

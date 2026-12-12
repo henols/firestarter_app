@@ -28,15 +28,14 @@ import os
 
 logger = logging.getLogger("Channel")
 
-# The PY32 boards. The board list and the --usb-id/--dfu-probe gate use this
-# tuple.
-PY32_BOARDS: tuple[str, ...] = ("py32f071", "micropetal_uno")
+# The PY32F071 boards. The CLI board list and the VCC warning use this tuple.
+PY32_BOARDS: tuple[str, ...] = ("micropetal",)
 
-# Boards that only a pre-release build shows. The PY32 boards are here because
-# no PY32 port has run on real silicon yet: the pin maps are not measured, and
-# no firmware install was done on a real board. A board graduates to stable
-# when you delete it from this tuple, after a bench validation of that board.
-BETA_ONLY_BOARDS: tuple[str, ...] = ("py32f071", "micropetal_uno")
+# Boards that only a pre-release build shows. The MicroPetal is here because its
+# socket operations are not validated on a real board yet. A board graduates to
+# stable when you delete it from this tuple, after a bench validation of that
+# board.
+BETA_ONLY_BOARDS: tuple[str, ...] = ("micropetal",)
 
 # The seven `dev` subcommands gated by channel on a stable build: 9 total
 # `dev` subcommands, minus `read`/`test`, which stable keeps. Consulted for the
@@ -126,8 +125,7 @@ def is_dev_tools_enabled() -> bool:
     decision — e.g. Click command registration, which must decide once,
     at import, which of the seven gated `dev` subcommands to attach — must
     capture this into its own module global at import time, exactly as
-    `_BOARD_CHOICES` / `_PY32_ENABLED` already do in `cli_handlers.py` for
-    boards. Calling this function directly from inside a Click callback body
+    `_BOARD_CHOICES` already does in `cli_handlers.py` for boards. Calling this function directly from inside a Click callback body
     would re-evaluate it on every invocation instead of once at import, which
     is not what CHAN-02's "not registered" requirement means.
     """

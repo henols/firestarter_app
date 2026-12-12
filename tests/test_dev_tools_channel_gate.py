@@ -165,8 +165,8 @@ def test_channel_decisions_open_no_file(monkeypatch) -> None:
 
     channel.is_prerelease_build()
     channel.is_board_available("uno")
-    channel.available_boards(("uno", "py32f071"))
-    channel.beta_only_message("py32f071")
+    channel.available_boards(("uno", "micropetal"))
+    channel.beta_only_message("micropetal")
     channel.dev_tools_enabled_by_env()
     channel.is_dev_tools_enabled()
     channel.dev_command_gate_message("addr")

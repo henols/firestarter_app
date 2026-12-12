@@ -1,0 +1,360 @@
+"""
+Project Name: Firestarter
+Copyright (c) 2026 Henrik Olsson
+
+Permission is hereby granted under MIT license.
+
+The MicroPetal Uno firmware install, seen from `FirmwareManager`: the board ->
+method routing, the release asset names, the beta-channel gate, the install
+without a serial port, and the image loader it uses (`py32_image`).
+
+The USB-HID transfer itself is tested against a simulated ROM loader in
+tests/test_py32_hid_isp.py.
+"""
+
+from unittest.mock import MagicMock
+
+import pytest
+
+from firestarter import channel, firmware
+from firestarter.exceptions import FirmwareOperationError
+from firestarter.firmware import FirmwareManager
+from firestarter.py32_image import (
+    FLASH_BASE,
+    ImageError,
+    load_image,
+    parse_intel_hex,
+)
+
+# Intel HEX parsing
+
+
+class TestIntelHex:
+    def test_parses_data_records_at_flash_base(self):
+        text = "\n".join(
+            [
+                ":020000040800F2",  # extended linear address -> 0x0800
+                ":04000000DEADBEEFC4",  # 4 bytes at 0x08000000
+                ":00000001FF",  # EOF
+            ]
+        )
+        base, payload = parse_intel_hex(text)
+        assert base == 0x08000000
+        assert payload == bytes.fromhex("DEADBEEF")
+
+    def test_pads_gaps_with_erased_flash_value(self):
+        text = "\n".join(
+            [
+                ":0100000001FE",  # 0x01 at 0x0000
+                ":0100040005F6",  # 0x05 at 0x0004
+                ":00000001FF",
+            ]
+        )
+        base, payload = parse_intel_hex(text)
+        assert base == 0
+        assert payload == bytes([0x01, 0xFF, 0xFF, 0xFF, 0x05])
+
+    def test_rejects_bad_checksum(self):
+        with pytest.raises(ImageError, match="checksum"):
+            parse_intel_hex(":0100000001FF\n:00000001FF\n")
+
+    def test_rejects_file_without_data_records(self):
+        with pytest.raises(ImageError, match="no data records"):
+            parse_intel_hex(":00000001FF\n")
+
+    def test_raw_binary_loads_at_flash_base(self, tmp_path):
+        target = tmp_path / "firestarter_micropetal.bin"
+        target.write_bytes(b"\x01\x02\x03\x04")
+        base, payload = load_image(str(target))
+        assert base == FLASH_BASE
+        assert payload == b"\x01\x02\x03\x04"
+
+    def test_empty_binary_is_rejected(self, tmp_path):
+        target = tmp_path / "empty.bin"
+        target.write_bytes(b"")
+        with pytest.raises(ImageError, match="empty"):
+            load_image(str(target))
+
+
+# Board routing and release assets
+
+
+class TestBoardRouting:
+    @pytest.mark.parametrize(
+        ("board", "expected"),
+        [
+            ("uno", firmware.FLASH_METHOD_AVRDUDE),
+            ("uno328pb", firmware.FLASH_METHOD_AVRDUDE),
+            ("leonardo", firmware.FLASH_METHOD_AVRDUDE),
+            ("LEONARDO", firmware.FLASH_METHOD_AVRDUDE),
+            ("micropetal", firmware.FLASH_METHOD_HID_ISP),
+            ("MICROPETAL", firmware.FLASH_METHOD_HID_ISP),
+            # Retired board ids fall through to the AVR default; no CLI path
+            # offers them.
+            ("py32f071", firmware.FLASH_METHOD_AVRDUDE),
+            ("micropetal_uno", firmware.FLASH_METHOD_AVRDUDE),
+            ("some-future-avr", firmware.FLASH_METHOD_AVRDUDE),
+            (None, firmware.FLASH_METHOD_AVRDUDE),
+        ],
+    )
+    def test_flash_method_per_board(self, board, expected):
+        assert firmware.flash_method(board) == expected
+
+    def test_avr_asset_name_is_unchanged(self):
+        assert firmware.asset_candidates("uno") == ["firestarter_uno.hex"]
+        assert firmware._asset_label("uno") == "'firestarter_uno.hex'"
+
+    def test_usb_board_prefers_hex_and_accepts_bin(self):
+        # .hex is what the firmware release publishes (same convention as the AVR
+        # boards) and carries its own load address; .bin is the local-build escape
+        # hatch.
+        assert firmware.asset_candidates("micropetal") == [
+            "firestarter_micropetal.hex",
+            "firestarter_micropetal.bin",
+        ]
+
+    def test_asset_pick_prefers_hex_for_usb_board(self):
+        assets = [
+            {"name": "firestarter_micropetal.bin", "browser_download_url": "bin-url"},
+            {"name": "firestarter_micropetal.hex", "browser_download_url": "hex-url"},
+        ]
+        assert firmware._pick_asset(assets, "micropetal") == "hex-url"
+
+    def test_asset_pick_falls_back_to_bin_for_usb_board(self):
+        assets = [
+            {"name": "firestarter_micropetal.bin", "browser_download_url": "bin-url"}
+        ]
+        assert firmware._pick_asset(assets, "micropetal") == "bin-url"
+
+    def test_asset_pick_ignores_other_boards(self):
+        assets = [{"name": "firestarter_leonardo.hex", "browser_download_url": "u"}]
+        assert firmware._pick_asset(assets, "uno") is None
+
+
+class TestBetaChannelGate:
+    """The MicroPetal install is beta-only: enabled on a pre-release build only.
+
+    The channel is the app's own version — a PEP 440 pre-release means a beta
+    build, the same predicate `_resolve_fw_channel` uses to pick the pre channel.
+    """
+
+    @pytest.mark.parametrize(
+        ("version", "expected"),
+        [
+            ("3.0.0b13", True),  # beta channel
+            ("3.0.0rc1", True),  # release candidate
+            ("2.0.7_dev", True),  # dev checkout must keep the feature
+            ("3.0.0", False),  # stable — merged to main
+            ("3.1.4", False),
+            ("not-a-version", False),  # unparseable fails CLOSED
+        ],
+    )
+    def test_prerelease_detection(self, monkeypatch, version, expected):
+        import firestarter as _pkg
+
+        monkeypatch.setattr(_pkg, "__version__", version)
+        assert channel.is_prerelease_build() is expected
+
+    def test_board_hidden_from_choices_on_stable(self, monkeypatch):
+        monkeypatch.setattr(channel, "is_prerelease_build", lambda: False)
+        assert channel.available_boards(
+            ("uno", "uno328pb", "leonardo", "micropetal")
+        ) == [
+            "uno",
+            "uno328pb",
+            "leonardo",
+        ]
+
+    def test_board_present_in_choices_on_beta(self, monkeypatch):
+        monkeypatch.setattr(channel, "is_prerelease_build", lambda: True)
+        assert "micropetal" in channel.available_boards(
+            ("uno", "uno328pb", "leonardo", "micropetal")
+        )
+
+    def test_avr_boards_are_never_gated(self, monkeypatch):
+        monkeypatch.setattr(channel, "is_prerelease_build", lambda: False)
+        for board in ("uno", "uno328pb", "leonardo"):
+            assert channel.is_board_available(board) is True
+
+    def test_hid_isp_install_refused_on_stable(self, monkeypatch):
+        """The service layer refuses too — the gate is not CLI-only."""
+        monkeypatch.setattr(firmware, "is_board_available", lambda board: False)
+        fm = FirmwareManager(config_manager=MagicMock())
+        with pytest.raises(FirmwareOperationError, match="pre-release builds only"):
+            fm._install_with_hid_isp("/tmp/fw.hex", "micropetal")
+
+    def test_avr_install_untouched_by_the_gate_on_stable(self, monkeypatch):
+        """A stable build must still flash AVR boards exactly as before."""
+        monkeypatch.setattr(channel, "is_prerelease_build", lambda: False)
+        fm = FirmwareManager(config_manager=MagicMock())
+        called = {}
+
+        def fake_avrdude(**kwargs):
+            called["board"] = kwargs["board"]
+            return True
+
+        monkeypatch.setattr(fm, "_install_with_avrdude", fake_avrdude)
+        assert (
+            fm._install_firmware(
+                hex_file_path="/tmp/fw.hex",
+                board="leonardo",
+                avrdude_path_override=None,
+                avrdude_config_override=None,
+                target_port="/dev/ttyACM0",
+            )
+            is True
+        )
+        assert called["board"] == "leonardo"
+
+
+class TestMicroPetalHidIspInstall:
+    """The MicroPetal Uno installs over the PY32 ROM USB-HID loader. In the
+    loader it exposes no serial port, so the install must not need one."""
+
+    @pytest.fixture(autouse=True)
+    def _prerelease_cli(self, monkeypatch):
+        monkeypatch.setattr("firestarter.__version__", "3.3.0b20")
+
+    def _manager(self, monkeypatch, identity, loader_ready=True):
+        fm = FirmwareManager(config_manager=MagicMock())
+        monkeypatch.setattr(fm, "check_current_firmware", lambda *a, **kw: identity)
+        monkeypatch.setattr(
+            fm, "fetch_release_info", lambda **kw: ("3.3.0b12", "http://x/fw.hex")
+        )
+        monkeypatch.setattr(
+            FirmwareManager, "_hid_isp_loader_ready", staticmethod(lambda: loader_ready)
+        )
+        monkeypatch.setattr(fm, "_download_firmware_file", lambda url: "/tmp/fw.hex")
+        monkeypatch.setattr(
+            fm, "_install_with_avrdude", lambda **kw: pytest.fail("avrdude attempted")
+        )
+        self.installed: list[tuple] = []
+        monkeypatch.setattr(
+            fm,
+            "_install_with_hid_isp",
+            lambda path, board: self.installed.append((path, board)) or True,
+        )
+        return fm
+
+    @pytest.mark.parametrize(
+        ("install_flag", "flags"), [(True, 0), (False, firmware.FLAG_FORCE)]
+    )
+    def test_board_in_loader_installs_without_a_port(
+        self, monkeypatch, install_flag, flags
+    ):
+        fm = self._manager(monkeypatch, (None, None, None))
+        ok = fm.manage_firmware_update(
+            install_flag=install_flag,
+            flags=flags,
+            board_override="micropetal",
+            board_explicit=True,
+        )
+        assert ok is True
+        assert self.installed == [("/tmp/fw.hex", "micropetal")]
+
+    def test_no_loader_is_refused_before_the_download(self, monkeypatch, caplog):
+        fm = self._manager(monkeypatch, (None, None, None), loader_ready=False)
+        monkeypatch.setattr(
+            fm, "_download_firmware_file", lambda url: pytest.fail("downloaded")
+        )
+        ok = fm.manage_firmware_update(
+            install_flag=True, board_override="micropetal", board_explicit=True
+        )
+        assert ok is False
+        assert self.installed == []
+
+    def test_version_check_reports_up_to_date(self, monkeypatch, caplog):
+        fm = self._manager(monkeypatch, ("/dev/ttyACM0", "3.3.0b12", "micropetal"))
+        with caplog.at_level("INFO"):
+            assert fm.manage_firmware_update() is True
+        assert "already up to date" in caplog.text
+
+    def test_version_check_explains_the_loader_and_does_not_prompt(
+        self, monkeypatch, caplog
+    ):
+        fm = self._manager(monkeypatch, ("/dev/ttyACM0", "3.3.0b11", "micropetal"))
+        monkeypatch.setattr(
+            firmware.Confirm, "ask", lambda *a, **kw: pytest.fail("prompted")
+        )
+        with caplog.at_level("INFO"):
+            assert fm.manage_firmware_update() is True
+        assert "3.3.0b12" in caplog.text
+        assert "BOOT jumper" in caplog.text
+        assert firmware.MICROPETAL_WIKI_URL in caplog.text
+        assert self.installed == []
+
+    def test_library_install_call_routes_to_hid_isp(self, monkeypatch):
+        fm = self._manager(monkeypatch, (None, None, None))
+        assert fm._install_firmware(
+            hex_file_path="/tmp/fw.hex",
+            board="micropetal",
+            avrdude_path_override=None,
+            avrdude_config_override=None,
+            target_port="/dev/ttyACM0",
+        )
+        assert self.installed == [("/tmp/fw.hex", "micropetal")]
+
+    def test_avr_board_still_requires_a_port(self, monkeypatch):
+        fm = self._manager(monkeypatch, (None, None, None))
+        assert (
+            fm.manage_firmware_update(install_flag=True, board_override="uno") is False
+        )
+        assert self.installed == []
+
+    def test_explicit_board_conflicting_with_attached_board_is_refused(
+        self, monkeypatch
+    ):
+        """Regression guard: --board must not be silently overridden.
+
+        A live Leonardo once got flashed by an install for another board,
+        because the detected board won over --board.
+        """
+        fm = self._manager(monkeypatch, ("/dev/ttyACM0", "3.3.0b11", "leonardo"))
+        monkeypatch.setattr(
+            fm,
+            "_install_firmware",
+            lambda **kw: pytest.fail("installed despite a board conflict"),
+        )
+        assert (
+            fm.manage_firmware_update(
+                install_flag=True, board_override="micropetal", board_explicit=True
+            )
+            is False
+        )
+
+    def test_default_board_still_yields_to_detection(self, monkeypatch):
+        """The default --board=uno must keep deferring to the detected board."""
+        fm = self._manager(monkeypatch, ("/dev/ttyACM0", "3.3.0b12", "leonardo"))
+        # Up to date and not forced: returns True without installing.
+        monkeypatch.setattr(
+            fm, "_install_firmware", lambda **kw: pytest.fail("should not install")
+        )
+        assert (
+            fm.manage_firmware_update(install_flag=True, board_override="uno") is True
+        )
+
+    def test_avr_path_is_not_routed_to_hid_isp(self, monkeypatch):
+        fm = FirmwareManager(config_manager=MagicMock())
+        called = {}
+
+        def fake_avrdude(**kwargs):
+            called["avrdude"] = kwargs
+            return True
+
+        monkeypatch.setattr(fm, "_install_with_avrdude", fake_avrdude)
+        monkeypatch.setattr(
+            fm,
+            "_install_with_hid_isp",
+            lambda *a, **kw: pytest.fail("USB-HID used for AVR"),
+        )
+        assert (
+            fm._install_firmware(
+                hex_file_path="/tmp/fw.hex",
+                board="leonardo",
+                avrdude_path_override=None,
+                avrdude_config_override=None,
+                target_port="/dev/ttyACM0",
+            )
+            is True
+        )
+        assert called["avrdude"]["board"] == "leonardo"

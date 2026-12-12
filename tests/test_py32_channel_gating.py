@@ -4,50 +4,40 @@ Copyright (c) 2026 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 127 Plan 127-04 -- HOST-02 / D-08 (one shared refusal helper closes the
-live `--usb-id`-accepted-on-stable gap) and HOST-08 / D-07 (channel gating
-proven both ways, in one test module, deterministically in both CI legs).
+Channel gating of the MicroPetal board, proven both ways: a stable build does
+not offer `--board micropetal`, a pre-release build does.
 
 **Why a subprocess.** `firestarter.channel.is_prerelease_build()` imports
 `firestarter` *inside* the function body, so it re-reads
 `firestarter.__version__` on every call and is straightforwardly
 monkeypatchable in-process. But `firestarter/cli_handlers.py`'s
-`_BOARD_CHOICES` and `_PY32_ENABLED` are computed exactly once, at import
-time, from that same version (see the comment above those two module
-globals in `cli_handlers.py`). An in-process monkeypatch of
-`firestarter.__version__` after `cli_handlers` has already been imported in
-this test process would flip the service-layer choke point (`channel.py`)
-while leaving the CLI surface -- `_BOARD_CHOICES`, `_PY32_ENABLED`, and
-therefore every `hidden=` decision and both `_reject_py32_only_option` call
-sites -- stale at whatever version was current the first time `cli_handlers`
-was imported. That is a test that would pass, but for the wrong reason.
+`_BOARD_CHOICES` is computed exactly once, at import time, from that same
+version. An in-process monkeypatch of `firestarter.__version__` after
+`cli_handlers` has already been imported in this test process would flip the
+service-layer choke point (`channel.py`) while leaving the CLI surface stale
+at whatever version was current the first time `cli_handlers` was imported.
+That is a test that would pass, but for the wrong reason.
 
 One subprocess per simulated version makes the import-time computation a
 structural fact instead of an assertion about a mock: `firestarter.__version__`
 is assigned *before* `firestarter.cli_handlers` is ever imported in that
-child process, and the child's own preamble asserts as much before doing so
-(see `_CHILD_PROGRAM` below) -- ROADMAP Criterion 5's "computed at import
-time, not cached stale across a version change", proved by construction.
+child process, and the child's own preamble asserts as much (see
+`tests/fresh_cli.py`).
 
 **Why not a module-reload approach.** Re-executing `cli_handlers`'s module
-body in place -- rather than in a fresh process -- re-evaluates every
-`@click.option` decorator and rebuilds the Click command objects from
-scratch, but `cli.py`'s `@cli.group()` / `add_command()` wiring still holds
-references to the *old* command objects. A test built on a module-reload
-approach would silently assert against a stale command object while
-believing it exercises the live one. An in-process re-run cannot see a
-different environment than the one that was live when the process started.
+body in place re-evaluates every `@click.option` decorator and rebuilds the
+Click command objects, but `cli.py`'s `@cli.group()` / `add_command()` wiring
+still holds references to the *old* command objects. A test built on a
+module-reload approach would silently assert against a stale command object.
 
-**Determinism.** Every assertion below holds identically whether or not
-`pyusb` is importable in this interpreter -- none reaches the network or an
-attached device. This module carries no skip marker of any kind.
+**Determinism.** No assertion reaches the network or an attached device. This
+module carries no skip marker of any kind.
 """
 
 from __future__ import annotations
 
 from unittest.mock import Mock
 
-import click
 import pytest
 from click.testing import CliRunner
 
@@ -67,37 +57,20 @@ _PRERELEASE_VERSION = "3.0.0b1"
 
 
 def test_simulated_stable_board_choices() -> None:
-    """Stable: py32f071 is not a `--board` choice."""
+    """Stable: micropetal is not a `--board` choice."""
     result = run_cli_fresh(_STABLE_VERSION, "fw", "--help")
     assert result.board_choices == ["uno", "uno328pb", "leonardo"]
 
 
-def test_simulated_stable_help_omits_py32f071() -> None:
+def test_simulated_stable_help_omits_micropetal() -> None:
     result = run_cli_fresh(_STABLE_VERSION, "fw", "--help")
-    assert "py32f071" not in result.output
+    assert "micropetal" not in result.output
 
 
-def test_simulated_stable_dfu_probe_rejected() -> None:
-    """Unchanged behaviour: `--dfu-probe` was already refused before this
-    plan; this pins that it still is."""
-    result = run_cli_fresh(_STABLE_VERSION, "fw", "--dfu-probe")
-    assert result.exit_code == 2
-    assert "no such option: --dfu-probe" in result.output
-
-
-def test_simulated_stable_usb_id_rejected() -> None:
-    """HOST-02's closure. The refusal fires before the release listing, so
-    `--list` never reaches the network on a simulated stable build -- this
-    is the live gap Task 1 closed."""
-    result = run_cli_fresh(_STABLE_VERSION, "fw", "--usb-id", "1a86:8012", "--list")
-    assert result.exit_code == 2
-    assert "no such option: --usb-id" in result.output
-
-
-def test_simulated_stable_board_choice_rejects_py32f071() -> None:
+def test_simulated_stable_board_choice_rejects_micropetal() -> None:
     """Click's own `Choice` rejection -- proves the board is genuinely absent
     from the choice set, not merely hidden from `--help`."""
-    result = run_cli_fresh(_STABLE_VERSION, "fw", "--board", "py32f071", "--list")
+    result = run_cli_fresh(_STABLE_VERSION, "fw", "--board", "micropetal", "--list")
     assert result.exit_code == 2
 
 
@@ -111,34 +84,30 @@ def test_simulated_stable_help_names_no_prerelease_version() -> None:
 
 def test_simulated_prerelease_board_choices() -> None:
     result = run_cli_fresh(_PRERELEASE_VERSION, "fw", "--help")
-    assert result.board_choices == [
-        "uno",
-        "uno328pb",
-        "leonardo",
-        "py32f071",
-        "micropetal_uno",
-    ]
+    assert result.board_choices == ["uno", "uno328pb", "leonardo", "micropetal"]
 
 
-def test_simulated_prerelease_help_includes_py32_surface() -> None:
+@pytest.mark.parametrize("version", [_STABLE_VERSION, _PRERELEASE_VERSION])
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ("fw", "--board", "py32f071", "--list"),
+        ("fw", "--board", "micropetal_uno", "--list"),
+    ],
+)
+def test_retired_board_ids_are_refused(version: str, argv: tuple[str, ...]) -> None:
+    """`py32f071` is retired and `micropetal_uno` is now `micropetal`. Neither
+    old id is a `--board` choice on any build."""
+    result = run_cli_fresh(version, *argv)
+    assert result.exit_code == 2
+
+
+@pytest.mark.parametrize("option", ["--usb-id", "--dfu-probe"])
+def test_retired_dfu_options_do_not_exist(option: str) -> None:
+    """The USB DFU install path is gone, so even a pre-release build has no
+    DFU options."""
     result = run_cli_fresh(_PRERELEASE_VERSION, "fw", "--help")
-    assert "py32f071" in result.output
-    assert "--usb-id" in result.output
-    assert "--dfu-probe" in result.output
-
-
-def test_simulated_prerelease_dfu_probe_and_usb_id_not_refused() -> None:
-    """The positive half of HOST-02. Deliberately asserts nothing about the
-    exit code: with pyusb absent the path raises through `PyusbMissingError`,
-    without libusb through `LibusbMissingError`, and otherwise it enumerates
-    the bus and finds nothing attached. All are correct outcomes for a
-    bench-less CI run; only the absence of the refusal message is this test's
-    claim, and that is deterministic in every case.
-    """
-    result = run_cli_fresh(
-        _PRERELEASE_VERSION, "fw", "--dfu-probe", "--usb-id", "1a86:8012"
-    )
-    assert "no such option" not in result.output
+    assert option not in result.output
 
 
 # Import-time by construction -- ROADMAP Criterion 5's explicit assertion
@@ -171,70 +140,9 @@ def test_board_choices_are_computed_at_import_not_cached_across_a_version_change
 
     assert stable.board_choices != prerelease.board_choices
     assert len(stable.board_choices) == 3
-    assert "py32f071" not in stable.board_choices
-    assert len(prerelease.board_choices) == 5
-    assert "py32f071" in prerelease.board_choices
-
-
-# In-process unit tests for _reject_py32_only_option's truth table
-# ---------------------------------------------------------------------------
-# These call the helper directly rather than through a subprocess: it reads
-# _PY32_ENABLED at call time (a module global, not a captured default
-# argument), which is exactly what makes it monkeypatchable in-process while
-# the Click command surface built at import time stays frozen (see the
-# helper's own docstring in cli_handlers.py).
-
-
-def test_reject_py32_only_option_disabled_and_given_raises_usage_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """disabled + given -> raises `click.UsageError` **specifically** (that
-    is the type Click turns into exit code 2; a bare `Exception` assertion
-    would not prove that), with the exact refusal text, for both py32-only
-    option names."""
-    monkeypatch.setattr(cli_handlers, "_PY32_ENABLED", False)
-
-    with pytest.raises(click.UsageError) as usb_exc:
-        cli_handlers._reject_py32_only_option("--usb-id", True)
-    assert type(usb_exc.value) is click.UsageError
-    assert str(usb_exc.value) == "no such option: --usb-id"
-
-    with pytest.raises(click.UsageError) as dfu_exc:
-        cli_handlers._reject_py32_only_option("--dfu-probe", True)
-    assert type(dfu_exc.value) is click.UsageError
-    assert str(dfu_exc.value) == "no such option: --dfu-probe"
-
-
-def test_reject_py32_only_option_disabled_and_not_given_returns(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """disabled + not given -> returns without raising."""
-    monkeypatch.setattr(cli_handlers, "_PY32_ENABLED", False)
-    # _reject_py32_only_option is annotated `-> None`; using its return value
-    # in an expression (even `... is None`) trips mypy's func-returns-value
-    # check. The behaviour under test is "does not raise" -- calling it as a
-    # bare statement asserts exactly that and stays mypy-clean (127-11 fix).
-    cli_handlers._reject_py32_only_option("--usb-id", False)
-
-
-def test_reject_py32_only_option_enabled_and_given_returns(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """enabled + given -> returns without raising."""
-    monkeypatch.setattr(cli_handlers, "_PY32_ENABLED", True)
-    # See test_reject_py32_only_option_disabled_and_not_given_returns above
-    # for why this is a bare call rather than `assert ... is None`.
-    cli_handlers._reject_py32_only_option("--usb-id", True)
-
-
-def test_reject_py32_only_option_enabled_and_not_given_returns(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """enabled + not given -> returns without raising."""
-    monkeypatch.setattr(cli_handlers, "_PY32_ENABLED", True)
-    # See test_reject_py32_only_option_disabled_and_not_given_returns above
-    # for why this is a bare call rather than `assert ... is None`.
-    cli_handlers._reject_py32_only_option("--usb-id", False)
+    assert "micropetal" not in stable.board_choices
+    assert len(prerelease.board_choices) == 4
+    assert "micropetal" in prerelease.board_choices
 
 
 # In-process: what `fw --list` asks the firmware manager for, per channel
