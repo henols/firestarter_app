@@ -13,6 +13,7 @@ no PY32F071 board exists yet, so this suite is currently the *only* check that
 the sequence is well-formed.
 """
 
+import types
 from unittest.mock import MagicMock
 
 import pytest
@@ -1039,3 +1040,33 @@ class TestMicroPetalHidIspInstall:
             "firestarter_micropetal_uno.hex",
             "firestarter_micropetal_uno.bin",
         ]
+
+
+class TestLibusbMissing:
+    """pyusb imports, but finds no libusb backend: the operator gets the
+    install hint, not pyusb's bare `NoBackendError`."""
+
+    @staticmethod
+    def _usb_without_backend():
+        class NoBackendError(ValueError):
+            pass
+
+        def find(**_kwargs):
+            raise NoBackendError("No backend available")
+
+        core = types.SimpleNamespace(NoBackendError=NoBackendError, find=find)
+        return types.SimpleNamespace(core=core, util=types.SimpleNamespace())
+
+    def test_no_backend_raises_libusb_missing_error(self, monkeypatch):
+        monkeypatch.setattr(py32_dfu, "_require_usb", self._usb_without_backend)
+        with pytest.raises(py32_dfu.LibusbMissingError) as excinfo:
+            py32_dfu.find_dfu_interfaces()
+        message = str(excinfo.value)
+        assert "libusb" in message
+        assert "apt install libusb-1.0-0" in message
+        assert "brew install libusb" in message
+        assert isinstance(excinfo.value.__cause__, ValueError)
+
+    def test_libusb_missing_error_is_a_dfu_error(self):
+        """`firmware.py` converts every `DfuError` to an operator message."""
+        assert issubclass(py32_dfu.LibusbMissingError, py32_dfu.DfuError)

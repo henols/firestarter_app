@@ -26,10 +26,9 @@ Two independent mechanisms, for two independent reasons:
   already imported `cli_handlers` proves nothing about a *fresh* process's
   import graph.
 
-C-4 (`127-RESEARCH.md`, MEASURED): the message this module asserts on says
-`pip install 'firestarter[py32]'`, `libusb` and `WinUSB` -- the
-driver-installer utility CONTEXT's original D-06 wording named (`Zadig`)
-appears nowhere in `py32_dfu.py`; asserting it would be red on day one.
+pyusb is a default dependency, so its absence means a broken installation.
+The message this module asserts on names `pip install 'pyusb`, `udev` and
+`WinUSB`.
 """
 
 from __future__ import annotations
@@ -67,15 +66,14 @@ def test_require_usb_raises_pyusb_missing_error(
 def test_pyusb_missing_error_message_substrings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The message names the three facts C-4 measured actually present in the
-    source -- not `Zadig`, which appears nowhere in the file."""
+    """The message says how to install pyusb and how to reach the device."""
     monkeypatch.setitem(sys.modules, "usb", None)
     monkeypatch.setitem(sys.modules, "usb.core", None)
     with pytest.raises(py32_dfu.PyusbMissingError) as excinfo:
         py32_dfu._require_usb()
     message = str(excinfo.value)
-    assert "pip install 'firestarter[py32]'" in message
-    assert "libusb" in message
+    assert "pip install 'pyusb" in message
+    assert "udev" in message
     assert "WinUSB" in message
 
 
@@ -107,7 +105,7 @@ import sys
 class _UsbBlocker(importlib.abc.MetaPathFinder):
     """Raises rather than deferring. Returning None from find_spec would only
     defer to the next finder and let a genuinely installed pyusb through --
-    silently making this test vacuous in the ci-py32 leg (Q4, T-127-07-07)."""
+    silently making this test vacuous wherever pyusb is installed."""
 
     def find_spec(self, fullname, path=None, target=None):
         if fullname == "usb" or fullname.startswith("usb."):
@@ -116,8 +114,8 @@ class _UsbBlocker(importlib.abc.MetaPathFinder):
 
 
 sys.meta_path.insert(0, _UsbBlocker())
-# Required even in the pyusb-absent devcontainer, and load-bearing in the
-# ci-py32 leg where pyusb is genuinely installed and may already be imported.
+# Load-bearing: pyusb is a default dependency, so it is genuinely installed and
+# may already be imported.
 for _name in [m for m in list(sys.modules) if m == "usb" or m.startswith("usb.")]:
     del sys.modules[_name]
 
@@ -265,8 +263,8 @@ def test_firestarter_help_exits_zero_under_the_blocker() -> None:
 
 def test_fw_dfu_probe_surfaces_the_install_hint_at_the_cli() -> None:
     """The operator-facing absence path: `fw --dfu-probe` under the blocker
-    exits non-zero and its output contains all three of the C-4-measured
-    message substrings -- proving `PyusbMissingError` reaches the CLI surface
+    exits non-zero and its output contains the install and access hints --
+    proving `PyusbMissingError` reaches the CLI surface
     through `DfuError` -> `FirmwareOperationError` -> `ClickException`, not
     only the library API. No exact exit code is asserted."""
     from firestarter.channel import is_prerelease_build
@@ -280,6 +278,6 @@ def test_fw_dfu_probe_surfaces_the_install_hint_at_the_cli() -> None:
         # the absence is the correct operator-facing behaviour.
         assert "no such option: --dfu-probe" in result.output
         return
-    assert "pip install 'firestarter[py32]'" in result.output
-    assert "libusb" in result.output
+    assert "pip install 'pyusb" in result.output
+    assert "udev" in result.output
     assert "WinUSB" in result.output

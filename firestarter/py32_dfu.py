@@ -9,8 +9,8 @@ PY32F071 USB DFU firmware-install backend.
 Talks to the PY32F071 **factory bootloader** that lives in system memory
 (`0x1FFF0000`–`0x1FFF2F00`, USB on PA11/PA12 — Puya UM1504) over the standard
 USB DFU class. No external flashing binary is involved: the transfer is
-implemented here and runs on `pyusb`, which installs with the package
-(`pip install 'firestarter[py32]'`).
+implemented here and runs on `pyusb`, which installs with the package. pyusb
+needs the libusb system library at run time.
 
 Two dialects are supported, selected at runtime from the device's own
 descriptors — nothing about the geometry is hardcoded:
@@ -142,7 +142,11 @@ class DfuError(Exception):
 
 
 class PyusbMissingError(DfuError):
-    """pyusb (or its libusb backend) is not importable."""
+    """pyusb is not importable."""
+
+
+class LibusbMissingError(DfuError):
+    """pyusb imports, but it finds no libusb backend to talk to the bus."""
 
 
 class DfuDeviceNotFoundError(DfuError):
@@ -388,18 +392,22 @@ class DfuInterface:
         )
 
 
+_USB_ACCESS_HINT = (
+    "On Linux you also need permission to reach the device (a udev rule, or "
+    "run as root); on Windows the DFU device needs a WinUSB driver."
+)
+
+
 def _require_usb() -> Any:
-    """Import pyusb lazily so the dependency is only needed for DFU boards."""
+    """Import pyusb lazily, so that AVR-only commands never load it."""
     try:
         import usb.core
         import usb.util
     except ImportError as exc:
         raise PyusbMissingError(
-            "USB firmware install needs pyusb. Install it with:\n"
-            "    pip install 'firestarter[py32]'\n"
-            "On Linux you also need libusb and permission to reach the device "
-            "(a udev rule, or run as root); on Windows the DFU device needs a "
-            "WinUSB driver."
+            "USB firmware install needs pyusb, which installs with firestarter. "
+            "This installation does not have it. Install it with:\n"
+            "    pip install 'pyusb>=1.3.1,<2'\n" + _USB_ACCESS_HINT
         ) from exc
     return usb
 
@@ -445,7 +453,19 @@ def find_dfu_interfaces(
     if product_id is not None:
         kwargs["idProduct"] = product_id
 
-    for device in usb.core.find(find_all=True, **kwargs):
+    try:
+        devices = list(usb.core.find(find_all=True, **kwargs))
+    except usb.core.NoBackendError as exc:
+        raise LibusbMissingError(
+            "USB firmware install needs the libusb 1.0 library, and pyusb "
+            "cannot find it. Install it:\n"
+            "    Debian/Ubuntu: sudo apt install libusb-1.0-0\n"
+            "    Fedora:        sudo dnf install libusb1\n"
+            "    macOS:         brew install libusb\n"
+            "    Windows:       put libusb-1.0.dll on PATH\n" + _USB_ACCESS_HINT
+        ) from exc
+
+    for device in devices:
         for configuration in device:
             for interface in configuration:
                 if (
