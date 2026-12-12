@@ -1044,7 +1044,18 @@ def write(
             1: _WRITE_VERIFY_VERDICT_MISMATCH,
             2: _WRITE_VERIFY_VERDICT_UNREADABLE,
         }[verdict]
-        click.echo(verdict_line.format(eprom=eprom.upper()))
+        timing = [
+            f"{label} {value}"
+            for label, value in (
+                ("write", getattr(app.eprom_operator, "last_write_timing", None)),
+                ("verify", getattr(app.eprom_operator, "last_verify_timing", None)),
+            )
+            if isinstance(value, str)
+        ]
+        click.echo(
+            verdict_line.format(eprom=eprom.upper())
+            + (f" ({'; '.join(timing)})" if timing else "")
+        )
         sys.exit(verdict)
 
     # ok is False: the write itself never completed. Read both cause
@@ -1641,12 +1652,14 @@ def ram_test_cmd(app: AppContext, eprom: str, force: bool) -> None:
             f"{eprom.upper()} is non-volatile: all data on this part will "
             "be overwritten."
         )
+    start_time = time.time()
     passed, failure, reason = app.eprom_operator.ram_test(eprom, eprom_data)
+    elapsed = time.time() - start_time
 
     if passed:
         click.echo(
             f"RAM test PASSED: {eprom.upper()} (March C-, "
-            f"{eprom_data['memory-size']} bytes)"
+            f"{eprom_data['memory-size']} bytes, {elapsed:.2f}s)"
         )
         sys.exit(0)
     if failure is not None:
@@ -3029,6 +3042,7 @@ if _DEV_TOOLS_ENABLED:
 
             eprom_data = resolve_chip(rep_chip, db=app.db)
 
+            family_start = time.time()
             # Compose write_cycle_eprom -- no re-implementation of write+readback.
             verdict_int = app.eprom_operator.write_cycle_eprom(
                 rep_chip,
@@ -3037,6 +3051,11 @@ if _DEV_TOOLS_ENABLED:
                 runs=1,
                 output_dir=output_dir,
                 operation_flags=0,
+            )
+            logger.info(
+                "Family %s: validation cycle took %.2fs",
+                fam["id"],
+                time.time() - family_start,
             )
 
             # Derive evidence SHA from source image for the cell record.

@@ -133,6 +133,17 @@ CONNECT_COST_STRUCTURAL_FLOOR_S = (
 READ_ABORT_ACCEPTANCE_WINDOW_S = 3.0
 
 
+def format_timing(seconds: float, nbytes: int | None = None) -> str:
+    """Render `1.20s` or, with a byte count, `1.20s, 45.3 KiB/s`.
+
+    The rate is left out when no byte count is given or no time passed.
+    """
+    text = f"{seconds:.2f}s"
+    if nbytes and seconds > 0:
+        text += f", {nbytes / 1024 / seconds:.1f} KiB/s"
+    return text
+
+
 def _corrupt_crc8(frame: bytes) -> bytes:
     """Flip the CRC8 byte (frame[-2]) — frame[-1] is the 0x00 delimiter."""
     return frame[:-2] + bytes([frame[-2] ^ 0x01]) + b"\x00"
@@ -561,6 +572,11 @@ class EpromOperator:
         # read-back must never be allowed to silently land on three
         # different boards.
         self.last_write_port: str | None = None
+        # Timing of the last write and verify, read by `cli_handlers.write`
+        # for the combined `--verify` verdict line. Each is a
+        # `format_timing` string, or `None` when that phase did not finish.
+        self.last_write_timing: str | None = None
+        self.last_verify_timing: str | None = None
         # 202-04 D-06/D-08: set by `_main_phase_read_data` the moment an
         # `abort_predicate` fires -- a monotonic timestamp, not a wall clock,
         # so the bounded acceptance window below is immune to a system clock
@@ -1379,7 +1395,7 @@ class EpromOperator:
                     )
                 if is_ok:
                     logger.info(
-                        f"Read complete ({time.time() - start_time:.2f}s). Data saved to {actual_output_file}"
+                        f"Read complete ({format_timing(time.time() - start_time, cmd_data.get('memory-size', 0) - cmd_data.get('address', 0))}). Data saved to {actual_output_file}"
                     )
                 return is_ok
             except OSError as e:
@@ -1636,6 +1652,7 @@ class EpromOperator:
         output_path.mkdir(parents=True, exist_ok=True)
 
         for i in range(1, runs + 1):
+            cycle_start = time.time()
             # (a) Erase
             if not self.erase_eprom(eprom_name, eprom_data_dict, operation_flags):
                 logger.error(f"Cycle {i}: erase failed.")
@@ -1706,6 +1723,10 @@ class EpromOperator:
                     f"source={source_sha}  readback={readback_sha}"
                 )
                 return 1
+            logger.info(
+                f"Cycle {i}/{runs}: read-back matches source "
+                f"({time.time() - cycle_start:.2f}s)"
+            )
 
         return 0
 
@@ -2296,7 +2317,9 @@ class EpromOperator:
                 process_data_chunk_callback=hexdump,
             )
             if is_ok:
-                logger.info(f"Read complete ({time.time() - start_time:.2f}s)")
+                logger.info(
+                    f"Read complete ({format_timing(time.time() - start_time, end_addr - start_addr)})"
+                )
             return is_ok
 
     def dev_set_registers(
@@ -2667,6 +2690,7 @@ class EpromOperator:
         # immediately above, so a prior invocation's port can never leak
         # into this one's `--verify` read-back pin.
         self.last_write_port = None
+        self.last_write_timing = None
         # per-run pulse override, riding the existing
         # "pulse-delay" DB-dict key rather than adding a new wire field or
         # command. Four recorded points:
@@ -2950,10 +2974,15 @@ class EpromOperator:
                     )
                     is_ok = False
 
+            write_timing = format_timing(
+                time.time() - start_time, os.path.getsize(input_file_path)
+            )
+            if is_ok:
+                self.last_write_timing = write_timing
             if not suppress_verdict_line:
                 if is_ok:
                     logger.info(
-                        f"Write to {eprom_name.upper()} successful ({time.time() - start_time:.2f}s)."
+                        f"Write to {eprom_name.upper()} successful ({write_timing})."
                     )
                 else:
                     logger.error(f"Write to {eprom_name.upper()} failed.")
@@ -3188,6 +3217,7 @@ class EpromOperator:
             if size_str is not None
             else (str(file_length) if file_length is not None else None)
         )
+        self.last_verify_timing = None
 
         # 203-CR-01: pin this connect to `preferred_port` when the caller
         # supplied one (see this method's own docstring). Omitted entirely
@@ -3235,10 +3265,14 @@ class EpromOperator:
                 logger.error(f"File I/O error with {input_file_path}: {e}")
                 return 2
 
+            verify_timing = format_timing(
+                time.time() - start_time, region_length or file_length
+            )
+            self.last_verify_timing = verify_timing
             if not suppress_verdict_line:
                 if verdict == 0:
                     logger.info(
-                        f"Verify for {eprom_name.upper()} successful ({time.time() - start_time:.2f}s)."
+                        f"Verify for {eprom_name.upper()} successful ({verify_timing})."
                     )
                 else:
                     logger.error(f"Verify for {eprom_name.upper()} failed.")
