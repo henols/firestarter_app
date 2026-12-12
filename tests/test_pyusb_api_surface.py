@@ -15,14 +15,8 @@ surface used by `firestarter/py32_dfu.py` is exercised NOWHERE -- not in CI
 pyusb release, and the in-repo fake (`tests/test_py32_dfu.py`'s in-repo fake
 USB device) has already drifted from the real signature.
 
-This module runs ONLY where pyusb is installed. It is kept out of the
-primary (pyusb-absent) leg by `tests/conftest.py`'s conditional
-`collect_ignore`, chosen because it produces a NON-COLLECTION rather than a
-skip. The `ci-py32` CI job
-names this file explicitly (`pytest tests/test_pyusb_api_surface.py -q`),
-which is exactly why a missing `[py32]` extra surfaces there as a hard
-collection error rather than a quiet pass: `collect_ignore` does not
-suppress a path named directly on the command line.
+pyusb is a default dependency, so this module runs in the normal test suite.
+A missing pyusb surfaces here as a hard collection error, never a quiet skip.
 
 The DFU download sequence also runs here against a device whose every
 `ctrl_transfer` call is bound to the installed pyusb's real method through an
@@ -51,7 +45,7 @@ from tests.test_py32_dfu import _FakeUsbDevice, _interface
 def test_pyusb_genuinely_imports_and_meets_the_declared_floor() -> None:
     """pyusb must genuinely import, and its version must satisfy the floor.
 
-    `pyproject.toml`'s `[py32]` extra declares `pyusb>=1.3.1,<2` (D-19).
+    `pyproject.toml` declares `pyusb>=1.3.1,<2` (D-19).
     Compare the resolved version's first two components as INTEGERS, not
     lexically -- a lexical string compare would wrongly rank "1.10.0" below
     "1.3.1".

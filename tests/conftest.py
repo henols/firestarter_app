@@ -22,7 +22,6 @@ reference and fail the test suite.
 
 from __future__ import annotations
 
-import importlib.util
 import os
 import struct
 from contextlib import contextmanager
@@ -51,38 +50,6 @@ if TYPE_CHECKING:
     from firestarter.hardware import HardwareManager
 
     from .fake_chip import FakeChip
-
-
-# tests/test_pyusb_api_surface.py imports `usb.core` at module scope and is
-# gated on an OPTIONAL DEPENDENCY rather than on a CLI-on-PATH probe
-# (test_characterization.py). It is meant to run only in
-# the `ci-py32` CI job, which installs the `[py32]` extra.
-#
-# `collect_ignore` is used deliberately instead of a skip marker, because it
-# produces a NON-COLLECTION rather than a skip.
-# Rejected alternative: `--ignore=` in `addopts` suppresses
-# explicitly-named paths too, so `ci-py32` naming the file directly would
-# need an `addopts` override just to run it.
-#
-# Fail-closed property (load-bearing): `collect_ignore` does NOT suppress a
-# path named explicitly on the pytest command line. The `ci-py32` job
-# invokes `pytest tests/test_pyusb_api_surface.py -q` -- naming the file
-# directly -- so a missing `[py32]` extra surfaces there as a hard
-# collection error, never a quiet pass.
-#
-# The `find_spec` probe is wrapped so a broken installation raising
-# ImportError/ValueError is treated as ABSENT rather than propagating out of
-# conftest import -- a conftest that raises takes the entire suite down.
-def _pyusb_is_absent() -> bool:
-    try:
-        return importlib.util.find_spec("usb") is None
-    except (ImportError, ValueError):
-        return True
-
-
-collect_ignore: list = []
-if _pyusb_is_absent():
-    collect_ignore.append("test_pyusb_api_surface.py")
 
 
 # `dev test` runs a `gh issue list --author @me` dedup query through

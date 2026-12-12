@@ -147,10 +147,10 @@ def test_simulated_prerelease_help_includes_pre() -> None:
 def test_simulated_prerelease_dfu_probe_and_usb_id_not_refused() -> None:
     """The positive half of HOST-02. Deliberately asserts nothing about the
     exit code: with pyusb absent the path raises through `PyusbMissingError`,
-    and with pyusb present (the `ci-py32` leg) it enumerates the bus and
-    finds nothing attached. Both are correct outcomes for a bench-less CI
-    run; only the absence of the refusal message is this test's claim, and
-    that is deterministic in both legs.
+    without libusb through `LibusbMissingError`, and otherwise it enumerates
+    the bus and finds nothing attached. All are correct outcomes for a
+    bench-less CI run; only the absence of the refusal message is this test's
+    claim, and that is deterministic in every case.
     """
     result = run_cli_fresh(
         _PRERELEASE_VERSION, "fw", "--dfu-probe", "--usb-id", "1a86:8012"
