@@ -77,6 +77,38 @@ def test_pyusb_missing_error_message_substrings(
     assert "WinUSB" in message
 
 
+def test_pyusb_missing_error_under_pipx_says_pipx_inject(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """In a pipx venv, `pip install` reaches the wrong environment, so the hint
+    is `pipx inject` with the name of the pipx venv."""
+    venv = tmp_path / "firestarter"
+    venv.mkdir()
+    (venv / "pipx_metadata.json").write_text("{}")
+    monkeypatch.setattr(sys, "prefix", str(venv))
+    monkeypatch.setitem(sys.modules, "usb", None)
+    monkeypatch.setitem(sys.modules, "usb.core", None)
+    with pytest.raises(py32_dfu.PyusbMissingError) as excinfo:
+        py32_dfu._require_usb()
+    message = str(excinfo.value)
+    assert "pipx inject firestarter 'pyusb>=1.3.1,<2'" in message
+    assert "pip install" not in message
+
+
+def test_pyusb_missing_error_outside_pipx_says_pip_install(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A venv without pipx metadata gets the plain `pip install` hint."""
+    monkeypatch.setattr(sys, "prefix", str(tmp_path))
+    monkeypatch.setitem(sys.modules, "usb", None)
+    monkeypatch.setitem(sys.modules, "usb.core", None)
+    with pytest.raises(py32_dfu.PyusbMissingError) as excinfo:
+        py32_dfu._require_usb()
+    message = str(excinfo.value)
+    assert "pip install 'pyusb>=1.3.1,<2'" in message
+    assert "pipx" not in message
+
+
 def test_pyusb_missing_error_chains_the_import_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
