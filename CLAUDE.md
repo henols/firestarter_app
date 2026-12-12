@@ -25,9 +25,6 @@ steps in this order:
 3. `pytest tests/ --cov=firestarter --cov-report=term-missing --cov-fail-under=70`
 4. A smoke test: `pip install -e .`, then `firestarter --help`.
 
-`pyusb` is a default dependency, so step 3 also runs `tests/test_pyusb_api_surface.py` against the
-real pyusb.
-
 **Only a version tag publishes this package.** A push to a branch never publishes. A push of a tag
 `X.Y.Z`, `X.Y.ZbN` or `X.Y.ZrcN` that points at a commit on `main` starts `release.yml`:
 
@@ -65,12 +62,12 @@ selection has no effect.
 - `firestarter/data/chip_database.json` — the generated chip database. **Do not edit it.**
 - `firestarter/compare.py` — the one host-side comparison engine. `verify_eprom`, `chip_test` and
   the write guard all use it.
-- `firestarter/py32_dfu.py` — the USB DFU firmware-install backend for the `py32f071` board.
-  **No test on real silicon covers it.**
 - `firestarter/py32_hid_isp.py` — the USB-HID ISP firmware-install backend for the
-  `micropetal_uno` board (PY32F071 ROM loader, `ffff:0448`). It needs the `micropetal` extra
-  (hidapi). It keeps the config region at 0x0801E000 and the option bytes, and saves the whole
-  flash to `~/.firestarter/backups/` before the mass erase.
+  `micropetal` board (MicroPetal Uno, PY32F071 ROM loader, `ffff:0448`). It needs hidapi, a
+  default dependency. It keeps the config region at 0x0801E000 and the option bytes, and saves the
+  whole flash to `~/.firestarter/backups/` before the mass erase.
+- `firestarter/py32_image.py` — the PY32F071 flash map and the Intel HEX / binary image loader
+  that the HID install uses. The flash map mirrors the firmware linker script.
 
 ### Release-Channel Gate
 
@@ -79,8 +76,7 @@ pre-release: a `b`/`rc` tag, or any build between tags. Two lists control the ga
 
 - `BETA_ONLY_BOARDS` — boards that only a pre-release build shows. Two places enforce it.
   `cli_handlers.py` makes `_BOARD_CHOICES` at import, so `fw --help` on a stable build never shows a
-  beta-only board. `firmware.py` refuses in `_install_with_dfu()` and `probe_dfu()` for library
-  callers. To release a board to stable, delete it from `BETA_ONLY_BOARDS`.
+  beta-only board. `firmware.py` refuses in `_install_with_hid_isp()` for library callers. To release a board to stable, delete it from `BETA_ONLY_BOARDS`.
 - `BETA_ONLY_DEV_COMMANDS` — `dev` subcommands that a stable build does not register.
 
 **Do not add an environment-variable gate. An environment variable fails open.** The one exception

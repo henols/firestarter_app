@@ -35,7 +35,7 @@ from firestarter.constants import (
 )
 from firestarter.exceptions import (
     FirmwareFrameVersionError,
-    FirmwareOperationError,  # wired by the USB DFU install path
+    FirmwareOperationError,  # wired by the USB-HID install path
     FirmwareOutdatedError,
     ProgrammerNotFoundError,
     SerialError,
@@ -78,18 +78,16 @@ HOME_PATH = os.path.join(os.path.expanduser("~"), ".firestarter")
 # ---------------------------------------------------------------------------
 # Board → install method
 #
-# AVR boards are flashed by avrdude over their serial bootloader. PY32F071 has
-# no AVR bootloader and no avrdude support: it is flashed over USB DFU by
-# firestarter/py32_dfu.py, which needs no external binary. Unknown boards
+# AVR boards are flashed by avrdude over their serial bootloader. Unknown boards
 # default to avrdude so adding another AVR variant needs no change here.
 #
-# MicroPetal Uno does not use DFU. Its PY32F071 ROM loader enumerates as a
-# USB HID device when BOOT0 is high at reset, and firestarter/py32_hid_isp.py
-# flashes it over that loader. It needs hidapi, no external binary.
+# The MicroPetal Uno (board `micropetal`) has a PY32F071 and no avrdude
+# support. Its ROM loader enumerates as a USB HID device when BOOT0 is high at
+# reset, and firestarter/py32_hid_isp.py flashes it over that loader. It needs
+# hidapi, no external binary.
 # ---------------------------------------------------------------------------
 
 FLASH_METHOD_AVRDUDE = "avrdude"
-FLASH_METHOD_DFU = "dfu"
 FLASH_METHOD_HID_ISP = "hid_isp"
 
 # Also in py32_hid_isp, which this module imports lazily; a test keeps them equal.
@@ -99,20 +97,19 @@ _BOARD_FLASH_METHODS = {
     "uno": FLASH_METHOD_AVRDUDE,
     "uno328pb": FLASH_METHOD_AVRDUDE,
     "leonardo": FLASH_METHOD_AVRDUDE,
-    "py32f071": FLASH_METHOD_DFU,
-    "micropetal_uno": FLASH_METHOD_HID_ISP,
+    "micropetal": FLASH_METHOD_HID_ISP,
 }
 
 # Methods that talk to the chip over USB directly and therefore need no serial
-# port. A board sitting in its DFU or HID bootloader exposes no CDC port at
-# all, so manage_firmware_update must not demand one.
-_PORTLESS_FLASH_METHODS = frozenset({FLASH_METHOD_DFU, FLASH_METHOD_HID_ISP})
+# port. A board sitting in its HID bootloader exposes no CDC port at all, so
+# manage_firmware_update must not demand one.
+_PORTLESS_FLASH_METHODS = frozenset({FLASH_METHOD_HID_ISP})
 
 
 # accepted deviation, not a defect to fix.
 #
 # The milestone plan prescribed extracting a flasher-strategy class hierarchy
-# (one strategy per install mechanism) when the py32 DFU install path landed.
+# (one strategy per install mechanism) when the first USB install path landed.
 # What actually shipped is the small board -> method lookup above plus this
 # `flash_method()` router. That is a deliberate, accepted deviation: it does
 # the same dispatch job with far less new surface, and `_install_with_avrdude`
@@ -195,21 +192,19 @@ def hid_isp_install_hint() -> str:
     """How to put a MicroPetal Uno in its loader and install."""
     from firestarter.py32_hid_isp import BOOTLOADER_HELP
 
-    return (
-        f"{BOOTLOADER_HELP} Then run: firestarter fw --install --board micropetal_uno"
-    )
+    return f"{BOOTLOADER_HELP} Then run: firestarter fw --install --board micropetal"
 
 
 def asset_candidates(board: str) -> list[str]:
     """Release-asset filenames to accept for a board, most preferred first.
 
-    Every board — AVR and DFU alike — publishes `firestarter_<board>.hex`, so
+    Every board — AVR and USB-HID alike — publishes `firestarter_<board>.hex`, so
     that is what a release lookup prefers. Intel HEX is also the safer of the two
-    for a DFU write: it carries its own load address, which `load_image()` reads
-    and the flash-envelope guard then validates, whereas a raw `.bin` can only be
-    *assumed* to start at `FLASH_BASE`.
+    for a USB-HID write: it carries its own load address, which `load_image()`
+    reads and the flash-envelope guard then validates, whereas a raw `.bin` can
+    only be *assumed* to start at `FLASH_BASE`.
 
-    USB-flashed boards (DFU and HID ISP) additionally accept a raw `.bin`, which is what a local CMake
+    USB-flashed boards (HID ISP) additionally accept a raw `.bin`, which is what a local CMake
     build produces alongside the hex, so a developer can flash an unreleased
     image without converting it.
     """
@@ -782,68 +777,6 @@ class FirmwareManager:
         logger.error("Firmware installation failed on all attempted ports.")
         return False
 
-    def _install_with_dfu(
-        self,
-        image_path: str,
-        board: str,
-        usb_id: str | None = None,
-    ) -> bool:
-        """Install firmware over the board's USB DFU bootloader.
-
-        No external flashing binary is involved — the DFU transfer is
-        implemented in `firestarter/py32_dfu.py` on top of pyusb. The board must
-        already be in bootloader mode: strap BOOT0 high with nBOOT1 = 1 and
-        power-cycle it, or ask a running firmware to reboot into the
-        bootloader.
-        """
-        # Channel gate enforced here, not only in the CLI: this is the single
-        # choke point every DFU install passes through, including library callers
-        # that never touch Click.
-        if not is_board_available(board):
-            raise FirmwareOperationError(beta_only_message(board))
-
-        # Imported lazily so a missing pyusb only affects DFU boards.
-        from firestarter.py32_dfu import DfuError, Py32DfuFlasher, VerifyResult
-
-        start_time = time.time()
-        logger.info(f"Installing firmware on {board} over USB DFU...")
-        try:
-            flasher = Py32DfuFlasher(usb_id=usb_id)
-            ok = flasher.flash(image_path)
-        except DfuError as e:
-            # DfuError carries an operator-actionable message (how to enter the
-            # bootloader, or how to install pyusb) — surface it as the module's
-            # own error type rather than leaking a USB-layer exception.
-            #
-            # a genuine MISMATCH never reaches this `if ok:`
-            # branch below — _verify_readback() raises DfuProtocolError (a
-            # DfuError), which lands here and is converted to
-            # FirmwareOperationError, which the CLI's map_typed_errors
-            # decorator turns into a ClickException and exit 1. Do not
-            # "helpfully" downgrade a mismatch to a warning below: soft-fail
-            # is reserved for *could not verify*, never *verified and it was
-            # wrong*.
-            raise FirmwareOperationError(str(e)) from e
-
-        elapsed = time.time() - start_time
-        if ok:
-            if flasher.verify_result is VerifyResult.VERIFIED:
-                logger.info(
-                    f"Firmware successfully updated on {board} and verified "
-                    f"via DFU_UPLOAD readback ({elapsed:.2f}s)"
-                )
-            else:
-                # SKIPPED_NO_UPLOAD or SKIPPED_PLAIN_DFU — the write completed
-                # but could not be verified. Say so instead of reporting a
-                # bare success.
-                logger.warning(
-                    f"Could not verify the write on {board}: {flasher.verify_reason}"
-                )
-                logger.info(
-                    f"Firmware written but NOT verified on {board} ({elapsed:.2f}s)"
-                )
-        return ok
-
     def _install_with_hid_isp(self, image_path: str, board: str) -> bool:
         """Install firmware through the PY32 ROM USB-HID ISP loader.
 
@@ -852,12 +785,13 @@ class FirmwareManager:
         before anything is erased. The saved configuration at the top of the
         flash and the option bytes are kept.
         """
-        # Channel gate at the choke point, as for DFU: library callers never
-        # pass through Click.
+        # Channel gate at the choke point: library callers never pass through
+        # Click.
         if not is_board_available(board):
             raise FirmwareOperationError(beta_only_message(board))
 
         from firestarter.py32_hid_isp import HidIspError, Py32HidIspFlasher
+        from firestarter.py32_image import ImageError
 
         backup_dir = os.path.join(HOME_PATH, "backups")
         backup_path: list[str] = []
@@ -876,7 +810,7 @@ class FirmwareManager:
         flasher = Py32HidIspFlasher()
         try:
             result = flasher.flash(image_path, backup=save_backup)
-        except HidIspError as e:
+        except (HidIspError, ImageError) as e:
             if backup_path:
                 logger.error(
                     f"The flash from before the install is in {backup_path[0]}"
@@ -930,24 +864,13 @@ class FirmwareManager:
         return False
 
     @staticmethod
-    def _hint_dfu_board() -> None:
-        """If a USB DFU device is on the bus, say so — never raise.
+    def _hint_usb_loader_board() -> None:
+        """If a PY32 USB-HID loader is on the bus, say so — never raise.
 
-        A py32f071 board in DFU bootloader mode presents no serial port, so
-        the generic "cannot determine port" error is misleading if the
-        operator forgot `--board py32f071`. MicroPetal Uno does not use DFU.
+        A MicroPetal Uno in its ROM loader presents no serial port, so the
+        generic "cannot determine port" error is misleading if the operator
+        forgot `--board micropetal`.
         """
-        try:
-            from firestarter.py32_dfu import dfu_device_present
-
-            if dfu_device_present():
-                logger.info(
-                    "A USB DFU device is attached. If this is a py32f071 board in "
-                    "DFU bootloader mode, install with: firestarter fw --install "
-                    "--board py32f071"
-                )
-        except Exception:  # a hint must never break the flow
-            pass
         try:
             from firestarter.py32_hid_isp import loader_present
 
@@ -955,32 +878,10 @@ class FirmwareManager:
                 logger.info(
                     "A PY32 USB-HID bootloader is attached. If this is a "
                     "MicroPetal Uno, install with: firestarter fw --install "
-                    "--board micropetal_uno"
+                    "--board micropetal"
                 )
         except Exception:  # a hint must never break the flow
             pass
-
-    @staticmethod
-    def probe_dfu(usb_id: str | None = None) -> list[str]:
-        """Describe attached DFU devices. Raises FirmwareOperationError on failure.
-
-        This is the instrument for the first bench session with real PY32F071
-        silicon: it reports the USB ID the bootloader presents, whether it speaks
-        DfuSe or plain DFU 1.1, its transfer size and its erase-sector geometry —
-        the facts this module currently has to discover at runtime because no
-        board exists to confirm them.
-        """
-        from firestarter.channel import is_prerelease_build
-
-        if not is_prerelease_build():
-            raise FirmwareOperationError(beta_only_message("py32f071"))
-
-        from firestarter.py32_dfu import DfuError, Py32DfuFlasher
-
-        try:
-            return Py32DfuFlasher(usb_id=usb_id).probe()
-        except DfuError as e:
-            raise FirmwareOperationError(str(e)) from e
 
     def _install_firmware(
         self,
@@ -989,7 +890,6 @@ class FirmwareManager:
         avrdude_path_override: str | None,
         avrdude_config_override: str | None,
         target_port: str | None,
-        usb_id: str | None = None,
         force: bool = False,
     ) -> bool:
         """Dispatch to the flasher for this board.
@@ -999,8 +899,6 @@ class FirmwareManager:
         """
         if flash_method(board) == FLASH_METHOD_HID_ISP:
             return self._install_with_hid_isp(hex_file_path, board)
-        if flash_method(board) == FLASH_METHOD_DFU:
-            return self._install_with_dfu(hex_file_path, board, usb_id=usb_id)
         return self._install_with_avrdude(
             hex_file_path=hex_file_path,
             board=board,
@@ -1020,7 +918,6 @@ class FirmwareManager:
         flags: int = 0,
         channel: Literal["stable", "pre", "pinned"] = "stable",
         pinned_version: str | None = None,
-        usb_id: str | None = None,
         board_explicit: bool = False,
         *,
         allow_newer_firmware: bool = False,
@@ -1039,14 +936,14 @@ class FirmwareManager:
         )
 
         # Use board detected from firmware if available, else use CLI override or default
-        # Resolved BEFORE the port check: a DFU board sitting in its bootloader
+        # Resolved BEFORE the port check: a USB-HID board sitting in its loader
         # answers no identity query and exposes no serial port, so the board is
         # what decides whether a port is required at all.
         board_to_use = current_board or board_override
 
         # A detected board silently wins over --board. That is right when --board
         # was left at its default, and dangerous when it was not: asking for
-        # --board py32f071 while an AVR programmer happens to be attached would
+        # --board micropetal while an AVR programmer happens to be attached would
         # retarget the install at the AVR board and flash it. Refuse the conflict
         # instead of picking a side.
         if (
@@ -1096,7 +993,7 @@ class FirmwareManager:
             logger.error(
                 "Cannot determine port for programmer. Please specify with --port."
             )
-            self._hint_dfu_board()
+            self._hint_usb_loader_board()
             return False
 
         # MCU detection. Only when no firmware identified itself, an install was
@@ -1185,7 +1082,7 @@ class FirmwareManager:
         # `board_to_use` collapses to the `--board` default, so an unspecified
         # board would silently resolve the `uno` asset for whatever is attached.
         # Require the operator to name the board instead of defaulting.
-        # A portless (DFU) board is exempt: it exposes no serial port at all, so
+        # A portless (USB-HID) board is exempt: it exposes no serial port at all, so
         # having no identified firmware is its NORMAL state rather than an
         # ambiguity, and the only way `board_to_use` can name such a board is
         # for the caller to have named it. There is nothing to confuse it with.
@@ -1295,7 +1192,6 @@ class FirmwareManager:
                 avrdude_path_override=avrdude_path_override,
                 avrdude_config_override=avrdude_config_override,
                 target_port=port_to_use,
-                usb_id=usb_id,
                 force=bool(force_install),
             )
             # Clean up downloaded file

@@ -160,12 +160,16 @@ class TestBlindInstallWiring:
         )
         assert installed["board"] == "leonardo"
 
-    def test_dfu_board_never_probes(self, monkeypatch):
+    def test_usb_hid_board_never_probes(self, monkeypatch):
         fm, _, calls = _manager(monkeypatch, ("uno", "1e950f"))
-        monkeypatch.setattr(firmware, "_PY32_ENABLED", True, raising=False)
         monkeypatch.setattr("firestarter.channel.is_prerelease_build", lambda: True)
+        monkeypatch.setattr(
+            firmware.FirmwareManager,
+            "_hid_isp_loader_ready",
+            staticmethod(lambda: False),
+        )
         fm.manage_firmware_update(
-            install_flag=True, board_override="py32f071", board_explicit=True
+            install_flag=True, board_override="micropetal", board_explicit=True
         )
         assert calls == []
 

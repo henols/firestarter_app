@@ -61,7 +61,7 @@ environment variable. The floor, pre-release and older-line refusals have no esc
 
 Unlike the pre-serial gates, the authoritative call runs AFTER the release
 metadata fetch, because the release tag is only known then. It still runs before
-the download and before any byte reaches avrdude or the DFU backend.
+the download and before any byte reaches avrdude or the USB-HID loader.
 `fw --firmware-version X.Y.Z` is also checked in cli_handlers.fw, where the
 target is known with no port open and no HTTP request.
 

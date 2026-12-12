@@ -200,40 +200,10 @@ def _complete_eprom(
 # reloading this module.
 _ALL_BOARDS: tuple[str, ...] = ("uno", "uno328pb", "leonardo") + PY32_BOARDS
 _BOARD_CHOICES: list[str] = available_boards(_ALL_BOARDS)
-_PY32_ENABLED: bool = any(b in _BOARD_CHOICES for b in PY32_BOARDS)
 # A stable build never offers pre-release firmware: `fw` resolves the stable
 # channel and `fw --list` shows stable releases only. fw_release_gate refuses
 # the install. A pre-release build uses pre-release firmware by default.
 _PRE_CHANNEL_ENABLED: bool = is_prerelease_build()
-
-
-def _reject_gated_option(name: str, given: bool, enabled: bool) -> None:
-    """The one refusal for a CLI option that this build's channel does not offer.
-
-    It reads like Click's own unknown-option error, because on this build the
-    option does not exist.
-    """
-    if given and not enabled:
-        raise click.UsageError(f"no such option: {name}")
-
-
-def _reject_py32_only_option(name: str, given: bool) -> None:
-    """Refuse a py32-only CLI option outside its owning channel.
-
-    `hidden=not _PY32_ENABLED` is a --help cosmetic ONLY: it hides the option
-    from the rendered help, it does not reject it when a user types it anyway.
-
-    This is the single sanctioned refusal mechanism for every py32-only option,
-    called unconditionally for each one before either is consumed, so the
-    refusals cannot drift apart and a third option added later inherits the
-    behaviour by calling it here. A test asserts this message occurs exactly
-    once in this file.
-
-    Reads `_PY32_ENABLED` at CALL time -- a module global, not a captured
-    default -- which is what makes it monkeypatchable while the Click surface
-    stays frozen at import time.
-    """
-    _reject_gated_option(name, given, _PY32_ENABLED)
 
 
 def map_typed_errors(f: Callable[..., Any] | None = None, *, exit_code: int = 1) -> Any:
@@ -264,7 +234,7 @@ def map_typed_errors(f: Callable[..., Any] | None = None, *, exit_code: int = 1)
             Pin1HazardRefusedError,
         ) as e:
             # These messages are already the operator-facing text: the chip
-            # status reason, the DFU instructions, or a host-voiced refusal.
+            # status reason, the USB loader instructions, or a host-voiced refusal.
             # They are rendered verbatim, ahead of the arms below that would
             # prefix them ("Programmer error: " would read as a hardware
             # fault).
@@ -1932,22 +1902,6 @@ def config(
     ),
 )
 @click.option(
-    "--usb-id",
-    "usb_id",
-    type=str,
-    default=None,
-    metavar="VID:PID",
-    hidden=not _PY32_ENABLED,
-    help="Restrict USB DFU install to one device, e.g. 1a86:8012 (board py32f071 only).",
-)
-@click.option(
-    "--dfu-probe",
-    "dfu_probe",
-    is_flag=True,
-    hidden=not _PY32_ENABLED,
-    help="List attached USB DFU devices and exit (board py32f071 only).",
-)
-@click.option(
     "--avrdude-path",
     "avrdude_path",
     type=str,
@@ -1989,8 +1943,6 @@ def fw(
     stable: bool,
     list_releases: bool,
     board: str,
-    usb_id: str | None,
-    dfu_probe: bool,
     avrdude_path: str | None,
     avrdude_config_path: str | None,
     force: bool,
@@ -2015,27 +1967,6 @@ def fw(
     # Narrow UsageError upgrade (was a parser-level error).
     if json_output and not list_releases:
         raise click.UsageError("--json requires --list")
-
-    # both py32-only options are refused through one shared
-    # helper, called unconditionally for each option with its givenness,
-    # before either option is consumed below. `hidden=not _PY32_ENABLED` on
-    # both option declarations (above) keeps them out of --help; it does not
-    # reject them — that is this refusal's job.
-    _reject_py32_only_option("--usb-id", usb_id is not None)
-    _reject_py32_only_option("--dfu-probe", dfu_probe)
-
-    # USB DFU discovery: reports what is on the bus and exits. Deliberately
-    # placed before every network path — it needs no release metadata, and it is
-    # the first thing to run on a board whose bootloader identity is unconfirmed.
-    if dfu_probe:
-        found = app.firmware_manager.probe_dfu(usb_id=usb_id)
-        if not found:
-            print("No USB DFU devices found.")
-            sys.exit(1)
-        print("Attached USB DFU devices:")
-        for line in found:
-            print(f"  {line}")
-        sys.exit(0)
 
     if list_releases:
         channel_filter: Literal["all", "pre", "stable"]
@@ -2108,7 +2039,6 @@ def fw(
         flags=_build_op_flags(force=force),
         channel=channel,
         pinned_version=firmware_version,
-        usb_id=usb_id,
         board_explicit=board_explicit,
         allow_newer_firmware=allow_newer_firmware,
     )

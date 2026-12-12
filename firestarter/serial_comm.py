@@ -660,7 +660,7 @@ class SerialCommunicator:
             if p.device not in ports:  # Avoid duplicates
                 # Common keywords for Arduino, FTDI, CH340, etc. "Firestarter"
                 # is the manufacturer string of the firmware's own USB CDC
-                # device (PY32F071 boards such as the MicroPetal Uno). Match the
+                # device (the MicroPetal Uno, a PY32F071 board). Match the
                 # string, not the VID:PID: 1209:0001 is a pid.codes test PID
                 # that changes when a PID is allocated.
                 if (

@@ -26,19 +26,21 @@ An install keeps everything that is not the application:
 * The whole flash is read before the erase and handed back to the caller, so a
   sketch or an older image can be restored if anything goes wrong.
 
-hidapi is an optional dependency (`pip install 'firestarter[micropetal]'`). It is
-imported lazily so that no other board needs it.
+hidapi installs with firestarter. It is imported lazily, so that commands that
+do not install MicroPetal firmware never load it.
 """
 
 from __future__ import annotations
 
 import logging
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
-from firestarter.py32_dfu import (
+from firestarter.py32_image import (
     APP_REGION_END,
     CONFIG_REGION_SIZE,
     FLASH_BASE,
@@ -118,13 +120,32 @@ class HidDevice(Protocol):
     def close(self) -> None: ...
 
 
+_HIDAPI_REQUIREMENT = "hidapi>=0.14"
+
+# pipx writes this file in the root of every venv it manages.
+_PIPX_METADATA_FILE = "pipx_metadata.json"
+
+
+def _install_command(requirement: str) -> str:
+    """Return the command that installs `requirement` into the running environment.
+
+    Under pipx, a plain ``pip install`` reaches a different environment, so the
+    command is ``pipx inject`` with the name of the pipx venv.
+    """
+    prefix = Path(sys.prefix)
+    if (prefix / _PIPX_METADATA_FILE).is_file():
+        return f"pipx inject {prefix.name} '{requirement}'"
+    return f"pip install '{requirement}'"
+
+
 def _require_hid() -> Any:
     try:
         import hid  # type: ignore[import-not-found]
-    except ImportError as e:  # pragma: no cover - exercised via monkeypatch
+    except ImportError as e:
         raise HidapiMissingError(
-            "Installing firmware on the MicroPetal Uno needs the hidapi package. "
-            "Install it with: pip install 'firestarter[micropetal]'"
+            "Installing firmware on the MicroPetal Uno needs the hidapi package, "
+            "which installs with firestarter. This installation does not have it. "
+            f"Install it with: {_install_command(_HIDAPI_REQUIREMENT)}"
         ) from e
     return hid
 
