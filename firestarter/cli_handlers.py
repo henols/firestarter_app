@@ -15,7 +15,6 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, Literal
 
 import click
@@ -202,8 +201,9 @@ def _complete_eprom(
 _ALL_BOARDS: tuple[str, ...] = ("uno", "uno328pb", "leonardo") + PY32_BOARDS
 _BOARD_CHOICES: list[str] = available_boards(_ALL_BOARDS)
 _PY32_ENABLED: bool = any(b in _BOARD_CHOICES for b in PY32_BOARDS)
-# A stable build never offers pre-release firmware: `fw --pre` is refused and
-# `fw --list` shows stable releases only. fw_release_gate refuses the install.
+# A stable build never offers pre-release firmware: `fw` resolves the stable
+# channel and `fw --list` shows stable releases only. fw_release_gate refuses
+# the install. A pre-release build uses pre-release firmware by default.
 _PRE_CHANNEL_ENABLED: bool = is_prerelease_build()
 
 
@@ -215,14 +215,6 @@ def _reject_gated_option(name: str, given: bool, enabled: bool) -> None:
     """
     if given and not enabled:
         raise click.UsageError(f"no such option: {name}")
-
-
-def _reject_pre_only_option(name: str, given: bool) -> None:
-    """Refuse a pre-release-only CLI option on a stable build.
-
-    Reads `_PRE_CHANNEL_ENABLED` at CALL time, like `_reject_py32_only_option`.
-    """
-    _reject_gated_option(name, given, _PRE_CHANNEL_ENABLED)
 
 
 def _reject_py32_only_option(name: str, given: bool) -> None:
@@ -333,44 +325,37 @@ def build_arg_flags(args: object) -> int:
     return flags
 
 
-def _maybe_auto_route_to_pre(args: object) -> None:
-    """When the installed app is a pre-release, any `fw` invocation that pins
-    no channel auto-routes to `--pre`.
+def _resolve_fw_channel(
+    firmware_version: str | None, stable: bool
+) -> Literal["stable", "pre", "pinned"]:
+    """Return the firmware channel for one `fw` invocation.
 
-    `install` is deliberately NOT part of the condition -- see the guard below
-    for the two defects gating on it caused.
+    No flag selects pre-release firmware. The build decides:
 
-    A stable-installed app is unaffected, and an explicit --firmware-version or
-    --stable opts out.
+    * A stable CLI uses the stable channel. It never installs pre-release
+      firmware; fw_release_gate refuses that too.
+    * A pre-release CLI uses the pre channel, unless `--stable` or
+      `--firmware-version` is given.
+
+    `install` is deliberately not an input. Gating on it once made bare `fw` on a
+    pre-release app compare against the newest STABLE firmware ("already up to
+    date"), and made `fw --force` resolve a stable asset: a downgrade to
+    firmware this host cannot speak to.
     """
-    helper_logger = logging.getLogger(__name__)
-    # The condition is "the operator pinned no channel", NOT "the operator
-    # typed --install". Requiring --install made every OTHER fw invocation on
-    # a pre-release app resolve the STABLE channel:
-    #   * bare `fw` compared the installed firmware against the newest STABLE
-    #     firmware (2.0.6), so a beta app on beta firmware printed "already up
-    #     to date" and the newer beta firmware was invisible;
-    #   * `fw --force` — the documented reinstall escape hatch — resolved the
-    #     stable asset and would have DOWNGRADED the board to firmware this
-    #     host cannot speak to, bricking the pairing it was invoked to repair.
-    # A stable-installed app is unaffected, and --stable or --firmware-version
-    # opts out: those are the other two clauses below and the is_prerelease
-    # test.
-    if (
-        getattr(args, "pre", False)
-        or getattr(args, "firmware_version", None)
-        or getattr(args, "stable", False)
-    ):
-        return
+    if firmware_version:
+        return "pinned"
+    if stable:
+        return "stable"
     # An unreadable version is not a pre-release here: the worst case is the
     # wrong channel, which fw_release_gate then judges and refuses (it fails
     # CLOSED on the same input). Do not "align" the two polarities.
     if is_prerelease_build():
-        args.pre = True  # type: ignore[attr-defined]
-        helper_logger.info(
-            "Beta app detected — defaulting to --pre. "
-            "Use --firmware-version X.Y.Z to pin a stable version."
+        logging.getLogger(__name__).info(
+            "Beta app detected: using pre-release firmware. "
+            "Use --stable or --firmware-version X.Y.Z for a stable version."
         )
+        return "pre"
+    return "stable"
 
 
 def _build_op_flags(
@@ -1898,45 +1883,15 @@ def config(
 
 # ---------------------------------------------------------------------------
 # Firmware command
-# The 3-way mutex is enforced post-parse at the top of fw()'s body;
-# previously per-option callback _check_install_mutex, now removed)
-# _FirmwareVersionType is a custom ParamType. UsageError on --json
-# without --list. SimpleNamespace adapter for _maybe_auto_route_to_pre.
+# The --firmware-version / --stable mutex is enforced post-parse at the top of
+# fw()'s body. _FirmwareVersionType is a custom ParamType. UsageError on --json
+# without --list. _resolve_fw_channel picks the channel.
 # ---------------------------------------------------------------------------
-
-
-def _maybe_auto_route_to_pre_click(
-    install: bool, pre: bool, firmware_version: str | None, stable: bool
-) -> bool:
-    """Click-side equivalent of the _maybe_auto_route_to_pre helper.
-
-    Builds a namespace from
-    the relevant fw kwargs, hand it to the (now-local) helper. Keeps the
-    helper's body untouched (zero churn; relocated from main.py in Wave 4 /
-    the CLI's own values).
-
-    Returns the (possibly-overridden) pre value so the caller can use it
-    for channel resolution.
-    """
-    ns = SimpleNamespace(
-        install=install,
-        pre=pre,
-        firmware_version=firmware_version,
-        stable=stable,
-    )
-    _maybe_auto_route_to_pre(ns)
-    return ns.pre
 
 
 @cli.command(name="fw")
 @click.option(
     "-i", "--install", is_flag=True, help="Try to install the latest firmware."
-)
-@click.option(
-    "--pre",
-    is_flag=True,
-    hidden=not _PRE_CHANNEL_ENABLED,
-    help="Fetch latest pre-release firmware (mirrors pip install --pre).",
 )
 @click.option(
     "--firmware-version",
@@ -1953,7 +1908,10 @@ def _maybe_auto_route_to_pre_click(
 @click.option(
     "--stable",
     is_flag=True,
-    help="Explicitly select stable channel. With --list, filters to stable releases only.",
+    help=(
+        "Use stable firmware. A pre-release CLI uses pre-release firmware by "
+        "default. With --list, list stable releases only."
+    ),
 )
 @click.option(
     "--list",
@@ -2027,7 +1985,6 @@ def _maybe_auto_route_to_pre_click(
 def fw(
     ctx: click.Context,
     install: bool,
-    pre: bool,
     firmware_version: str | None,
     stable: bool,
     list_releases: bool,
@@ -2042,32 +1999,17 @@ def fw(
 ) -> None:
     """Firmware version.
 
-    The release channel options are mutually exclusive; passing more than one
-    is refused before anything is installed.
+    A stable CLI installs stable firmware only. A pre-release CLI installs
+    pre-release firmware by default. --firmware-version and --stable are
+    mutually exclusive.
     """
     app: AppContext = ctx.obj
 
-    # Before the mutex check, so a stable build never names --pre in an error
-    # other than this one.
-    _reject_pre_only_option("--pre", pre)
-
-    # 3-way --pre / --firmware-version / --stable mutex enforced once,
-    # post-parse, with a deterministic error message that doesn't depend on
-    # the user's option ordering. Raises click.UsageError → exit-2, matching
-    # argparse's add_mutually_exclusive_group() contract.
-    set_channel_opts = [
-        name
-        for name, val in (
-            ("pre", pre),
-            ("firmware-version", firmware_version),
-            ("stable", stable),
-        )
-        if val
-    ]
-    if len(set_channel_opts) > 1:
+    # Enforced post-parse, with a deterministic error message that doesn't
+    # depend on the user's option ordering. Raises click.UsageError → exit 2.
+    if firmware_version and stable:
         raise click.UsageError(
-            f"--{set_channel_opts[0]} is mutually exclusive with "
-            f"--{set_channel_opts[1]}."
+            "--firmware-version is mutually exclusive with --stable."
         )
 
     # Narrow UsageError upgrade (was a parser-level error).
@@ -2097,9 +2039,7 @@ def fw(
 
     if list_releases:
         channel_filter: Literal["all", "pre", "stable"]
-        if pre:
-            channel_filter = "pre"
-        elif stable or not _PRE_CHANNEL_ENABLED:
+        if stable or not _PRE_CHANNEL_ENABLED:
             channel_filter = "stable"
         else:
             channel_filter = "all"
@@ -2134,9 +2074,7 @@ def fw(
     #
     # Placed after the --list exit on purpose: --list is the operator's
     # read-only way to discover which releases exist, and it must keep working
-    # while an install is refused. Placed before _maybe_auto_route_to_pre_click
-    # is safe because that helper returns early when firmware_version is set,
-    # so the pinned path never reaches it.
+    # while an install is refused.
     if firmware_version:
         import firestarter as _pkg
 
@@ -2146,17 +2084,7 @@ def fw(
             allow_newer=allow_newer_firmware,
         )
 
-    # SimpleNamespace adapter for the magic-default helper (zero churn).
-    pre = _maybe_auto_route_to_pre_click(install, pre, firmware_version, stable)
-
-    # Channel resolution for install path.
-    channel: Literal["stable", "pre", "pinned"]
-    if firmware_version:
-        channel = "pinned"
-    elif pre:
-        channel = "pre"
-    else:
-        channel = "stable"
+    channel = _resolve_fw_channel(firmware_version, stable)
 
     # Pull a fresh port reference from config for the install pathway —
     # mirrors main.py:840 which passes `port_override=args.port`. The Click

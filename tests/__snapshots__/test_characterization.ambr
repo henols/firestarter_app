@@ -1,19 +1,10 @@
 # serializer version: 1
-# name: test_error_fw_pre_firmware_version_mutex
+# name: test_error_fw_firmware_version_stable_mutex
   '''
   Usage: firestarter fw [OPTIONS]
   Try 'firestarter fw --help' for help.
   
-  Error: --pre is mutually exclusive with --firmware-version.
-  
-  '''
-# ---
-# name: test_error_fw_pre_stable_mutex
-  '''
-  Usage: firestarter fw [OPTIONS]
-  Try 'firestarter fw --help' for help.
-  
-  Error: --pre is mutually exclusive with --stable.
+  Error: --firmware-version is mutually exclusive with --stable.
   
   '''
 # ---
@@ -218,17 +209,17 @@
   
     Firmware version.
   
-    The release channel options are mutually exclusive; passing more than one is
-    refused before anything is installed.
+    A stable CLI installs stable firmware only. A pre-release CLI installs pre-
+    release firmware by default. --firmware-version and --stable are mutually
+    exclusive.
   
   Options:
     -i, --install                   Try to install the latest firmware.
-    --pre                           Fetch latest pre-release firmware (mirrors
-                                    pip install --pre).
     --firmware-version VERSION      Pin exact firmware version (e.g. 3.1.0,
                                     3.1.0b2, 3.1.0rc1).
-    --stable                        Explicitly select stable channel. With
-                                    --list, filters to stable releases only.
+    --stable                        Use stable firmware. A pre-release CLI uses
+                                    pre-release firmware by default. With
+                                    --list, list stable releases only.
     --list                          List available firmware releases for the
                                     configured board.
     -b, --board [uno|uno328pb|leonardo|py32f071|micropetal_uno]
@@ -261,14 +252,16 @@
   
     Firmware version.
   
-    The release channel options are mutually exclusive; passing more than one is
-    refused before anything is installed.
+    A stable CLI installs stable firmware only. A pre-release CLI installs pre-
+    release firmware by default. --firmware-version and --stable are mutually
+    exclusive.
   
   Options:
     -i, --install                   Try to install the latest firmware.
     --firmware-version VERSION      Pin exact firmware version (e.g. 3.1.0).
-    --stable                        Explicitly select stable channel. With
-                                    --list, filters to stable releases only.
+    --stable                        Use stable firmware. A pre-release CLI uses
+                                    pre-release firmware by default. With
+                                    --list, list stable releases only.
     --list                          List available firmware releases for the
                                     configured board.
     -b, --board [uno|uno328pb|leonardo]

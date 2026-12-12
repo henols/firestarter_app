@@ -1175,37 +1175,19 @@ def test_fw_install_returns_false(runner: CliRunner) -> None:
     assert result.exit_code == 1
 
 
-@pytest.fixture
-def _pre_channel_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A pre-release build: a stable build refuses --pre before the mutex check."""
-    monkeypatch.setattr(cli_handlers_mod, "_PRE_CHANNEL_ENABLED", True)
-
-
-@pytest.mark.usefixtures("_pre_channel_enabled")
-def test_fw_mutex_pre_and_firmware_version(runner: CliRunner) -> None:
-    """TRAP #4 / D-13.4: --pre + --firmware-version exits 2 (mutually exclusive).
-
-    Enforced by a single post-parse check at the top of fw()'s body
-    (cli_handlers.py:792-805 — WR-03) raising click.UsageError when more
-    than one of --pre / --firmware-version / --stable is set.
-    """
+@pytest.mark.parametrize("pre_build", [True, False])
+def test_fw_pre_is_not_an_option(
+    runner: CliRunner, monkeypatch: pytest.MonkeyPatch, pre_build: bool
+) -> None:
+    """No flag selects the firmware channel on either build: the build picks
+    it."""
+    monkeypatch.setattr(cli_handlers_mod, "_PRE_CHANNEL_ENABLED", pre_build)
     fw_mgr = Mock(spec=FirmwareManager)
     app = make_app_context(firmware_manager=fw_mgr)
-    result = runner.invoke(
-        cli, ["fw", "-i", "--pre", "--firmware-version", "3.0.0b6"], obj=app
-    )
+    result = runner.invoke(cli, ["fw", "-i", "--pre"], obj=app)
     assert result.exit_code == 2
-    assert "mutually exclusive" in result.output.lower()
-
-
-@pytest.mark.usefixtures("_pre_channel_enabled")
-def test_fw_mutex_stable_and_pre(runner: CliRunner) -> None:
-    """TRAP #4 / D-13.4: --stable + --pre exits 2 (mutually exclusive)."""
-    fw_mgr = Mock(spec=FirmwareManager)
-    app = make_app_context(firmware_manager=fw_mgr)
-    result = runner.invoke(cli, ["fw", "-i", "--stable", "--pre"], obj=app)
-    assert result.exit_code == 2
-    assert "mutually exclusive" in result.output.lower()
+    assert "no such option '--pre'" in result.output.lower()
+    fw_mgr.manage_firmware_update.assert_not_called()
 
 
 def test_fw_mutex_firmware_version_and_stable(runner: CliRunner) -> None:

@@ -14,9 +14,9 @@ Wave 0 contract:
     FirmwareManager.fetch_release_info (firmware.py)
     FirmwareManager.list_releases (firmware.py)
     FIRMWARE_VERSION_RE (firmware.py)
-    _maybe_auto_route_to_pre (main.py)
+    _resolve_fw_channel (cli_handlers.py)
     create_firmware_args returning fw_parser (main.py, new return contract)
-    --pre / --firmware-version / --list / --stable / --json flags (main.py)
+    --firmware-version / --list / --stable / --json flags (cli_handlers.py)
 - pytest collection SUCCEEDS because `from firestarter import firmware` and
   `from firestarter.firmware import FirmwareManager` import cleanly today.
 - Imports of missing symbols are placed INSIDE test method bodies so that
@@ -604,7 +604,7 @@ class TestFirmwareList:
 
     Decisions pinned: D-10 (plain text table default), D-11 (PEP 440 descending sort),
                       D-12 (--json outputs JSON array with 5 keys),
-                      D-13 (--pre/--stable/--all channel filter mutex).
+                      D-13 (--stable channel filter).
     """
 
     def _mixed_releases(self):
@@ -794,166 +794,75 @@ class TestFirmwareList:
         assert len(result) == 1  # only 3.0.0
 
 
-class TestMagicDefault:
-    """INST-02 — magic default: beta-app bare fw -i auto-routes to --pre.
+class TestChannelDefault:
+    """INST-02: the build picks the firmware channel; no flag selects pre.
 
-    When packaging.version.Version(firestarter.__version__).is_prerelease is True,
-    bare 'firestarter fw -i' (no --pre, no --firmware-version) sets args.pre = True
-    before calling manage_firmware_update.
-
-    Stable-installed apps (Version.is_prerelease == False) see no change.
-
-    The helper _maybe_auto_route_to_pre(args) takes NO logger param (revision
-    warning #6). It uses logging.getLogger(__name__) internally so pytest's
-    caplog fixture captures records automatically.
-
-    Decisions pinned: D-21 (beta-app auto-routes to --pre),
-                      D-22 (detection in main.py at dispatch time),
-                      D-23 (stable-installed apps: no change),
-                      D-24 (explicit --firmware-version opts out of magic),
-                      D-25 (always logs INFO: 'Beta app detected ...').
+    A pre-release CLI resolves the pre channel unless --stable or
+    --firmware-version is given. A stable CLI always resolves the stable
+    channel.
     """
 
     def test_dev_suffix_is_prerelease(self, monkeypatch):
-        """D-21 / D-22 — dev-suffix version triggers magic default.
-
-        '2.0.7_dev' normalizes to 2.0.7.dev0 with is_prerelease=True via packaging.
-        The helper must set args.pre = True.
-
-        RED today: _maybe_auto_route_to_pre does not exist in firestarter.main — ImportError.
-        """  # noqa: E501
+        """A dev-suffix version is a pre-release build, so it resolves pre."""
         import firestarter as _pkg
 
         monkeypatch.setattr(_pkg, "__version__", "2.0.7_dev")
-        from firestarter.cli_handlers import _maybe_auto_route_to_pre
+        from firestarter.cli_handlers import _resolve_fw_channel
 
-        args = MagicMock()
-        args.install = True
-        args.pre = False
-        args.firmware_version = None
-        args.stable = False
-        _maybe_auto_route_to_pre(args)
-        assert args.pre is True, "Magic default must set args.pre=True on dev install"
+        assert _resolve_fw_channel(None, False) == "pre"
 
-    def test_stable_install_no_magic(self, monkeypatch):
-        """D-23 — stable-installed app (Version.is_prerelease=False) sees no change.
-
-        '2.0.7' is a stable version; is_prerelease=False. Magic default must NOT fire.
-        args.pre must remain False after calling the helper.
-
-        RED today: _maybe_auto_route_to_pre does not exist in firestarter.main — ImportError.
-        """  # noqa: E501
+    def test_stable_install_resolves_stable(self, monkeypatch):
+        """A stable CLI never resolves the pre channel."""
         import firestarter as _pkg
 
         monkeypatch.setattr(_pkg, "__version__", "2.0.7")
-        from firestarter.cli_handlers import _maybe_auto_route_to_pre
+        from firestarter.cli_handlers import _resolve_fw_channel
 
-        args = MagicMock()
-        args.install = True
-        args.pre = False
-        args.firmware_version = None
-        args.stable = False
-        _maybe_auto_route_to_pre(args)
-        assert args.pre is False, "Stable install must NOT trigger magic default"
+        assert _resolve_fw_channel(None, False) == "stable"
 
-    def test_explicit_pre_no_double_log(self, monkeypatch, caplog):
-        """D-22 — if args.pre is already True, helper should not log again.
-
-        When the user explicitly passed --pre, the magic default must not
-        double-log the 'Beta app detected' message.
-
-        RED today: _maybe_auto_route_to_pre does not exist — ImportError.
-        """
+    def test_explicit_firmware_version_is_pinned(self, monkeypatch):
+        """--firmware-version opts out of the pre default."""
         import firestarter as _pkg
 
         monkeypatch.setattr(_pkg, "__version__", "2.0.7_dev")
-        from firestarter.cli_handlers import _maybe_auto_route_to_pre
+        from firestarter.cli_handlers import _resolve_fw_channel
 
-        args = MagicMock()
-        args.install = True
-        args.pre = True  # already set by user
-        args.firmware_version = None
-        args.stable = False
-        with caplog.at_level(logging.INFO):
-            _maybe_auto_route_to_pre(args)
-        # Must NOT log "Beta app detected" when --pre is already set
-        assert not any(
-            "beta app detected" in r.message.lower() for r in caplog.records
-        ), f"Must not double-log; got: {[r.message for r in caplog.records]}"
+        assert _resolve_fw_channel("3.0.0", False) == "pinned"
 
-    def test_explicit_firmware_version_no_magic(self, monkeypatch):
-        """D-24 — explicit --firmware-version opts out of magic default.
-
-        Even on a dev install, if firmware_version is pinned, args.pre must
-        remain False (explicit pin is the documented stable opt-out).
-
-        RED today: _maybe_auto_route_to_pre does not exist — ImportError.
-        """
+    def test_explicit_stable_flag_opts_out(self, monkeypatch):
+        """CR-01: --stable on a pre-release CLI resolves the stable channel."""
         import firestarter as _pkg
 
         monkeypatch.setattr(_pkg, "__version__", "2.0.7_dev")
-        from firestarter.cli_handlers import _maybe_auto_route_to_pre
+        from firestarter.cli_handlers import _resolve_fw_channel
 
-        args = MagicMock()
-        args.install = True
-        args.pre = False
-        args.firmware_version = "3.0.0"  # explicit stable pin
-        _maybe_auto_route_to_pre(args)
-        assert args.pre is False, (
-            "Explicit --firmware-version must opt out of magic default"
-        )
+        assert _resolve_fw_channel(None, True) == "stable"
 
-    def test_explicit_stable_flag_no_magic(self, monkeypatch):
-        """CR-01 — explicit --stable opts out of magic default.
-
-        revision blocker #1 added --stable to channel_group specifically so
-        operators on beta-installed apps can pick stable explicitly. The guard
-        must honor that intent and NOT auto-route to --pre when args.stable
-        is True, even on a pre-release-installed app.
-        """
-        import firestarter as _pkg
-
-        monkeypatch.setattr(_pkg, "__version__", "2.0.7_dev")  # prerelease
-        from firestarter.cli_handlers import _maybe_auto_route_to_pre
-
-        args = MagicMock()
-        args.install = True
-        args.pre = False
-        args.firmware_version = None
-        args.stable = True  # explicit "stay on stable"
-        _maybe_auto_route_to_pre(args)
-        assert args.pre is False, (
-            "Explicit --stable must opt out of magic default even on beta-app install"
-        )
-
-    def test_magic_default_logs_info_line(self, monkeypatch, caplog):
-        """D-25 — magic default must log INFO containing 'Beta app detected'
-        and a hint about using --firmware-version X.Y.Z.
-
-        The helper uses logging.getLogger(__name__) — pytest caplog captures
-        all records automatically. No logger param is passed to the helper.
-
-        RED today: _maybe_auto_route_to_pre does not exist — ImportError.
-        """
+    def test_pre_default_logs_info_line(self, monkeypatch, caplog):
+        """D-25: the pre default logs 'Beta app detected' and names both
+        opt-outs."""
         import firestarter as _pkg
 
         monkeypatch.setattr(_pkg, "__version__", "2.0.7_dev")
-        from firestarter.cli_handlers import _maybe_auto_route_to_pre
+        from firestarter.cli_handlers import _resolve_fw_channel
 
-        args = MagicMock()
-        args.install = True
-        args.pre = False
-        args.firmware_version = None
-        args.stable = False
         caplog.set_level(logging.INFO)
-        _maybe_auto_route_to_pre(args)
+        _resolve_fw_channel(None, False)
         messages = [r.message for r in caplog.records]
-        assert any("Beta app detected" in m for m in messages), (
-            f"Expected 'Beta app detected' in log; got: {messages}"
+        assert any("Beta app detected" in m for m in messages), messages
+        assert any("--stable" in m and "--firmware-version" in m for m in messages), (
+            messages
         )
-        assert any("--firmware-version" in m for m in messages), (
-            f"Expected '--firmware-version' hint in log; got: {messages}"
-        )
+
+    def test_stable_cli_does_not_log_beta_line(self, monkeypatch, caplog):
+        import firestarter as _pkg
+
+        monkeypatch.setattr(_pkg, "__version__", "2.0.7")
+        from firestarter.cli_handlers import _resolve_fw_channel
+
+        with caplog.at_level(logging.INFO):
+            _resolve_fw_channel(None, False)
+        assert not any("beta app detected" in r.message.lower() for r in caplog.records)
 
 
 # TestFirmwareCommandDispatch — --json without --list post-parse validation

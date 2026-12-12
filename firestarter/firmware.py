@@ -1158,10 +1158,10 @@ class FirmwareManager:
         # running a feature version this host cannot drive must refuse, not
         # report "already up to date".
         #
-        # `_maybe_auto_route_to_pre` in cli_handlers.py steers a pre-release CLI
-        # onto the pre channel, which is the channel most likely to be ahead of
-        # it. That raises how often this refusal fires. Do not "fix" the auto
-        # route to avoid the refusal -- the refusal is the point.
+        # `_resolve_fw_channel` in cli_handlers.py puts a pre-release CLI on the
+        # pre channel, which is the channel most likely to be ahead of
+        # it. That raises how often this refusal fires. Do not "fix" the channel
+        # choice to avoid the refusal -- the refusal is the point.
         #
         # The same call refuses a pre-release on a stable CLI. That covers a
         # library caller that asks a stable CLI for channel="pre".

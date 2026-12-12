@@ -61,7 +61,7 @@ def is_prerelease_build() -> bool:
     """True when this build came off `beta` (its own version is a pre-release).
 
     Fails **closed**: an unparseable version is treated as stable, so a gated
-    feature stays hidden rather than leaking. `_maybe_auto_route_to_pre` uses
+    feature stays hidden rather than leaking. `_resolve_fw_channel` uses
     this function, so it treats an unparseable version the same way. In
     practice `__version__` is a literal in the package and is always valid
     PEP 440; dev versions (`2.0.7_dev`) parse as pre-releases and therefore

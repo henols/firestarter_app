@@ -42,7 +42,7 @@ release; the first 3.3 tag ends that.
 
 Apart from that floor, the reverse pairing -- a CLI newer than the
 firmware -- is NOT gated here.
-`_maybe_auto_route_to_pre` in cli_handlers.py steers channel selection away from
+`_resolve_fw_channel` in cli_handlers.py steers channel selection away from
 it. The two checks cover opposite directions and neither replaces the other.
 
 Polarity: fail closed. A false pass flashes a board this host cannot drive, and
