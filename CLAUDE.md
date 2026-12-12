@@ -17,16 +17,16 @@ run. Run the suite on Python 3.11 before you trust the result.
 
 ## What CI runs
 
-`.github/workflows/ci.yml` has two jobs. The main job uses Python 3.11, installs `.[test]`, and runs
-these steps in this order:
+`.github/workflows/ci.yml` has one job. It uses Python 3.11, installs `.[test]`, and runs these
+steps in this order:
 
 1. `ruff check firestarter/ tests/`
 2. `ruff format --check firestarter/ tests/`
 3. `pytest tests/ --cov=firestarter --cov-report=term-missing --cov-fail-under=70`
 4. A smoke test: `pip install -e .`, then `firestarter --help`.
 
-The second job installs `.[test,py32]`. It imports `pyusb` and records the installed version. Then
-it runs `pytest tests/test_pyusb_api_surface.py -q`.
+`pyusb` is a default dependency, so step 3 also runs `tests/test_pyusb_api_surface.py` against the
+real pyusb.
 
 **Only a version tag publishes this package.** A push to a branch never publishes. A push of a tag
 `X.Y.Z`, `X.Y.ZbN` or `X.Y.ZrcN` that points at a commit on `main` starts `release.yml`:
