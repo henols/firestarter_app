@@ -16,7 +16,6 @@ PROTOCOLS = {
     0x27: ("PROTO_SRAM_24PIN", "sram", "none"),
     0x28: ("PROTO_SRAM_28PIN", "sram", "none"),
     0x29: ("PROTO_SRAM_32PIN_NVRAM", "sram", "none"),
-    0x34: ("PROTO_EEPROM_8051BUS", "not_implemented", "none"),
 }
 
 KNOWN_PROTOCOLS = frozenset(PROTOCOLS)

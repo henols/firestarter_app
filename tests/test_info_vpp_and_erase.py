@@ -22,7 +22,7 @@ from firestarter.ic_layout import (
 )
 from firestarter.vpp_display import shows_programming_vpp
 
-ROW_COUNT = 749
+ROW_COUNT = 748
 WP_PIN_PROTOCOLS = (0x05, 0x06, 0x0D)
 
 
@@ -157,7 +157,7 @@ def test_erase_accepted(
     assert erase_accepted(electrical_type, algorithm) is expected
 
 
-@pytest.mark.parametrize("chip", ["X88C64P"])
+@pytest.mark.parametrize("chip", ["AT28BV64", "SST39VF040"])
 def test_not_supported_erasable_chip_does_not_say_yes(
     db: EpromDatabase, chip: str
 ) -> None:

@@ -100,9 +100,6 @@ NON_DISPATCHABLE_ALGO = 0x00
 # [VERIFIED: canonical IC2_ALG_* constants from database.h#L24-L77 @ a8efaedc]
 # 0x35 (IC2_ALG_ITE) and 0x39 (phantom — no IC2_ALG constant) removed:
 # neither produces chips in the INFOIC2PLUS 24-to-32-pin DIP filter.
-# 0x34 = XICOR X88C64P — DIP-parallel NovRAM; unimplemented protocol but
-# confirmed DIP-parallel memory. Added here so the chip passes the
-# KNOWN_PROTOCOLS gate and gets classified as protocol-not-implemented.
 
 VCC_VOLTAGES = {
     0x00: 5000,
@@ -508,9 +505,6 @@ def classify(type_int, proto_id, pm_idx, flags, pinout_key, mem_size):
       3. EPROM-family proto (0x07/0x08/0x0B) → EEPROM if flags&0x10 else UV-EPROM,
          algorithm proto_id (keeps 12V VPP; W27C512 etc. land here).
       4. Flash families (0x05/0x06/0x0D/0x10) → Flash/EEPROM, algorithm proto_id.
-      4b. proto 0x34 (XICOR NovRAM/EEPROM) → EEPROM, algorithm proto_id.
-          Display-only: the chip stays protocol-not-implemented and
-          non-dispatchable. See DECODE-NOTES.md §4.
       5. default → UV-EPROM, algorithm proto_id.
 
     [upstream constants header MP_SRAM=0x04; database.c variant>>8 = algo_number]
@@ -555,11 +549,6 @@ def classify(type_int, proto_id, pm_idx, flags, pinout_key, mem_size):
     # 4. Flash families.
     if proto_id in {0x05, 0x06, 0x0D, 0x10}:
         return "Flash/EEPROM", proto_id, pinout_key
-
-    # 4b. X88C64 (proto 0x34 XICOR NovRAM/EEPROM) — display-only EEPROM type;
-    #     algorithm stays proto_id; chip remains protocol-not-implemented.
-    if proto_id == 0x34:
-        return "EEPROM", proto_id, pinout_key
 
     # 5. default.
     return "UV-EPROM", proto_id, pinout_key
@@ -826,30 +815,15 @@ def main():
                 _unsupported_reason = None
 
                 # Site A: Unknown-protocol gate.
-                # X88C64P (proto 0x34) is a confirmed DIP-parallel NovRAM —
-                # include it as protocol-not-implemented (not a WARN-skip).
-                # All other unknown-protocol chips (DataFlash 0x04, FWH 0x11,
-                # PLCC 0x0A) keep their WARN skip because they are serial/SMD
-                # or adapter-class parts that cannot physically run on RURP.
-                # 0x34 is in KNOWN_PROTOCOLS so the gate now passes it through;
-                # the _support_status assignment handles classification.
+                # Unknown-protocol chips (DataFlash 0x04, FWH 0x11, PLCC 0x0A,
+                # XICOR 0x34) are WARN-skipped: serial/SMD, adapter-class or
+                # unsupported-bus parts that cannot physically run on RURP.
                 if proto_id not in KNOWN_PROTOCOLS:
                     print(
                         f"WARN: skipping {name} — unknown protocol_id 0x{proto_id:02X}",
                         file=sys.stderr,
                     )
                     continue
-                if proto_id == 0x34:
-                    _support_status = "protocol-not-implemented"
-                    # Reason string begins with SC-required wording so the host can
-                    # render it verbatim.
-                    # Must contain "not implemented" substring — existing test
-                    # test_read_protocol_not_implemented_typed_refusal asserts it.
-                    _unsupported_reason = (
-                        "protocol not implemented: 0x34 (XICOR X88C64P — parallel DIP24 5V EEPROM, "
-                        "8051 multiplexed-bus interface (ALE/WR/RD); feasible-candidate, handler not implemented)"
-                    )
-
                 # HARDWARE-DAMAGE GUARD. A 24-pin erasable part filed upstream under
                 # an EPROM algorithm (0x07/0x08/0x0B) would dispatch to
                 # configure_eprom, which engages the 12V VPP regulator. On a

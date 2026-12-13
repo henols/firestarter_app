@@ -114,29 +114,18 @@ GATE_TOKEN_UNDOCUMENTED_ALIAS: str = "undocumented_alias"
 # `protection_gate_for_entry` raises naming the row — there is no default
 # branch. Counts measured directly against the shipped
 # `chip_database.json` (`programming.algorithm`, summed per protocol id);
-# 405 + 40 + 84 + 217 == 746, the full row count.
+# 405 + 39 + 84 + 217 == 745, the full row count.
 NO_MECHANISM_PROTOCOL_IDS: frozenset[int] = EPROM_PROTOCOL_IDS | SRAM_PROTOCOL_IDS
 # 405 rows — the seven named no-mechanism algorithms: UV-EPROM 0x07
 # (170) / 0x08 (127) / 0x0B (32); SRAM/NVRAM 0x0E (20) / 0x27 (2) / 0x28
 # (34) / 0x29 (20). 170+127+32+20+2+34+20 == 405.
 
-NOT_IMPLEMENTED_PROTOCOL_IDS: frozenset[int] = _protocol_ids_of_family(
-    "flash_intel", "not_implemented"
-)
-# 40 rows — the corrected census, superseding
-# VALIDATION.md's earlier figure of 39:
-#   0x10 (16, 39 rows: Intel/AMD/Catalyst/ST) — documented-readable per
-#   `lockable-proms.md`, but this release deliberately does not implement
-#   the read.
-#   0x34 (52, 1 row: XICOR/X88C64P,X88C64S) — the seven no-mechanism
-#   algorithms sum to 405, not 406; this row is the 406th and lands in no
-#   class under the prose as written. It carries
-#   `support_status: "protocol-not-implemented"` and
-#   `protect_off_before: true`, so classing it `no_mechanism` would assert
-#   an absence of mechanism upstream directly contradicts — the
-#   fabricated claim. `not_implemented` is the
-#   honest reading for both members: neither has code in this project that
-#   reads its protection state, for two different reasons.
+NOT_IMPLEMENTED_PROTOCOL_IDS: frozenset[int] = _protocol_ids_of_family("flash_intel")
+# 39 rows — 0x10 (16: Intel/AMD/Catalyst/ST) — documented-readable per
+# `lockable-proms.md`, but this release deliberately does not implement
+# the read. The class carries `support_status: "protocol-not-implemented"`
+# rows, which have no code in this project that reads their protection
+# state.
 
 NOT_READABLE_PROTOCOL_IDS: frozenset[int] = _protocol_ids_of_family("eeprom_28c")
 # 84 rows — the 0x0D EEPROM_PARALLEL family. No curated

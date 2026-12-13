@@ -255,7 +255,7 @@ def test_fingerprint_evidence_fields():
 #   AS29F002T    -- protocol 0x06, Flash/EEPROM, real nonzero chip-id (21168),
 #                   FLAG_CAN_ERASE set (algorithm != 5)
 #   DS1220(RW)   -- protocol 0x28, SRAM, blank-check must be NA
-#   X88C64P,X88C64S -- support_status "protocol-not-implemented" (resolve_chip refuses)
+#   AM27LV010 -- support_status "protocol-not-implemented" (resolve_chip refuses)
 
 
 def test_is_uv_eprom_exact_301_over_real_db():
@@ -346,7 +346,7 @@ def test_derive_plan_never_calls_resolve_chip(monkeypatch):
 
 
 def test_derive_bypasses_guard_for_non_supported_chip():
-    name = "X88C64P,X88C64S"
+    name = "AM27LV010"
     raw_config, _manufacturer = REAL_DB.get_eprom_config(name)
     assert raw_config.get("support_status") == "protocol-not-implemented"
 

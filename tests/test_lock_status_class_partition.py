@@ -27,9 +27,7 @@ Coverage (task numbering matches `151-12-PLAN.md`):
     2. Disjointness / determinism -- (vendor, part_number) unique in the
        database, two consecutive walks byte-equal.
     3. The census, pinned as literals: `no_mechanism` by per-algorithm
-       count, `not_implemented` as a key set (the `0x10` rows plus the one
-       `0x34` row, the OD-2 / `151-DESIGN.md` §4 correction that supersedes
-       `151-VALIDATION.md`'s earlier figure), the `0x0D` / curation split
+       count, `not_implemented` as a key set (the `0x10` rows), the `0x0D` / curation split
        of `not_readable`, the `0x05`+`0x06` curation surface split by token
        (matching `151-06-SUMMARY.md`'s measured distribution), and the
        total arithmetic over all of them.
@@ -286,8 +284,6 @@ _NOT_IMPLEMENTED_KEYS: frozenset[str] = frozenset(
         "ST/M28F512,M28F512B,M28F010",
         "TI/TMS28F010,TMS28F010A,TMS28F010B",
         "TI/TMS28F020",
-        # -- 0x34 --
-        "XICOR/X88C64P,X88C64S",
     }
 )
 
@@ -367,9 +363,7 @@ def test_no_mechanism_census_with_per_algorithm_decomposition() -> None:
 
 def test_not_implemented_census_pinned_as_a_set() -> None:
     """`not_implemented` resolves for exactly `_NOT_IMPLEMENTED_KEYS` -- the
-    `0x10` rows plus the single `0x34` row (`151-DESIGN.md` §4, OD-2). This
-    SUPERSEDES `151-VALIDATION.md`'s earlier figure, which left out the
-    `0x34` row because that document predates its resolution. Pinned as a set with a
+    `0x10` rows. Pinned as a set with a
     symmetric-difference failure message, following
     `test_b15_page_size_corroboration.py:230-243`'s shape."""
     db = _load_db()
@@ -383,10 +377,6 @@ def test_not_implemented_census_pinned_as_a_set() -> None:
     assert not symmetric_difference, (
         "D-12 leg 3: measured not_implemented rows disagree with the pinned "
         f"set. Symmetric difference: {sorted(symmetric_difference)}"
-    )
-    assert "XICOR/X88C64P,X88C64S" in measured_keys, (
-        "D-12 leg 3: the OD-2 row XICOR/X88C64P,X88C64S must be among the "
-        "not_implemented set."
     )
 
 
@@ -553,7 +543,7 @@ def test_ti_key_less_rows_resolve_to_no_mechanism_without_raising() -> None:
 
 def test_the_non_supported_row_resolves() -> None:
     """D-12 leg 6(b): every row whose `support_status` is not `"supported"`
-    -- 130 such rows in the committed database: X88C64P, the three 27011
+    -- 129 such rows in the committed database: the three 27011
     rows, the two SST28SF040 / SST28LF040 rows, the adapter-required 2532
     and five 27C301 / 27C1000 rows, and 118 3V parts whose operating VCC is
     below the shield's 5V -- still resolves through the walk without
@@ -564,8 +554,8 @@ def test_the_non_supported_row_resolves() -> None:
         for chip in chips:
             if chip.get("support_status") != "supported":
                 non_supported.append((vendor, chip["part_number"]))
-    assert len(non_supported) == 130, (
-        f"D-12 leg 6(b): expected exactly 130 non-'supported' rows, measured "
+    assert len(non_supported) == 129, (
+        f"D-12 leg 6(b): expected exactly 129 non-'supported' rows, measured "
         f"{len(non_supported)}: {non_supported}"
     )
     resolutions = _resolve_database_or_raise(db)

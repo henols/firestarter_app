@@ -219,16 +219,10 @@ def test_protocol_info_type_matches_chip_type_string_single_source(
 def test_protocol_display_name_coverage_reconciled(
     spec_builder: EpromSpecBuilder,
 ) -> None:
-    """0x34 (X88C64) resolves to the canonical name and 0x11 (FWH) is dropped
+    """0x34 (removed) and 0x11 (FWH) are dropped
     from _get_protocol_info_structured — pinning the D-04 coverage reconcile
-    so the host's 12-protocol canonical set cannot silently regress."""
-    result_0x34 = spec_builder._get_protocol_info_structured(0x34)
-    assert result_0x34 is not None, (
-        "0x34 (X88C64) must resolve via _get_protocol_info_structured (D-04)"
-    )
-    assert result_0x34["type"] == "EEPROM - XICOR 8051-bus", (
-        f"0x34 type should be 'EEPROM - XICOR 8051-bus', got {result_0x34['type']!r}"
-    )
+    so the host's canonical protocol set cannot silently regress."""
+    assert spec_builder._get_protocol_info_structured(0x34) is None
     result_0x11 = spec_builder._get_protocol_info_structured(0x11)
     assert result_0x11 is None, (
         f"0x11 (FWH) must be dropped from protocol_info_data (D-04), got {result_0x11!r}"
