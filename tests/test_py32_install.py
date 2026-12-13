@@ -224,16 +224,24 @@ class TestMicroPetalHidIspInstall:
         monkeypatch.setattr(
             FirmwareManager, "_hid_isp_loader_ready", staticmethod(lambda: loader_ready)
         )
+        monkeypatch.setattr(
+            FirmwareManager,
+            "_hid_isp_loader_count",
+            staticmethod(lambda: 1 if loader_ready else 0),
+        )
         monkeypatch.setattr(fm, "_download_firmware_file", lambda url: "/tmp/fw.hex")
         monkeypatch.setattr(
             fm, "_install_with_avrdude", lambda **kw: pytest.fail("avrdude attempted")
         )
         self.installed: list[tuple] = []
-        monkeypatch.setattr(
-            fm,
-            "_install_with_hid_isp",
-            lambda path, board: self.installed.append((path, board)) or True,
-        )
+        self.touch_ports: list[str | None] = []
+
+        def install(path, board, touch_port=None):
+            self.installed.append((path, board))
+            self.touch_ports.append(touch_port)
+            return True
+
+        monkeypatch.setattr(fm, "_install_with_hid_isp", install)
         return fm
 
     @pytest.mark.parametrize(
@@ -269,18 +277,57 @@ class TestMicroPetalHidIspInstall:
             assert fm.manage_firmware_update() is True
         assert "already up to date" in caplog.text
 
-    def test_version_check_explains_the_loader_and_does_not_prompt(
-        self, monkeypatch, caplog
+    @pytest.mark.parametrize(("answer", "expected"), [(True, 1), (False, 0)])
+    def test_update_available_prompts_and_installs_through_the_touch(
+        self, monkeypatch, answer, expected
     ):
-        fm = self._manager(monkeypatch, ("/dev/ttyACM0", "3.3.0b11", "micropetal"))
-        monkeypatch.setattr(
-            firmware.Confirm, "ask", lambda *a, **kw: pytest.fail("prompted")
+        fm = self._manager(
+            monkeypatch, ("/dev/ttyACM0", "3.3.0b11", "micropetal"), loader_ready=False
         )
-        with caplog.at_level("INFO"):
-            assert fm.manage_firmware_update() is True
-        assert "3.3.0b12" in caplog.text
-        assert "BOOT jumper" in caplog.text
-        assert firmware.MICROPETAL_WIKI_URL in caplog.text
+        prompts: list[str] = []
+        monkeypatch.setattr(
+            firmware.Confirm,
+            "ask",
+            lambda prompt, **kw: prompts.append(prompt) or answer,
+        )
+        assert fm.manage_firmware_update() is True
+        assert len(prompts) == 1 and "3.3.0b12" in prompts[0]
+        assert len(self.installed) == expected
+        assert self.touch_ports == ["/dev/ttyACM0"] * expected
+
+    def test_install_on_a_running_board_uses_the_touch(self, monkeypatch):
+        fm = self._manager(
+            monkeypatch, ("/dev/ttyACM0", "3.3.0b11", "micropetal"), loader_ready=False
+        )
+        assert fm.manage_firmware_update(install_flag=True) is True
+        assert self.installed == [("/tmp/fw.hex", "micropetal")]
+        assert self.touch_ports == ["/dev/ttyACM0"]
+
+    def test_install_from_the_loader_sends_no_touch(self, monkeypatch):
+        fm = self._manager(monkeypatch, (None, None, None))
+        assert (
+            fm.manage_firmware_update(
+                install_flag=True, board_override="micropetal", board_explicit=True
+            )
+            is True
+        )
+        assert self.touch_ports == [None]
+
+    def test_port_without_an_identity_is_never_touched(self, monkeypatch):
+        """A --port alone is not a MicroPetal: the touch resets a Leonardo."""
+        fm = self._manager(monkeypatch, (None, None, None), loader_ready=False)
+        monkeypatch.setattr(
+            fm, "_download_firmware_file", lambda url: pytest.fail("downloaded")
+        )
+        assert (
+            fm.manage_firmware_update(
+                install_flag=True,
+                port_override="/dev/ttyACM0",
+                board_override="micropetal",
+                board_explicit=True,
+            )
+            is False
+        )
         assert self.installed == []
 
     def test_library_install_call_routes_to_hid_isp(self, monkeypatch):

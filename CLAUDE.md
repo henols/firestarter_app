@@ -65,7 +65,9 @@ selection has no effect.
 - `firestarter/py32_hid_isp.py` — the USB-HID ISP firmware-install backend for the
   `micropetal` board (MicroPetal Uno, PY32F071 ROM loader, `ffff:0448`). It needs hidapi, a
   default dependency. It keeps the config region at 0x0801E000 and the option bytes, and saves the
-  whole flash to `~/.firestarter/backups/` before the mass erase.
+  whole flash to `~/.firestarter/backups/` before the mass erase. `fw --install` sends the ROM
+  touch (open at 1200 baud, drop DTR) only to a port whose firmware identified itself as
+  `micropetal`. The same touch starts the bootloader of a Leonardo.
 - `firestarter/py32_image.py` — the PY32F071 flash map and the Intel HEX / binary image loader
   that the HID install uses. The flash map mirrors the firmware linker script.
 

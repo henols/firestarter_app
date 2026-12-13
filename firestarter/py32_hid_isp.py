@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import importlib
 import logging
+import os
 import sys
 import time
 from collections.abc import Callable
@@ -235,6 +236,108 @@ def loader_present() -> bool:
         return loader_count() > 0
     except Exception:
         return False
+
+
+# The ROM touch: firmware with RURP_MICROPETAL_ROM_TOUCH resets into the ROM
+# loader when the host sets the port to 1200 baud and drops DTR. A normal
+# close at 250000 baud does nothing. On the bench the loader enumerates about
+# 0.7 s after the touch.
+ROM_TOUCH_BAUD = 1200
+_LOADER_WAIT_S = 5.0
+_APP_WAIT_S = 5.0
+_POLL_S = 0.1
+
+# The USB manufacturer string of the firmware's CDC device. SerialCommunicator
+# finds the board by the same string: 1209:0001 is a pid.codes test PID.
+_APP_MANUFACTURER = "Firestarter"
+
+
+def _wait_until(condition: Callable[[], bool], wait_s: float) -> bool:
+    deadline = time.monotonic() + wait_s
+    while True:
+        if condition():
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(_POLL_S)
+
+
+def request_loader(port: str, wait_s: float = _LOADER_WAIT_S) -> bool:
+    """Ask the firmware on `port` to restart in its ROM loader (the ROM touch).
+
+    Only call this for a port whose firmware identified itself as a
+    MicroPetal: on a Leonardo the same 1200-baud touch starts its bootloader.
+    True when exactly one loader is attached within `wait_s`. Never raises.
+
+    udev gives the user access to the loader's hidraw node a moment after the
+    node appears, so wait until the loader opens. A loader that is listed but
+    never opens also gives True: the flasher then reports the access error.
+    """
+    import serial
+
+    try:
+        link = serial.Serial()
+        link.port = port
+        link.baudrate = ROM_TOUCH_BAUD
+        link.dtr = True
+        link.open()
+        try:
+            time.sleep(0.1)
+            link.dtr = False  # DTR high -> low at 1200 baud
+            time.sleep(0.05)
+        finally:
+            link.close()
+    except (serial.SerialException, OSError, ValueError) as e:
+        logger.debug(f"ROM touch on {port} failed: {e}")
+        return False
+
+    def loader_opens() -> bool:
+        try:
+            device, _ = open_loader()
+        except Exception:
+            return False
+        device.close()
+        return True
+
+    if _wait_until(loader_opens, wait_s):
+        return True
+    try:
+        return loader_count() == 1
+    except Exception:
+        return False
+
+
+def app_port_present() -> bool:
+    """True when a serial port of the Firestarter firmware is listed and the
+    user can open it. Never raises.
+
+    udev gives access to a new port a moment after the port appears.
+    """
+    try:
+        import serial.tools.list_ports
+
+        return any(
+            _APP_MANUFACTURER in (port.manufacturer or "")
+            and os.access(port.device, os.R_OK | os.W_OK)
+            for port in serial.tools.list_ports.comports()
+        )
+    except Exception:
+        return False
+
+
+def wait_for_app(wait_s: float = _APP_WAIT_S) -> bool:
+    """True when the firmware's serial port appears within `wait_s`."""
+    return _wait_until(app_port_present, wait_s)
+
+
+def check_image(image_path: str) -> None:
+    """Make the same image checks as `Py32HidIspFlasher.flash`, with no device.
+
+    Run it before the ROM touch, so a bad image does not leave the board in
+    its loader. Raises ImageError, or OSError when the file cannot be read.
+    """
+    base, payload = load_image(image_path)
+    Py32HidIspFlasher._check_envelope(base, len(payload))
 
 
 @dataclass
