@@ -7,7 +7,12 @@ import requests
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from firestarter.protocols import KNOWN_PROTOCOLS, SRAM_PROTOCOL_IDS  # noqa: E402
+from firestarter.protocols import (  # noqa: E402
+    EPROM_PROTOCOL_IDS,
+    KNOWN_PROTOCOLS,
+    PIN1_VPP_PROTOCOL_IDS,
+    SRAM_PROTOCOL_IDS,
+)
 
 # 1. CONFIGURATION
 # ==========================================
@@ -165,7 +170,7 @@ def is_24pin_we_vpp_hazard(
     """
     return (
         pin_count == 24
-        and proto_id in (0x07, 0x08, 0x0B)
+        and proto_id in EPROM_PROTOCOL_IDS
         and bool(flags & 0x10)
         and not (pm_idx == 23 and (variant & 0xFF) == 0x10)
     )
@@ -512,7 +517,7 @@ def classify(type_int, proto_id, pm_idx, flags, pinout_key, mem_size):
     """
     # 1. SRAM / FRAM / NVRAM class (was Rule 3). type=4 (MP_SRAM) is authoritative.
     if type_int == 4 or proto_id in {0x0E, 0x27, 0x28, 0x29}:
-        if proto_id in {0x07, 0x08, 0x0B}:
+        if proto_id in EPROM_PROTOCOL_IDS:
             algorithm = 0x28
             # Rule 3 pinout re-route for 28-pin SRAM/FRAM that arrived with an
             # EPROM-family proto (FM1608 -> DIP28_6264; FM16W08/1808 ->
@@ -537,14 +542,14 @@ def classify(type_int, proto_id, pm_idx, flags, pinout_key, mem_size):
     #        old Rule 2 keyed on proto==0x07, so flash-proto chips were never flipped.
     if pinout_key == "DIP24_2816":
         return "EEPROM", 0x0D, pinout_key
-    if proto_id in {0x07, 0x08, 0x0B} and (
+    if proto_id in EPROM_PROTOCOL_IDS and (
         pinout_key in {"DIP28_28C64", "DIP28_28C256"}
         or (pinout_key in _2764_FAMILY and (flags & 0x10))
     ):
         return "EEPROM", 0x0D, pinout_key
 
     # 3. EPROM-family proto — flags&0x10 distinguishes CMOS EEPROM from UV-EPROM.
-    if proto_id in {0x07, 0x08, 0x0B}:
+    if proto_id in EPROM_PROTOCOL_IDS:
         return ("EEPROM" if (flags & 0x10) else "UV-EPROM"), proto_id, pinout_key
 
     # 4. Flash families.
@@ -1012,7 +1017,7 @@ def main():
                 # family) would take 12V on it. resolve_chip refuses the row.
                 if (
                     _support_status == "supported"
-                    and proto_id == 0x10
+                    and proto_id in PIN1_VPP_PROTOCOL_IDS
                     and intel28f_vpp_conflict_pins(pinout_key, pin_count, _width)
                 ):
                     _support_status = "read-only"
