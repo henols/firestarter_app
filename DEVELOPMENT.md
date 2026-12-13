@@ -7,7 +7,8 @@ This document tells you how to work on the Firestarter CLI. To use the CLI, refe
 
 ## Set up
 
-The CLI needs Python 3.11 or later. CI uses Python 3.11.
+The lowest Python that the CLI supports is `requires-python` in `pyproject.toml`. CI uses the
+`python-version` in `.github/workflows/ci.yml`.
 
 ```bash
 git clone https://github.com/henols/firestarter_app.git
@@ -28,8 +29,8 @@ FIRESTARTER_DEV_TOOLS=1 pytest tests/
 Set `FIRESTARTER_DEV_TOOLS=1` for the tests. Many tests use the `dev` commands, and a stable
 version shows only `dev read` and `dev test` without it.
 
-A later Python can give results that are different from CI. Run the tests on Python 3.11 before
-you trust them.
+A later Python can give results that are different from CI. Run the tests on the CI version
+before you trust them.
 
 ## The chip database
 
@@ -70,7 +71,7 @@ tells you how to run its generators.
 ## Releases
 
 All work goes to `main` through pull requests. A merge publishes nothing. A release happens only
-when a maintainer pushes a version tag on `main`: `3.2.0b1` publishes a pre-release and `3.2.0` a
+when a maintainer pushes a version tag on `main`: `X.Y.ZbN` publishes a pre-release and `X.Y.Z` a
 stable release, to GitHub and PyPI. The tag is the version; no file holds it. The
 [release runbook](https://github.com/henols/firestarter/blob/main/RELEASING.md) tells how to
 make a release.
