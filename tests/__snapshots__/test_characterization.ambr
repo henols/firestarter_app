@@ -64,7 +64,7 @@
     dev       Development and diagnostic commands for the RURP shield.
     erase     Erase an EPROM, if supported.
     fw        Check and install the programmer firmware.
-    hw        Hardware revision.
+    hw        Hardware revision, and the boards attached to USB.
     id        Checks an EPROM, if supported.
     info      EPROM info.
     list      List all EPROMs in the database.
@@ -218,8 +218,8 @@
                                     --force.
     -f, --force                     Will install firmware even if the version is
                                     the same.
-    --json                          Output --list results as JSON array (only
-                                    with --list).
+    --json                          Output --list results as JSON: the releases
+                                    and the attached boards (only with --list).
     --help                          Show this message and exit.
   
   '''
@@ -248,7 +248,7 @@
   '''
   Usage: firestarter hw [OPTIONS]
   
-    Hardware revision.
+    Hardware revision, and the boards attached to USB.
   
   Options:
     --help  Show this message and exit.

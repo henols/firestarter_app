@@ -89,6 +89,22 @@ class TestListTargets:
         assert loader.is_loader and loader.port is None
         assert "bootloader" in loader.describe()
 
+    def test_serial_and_firmware_from_the_usb_identity(self, monkeypatch):
+        board = SimpleNamespace(
+            **vars(MICROPETAL),
+            serial_number="4150345035393519003E6447",
+            interface="3.3.2b7.dev12:micropetal",
+        )
+        uno = SimpleNamespace(
+            **vars(UNO), serial_number="5573630373935", interface=None
+        )
+        monkeypatch.setattr(usb_boards, "_comports", lambda: [uno, board])
+        micropetal, arduino = usb_boards.list_targets()
+        assert micropetal.serial == "4150345035393519003E6447"
+        assert micropetal.firmware == "3.3.2b7.dev12:micropetal"
+        assert arduino.serial == "5573630373935"
+        assert arduino.firmware is None
+
     def test_port_kind_and_presence(self, monkeypatch):
         monkeypatch.setattr(usb_boards, "_comports", lambda: [LEONARDO])
         assert usb_boards.port_kind("/dev/ttyACM2") == usb_boards.KIND_LEONARDO
@@ -118,3 +134,32 @@ def test_port_scan_finds_a_bridge_by_vid(monkeypatch):
 )
 def test_is_leonardo_bootloader(port, expected):
     assert usb_boards.is_leonardo_bootloader(port) is expected
+
+
+class TestFirmwareIdentity:
+    """Only a Firestarter board's interface string in the version:board form
+    is firmware identity. Older firmware names the product there."""
+
+    @pytest.mark.parametrize(
+        ("interface", "expected"),
+        [
+            ("3.3.2b6:micropetal", "3.3.2b6:micropetal"),
+            ("3.3.2b7.dev12:micropetal", "3.3.2b7.dev12:micropetal"),
+            ("3.4.0:micropetal", "3.4.0:micropetal"),
+            ("Firestarter PY32F071", None),
+            ("3.3.2b6", None),
+            ("", None),
+            (None, None),
+        ],
+    )
+    def test_firestarter_interface(self, interface, expected):
+        port = SimpleNamespace(**vars(MICROPETAL), interface=interface)
+        assert usb_boards.firmware_identity(port) == expected
+
+    def test_other_boards_have_none(self):
+        port = SimpleNamespace(**vars(UNO), interface="3.3.2b6:micropetal")
+        assert usb_boards.firmware_identity(port) is None
+
+    def test_missing_attributes(self):
+        assert usb_boards.firmware_identity(MICROPETAL) is None
+        assert usb_boards.serial_number(MICROPETAL) is None

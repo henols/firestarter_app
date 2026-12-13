@@ -32,6 +32,7 @@ from firestarter import (
     ram_test,
     sdp_honesty,  # unreadable_state_caveat(), called not re-authored
     transport_counters,
+    usb_boards,
     write_blank_guard,
 )
 from firestarter.address_parser import parse_address, parse_size
@@ -1656,12 +1657,50 @@ def vpe(app: AppContext, timeout: int | None) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _attached_boards() -> list[usb_boards.Target]:
+    """The boards on the USB bus, the PY32 ROM loader included. Opens no port."""
+    return usb_boards.list_targets(include_ports=True, include_loader=True)
+
+
+def _attached_boards_json(targets: list[usb_boards.Target]) -> list[dict[str, Any]]:
+    """The `attached_boards` entries of `fw --list --json`. A value that the
+    USB identity does not give is null."""
+    return [
+        {
+            "port": t.port,
+            "kind": t.kind,
+            "board": t.label,
+            "serial": t.serial,
+            "firmware": t.firmware,
+        }
+        for t in targets
+    ]
+
+
+def _print_attached_boards(targets: list[usb_boards.Target]) -> None:
+    """Print the boards on the USB bus with their USB serial number and the
+    firmware they announce. Prints nothing with no board."""
+    if not targets:
+        return
+    rows = [
+        (t.port or "-", t.serial or "-", t.firmware or "-", t.label) for t in targets
+    ]
+    header = ("Port", "Serial", "Firmware", "Board")
+    widths = [max(len(row[i]) for row in [header, *rows]) for i in range(3)]
+    print()
+    print("Attached boards:")
+    for row in [header, *rows]:
+        cells = [cell.ljust(w) for cell, w in zip(row[:3], widths)]
+        print("  ".join([*cells, row[3]]))
+
+
 @cli.command(name="hw")
 @click.pass_obj
 @map_typed_errors
 def hw(app: AppContext) -> None:
-    """Hardware revision."""
+    """Hardware revision, and the boards attached to USB."""
     ok = app.hardware_manager.get_hardware_revision(flags=_build_op_flags())
+    _print_attached_boards(_attached_boards())
     sys.exit(0 if ok else 1)
 
 
@@ -1945,7 +1984,7 @@ def _prerelease_only(option: Callable[[Any], Any]) -> Callable[[Any], Any]:
         "--json",
         "json_output",
         is_flag=True,
-        help="Output --list results as JSON array (only with --list).",
+        help="Output --list results as JSON: the releases and the attached boards (only with --list).",
     )
 )
 @click.pass_context
@@ -2001,7 +2040,11 @@ def fw(
         if json_output:
             import json as _json
 
-            print(_json.dumps(releases, indent=2))
+            out = {
+                "releases": releases,
+                "attached_boards": _attached_boards_json(_attached_boards()),
+            }
+            print(_json.dumps(out, indent=2))
         else:
             print(f"{'Version':<12} {'Channel':<14} {'Published':<25} Boards")
             for r in releases:
@@ -2015,6 +2058,7 @@ def fw(
                     f"{app_feature[0]}.{app_feature[1]}" if app_feature else app_version
                 )
                 print(f"No releases found{for_board} that match CLI version {line}.")
+            _print_attached_boards(_attached_boards())
         sys.exit(0)
 
     # A pinned target is known from the command line, so it can be judged with

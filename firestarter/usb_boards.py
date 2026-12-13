@@ -16,6 +16,7 @@ signature that avrdude reads, is the authority.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -53,6 +54,11 @@ _MANUFACTURER_WORDS = ("Arduino", "FTDI", "CH340")
 _DESCRIPTION_WORDS = ("USB Serial",)
 
 _LOADER_LABEL = "MicroPetal Uno (bootloader)"
+
+# The firmware's USB interface string: its version and board, the same text
+# that the firmware reports over serial, for example "3.3.2b6:micropetal".
+# Older firmware names the product there instead, which does not match.
+_FIRMWARE_INTERFACE_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+]*:[a-z0-9_]+")
 
 
 def classify(port: Any) -> str | None:
@@ -104,6 +110,24 @@ def label(port: Any) -> str:
     return getattr(port, "description", None) or "USB serial device"
 
 
+def serial_number(port: Any) -> str | None:
+    """The USB serial number of the port, or None."""
+    return getattr(port, "serial_number", None) or None
+
+
+def firmware_identity(port: Any) -> str | None:
+    """The firmware version and board that a Firestarter board announces in
+    its USB interface string, for example "3.3.2b6:micropetal", or None.
+
+    The operating system must report the interface string: Linux and macOS
+    do, Windows does not. Only firmware that announces it gives a value.
+    """
+    if classify(port) != KIND_FIRESTARTER:
+        return None
+    interface = getattr(port, "interface", None) or ""
+    return interface if _FIRMWARE_INTERFACE_RE.fullmatch(interface) else None
+
+
 def _comports() -> list[Any]:
     return list(serial.tools.list_ports.comports())
 
@@ -142,6 +166,8 @@ class Target:
     port: str | None
     kind: str | None
     label: str
+    serial: str | None = None
+    firmware: str | None = None
 
     @property
     def is_loader(self) -> bool:
@@ -159,7 +185,15 @@ def list_targets(
     if include_ports:
         ports = sorted(_comports(), key=lambda p: p.device)
         targets += [
-            Target(p.device, classify(p), label(p)) for p in ports if is_candidate(p)
+            Target(
+                p.device,
+                classify(p),
+                label(p),
+                serial=serial_number(p),
+                firmware=firmware_identity(p),
+            )
+            for p in ports
+            if is_candidate(p)
         ]
     if include_loader and _loader_count() > 0:
         targets.append(Target(None, KIND_LOADER, _LOADER_LABEL))
