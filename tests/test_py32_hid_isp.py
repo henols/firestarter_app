@@ -433,16 +433,18 @@ class TestDiscovery:
         assert "udev" not in str(excinfo.value)
         assert "other program" in str(excinfo.value)
 
-    def test_wiki_url_matches_firmware_module(self):
-        assert py32_hid_isp.MICROPETAL_WIKI_URL == firmware.MICROPETAL_WIKI_URL
+
+def _bare_manager(monkeypatch, tmp_path) -> firmware.FirmwareManager:
+    """A FirmwareManager that saves backups under tmp_path, any channel."""
+    fm = firmware.FirmwareManager.__new__(firmware.FirmwareManager)
+    monkeypatch.setattr(firmware, "HOME_PATH", str(tmp_path))
+    monkeypatch.setattr(firmware, "is_board_available", lambda board: True)
+    return fm
 
 
 class TestFirmwareManagerInstall:
     def _manager(self, monkeypatch, tmp_path):
-        fm = firmware.FirmwareManager.__new__(firmware.FirmwareManager)
-        monkeypatch.setattr(firmware, "HOME_PATH", str(tmp_path))
-        monkeypatch.setattr(firmware, "is_board_available", lambda board: True)
-        return fm
+        return _bare_manager(monkeypatch, tmp_path)
 
     def test_install_saves_backup_and_succeeds(self, monkeypatch, tmp_path, image):
         path, payload = image
@@ -542,3 +544,188 @@ class TestFirmwareManagerInstall:
         ):
             fm._install_with_hid_isp(missing, "micropetal")
         assert loader.erases == 0
+
+
+class _FakeSerial:
+    """Records what the ROM touch does to the port."""
+
+    fail_open: Exception | None = None
+
+    def __init__(self) -> None:
+        self.events: list[tuple] = []
+        self.port = None
+        self.baudrate = 9600
+        self._dtr = True
+        _FakeSerial.last = self
+
+    @property
+    def dtr(self) -> bool:
+        return self._dtr
+
+    @dtr.setter
+    def dtr(self, value: bool) -> None:
+        self._dtr = value
+        self.events.append(("dtr", value))
+
+    def open(self) -> None:
+        if _FakeSerial.fail_open:
+            raise _FakeSerial.fail_open
+        self.events.append(("open", self.port, self.baudrate, self._dtr))
+
+    def close(self) -> None:
+        self.events.append(("close",))
+
+
+class TestRomTouch:
+    @pytest.fixture(autouse=True)
+    def _no_waits(self, monkeypatch):
+        import serial
+
+        monkeypatch.setattr(serial, "Serial", _FakeSerial)
+        monkeypatch.setattr(_FakeSerial, "fail_open", None)
+        monkeypatch.setattr(py32_hid_isp.time, "sleep", lambda s: None)
+
+    def test_touch_opens_at_1200_and_drops_dtr(self, monkeypatch):
+        opens = iter([HidIspDeviceNotFoundError("none yet"), HidIspAccessError("udev")])
+
+        def open_loader():
+            error = next(opens, None)
+            if error:
+                raise error
+            return FakeLoader(), "SER1"
+
+        monkeypatch.setattr(py32_hid_isp, "open_loader", open_loader)
+        monkeypatch.setattr(py32_hid_isp, "loader_count", lambda: 1)
+        assert py32_hid_isp.request_loader("/dev/ttyACM0") is True
+        assert next(opens, "done") == "done"  # waited until the loader opened
+        events = _FakeSerial.last.events
+        opened = events.index(("open", "/dev/ttyACM0", 1200, True))
+        assert events[opened + 1 :] == [("dtr", False), ("close",)]
+
+    @pytest.mark.parametrize(("count", "expected"), [(0, False), (1, True)])
+    def test_loader_that_never_opens(self, monkeypatch, count, expected):
+        """Listed but not openable: True, so the flasher reports the access
+        error. Not listed: the firmware did not restart in the loader."""
+
+        def open_loader():
+            raise HidIspAccessError("no udev rule")
+
+        monkeypatch.setattr(py32_hid_isp, "open_loader", open_loader)
+        monkeypatch.setattr(py32_hid_isp, "loader_count", lambda: count)
+        assert py32_hid_isp.request_loader("/dev/ttyACM0", wait_s=0.0) is expected
+
+    def test_missing_hidapi_is_not_a_failed_touch(self, monkeypatch):
+        def missing():
+            raise py32_hid_isp.HidapiMissingError("pip install hidapi")
+
+        monkeypatch.setattr(py32_hid_isp, "open_loader", missing)
+        monkeypatch.setattr(py32_hid_isp, "loader_count", missing)
+        with pytest.raises(py32_hid_isp.HidapiMissingError):
+            py32_hid_isp.request_loader("/dev/ttyACM0", wait_s=0.0)
+
+    def test_port_that_cannot_open_is_false(self, monkeypatch):
+        import serial
+
+        monkeypatch.setattr(_FakeSerial, "fail_open", serial.SerialException("busy"))
+        monkeypatch.setattr(py32_hid_isp, "loader_count", lambda: pytest.fail("polled"))
+        assert py32_hid_isp.request_loader("/dev/ttyACM0") is False
+
+    def test_app_port_is_found_by_manufacturer(self, monkeypatch, tmp_path):
+        import serial.tools.list_ports
+
+        node = tmp_path / "ttyACM0"
+        node.write_text("")
+        ports = [types.SimpleNamespace(manufacturer=None, device=str(node))]
+        monkeypatch.setattr(serial.tools.list_ports, "comports", lambda: ports)
+        assert py32_hid_isp.app_port_present() is False
+        ports.append(
+            types.SimpleNamespace(
+                manufacturer="Firestarter", device=str(tmp_path / "not-yet")
+            )
+        )
+        assert py32_hid_isp.app_port_present() is False  # no access yet
+        ports.append(
+            types.SimpleNamespace(manufacturer="Firestarter", device=str(node))
+        )
+        assert py32_hid_isp.app_port_present() is True
+
+
+class TestTouchInstall:
+    def _manager(self, monkeypatch, tmp_path, touch_ok=True, app_back=True):
+        fm = _bare_manager(monkeypatch, tmp_path)
+        self.touched: list[str] = []
+        self.loader = FakeLoader(_sketch_flash())
+        attached = [False]
+
+        def request_loader(port):
+            self.touched.append(port)
+            attached[0] = touch_ok
+            return touch_ok
+
+        def open_loader():
+            if not attached[0]:
+                raise HidIspDeviceNotFoundError("no loader")
+            return self.loader, "SER1"
+
+        monkeypatch.setattr(py32_hid_isp, "loader_present", lambda: attached[0])
+        monkeypatch.setattr(py32_hid_isp, "request_loader", request_loader)
+        monkeypatch.setattr(py32_hid_isp, "open_loader", open_loader)
+        monkeypatch.setattr(py32_hid_isp, "wait_for_app", lambda: app_back)
+        return fm
+
+    @pytest.mark.parametrize(
+        ("app_back", "message"),
+        [
+            (True, "restarted with the new firmware"),
+            (False, "Disconnect and reconnect USB"),
+        ],
+    )
+    def test_touch_install_reports_the_restart(
+        self, monkeypatch, tmp_path, image, caplog, app_back, message
+    ):
+        path, payload = image
+        fm = self._manager(monkeypatch, tmp_path, app_back=app_back)
+        with caplog.at_level("INFO"):
+            assert fm._install_with_hid_isp(path, "micropetal", "/dev/ttyACM0")
+        assert self.touched == ["/dev/ttyACM0"]
+        assert self.loader.flash[: len(payload)] == payload
+        assert message in caplog.text
+        assert "BOOT jumper" not in caplog.text
+
+    def test_failed_touch_flashes_nothing(self, monkeypatch, tmp_path, image):
+        path, _ = image
+        fm = self._manager(monkeypatch, tmp_path, touch_ok=False)
+        with pytest.raises(FirmwareOperationError, match="BOOT jumper"):
+            fm._install_with_hid_isp(path, "micropetal", "/dev/ttyACM0")
+        assert self.loader.erases == 0
+
+    def test_bad_image_is_refused_before_the_touch(self, monkeypatch, tmp_path):
+        hex_path = tmp_path / "firestarter_micropetal.hex"
+        hex_path.write_text(":0100000001FE\n:00000001FF\n")
+        fm = self._manager(monkeypatch, tmp_path)
+        with pytest.raises(FirmwareOperationError, match="starts at"):
+            fm._install_with_hid_isp(str(hex_path), "micropetal", "/dev/ttyACM0")
+        assert self.touched == []
+
+    def test_jumper_install_says_to_remove_the_jumper(
+        self, monkeypatch, tmp_path, image, caplog
+    ):
+        path, _ = image
+        fm = self._manager(monkeypatch, tmp_path)
+        monkeypatch.setattr(py32_hid_isp, "open_loader", lambda: (self.loader, "SER1"))
+        with caplog.at_level("INFO"):
+            assert fm._install_with_hid_isp(path, "micropetal")
+        assert self.touched == []
+        assert "remove the BOOT jumper" in caplog.text
+
+    def test_loader_already_attached_is_not_the_touched_board(
+        self, monkeypatch, tmp_path, image
+    ):
+        path, _ = image
+        fm = self._manager(monkeypatch, tmp_path)
+        monkeypatch.setattr(py32_hid_isp, "loader_present", lambda: True)
+        monkeypatch.setattr(py32_hid_isp, "open_loader", lambda: (self.loader, "SER1"))
+        with pytest.raises(FirmwareOperationError, match="already attached"):
+            fm._install_with_hid_isp(path, "micropetal", "/dev/ttyACM0")
+        assert self.touched == []
+        assert self.loader.erases == 0

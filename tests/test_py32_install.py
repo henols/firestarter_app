@@ -16,7 +16,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from firestarter import channel, firmware
+from firestarter import channel, firmware, py32_hid_isp
 from firestarter.exceptions import FirmwareOperationError
 from firestarter.firmware import FirmwareManager
 from firestarter.py32_image import (
@@ -215,25 +215,32 @@ class TestMicroPetalHidIspInstall:
     def _prerelease_cli(self, monkeypatch):
         monkeypatch.setattr("firestarter.__version__", "3.3.0b20")
 
-    def _manager(self, monkeypatch, identity, loader_ready=True):
+    # TOUCH: firmware with the ROM touch; RELEASE: a newer release of it.
+    TOUCH, RELEASE = "3.3.2b6", "3.3.2b7"
+    RUNNING = ("/dev/ttyACM0", TOUCH, "micropetal")
+
+    def _manager(self, monkeypatch, identity, loader_ready=True, release="3.3.0b12"):
         fm = FirmwareManager(config_manager=MagicMock())
         monkeypatch.setattr(fm, "check_current_firmware", lambda *a, **kw: identity)
         monkeypatch.setattr(
-            fm, "fetch_release_info", lambda **kw: ("3.3.0b12", "http://x/fw.hex")
+            fm, "fetch_release_info", lambda **kw: (release, "http://x/fw.hex")
         )
         monkeypatch.setattr(
-            FirmwareManager, "_hid_isp_loader_ready", staticmethod(lambda: loader_ready)
+            py32_hid_isp, "loader_count", lambda: 1 if loader_ready else 0
         )
         monkeypatch.setattr(fm, "_download_firmware_file", lambda url: "/tmp/fw.hex")
         monkeypatch.setattr(
             fm, "_install_with_avrdude", lambda **kw: pytest.fail("avrdude attempted")
         )
         self.installed: list[tuple] = []
-        monkeypatch.setattr(
-            fm,
-            "_install_with_hid_isp",
-            lambda path, board: self.installed.append((path, board)) or True,
-        )
+        self.touch_ports: list[str | None] = []
+
+        def install(path, board, touch_port=None):
+            self.installed.append((path, board))
+            self.touch_ports.append(touch_port)
+            return True
+
+        monkeypatch.setattr(fm, "_install_with_hid_isp", install)
         return fm
 
     @pytest.mark.parametrize(
@@ -269,18 +276,137 @@ class TestMicroPetalHidIspInstall:
             assert fm.manage_firmware_update() is True
         assert "already up to date" in caplog.text
 
-    def test_version_check_explains_the_loader_and_does_not_prompt(
+    @pytest.mark.parametrize(("answer", "expected"), [(True, 1), (False, 0)])
+    def test_update_available_prompts_and_installs_through_the_touch(
+        self, monkeypatch, answer, expected
+    ):
+        fm = self._manager(
+            monkeypatch, self.RUNNING, loader_ready=False, release=self.RELEASE
+        )
+        prompts: list[str] = []
+        monkeypatch.setattr(
+            firmware.Confirm,
+            "ask",
+            lambda prompt, **kw: prompts.append(prompt) or answer,
+        )
+        assert fm.manage_firmware_update() is True
+        assert len(prompts) == 1 and self.RELEASE in prompts[0]
+        assert len(self.installed) == expected
+        assert self.touch_ports == ["/dev/ttyACM0"] * expected
+
+    def test_install_on_a_running_board_uses_the_touch(self, monkeypatch):
+        fm = self._manager(
+            monkeypatch, self.RUNNING, loader_ready=False, release=self.RELEASE
+        )
+        assert fm.manage_firmware_update(install_flag=True) is True
+        assert self.installed == [("/tmp/fw.hex", "micropetal")]
+        assert self.touch_ports == ["/dev/ttyACM0"]
+
+    def test_firmware_without_the_touch_gets_the_jumper_steps_at_once(
         self, monkeypatch, caplog
     ):
-        fm = self._manager(monkeypatch, ("/dev/ttyACM0", "3.3.0b11", "micropetal"))
+        old = ("/dev/ttyACM0", "3.3.2b5", "micropetal")
+        fm = self._manager(monkeypatch, old, loader_ready=False, release=self.RELEASE)
         monkeypatch.setattr(
             firmware.Confirm, "ask", lambda *a, **kw: pytest.fail("prompted")
         )
+        monkeypatch.setattr(
+            fm, "_download_firmware_file", lambda url: pytest.fail("downloaded")
+        )
         with caplog.at_level("INFO"):
             assert fm.manage_firmware_update() is True
-        assert "3.3.0b12" in caplog.text
+            assert fm.manage_firmware_update(install_flag=True) is False
         assert "BOOT jumper" in caplog.text
-        assert firmware.MICROPETAL_WIKI_URL in caplog.text
+        assert self.installed == []
+
+    @pytest.mark.parametrize("install_flag", [True, False])
+    def test_a_loader_already_attached_is_another_board(
+        self, monkeypatch, caplog, install_flag
+    ):
+        """With a running board identified, a loader on the bus is a second
+        board: never flash it with the identified board's image."""
+        fm = self._manager(
+            monkeypatch, self.RUNNING, loader_ready=True, release=self.RELEASE
+        )
+        monkeypatch.setattr(firmware.Confirm, "ask", lambda *a, **kw: True)
+        monkeypatch.setattr(
+            fm, "_download_firmware_file", lambda url: pytest.fail("downloaded")
+        )
+        assert fm.manage_firmware_update(install_flag=install_flag) is False
+        assert "already attached" in caplog.text
+        assert self.installed == []
+
+    def test_prompt_path_checks_hidapi_before_the_download(self, monkeypatch):
+        fm = self._manager(monkeypatch, self.RUNNING, release=self.RELEASE)
+
+        def missing():
+            raise py32_hid_isp.HidapiMissingError("pip install hidapi")
+
+        monkeypatch.setattr(py32_hid_isp, "loader_count", missing)
+        monkeypatch.setattr(firmware.Confirm, "ask", lambda *a, **kw: True)
+        monkeypatch.setattr(
+            fm, "_download_firmware_file", lambda url: pytest.fail("downloaded")
+        )
+        assert fm.manage_firmware_update() is False
+        assert self.installed == []
+
+    def test_downloaded_image_is_removed_when_the_install_raises(
+        self, monkeypatch, tmp_path
+    ):
+        fm = self._manager(
+            monkeypatch, self.RUNNING, loader_ready=False, release=self.RELEASE
+        )
+        hex_file = tmp_path / "fw.hex"
+        hex_file.write_text(":00000001FF\n")
+        monkeypatch.setattr(fm, "_download_firmware_file", lambda url: str(hex_file))
+
+        def fail(*a, **kw):
+            raise FirmwareOperationError("touch failed")
+
+        monkeypatch.setattr(fm, "_install_with_hid_isp", fail)
+        with pytest.raises(FirmwareOperationError):
+            fm.manage_firmware_update(install_flag=True)
+        assert not hex_file.exists()
+
+    @pytest.mark.parametrize(
+        ("version", "expected"),
+        [
+            ("3.3.2b5", False),
+            ("3.3.1", False),
+            ("3.3.2b6.dev8", True),
+            ("3.3.2", True),
+            (None, False),
+            ("not-a-version", False),
+        ],
+    )
+    def test_rom_touch_firmware_versions(self, version, expected):
+        assert firmware.has_rom_touch(version) is expected
+
+    def test_install_from_the_loader_sends_no_touch(self, monkeypatch):
+        fm = self._manager(monkeypatch, (None, None, None))
+        assert (
+            fm.manage_firmware_update(
+                install_flag=True, board_override="micropetal", board_explicit=True
+            )
+            is True
+        )
+        assert self.touch_ports == [None]
+
+    def test_port_without_an_identity_is_never_touched(self, monkeypatch):
+        """A --port alone is not a MicroPetal: the touch resets a Leonardo."""
+        fm = self._manager(monkeypatch, (None, None, None), loader_ready=False)
+        monkeypatch.setattr(
+            fm, "_download_firmware_file", lambda url: pytest.fail("downloaded")
+        )
+        assert (
+            fm.manage_firmware_update(
+                install_flag=True,
+                port_override="/dev/ttyACM0",
+                board_override="micropetal",
+                board_explicit=True,
+            )
+            is False
+        )
         assert self.installed == []
 
     def test_library_install_call_routes_to_hid_isp(self, monkeypatch):

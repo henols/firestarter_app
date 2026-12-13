@@ -79,6 +79,9 @@ DEFAULT_RESPONSE_TIMEOUT = 10  # seconds for waiting for a specific response
 CONNECTION_STABILIZE_DELAY = 2.0  # seconds after opening port
 GENERIC_FRAME_DECODE_ERROR_TEXT = CATALOG[MSG_ERR_EMPTY_INPUT].format
 SETUP_ACK_RECOVERY_TIMEOUT_S = 2.0
+# The USB manufacturer string of the firmware's own CDC device (the MicroPetal
+# Uno). Match it, not the VID:PID: 1209:0001 is a pid.codes test PID.
+FIRMWARE_USB_MANUFACTURER = "Firestarter"
 
 # INIT/MAIN/END are absent here -- they arrive as ID frames via the catalog
 # severity-band lookup. OK + DATA remain until the firmware conversions
@@ -669,7 +672,7 @@ class SerialCommunicator:
                         "Arduino" in p.manufacturer
                         or "FTDI" in p.manufacturer
                         or "CH340" in p.manufacturer
-                        or "Firestarter" in p.manufacturer
+                        or FIRMWARE_USB_MANUFACTURER in p.manufacturer
                     )
                 ) or (p.description and "USB Serial" in p.description):
                     ports.append(p.device)
