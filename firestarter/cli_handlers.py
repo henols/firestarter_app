@@ -32,6 +32,7 @@ from firestarter import (
     ram_test,
     sdp_honesty,  # unreadable_state_caveat(), called not re-authored
     transport_counters,
+    usb_boards,
     write_blank_guard,
 )
 from firestarter.address_parser import parse_address, parse_size
@@ -1870,6 +1871,24 @@ def _prerelease_only(option: Callable[[Any], Any]) -> Callable[[Any], Any]:
     return lambda f: f
 
 
+def _print_attached_boards() -> None:
+    """Print the boards on the USB bus with their USB serial number and the
+    firmware they announce. Opens no port. Prints nothing with no board."""
+    targets = usb_boards.list_targets(include_ports=True, include_loader=True)
+    if not targets:
+        return
+    rows = [
+        (t.port or "-", t.serial or "-", t.firmware or "-", t.label) for t in targets
+    ]
+    header = ("Port", "Serial", "Firmware", "Board")
+    widths = [max(len(row[i]) for row in [header, *rows]) for i in range(3)]
+    print()
+    print("Attached boards:")
+    for row in [header, *rows]:
+        cells = [cell.ljust(w) for cell, w in zip(row[:3], widths)]
+        print("  ".join([*cells, row[3]]))
+
+
 @cli.command(name="fw")
 @click.option(
     "-i",
@@ -2015,6 +2034,7 @@ def fw(
                     f"{app_feature[0]}.{app_feature[1]}" if app_feature else app_version
                 )
                 print(f"No releases found{for_board} that match CLI version {line}.")
+            _print_attached_boards()
         sys.exit(0)
 
     # A pinned target is known from the command line, so it can be judged with

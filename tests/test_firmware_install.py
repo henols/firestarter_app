@@ -919,6 +919,81 @@ class TestFirmwareList:
         assert lines[2].endswith("uno328pb")
         assert "https://" not in result.stdout
 
+    def test_fw_list_shows_attached_boards_with_serial_and_firmware(self, monkeypatch):
+        """Under the table, `fw --list` lists the attached boards with their
+        USB serial number and the firmware they announce. No port is opened."""
+        from types import SimpleNamespace
+
+        from firestarter import usb_boards
+
+        micropetal = SimpleNamespace(
+            device="/dev/ttyACM1",
+            vid=0x1209,
+            pid=0xFE57,
+            manufacturer="Firestarter",
+            description="Firestarter PY32F071",
+            product="Firestarter PY32F071",
+            serial_number="4150345035393519003E6447",
+            interface="3.3.2b7.dev12:micropetal",
+        )
+        uno = SimpleNamespace(
+            device="/dev/ttyACM0",
+            vid=0x2341,
+            pid=0x0043,
+            manufacturer="Arduino (www.arduino.cc)",
+            description="Arduino Uno",
+            product=None,
+            serial_number="55736303739351B040E1",
+            interface=None,
+        )
+        monkeypatch.setattr(usb_boards, "_comports", lambda: [micropetal, uno])
+        monkeypatch.setattr(usb_boards, "_loader_count", lambda: 1)
+        result = self._invoke_list(monkeypatch, [self._release("3.3.1", "uno")])
+        assert result.exit_code == 0, result.output
+        lines = result.stdout.splitlines()
+        start = lines.index("Attached boards:")
+        assert lines[start + 1].split() == ["Port", "Serial", "Firmware", "Board"]
+        assert lines[start + 2].split() == [
+            "/dev/ttyACM0",
+            "55736303739351B040E1",
+            "-",
+            "Arduino",
+            "Uno",
+        ]
+        assert lines[start + 3].split()[:3] == [
+            "/dev/ttyACM1",
+            "4150345035393519003E6447",
+            "3.3.2b7.dev12:micropetal",
+        ]
+        assert lines[start + 4].split()[:3] == ["-", "-", "-"]
+        assert "bootloader" in lines[start + 4]
+
+    def test_fw_list_no_attached_boards_section_without_a_board(self, monkeypatch):
+        result = self._invoke_list(monkeypatch, [self._release("3.3.1", "uno")])
+        assert result.exit_code == 0, result.output
+        assert "Attached boards" not in result.stdout
+
+    def test_fw_list_json_has_no_attached_boards(self, monkeypatch):
+        """--json stays a list of releases."""
+        from types import SimpleNamespace
+
+        from firestarter import usb_boards
+
+        port = SimpleNamespace(
+            device="/dev/ttyACM0",
+            vid=0x2341,
+            pid=0x0043,
+            manufacturer="Arduino",
+            description=None,
+            product=None,
+        )
+        monkeypatch.setattr(usb_boards, "_comports", lambda: [port])
+        result = self._invoke_list(
+            monkeypatch, [self._release("3.3.1", "uno")], "--json"
+        )
+        assert result.exit_code == 0, result.output
+        assert [r["version"] for r in json.loads(result.stdout)] == ["3.3.1"]
+
     def test_fw_list_board_keeps_releases_with_that_board(self, monkeypatch):
         """A typed --board lists only the releases with a build for it."""
         result = self._invoke_list(
