@@ -90,9 +90,6 @@ HOME_PATH = os.path.join(os.path.expanduser("~"), ".firestarter")
 FLASH_METHOD_AVRDUDE = "avrdude"
 FLASH_METHOD_HID_ISP = "hid_isp"
 
-# Also in py32_hid_isp, which this module imports lazily; a test keeps them equal.
-MICROPETAL_WIKI_URL = "https://github.com/henols/firestarter/wiki/MicroPetal-Uno"
-
 _BOARD_FLASH_METHODS = {
     "uno": FLASH_METHOD_AVRDUDE,
     "uno328pb": FLASH_METHOD_AVRDUDE,
@@ -798,29 +795,6 @@ class FirmwareManager:
         from firestarter.py32_hid_isp import HidIspError, Py32HidIspFlasher
         from firestarter.py32_image import ImageError
 
-        touched = False
-        if touch_port and not py32_hid_isp.loader_present():
-            # Check the image first: after the touch the board stays in its
-            # loader until an install (or a replug) starts the firmware again.
-            try:
-                py32_hid_isp.check_image(image_path)
-            except ImageError as e:
-                raise FirmwareOperationError(str(e)) from e
-            except OSError as e:
-                raise FirmwareOperationError(
-                    f"Could not read the firmware image {image_path}: {e}"
-                ) from e
-            logger.info(
-                f"Asking the firmware on {touch_port} to restart in its ROM loader..."
-            )
-            if not py32_hid_isp.request_loader(touch_port):
-                raise FirmwareOperationError(
-                    f"The firmware on {touch_port} did not restart in its ROM "
-                    "loader. Firmware without the ROM touch needs the BOOT "
-                    f"jumper. {hid_isp_install_hint()}"
-                )
-            touched = True
-
         backup_dir = os.path.join(HOME_PATH, "backups")
         backup_path: list[str] = []
 
@@ -841,9 +815,27 @@ class FirmwareManager:
             backup_path.append(path)
             logger.info(f"Saved the current flash to {path}")
 
-        logger.info(f"Installing firmware on {board} over the USB-HID bootloader...")
+        touched = False
         flasher = Py32HidIspFlasher()
         try:
+            if touch_port and not py32_hid_isp.loader_present():
+                # Check the image first: after the touch the board stays in its
+                # loader until an install (or a replug) starts the firmware.
+                py32_hid_isp.check_image(image_path)
+                logger.info(
+                    f"Asking the firmware on {touch_port} to restart in its ROM "
+                    "loader..."
+                )
+                if not py32_hid_isp.request_loader(touch_port):
+                    raise FirmwareOperationError(
+                        f"The firmware on {touch_port} did not restart in its ROM "
+                        "loader. Firmware without the ROM touch needs the BOOT "
+                        f"jumper. {hid_isp_install_hint()}"
+                    )
+                touched = True
+            logger.info(
+                f"Installing firmware on {board} over the USB-HID bootloader..."
+            )
             result = flasher.flash(image_path, backup=save_backup)
         except (HidIspError, ImageError) as e:
             if backup_path:
@@ -852,8 +844,9 @@ class FirmwareManager:
                 )
             raise FirmwareOperationError(str(e)) from e
         except OSError as e:
-            # Device and backup failures arrive above as their own errors. An
-            # OSError here comes from reading the image, before any USB I/O.
+            # Device and backup failures arrive as their own errors, and the
+            # touch never raises. An OSError here comes from reading the
+            # image, before any USB I/O.
             raise FirmwareOperationError(
                 f"Could not read the firmware image {image_path}: {e}"
             ) from e
@@ -881,8 +874,9 @@ class FirmwareManager:
         return True
 
     @staticmethod
-    def _hid_isp_loader_ready() -> bool:
-        """True when hidapi is installed and exactly one PY32 loader is attached.
+    def _hid_isp_loader_ready(allow_none: bool = False) -> bool:
+        """True when hidapi is installed and exactly one PY32 loader is attached,
+        or, with `allow_none`, no loader yet (the ROM touch will start one).
 
         Logs the reason and returns False otherwise. Never raises.
         """
@@ -896,7 +890,7 @@ class FirmwareManager:
         except Exception as e:
             logger.error(f"Could not list USB HID devices: {e}")
             return False
-        if count == 1:
+        if count == 1 or (count == 0 and allow_none):
             return True
         if count == 0:
             logger.error(f"No PY32 bootloader was found. {hid_isp_install_hint()}")
@@ -906,19 +900,6 @@ class FirmwareManager:
                 "to install on."
             )
         return False
-
-    @staticmethod
-    def _hid_isp_loader_count() -> int | None:
-        """Number of attached PY32 loaders, or None when it cannot be read.
-
-        Logs nothing: the caller decides whether a missing loader is an error.
-        """
-        try:
-            from firestarter.py32_hid_isp import loader_count
-
-            return loader_count()
-        except Exception:
-            return None
 
     @staticmethod
     def _hint_usb_loader_board() -> None:
@@ -1029,13 +1010,9 @@ class FirmwareManager:
         # The ROM touch (a 1200-baud DTR close) restarts a running MicroPetal
         # in its ROM loader. Send it only to the port whose firmware identified
         # itself as this board: the same touch starts a Leonardo's bootloader.
+        # board_to_use is current_board whenever the firmware identified itself.
         touch_port = (
-            connected_port
-            if method == FLASH_METHOD_HID_ISP
-            and current_board
-            and board_to_use
-            and current_board.lower() == board_to_use.lower()
-            else None
+            connected_port if method == FLASH_METHOD_HID_ISP and current_board else None
         )
 
         # An HID ISP board can only be flashed from its ROM loader. Check for
@@ -1043,10 +1020,12 @@ class FirmwareManager:
         # the release lookup and the download, so a board that cannot get
         # there gets the jumper instructions instead of a download followed by
         # a failure.
-        if method == FLASH_METHOD_HID_ISP and (install_flag or force_install):
-            if not (touch_port and self._hid_isp_loader_count() == 0):
-                if not self._hid_isp_loader_ready():
-                    return False
+        if (
+            method == FLASH_METHOD_HID_ISP
+            and (install_flag or force_install)
+            and not self._hid_isp_loader_ready(allow_none=bool(touch_port))
+        ):
+            return False
 
         # Flash the port the identity CAME FROM; fall back to the override only
         # when nothing was identified (the blind-install path below).
@@ -1226,14 +1205,6 @@ class FirmwareManager:
         elif (
             not is_up_to_date and current_version and latest_version
         ):  # No flags, but update available
-            if method == FLASH_METHOD_HID_ISP and not touch_port:
-                # Without a touch port the board cannot be put in its loader
-                # from here. Say how to install instead of prompting.
-                logger.info(
-                    f"New firmware {latest_version} available for {board_to_use} "
-                    f"(current: {current_version}). {hid_isp_install_hint()}"
-                )
-                return True
             prompt = (
                 f"Install firmware {latest_version} for {board_to_use} (current: {current_version})?"
                 if mismatched

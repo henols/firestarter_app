@@ -16,7 +16,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from firestarter import channel, firmware
+from firestarter import channel, firmware, py32_hid_isp
 from firestarter.exceptions import FirmwareOperationError
 from firestarter.firmware import FirmwareManager
 from firestarter.py32_image import (
@@ -222,12 +222,7 @@ class TestMicroPetalHidIspInstall:
             fm, "fetch_release_info", lambda **kw: ("3.3.0b12", "http://x/fw.hex")
         )
         monkeypatch.setattr(
-            FirmwareManager, "_hid_isp_loader_ready", staticmethod(lambda: loader_ready)
-        )
-        monkeypatch.setattr(
-            FirmwareManager,
-            "_hid_isp_loader_count",
-            staticmethod(lambda: 1 if loader_ready else 0),
+            py32_hid_isp, "loader_count", lambda: 1 if loader_ready else 0
         )
         monkeypatch.setattr(fm, "_download_firmware_file", lambda url: "/tmp/fw.hex")
         monkeypatch.setattr(

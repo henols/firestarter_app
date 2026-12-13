@@ -433,16 +433,18 @@ class TestDiscovery:
         assert "udev" not in str(excinfo.value)
         assert "other program" in str(excinfo.value)
 
-    def test_wiki_url_matches_firmware_module(self):
-        assert py32_hid_isp.MICROPETAL_WIKI_URL == firmware.MICROPETAL_WIKI_URL
+
+def _bare_manager(monkeypatch, tmp_path) -> firmware.FirmwareManager:
+    """A FirmwareManager that saves backups under tmp_path, any channel."""
+    fm = firmware.FirmwareManager.__new__(firmware.FirmwareManager)
+    monkeypatch.setattr(firmware, "HOME_PATH", str(tmp_path))
+    monkeypatch.setattr(firmware, "is_board_available", lambda board: True)
+    return fm
 
 
 class TestFirmwareManagerInstall:
     def _manager(self, monkeypatch, tmp_path):
-        fm = firmware.FirmwareManager.__new__(firmware.FirmwareManager)
-        monkeypatch.setattr(firmware, "HOME_PATH", str(tmp_path))
-        monkeypatch.setattr(firmware, "is_board_available", lambda board: True)
-        return fm
+        return _bare_manager(monkeypatch, tmp_path)
 
     def test_install_saves_backup_and_succeeds(self, monkeypatch, tmp_path, image):
         path, payload = image
@@ -641,9 +643,7 @@ class TestRomTouch:
 
 class TestTouchInstall:
     def _manager(self, monkeypatch, tmp_path, touch_ok=True, app_back=True):
-        fm = firmware.FirmwareManager.__new__(firmware.FirmwareManager)
-        monkeypatch.setattr(firmware, "HOME_PATH", str(tmp_path))
-        monkeypatch.setattr(firmware, "is_board_available", lambda board: True)
+        fm = _bare_manager(monkeypatch, tmp_path)
         self.touched: list[str] = []
         self.loader = FakeLoader(_sketch_flash())
         attached = [False]

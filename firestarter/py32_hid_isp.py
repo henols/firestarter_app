@@ -247,10 +247,6 @@ _LOADER_WAIT_S = 5.0
 _APP_WAIT_S = 5.0
 _POLL_S = 0.1
 
-# The USB manufacturer string of the firmware's CDC device. SerialCommunicator
-# finds the board by the same string: 1209:0001 is a pid.codes test PID.
-_APP_MANUFACTURER = "Firestarter"
-
 
 def _wait_until(condition: Callable[[], bool], wait_s: float) -> bool:
     deadline = time.monotonic() + wait_s
@@ -316,8 +312,10 @@ def app_port_present() -> bool:
     try:
         import serial.tools.list_ports
 
+        from firestarter.serial_comm import FIRMWARE_USB_MANUFACTURER
+
         return any(
-            _APP_MANUFACTURER in (port.manufacturer or "")
+            FIRMWARE_USB_MANUFACTURER in (port.manufacturer or "")
             and os.access(port.device, os.R_OK | os.W_OK)
             for port in serial.tools.list_ports.comports()
         )
@@ -330,14 +328,17 @@ def wait_for_app(wait_s: float = _APP_WAIT_S) -> bool:
     return _wait_until(app_port_present, wait_s)
 
 
-def check_image(image_path: str) -> None:
-    """Make the same image checks as `Py32HidIspFlasher.flash`, with no device.
+def check_image(image_path: str) -> tuple[int, bytes]:
+    """Load the image and check that it fits the application region, with no
+    device. Returns (base, payload).
 
-    Run it before the ROM touch, so a bad image does not leave the board in
-    its loader. Raises ImageError, or OSError when the file cannot be read.
+    `Py32HidIspFlasher.flash` uses it. Run it before the ROM touch too, so a
+    bad image does not leave the board in its loader. Raises ImageError, or
+    OSError when the file cannot be read.
     """
     base, payload = load_image(image_path)
     Py32HidIspFlasher._check_envelope(base, len(payload))
+    return base, payload
 
 
 @dataclass
@@ -375,8 +376,7 @@ class Py32HidIspFlasher:
         runs before anything is erased, and an exception in it aborts the
         install.
         """
-        base, payload = load_image(image_path)
-        self._check_envelope(base, len(payload))
+        base, payload = check_image(image_path)
         image = _pad4(payload)
 
         start = time.time()
