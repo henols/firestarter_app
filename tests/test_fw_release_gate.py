@@ -296,7 +296,8 @@ def test_list_still_enumerates_a_too_new_release(
             "version": "3.5.0",
             "channel": "stable",
             "published": "2026-09-25T00:00:00Z",
-            "asset_url": "https://example.invalid/firestarter_uno.hex",
+            "boards": ["uno"],
+            "assets": {"uno": "https://example.invalid/firestarter_uno.hex"},
         }
     ]
     result = runner.invoke(

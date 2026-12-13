@@ -83,7 +83,7 @@ def test_list_releases_returns_none_on_fetch_failure(
 
     monkeypatch.setattr(firmware.requests, "get", _raise)
     fm = FirmwareManager(config_manager=MagicMock())
-    result = fm.list_releases(board="uno")
+    result = fm.list_releases(boards=("uno",))
     assert result is None
 
 
@@ -98,7 +98,7 @@ def test_list_releases_returns_empty_list_on_no_matching_asset(
         firmware.requests, "get", lambda *_a, **_kw: _SuccessfulEmptyPageResponse()
     )
     fm = FirmwareManager(config_manager=MagicMock())
-    result = fm.list_releases(board="uno")
+    result = fm.list_releases(boards=("uno",))
     assert result == []
     assert result is not None
 
@@ -157,7 +157,7 @@ def test_fw_list_plain_on_genuine_empty_prints_header_and_board_line(
     monkeypatch.setattr(FirmwareManager, "list_releases", lambda self, **_kw: [])
     result = runner.invoke(cli, ["fw", "--list", "--board", "uno"])
     assert result.exit_code == 0
-    for column in ("Version", "Channel", "Published", "Asset URL"):
+    for column in ("Version", "Channel", "Published", "Boards"):
         assert column in result.stdout
     assert "uno" in result.stdout
     assert result.stderr == ""
