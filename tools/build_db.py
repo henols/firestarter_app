@@ -5,6 +5,10 @@ import xml.etree.ElementTree as ET
 
 import requests
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+from firestarter.protocols import KNOWN_PROTOCOLS, SRAM_PROTOCOL_IDS  # noqa: E402
+
 # 1. CONFIGURATION
 # ==========================================
 # The catalog follows upstream master. The [VERIFIED: ... @ a8efaedc] markers
@@ -94,21 +98,6 @@ NON_DISPATCHABLE_ALGO = 0x00
 # 0x34 = XICOR X88C64P — DIP-parallel NovRAM; unimplemented protocol but
 # confirmed DIP-parallel memory. Added here so the chip passes the
 # KNOWN_PROTOCOLS gate and gets classified as protocol-not-implemented.
-KNOWN_PROTOCOLS = {
-    0x05,
-    0x06,
-    0x07,
-    0x08,
-    0x0B,
-    0x0D,
-    0x0E,
-    0x10,
-    0x27,
-    0x28,
-    0x29,
-    0x34,  # XICOR X88C64P — DIP-parallel NovRAM; included as protocol-not-implemented
-    # NOT 0x35 or 0x39 — removed
-}
 
 VCC_VOLTAGES = {
     0x00: 5000,
@@ -187,7 +176,7 @@ def is_24pin_we_vpp_hazard(
 # NVRAM. Every other type=4 protocol (0x07, 0x0B, 0x0E, 0x2F) is a read/write
 # row, and only parts that keep their data have one: battery-backed NVRAM,
 # timekeeper RAM and FRAM. infoic has no flag for this. See DECODE-NOTES.md §12.
-_SRAM_RAM_TEST_PROTOCOLS = frozenset({0x27, 0x28, 0x29})
+_SRAM_RAM_TEST_PROTOCOLS = SRAM_PROTOCOL_IDS - {0x0E}
 
 
 def _base_part_names(name):

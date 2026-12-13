@@ -24,19 +24,7 @@ from __future__ import annotations
 
 from typing import Any
 
-EPROM_28PIN_PROTOCOL_ID = 0x07
-EPROM_32PIN_PROTOCOL_ID = 0x08
-EPROM_24PIN_PROTOCOL_ID = 0x0B
-FLASH_INTEL_PROTOCOL_ID = 0x10
-
-PROGRAMMING_VPP_PROTOCOL_IDS = frozenset(
-    {
-        EPROM_28PIN_PROTOCOL_ID,
-        EPROM_32PIN_PROTOCOL_ID,
-        EPROM_24PIN_PROTOCOL_ID,
-        FLASH_INTEL_PROTOCOL_ID,
-    }
-)
+from firestarter.protocols import PROGRAMMING_VPP_PROTOCOL_IDS
 
 
 def shows_programming_vpp(algorithm: Any, vpp_mv: Any, pins: Any) -> bool:
