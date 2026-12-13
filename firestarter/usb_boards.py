@@ -24,7 +24,9 @@ import serial.tools.list_ports
 logger = logging.getLogger("UsbBoards")
 
 # The USB manufacturer string of the firmware's own CDC device (the MicroPetal
-# Uno). Match it, not the VID:PID: 1209:0001 is a pid.codes test PID.
+# Uno). Match it, not the VID:PID: older firmware uses the pid.codes test PID
+# 1209:0001, and newer firmware uses 1209:FE57, which pid.codes has not
+# allocated yet.
 FIRMWARE_USB_MANUFACTURER = "Firestarter"
 
 KIND_FIRESTARTER = "firestarter"
