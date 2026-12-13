@@ -104,3 +104,17 @@ def test_port_scan_finds_a_bridge_by_vid(monkeypatch):
         "serial.tools.list_ports.comports", lambda: [CH340, MOUSE_SERIAL]
     )
     assert SerialCommunicator._list_potential_ports() == ["/dev/ttyUSB0"]
+
+
+@pytest.mark.parametrize(
+    "port, expected",
+    [
+        (LEONARDO, False),
+        (_port("/dev/ttyACM3", 0x2A03, 0x8036), False),
+        (_port("/dev/ttyACM3", 0x2341, 0x0036), True),
+        (_port("/dev/ttyACM3", 0x2A03, 0x0036), True),
+        (CH340, False),
+    ],
+)
+def test_is_leonardo_bootloader(port, expected):
+    assert usb_boards.is_leonardo_bootloader(port) is expected
