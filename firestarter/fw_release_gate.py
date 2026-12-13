@@ -48,7 +48,7 @@ it. The two checks cover opposite directions and neither replaces the other.
 Polarity: fail closed. A false pass flashes a board this host cannot drive, and
 the board must then be recovered through the bootloader. A false refusal only
 makes the install unavailable, and `firestarter fw --list` still enumerates
-the releases. A version that cannot be read on either side is refused exactly
+the releases on this CLI's feature version. A version that cannot be read on either side is refused exactly
 like a version that is too new.
 
 One deliberate exception: a release version of None is NOT a refusal. With no
