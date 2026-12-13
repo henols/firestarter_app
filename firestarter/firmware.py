@@ -797,12 +797,19 @@ class FirmwareManager:
         backup_path: list[str] = []
 
         def save_backup(flash: bytes) -> None:
-            os.makedirs(backup_dir, exist_ok=True)
+            # The flasher calls this before the erase, so a failure here means
+            # nothing was erased. Only this failure may say so.
             stamp = time.strftime("%Y%m%d-%H%M%S")
             serial = flasher.serial or "unknown"
             path = os.path.join(backup_dir, f"{board}-{serial}-{stamp}.bin")
-            with open(path, "wb") as handle:
-                handle.write(flash)
+            try:
+                os.makedirs(backup_dir, exist_ok=True)
+                with open(path, "wb") as handle:
+                    handle.write(flash)
+            except OSError as e:
+                raise FirmwareOperationError(
+                    f"Could not save the flash backup, nothing was erased: {e}"
+                ) from e
             backup_path.append(path)
             logger.info(f"Saved the current flash to {path}")
 
@@ -817,8 +824,10 @@ class FirmwareManager:
                 )
             raise FirmwareOperationError(str(e)) from e
         except OSError as e:
+            # Device and backup failures arrive above as their own errors. An
+            # OSError here comes from reading the image, before any USB I/O.
             raise FirmwareOperationError(
-                f"Could not save the flash backup, nothing was erased: {e}"
+                f"Could not read the firmware image {image_path}: {e}"
             ) from e
 
         kept = (
