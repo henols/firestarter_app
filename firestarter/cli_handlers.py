@@ -1657,12 +1657,50 @@ def vpe(app: AppContext, timeout: int | None) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _attached_boards() -> list[usb_boards.Target]:
+    """The boards on the USB bus, the PY32 ROM loader included. Opens no port."""
+    return usb_boards.list_targets(include_ports=True, include_loader=True)
+
+
+def _attached_boards_json(targets: list[usb_boards.Target]) -> list[dict[str, Any]]:
+    """The `attached_boards` entries of `fw --list --json`. A value that the
+    USB identity does not give is null."""
+    return [
+        {
+            "port": t.port,
+            "kind": t.kind,
+            "board": t.label,
+            "serial": t.serial,
+            "firmware": t.firmware,
+        }
+        for t in targets
+    ]
+
+
+def _print_attached_boards(targets: list[usb_boards.Target]) -> None:
+    """Print the boards on the USB bus with their USB serial number and the
+    firmware they announce. Prints nothing with no board."""
+    if not targets:
+        return
+    rows = [
+        (t.port or "-", t.serial or "-", t.firmware or "-", t.label) for t in targets
+    ]
+    header = ("Port", "Serial", "Firmware", "Board")
+    widths = [max(len(row[i]) for row in [header, *rows]) for i in range(3)]
+    print()
+    print("Attached boards:")
+    for row in [header, *rows]:
+        cells = [cell.ljust(w) for cell, w in zip(row[:3], widths)]
+        print("  ".join([*cells, row[3]]))
+
+
 @cli.command(name="hw")
 @click.pass_obj
 @map_typed_errors
 def hw(app: AppContext) -> None:
-    """Hardware revision."""
+    """Hardware revision, and the boards attached to USB."""
     ok = app.hardware_manager.get_hardware_revision(flags=_build_op_flags())
+    _print_attached_boards(_attached_boards())
     sys.exit(0 if ok else 1)
 
 
@@ -1869,43 +1907,6 @@ def _prerelease_only(option: Callable[[Any], Any]) -> Callable[[Any], Any]:
     if _PRE_CHANNEL_ENABLED:
         return option
     return lambda f: f
-
-
-def _attached_boards() -> list[usb_boards.Target]:
-    """The boards on the USB bus, the PY32 ROM loader included. Opens no port."""
-    return usb_boards.list_targets(include_ports=True, include_loader=True)
-
-
-def _attached_boards_json(targets: list[usb_boards.Target]) -> list[dict[str, Any]]:
-    """The `attached_boards` entries of `fw --list --json`. A value that the
-    USB identity does not give is null."""
-    return [
-        {
-            "port": t.port,
-            "kind": t.kind,
-            "board": t.label,
-            "serial": t.serial,
-            "firmware": t.firmware,
-        }
-        for t in targets
-    ]
-
-
-def _print_attached_boards(targets: list[usb_boards.Target]) -> None:
-    """Print the boards on the USB bus with their USB serial number and the
-    firmware they announce. Prints nothing with no board."""
-    if not targets:
-        return
-    rows = [
-        (t.port or "-", t.serial or "-", t.firmware or "-", t.label) for t in targets
-    ]
-    header = ("Port", "Serial", "Firmware", "Board")
-    widths = [max(len(row[i]) for row in [header, *rows]) for i in range(3)]
-    print()
-    print("Attached boards:")
-    for row in [header, *rows]:
-        cells = [cell.ljust(w) for cell, w in zip(row[:3], widths)]
-        print("  ".join([*cells, row[3]]))
 
 
 @cli.command(name="fw")

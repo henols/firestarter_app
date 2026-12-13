@@ -1108,6 +1108,50 @@ def test_hw_returns_false(runner: CliRunner) -> None:
     assert result.exit_code == 1
 
 
+@pytest.mark.parametrize(("ok", "exit_code"), [(True, 0), (False, 1)])
+def test_hw_lists_the_attached_boards(
+    runner: CliRunner, monkeypatch: pytest.MonkeyPatch, ok: bool, exit_code: int
+) -> None:
+    """After the revision, `firestarter hw` lists the attached boards with
+    their USB serial number and firmware, also when the revision read fails."""
+    from types import SimpleNamespace
+
+    from firestarter import usb_boards
+
+    board = SimpleNamespace(
+        device="/dev/ttyACM1",
+        vid=0x1209,
+        pid=0xFE57,
+        manufacturer="Firestarter",
+        description="Firestarter PY32F071",
+        product="Firestarter PY32F071",
+        serial_number="4150345035393519003E6447",
+        interface="3.3.2b7.dev12:micropetal",
+    )
+    monkeypatch.setattr(usb_boards, "_comports", lambda: [board])
+    hw = Mock(spec=HardwareManager)
+    hw.get_hardware_revision.return_value = ok
+    app = make_app_context(hardware_manager=hw)
+    result = runner.invoke(cli, ["hw"], obj=app)
+    assert result.exit_code == exit_code
+    lines = result.stdout.splitlines()
+    start = lines.index("Attached boards:")
+    assert lines[start + 1].split() == ["Port", "Serial", "Firmware", "Board"]
+    assert lines[start + 2].split()[:3] == [
+        "/dev/ttyACM1",
+        "4150345035393519003E6447",
+        "3.3.2b7.dev12:micropetal",
+    ]
+
+
+def test_hw_no_attached_boards_section_without_a_board(runner: CliRunner) -> None:
+    hw = Mock(spec=HardwareManager)
+    hw.get_hardware_revision.return_value = True
+    app = make_app_context(hardware_manager=hw)
+    result = runner.invoke(cli, ["hw"], obj=app)
+    assert "Attached boards" not in result.stdout
+
+
 def test_config_happy_path(runner: CliRunner) -> None:
     """`firestarter config -r1 270000` exits 0 when set_hardware_config returns True."""
     hw = Mock(spec=HardwareManager)
