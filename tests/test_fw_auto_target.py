@@ -78,7 +78,7 @@ class Rig:
 
         def detect(port, *a, kind=None, **k):
             self.detected.append((port, kind))
-            return self.detect_result
+            return self.detect_result and (*self.detect_result, port)
 
         def ask(prompt, **kw):
             self.asked.append(prompt)

@@ -179,13 +179,26 @@ _AVR_SIGNATURE_BOARDS = {
     "1e9587": "leonardo",
 }
 _AVR_PROBE_TIMEOUT_S = 8
-_SIGNATURE_RE = re.compile(r"device signature\s*=\s*0x([0-9a-fA-F]{6})", re.IGNORECASE)
+# avrdude 7.x prints "Device signature = 0x1e950f"; avrdude 8.x prints
+# "Device signature = 1E 95 0F (ATmega328P)", and only with -v.
+_SIGNATURE_RE = re.compile(
+    r"device signature\s*=\s*(?:0x([0-9a-f]{6})\b|([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2})\b)",
+    re.IGNORECASE,
+)
+# What avrdude reads when no bootloader answered: not an MCU signature.
+_NO_SIGNATURE = ("000000", "ffffff")
 
 
 def parse_signature(output: str) -> str | None:
-    """Return the 6-digit lowercase hex signature in avrdude output, or None."""
-    match = _SIGNATURE_RE.search(output or "")
-    return match.group(1).lower() if match else None
+    """Return the 6-digit lowercase hex signature in avrdude output, or None.
+
+    avrdude prints a line for each retry; the last one is the result.
+    """
+    matches = list(_SIGNATURE_RE.finditer(output or ""))
+    if not matches:
+        return None
+    signature = "".join(g for g in matches[-1].groups() if g).lower()
+    return None if signature in _NO_SIGNATURE else signature
 
 
 def detect_avr_board(
@@ -193,9 +206,11 @@ def detect_avr_board(
     avrdude_path: str | None = None,
     avrdude_config_path: str | None = None,
     kind: str | None = None,
-) -> tuple[str, str] | None:
-    """Read the MCU signature on `port` and return (board, signature).
+) -> tuple[str, str, str] | None:
+    """Read the MCU signature on `port` and return (board, signature, port).
 
+    The returned port is where the board is after the probe: the reset of a
+    Leonardo can bring its sketch back on another port.
     `kind` is the usb_boards.classify result of the port; it picks the probes.
     Returns None when no probe yields a signature or the signature is not one
     of the supported AVR boards. Never raises.
@@ -210,7 +225,9 @@ def detect_avr_board(
                 avrdude_path=avrdude_path,
                 avrdude_config_path=avrdude_config_path,
             )
-            output, _ = avrdude.test_connection(["-F"], timeout=_AVR_PROBE_TIMEOUT_S)
+            output, _ = avrdude.test_connection(
+                ["-v", "-F"], timeout=_AVR_PROBE_TIMEOUT_S
+            )
         except Exception as e:
             logger.debug(f"MCU probe {partno}/{programmer_id} failed: {e}")
             continue
@@ -218,7 +235,7 @@ def detect_avr_board(
         if signature:
             board = _AVR_SIGNATURE_BOARDS.get(signature)
             if board:
-                return board, signature
+                return board, signature, avrdude.port
             logger.debug(f"Unsupported MCU signature 0x{signature}")
             return None
     return None
@@ -1323,6 +1340,7 @@ class FirmwareManager:
         # asked for, and the board is flashed by avrdude. The signature picks
         # the board when --board was not given, and guards it when it was.
         avrdude_ready = False
+        signature_checked = False
         if (
             not current_board
             and (install_flag or force_install)
@@ -1342,7 +1360,14 @@ class FirmwareManager:
                 kind=usb_boards.port_kind(port_to_use),
             )
             if detected:
-                detected_board, signature = detected
+                detected_board, signature, detected_port = detected
+                signature_checked = (
+                    not board_explicit
+                    or (board_override or "").lower() == detected_board
+                )
+                if detected_port != port_to_use:
+                    logger.debug(f"The board is now on {detected_port}.")
+                    port_to_use = detected_port
                 if not board_explicit:
                     logger.info(
                         f"Detected {detected_board} (MCU signature 0x{signature})."
@@ -1428,7 +1453,7 @@ class FirmwareManager:
                     "write the wrong image to the attached board."
                 )
                 return False
-            if not identity_optional:
+            if not identity_optional and not signature_checked:
                 logger.warning(
                     f"Programmer not identified; installing the {board_to_use} "
                     "image as explicitly requested. The board is not verified "

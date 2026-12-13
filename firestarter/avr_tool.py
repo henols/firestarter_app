@@ -35,15 +35,34 @@ class AvrdudeConfigNotFoundError(FileNotFoundError):
 _BOOTLOADER_PORT_WAIT_S = 5.0
 # The bootloader leaves after about 8 s and the sketch takes the port back.
 _PORT_RETURN_WAIT_S = 9.0
+# After avrdude ends, the bootloader port goes away within about 1 s.
+_BOOTLOADER_LEAVE_WAIT_S = 2.0
 _PORT_ACCESS_WAIT_S = 1.0
 _PORT_POLL_S = 0.1
+# pyserial can fail to list the ports while a device re-enumerates.
+_LIST_ATTEMPTS = 5
 
 
-def _port_names() -> set[str]:
-    try:
-        return {p.device for p in serial.tools.list_ports.comports()}
-    except Exception:
-        return set()
+def _usb_location(info) -> str | None:
+    """The USB hub path of a port, without the interface part.
+
+    It stays the same when a board restarts in its bootloader and when the
+    sketch comes back, also when the port name changes.
+    """
+    location = getattr(info, "location", None)
+    return location.split(":")[0] if location else None
+
+
+def _ports() -> dict[str, str | None] | None:
+    """The listed ports and their USB location. None when the list fails."""
+    for _ in range(_LIST_ATTEMPTS):
+        try:
+            return {
+                p.device: _usb_location(p) for p in serial.tools.list_ports.comports()
+            }
+        except Exception:
+            time.sleep(_PORT_POLL_S)
+    return None
 
 
 def _wait_for(condition, wait_s: float) -> bool:
@@ -56,26 +75,48 @@ def _wait_for(condition, wait_s: float) -> bool:
         time.sleep(_PORT_POLL_S)
 
 
-def _wait_for_new_port(before: set[str], wait_s: float) -> str | None:
+def _wait_for_new_port(
+    before: dict[str, str | None], wait_s: float, location: str | None
+) -> str | None:
     """The first port that is listed after a reset and was not listed before.
 
     A port that goes away and comes back counts as new: on Linux the
-    bootloader often takes the name the sketch had.
+    bootloader often takes the name the sketch had. When the USB location of
+    the board is known, only a port at that location counts, so another board
+    that is plugged in at that time is never taken.
     """
     seen = set(before)
     found: list[str] = []
 
     def new_port() -> bool:
         nonlocal seen
-        now = _port_names()
-        added = sorted(now - seen)
+        now = _ports()
+        if now is None:
+            return False
+        added = sorted(
+            d for d in now if d not in seen and (not location or now[d] == location)
+        )
         if added:
             found.append(added[0])
             return True
-        seen &= now
+        seen &= set(now)
         return False
 
     return found[0] if _wait_for(new_port, wait_s) else None
+
+
+def _wait_for_port_at(location: str, wait_s: float) -> str | None:
+    """The port at a USB location, once it is listed."""
+    found: list[str] = []
+
+    def listed() -> bool:
+        now = _ports() or {}
+        at = sorted(d for d, loc in now.items() if loc == location)
+        if at:
+            found.append(at[0])
+        return bool(at)
+
+    return found[0] if _wait_for(listed, wait_s) else None
 
 
 def _can_open(port: str) -> bool:
@@ -110,6 +151,7 @@ class Avrdude:
         self.programmer_id = programmer_id
         self.baud_rate = baud_rate
         self.port = port
+        self._usb_location = None
         self.command = self._find_avrdude_path(avrdude_path)
         self.version = self._get_avrdude_version()
         if self.version is not None and self.version >= 7.0:
@@ -174,13 +216,43 @@ class Avrdude:
         logger.warning("Could not determine avrdude version.")
         return None
 
+    def _wait_for_sketch(self) -> None:
+        """After a reset, follow the board to the port its sketch comes back on.
+
+        The sketch can take another name than it had before the reset. Only
+        when the USB location of the board is known.
+        """
+        location = getattr(self, "_usb_location", None)
+        if not location:
+            return
+        bootloader_port = self.port
+        _wait_for(
+            lambda: bootloader_port not in (_ports() or {bootloader_port: None}),
+            _BOOTLOADER_LEAVE_WAIT_S,
+        )
+        sketch_port = _wait_for_port_at(location, _PORT_RETURN_WAIT_S)
+        if sketch_port:
+            self.port = sketch_port
+            _wait_for(lambda: _can_open(sketch_port), _PORT_ACCESS_WAIT_S)
+
     def _execute_command(self, options, timeout=30):
-        """Execute an avrdude command with the provided options."""
-        if len(options) > 0 and self.partno == "atmega32u4":
+        """Execute an avrdude command with the provided options.
+
+        A 32U4 is reset into its bootloader first. Afterwards `self.port` is
+        the port the sketch came back on.
+        """
+        reset = len(options) > 0 and self.partno == "atmega32u4"
+        if reset:
             port_before = self.port
             if not self._trigger_reset():
                 return f"Failed to open port {self.port}.", -1
             options = _with_port(options, port_before, self.port)
+        output, returncode = self._run(options, timeout)
+        if reset:
+            self._wait_for_sketch()
+        return output, returncode
+
+    def _run(self, options, timeout):
         cmd = [self.command] + options
 
         logger.debug(f"Executing command: {' '.join(cmd)}")
@@ -207,14 +279,17 @@ class Avrdude:
         if not os.path.exists(self.port) and os.name == "posix":
             # An earlier reset left the board in its bootloader on another
             # port. Wait until the sketch takes this port back.
-            _wait_for(lambda: self.port in _port_names(), _PORT_RETURN_WAIT_S)
-        before = _port_names()
+            _wait_for(lambda: self.port in (_ports() or {}), _PORT_RETURN_WAIT_S)
+        before = _ports() or {}
+        self._usb_location = before.get(self.port)
         try:
             serial.Serial(port=self.port, baudrate=1200).close()
         except Exception:
             logger.warning(f"Failed to trigger reset: {self.port}")
             return False
-        new_port = _wait_for_new_port(before, _BOOTLOADER_PORT_WAIT_S)
+        new_port = _wait_for_new_port(
+            before, _BOOTLOADER_PORT_WAIT_S, self._usb_location
+        )
         if new_port:
             if new_port != self.port:
                 logger.info(f"The bootloader is on {new_port}.")
