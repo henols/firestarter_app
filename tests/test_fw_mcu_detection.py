@@ -30,7 +30,32 @@ class TestParseSignature:
         )
         assert parse_signature(text) == "1e9516"
 
-    @pytest.mark.parametrize("text", ["", None, "garbage", "Device signature = 0x12"])
+    def test_avrdude_8_output(self):
+        text = "avrdude: Device signature = 1E 95 0F (ATmega328P, ATA6614Q, LGT8F328P)"
+        assert parse_signature(text) == "1e950f"
+
+    def test_last_retry_line_is_the_result(self):
+        text = (
+            "Device signature = 00 00 00 (retrying)\n"
+            "Device signature = 1E 95 87 (ATmega32U4)\n"
+        )
+        assert parse_signature(text) == "1e9587"
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "Device signature = 00 00 00 (retrying)\nDevice signature = 00 00 00\n",
+            "Device signature = 0x000000",
+            "Device signature = FF FF FF",
+        ],
+    )
+    def test_no_answer_is_not_a_signature(self, text):
+        assert parse_signature(text) is None
+
+    @pytest.mark.parametrize(
+        "text",
+        ["", None, "garbage", "Device signature = 0x12", "Device signature = 1E 95"],
+    )
     def test_garbage(self, text):
         assert parse_signature(text) is None
 
@@ -42,10 +67,12 @@ def _fake_avrdude(monkeypatch, answers):
     class Fake:
         def __init__(self, partno, **kw):
             self.partno = partno
+            self.port = kw["port"]
             probed.append((partno, kw["programmer_id"], kw["baud_rate"]))
 
         def test_connection(self, extra_flags=None, timeout=30):
-            assert extra_flags == ["-F"]
+            # avrdude 8 prints the signature only with -v.
+            assert extra_flags == ["-v", "-F"]
             ans = answers.get(self.partno, "")
             if isinstance(ans, Exception):
                 raise ans
@@ -66,7 +93,7 @@ class TestDetectAvrBoard:
     )
     def test_maps_signature(self, monkeypatch, partno, sig, board):
         _fake_avrdude(monkeypatch, {partno: _out(sig)})
-        assert detect_avr_board(PORT) == (board, sig)
+        assert detect_avr_board(PORT) == (board, sig, PORT)
 
     def test_stops_at_first_hit_and_probes_328pb_first(self, monkeypatch):
         probed = _fake_avrdude(monkeypatch, {"atmega328pb": _out("1e9516")})
@@ -81,6 +108,33 @@ class TestDetectAvrBoard:
     def test_failures_are_swallowed(self, monkeypatch):
         _fake_avrdude(monkeypatch, {"atmega328pb": RuntimeError("boom")})
         assert detect_avr_board(PORT) is None
+
+    def test_no_answer_tries_the_next_probe(self, monkeypatch):
+        no_answer = "avrdude: Device signature = 00 00 00\nError: invalid signature"
+        probed = _fake_avrdude(
+            monkeypatch,
+            {"atmega328p": no_answer, "atmega328pb": "Device signature = 1E 95 16"},
+        )
+        assert detect_avr_board(PORT, kind="uno") == ("uno328pb", "1e9516", PORT)
+        assert [p[0] for p in probed] == ["atmega328p", "atmega328pb"]
+
+    def test_returns_the_port_the_board_came_back_on(self, monkeypatch):
+        """A Leonardo sketch can come back on another port after the probe."""
+
+        class Moving:
+            def __init__(self, partno, **kw):
+                self.port = kw["port"]
+
+            def test_connection(self, extra_flags=None, timeout=30):
+                self.port = "/dev/ttyACM3"
+                return "Device signature = 1E 95 87 (ATmega32U4)", 0
+
+        monkeypatch.setattr(firmware, "Avrdude", Moving)
+        assert detect_avr_board(PORT, kind="leonardo") == (
+            "leonardo",
+            "1e9587",
+            "/dev/ttyACM3",
+        )
 
     def test_unknown_signature_is_none(self, monkeypatch):
         _fake_avrdude(monkeypatch, {"atmega328pb": _out("1e9999")})
@@ -108,7 +162,9 @@ def _manager(monkeypatch, detected):
 
     def fake_detect(port, *a, **k):
         calls.append(port)
-        return detected
+        if detected is None or len(detected) == 3:
+            return detected
+        return (*detected, port)
 
     monkeypatch.setattr(firmware, "detect_avr_board", fake_detect)
     return fm, installed, calls
@@ -119,6 +175,31 @@ class TestBlindInstallWiring:
         fm, installed, _ = _manager(monkeypatch, ("uno328pb", "1e9516"))
         assert fm.manage_firmware_update(install_flag=True, port_override=PORT)
         assert installed["board"] == "uno328pb"
+
+    def test_detected_board_has_no_unverified_warning(self, monkeypatch, caplog):
+        fm, installed, _ = _manager(monkeypatch, ("leonardo", "1e9587"))
+        with caplog.at_level("WARNING"):
+            assert fm.manage_firmware_update(install_flag=True, port_override=PORT)
+        assert installed["board"] == "leonardo"
+        assert "not verified" not in caplog.text
+
+    def test_explicit_board_without_signature_warns(self, monkeypatch, caplog):
+        fm, installed, _ = _manager(monkeypatch, None)
+        with caplog.at_level("WARNING"):
+            assert fm.manage_firmware_update(
+                install_flag=True,
+                port_override=PORT,
+                board_override="uno",
+                board_explicit=True,
+            )
+        assert installed["board"] == "uno"
+        assert "not verified" in caplog.text
+
+    def test_flashes_the_port_the_probe_left_the_board_on(self, monkeypatch):
+        fm, installed, _ = _manager(monkeypatch, ("leonardo", "1e9587", "/dev/ttyACM3"))
+        assert fm.manage_firmware_update(install_flag=True, port_override=PORT)
+        assert installed["board"] == "leonardo"
+        assert installed["target_port"] == "/dev/ttyACM3"
 
     def test_no_signature_keeps_old_refusal(self, monkeypatch, caplog):
         fm, installed, _ = _manager(monkeypatch, None)
@@ -214,4 +295,4 @@ class TestProbePlanFromUsbIdentity:
     def test_signature_still_decides(self, monkeypatch):
         """A 328PB on a genuine-Uno USB identity is still a 328PB."""
         _fake_avrdude(monkeypatch, {"atmega328pb": _out("1e9516")})
-        assert detect_avr_board(PORT, kind="uno") == ("uno328pb", "1e9516")
+        assert detect_avr_board(PORT, kind="uno") == ("uno328pb", "1e9516", PORT)

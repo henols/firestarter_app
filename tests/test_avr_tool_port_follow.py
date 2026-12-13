@@ -19,14 +19,31 @@ def _bare(port="/dev/ttyACM0", partno="atmega32u4") -> Avrdude:
     return avrdude
 
 
+LEO = "3-7.4"  # the USB location of the Leonardo
+UNO = "3-7.1"
+
+
+class _Port:
+    def __init__(self, device, location):
+        self.device = device
+        self.location = f"{location}:1.0" if location else None
+
+
 @pytest.fixture
 def bus(monkeypatch):
-    """A fake port list that changes on each poll, and a fake serial open."""
-    states: list[set[str]] = []
+    """A fake pyserial port list that changes on each poll, and a fake open.
+
+    Each state is a dict port -> USB location, or an exception that the
+    listing raises (pyserial does that while a device re-enumerates).
+    """
+    states: list = []
     opened: list[tuple[str, int]] = []
 
-    def port_names():
-        return states.pop(0) if len(states) > 1 else states[0]
+    def comports():
+        state = states.pop(0) if len(states) > 1 else states[0]
+        if isinstance(state, Exception):
+            raise state
+        return [_Port(d, loc) for d, loc in state.items()]
 
     class FakeSerial:
         def __init__(self, port, baudrate):
@@ -35,19 +52,40 @@ def bus(monkeypatch):
         def close(self):
             pass
 
-    monkeypatch.setattr(avr_tool, "_port_names", port_names)
+    monkeypatch.setattr(avr_tool.serial.tools.list_ports, "comports", comports)
     monkeypatch.setattr(avr_tool.serial, "Serial", FakeSerial)
     monkeypatch.setattr(avr_tool, "_PORT_POLL_S", 0)
     monkeypatch.setattr(avr_tool, "_BOOTLOADER_PORT_WAIT_S", 0.05)
+    monkeypatch.setattr(avr_tool, "_BOOTLOADER_LEAVE_WAIT_S", 0.05)
+    monkeypatch.setattr(avr_tool, "_PORT_RETURN_WAIT_S", 0.05)
     monkeypatch.setattr(avr_tool, "_PORT_ACCESS_WAIT_S", 0)
     monkeypatch.setattr(avr_tool.os.path, "exists", lambda p: True)
     return states, opened
 
 
+def _fake_popen(monkeypatch, states=None, after=None):
+    """Record avrdude commands. `after`: the port states once avrdude ends."""
+    commands = []
+
+    class FakePopen:
+        returncode = 0
+
+        def __init__(self, cmd, **kw):
+            commands.append(cmd)
+
+        def communicate(self, timeout=None):
+            if after is not None:
+                states[:] = after
+            return b"", b"avrdude done"
+
+    monkeypatch.setattr(avr_tool, "Popen", FakePopen)
+    return commands
+
+
 class TestTriggerReset:
     def test_follows_the_bootloader_to_a_new_port(self, bus):
         states, opened = bus
-        states += [{"COM3"}, {"COM3"}, set(), {"COM4"}]
+        states += [{"COM3": LEO}, {"COM3": LEO}, {}, {"COM4": LEO}]
         avrdude = _bare("COM3")
         assert avrdude._trigger_reset() is True
         assert opened == [("COM3", 1200)]
@@ -55,21 +93,56 @@ class TestTriggerReset:
 
     def test_same_name_after_the_port_went_away(self, bus):
         states, _ = bus
-        states += [{"/dev/ttyACM0"}, set(), {"/dev/ttyACM0"}]
+        states += [{"/dev/ttyACM0": LEO}, {}, {"/dev/ttyACM0": LEO}]
         avrdude = _bare()
         assert avrdude._trigger_reset() is True
         assert avrdude.port == "/dev/ttyACM0"
 
     def test_no_change_keeps_the_port(self, bus):
         states, _ = bus
-        states += [{"/dev/ttyACM0"}]
+        states += [{"/dev/ttyACM0": LEO}]
         avrdude = _bare()
         assert avrdude._trigger_reset() is True
         assert avrdude.port == "/dev/ttyACM0"
 
+    def test_another_board_is_never_taken(self, bus):
+        """A board at another USB location that shows up during the reset is
+        not the bootloader."""
+        states, _ = bus
+        states += [
+            {"/dev/ttyACM2": LEO},
+            {"/dev/ttyACM2": LEO, "/dev/ttyACM0": UNO},
+        ]
+        avrdude = _bare("/dev/ttyACM2")
+        assert avrdude._trigger_reset() is True
+        assert avrdude.port == "/dev/ttyACM2"
+
+    def test_a_failed_listing_does_not_make_every_port_new(self, bus):
+        """pyserial can raise while the Leonardo re-enumerates. Before, the
+        failure read as "no ports", so the next listing made the Uno look like
+        the new bootloader port."""
+        states, _ = bus
+        states += [
+            {"/dev/ttyACM0": UNO, "/dev/ttyACM2": LEO},
+            TypeError("int() can't convert non-string"),
+            {"/dev/ttyACM0": UNO},
+            {"/dev/ttyACM0": UNO, "/dev/ttyACM3": LEO},
+        ]
+        avrdude = _bare("/dev/ttyACM2")
+        assert avrdude._trigger_reset() is True
+        assert avrdude.port == "/dev/ttyACM3"
+
+    def test_unknown_location_takes_any_new_port(self, bus):
+        """Where the OS gives no USB location, the follow works as before."""
+        states, _ = bus
+        states += [{"COM3": None}, {"COM3": None, "COM4": None}]
+        avrdude = _bare("COM3")
+        assert avrdude._trigger_reset() is True
+        assert avrdude.port == "COM4"
+
     def test_open_failure(self, bus, monkeypatch):
         states, _ = bus
-        states += [set()]
+        states += [{}]
 
         def refuse(port, baudrate):
             raise OSError("busy")
@@ -77,25 +150,47 @@ class TestTriggerReset:
         monkeypatch.setattr(avr_tool.serial, "Serial", refuse)
         assert _bare()._trigger_reset() is False
 
+
+class TestExecuteCommand:
     def test_flash_uses_the_followed_port(self, bus, monkeypatch):
         states, _ = bus
-        states += [{"COM3"}, {"COM3"}, {"COM3", "COM4"}]
-        commands = []
-
-        class FakePopen:
-            returncode = 0
-
-            def __init__(self, cmd, **kw):
-                commands.append(cmd)
-
-            def communicate(self, timeout=None):
-                return b"", b"avrdude done"
-
-        monkeypatch.setattr(avr_tool, "Popen", FakePopen)
+        states += [{"COM3": LEO}, {"COM3": LEO}, {"COM3": LEO, "COM4": LEO}]
+        commands = _fake_popen(monkeypatch)
         avrdude = _bare("COM3")
         avrdude.flash_firmware("fw.hex")
         (cmd,) = commands
         assert cmd[cmd.index("-P") + 1] == "COM4"
+
+    def test_port_is_where_the_sketch_came_back(self, bus, monkeypatch):
+        """Bench, 2026-12-13: the Leonardo on ttyACM2 came back on ttyACM3
+        after a probe, so a flash on ttyACM2 then failed."""
+        states, _ = bus
+        states += [{"/dev/ttyACM2": LEO}, {}, {"/dev/ttyACM2": LEO}]
+        _fake_popen(
+            monkeypatch,
+            states,
+            after=[{"/dev/ttyACM2": LEO}, {}, {"/dev/ttyACM3": LEO}],
+        )
+        avrdude = _bare("/dev/ttyACM2")
+        avrdude.test_connection(["-v", "-F"])
+        assert avrdude.port == "/dev/ttyACM3"
+
+    def test_sketch_that_does_not_come_back_keeps_the_port(self, bus, monkeypatch):
+        states, _ = bus
+        states += [{"/dev/ttyACM2": LEO}, {}, {"/dev/ttyACM2": LEO}]
+        _fake_popen(monkeypatch, states, after=[{}])
+        avrdude = _bare("/dev/ttyACM2")
+        avrdude.test_connection(["-v", "-F"])
+        assert avrdude.port == "/dev/ttyACM2"
+
+    def test_no_reset_for_a_328p(self, bus, monkeypatch):
+        states, opened = bus
+        states += [{"/dev/ttyACM0": UNO}]
+        commands = _fake_popen(monkeypatch)
+        avrdude = _bare("/dev/ttyACM0", partno="atmega328p")
+        avrdude.test_connection(["-v", "-F"])
+        assert opened == [] and len(commands) == 1
+        assert avrdude.port == "/dev/ttyACM0"
 
 
 class TestSetup:
