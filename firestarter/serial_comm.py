@@ -69,6 +69,7 @@ from firestarter.messages import (
     MSG_ERR_PROTOCOL_NOT_IMPLEMENTED,
     MSG_OK_READY,
 )
+from firestarter.usb_boards import is_candidate
 
 logger = logging.getLogger("SerialComm")
 rurp_logger = logging.getLogger("RURP")
@@ -79,9 +80,6 @@ DEFAULT_RESPONSE_TIMEOUT = 10  # seconds for waiting for a specific response
 CONNECTION_STABILIZE_DELAY = 2.0  # seconds after opening port
 GENERIC_FRAME_DECODE_ERROR_TEXT = CATALOG[MSG_ERR_EMPTY_INPUT].format
 SETUP_ACK_RECOVERY_TIMEOUT_S = 2.0
-# The USB manufacturer string of the firmware's own CDC device (the MicroPetal
-# Uno). Match it, not the VID:PID: 1209:0001 is a pid.codes test PID.
-FIRMWARE_USB_MANUFACTURER = "Firestarter"
 
 # INIT/MAIN/END are absent here -- they arrive as ID frames via the catalog
 # severity-band lookup. OK + DATA remain until the firmware conversions
@@ -660,22 +658,10 @@ class SerialCommunicator:
 
         system_ports = serial.tools.list_ports.comports()
         for p in system_ports:
-            if p.device not in ports:  # Avoid duplicates
-                # Common keywords for Arduino, FTDI, CH340, etc. "Firestarter"
-                # is the manufacturer string of the firmware's own USB CDC
-                # device (the MicroPetal Uno, a PY32F071 board). Match the
-                # string, not the VID:PID: 1209:0001 is a pid.codes test PID
-                # that changes when a PID is allocated.
-                if (
-                    p.manufacturer
-                    and (
-                        "Arduino" in p.manufacturer
-                        or "FTDI" in p.manufacturer
-                        or "CH340" in p.manufacturer
-                        or FIRMWARE_USB_MANUFACTURER in p.manufacturer
-                    )
-                ) or (p.description and "USB Serial" in p.description):
-                    ports.append(p.device)
+            # usb_boards.is_candidate: the Firestarter manufacturer string, the
+            # Arduino and USB-serial-bridge VIDs, and the older strings.
+            if p.device not in ports and is_candidate(p):
+                ports.append(p.device)
 
         logger.debug(f"Potential programmer ports found: {ports}")
         return ports
@@ -989,7 +975,7 @@ class SerialCommunicator:
         else:
             advice = (
                 "The firmware is older than this CLI. Upgrade the firmware "
-                "using 'firestarter fw --board <board> --install'."
+                "using 'firestarter fw --install'."
             )
         raise FirmwareFrameVersionError(
             f"The firmware on {self.port_name} reads command frame version "
@@ -1238,7 +1224,7 @@ class SerialCommunicator:
                 "have refused the command parameters, or the board may have "
                 "no Firestarter firmware. The board can still be flashed "
                 "directly: "
-                f"firestarter --port {preferred_port} fw --board <board> --install"
+                f"firestarter --port {preferred_port} fw --install"
             )
         if refusals:
             raise ProgrammerNotFoundError(

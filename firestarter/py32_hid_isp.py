@@ -86,13 +86,9 @@ SYNC = 0x7F
 _HID_TIMEOUT_MS = 5000
 _ERASE_TIMEOUT_S = 10.0
 
-MICROPETAL_WIKI_URL = "https://github.com/henols/firestarter/wiki/MicroPetal-Uno"
-
 BOOTLOADER_HELP = (
-    "Put the MicroPetal Uno in its factory bootloader: remove every chip from "
-    "the socket, disconnect USB, fit the BOOT jumper, then reconnect USB. After "
-    "the install, disconnect USB, remove the BOOT jumper and reconnect. The "
-    f"jumper position is on the wiki page: {MICROPETAL_WIKI_URL}"
+    "Fit the BOOT jumper (J3 pins 3-4) with USB disconnected and the socket "
+    "empty, then reconnect USB."
 )
 
 
@@ -154,6 +150,12 @@ UDEV_RULE = (
     'MODE="0660", TAG+="uaccess"'
 )
 UDEV_RULE_FILE = "/etc/udev/rules.d/70-micropetal.rules"
+# One command that installs the rule and applies it. The rule has no single
+# quote, so it can go in single quotes.
+UDEV_INSTALL_COMMAND = (
+    f"echo '{UDEV_RULE}' | sudo tee {UDEV_RULE_FILE} && "
+    "sudo udevadm control --reload-rules && sudo udevadm trigger"
+)
 
 
 def _is_linux() -> bool:
@@ -190,9 +192,10 @@ def _access_message(path: object, error: OSError) -> str:
     )
     if _is_linux():
         return (
-            f"{message} Your user has no read and write access to it. Add this udev "
-            f"rule to {UDEV_RULE_FILE}:\n  {UDEV_RULE}\nThen run "
-            "'sudo udevadm control --reload-rules' and reconnect the board."
+            f"{message} Your user has no read and write access to it. This "
+            "command installs a udev rule that gives access. Run it, then "
+            "reconnect the board:\n"
+            f"  {UDEV_INSTALL_COMMAND}"
         )
     return f"{message} Close any other program that uses it, then reconnect the board."
 
@@ -318,7 +321,7 @@ def app_port_present() -> bool:
     try:
         import serial.tools.list_ports
 
-        from firestarter.serial_comm import FIRMWARE_USB_MANUFACTURER
+        from firestarter.usb_boards import FIRMWARE_USB_MANUFACTURER
 
         return any(
             FIRMWARE_USB_MANUFACTURER in (port.manufacturer or "")
@@ -402,9 +405,9 @@ class Py32HidIspFlasher:
             config = previous[CONFIG_REGION_START - FLASH_BASE :]
             keep_config = any(b != 0xFF for b in config)
 
-            logger.info("Erasing flash...")
+            logger.debug("Erasing flash...")
             self._mass_erase()
-            logger.info(f"Writing {len(payload)} bytes...")
+            logger.debug(f"Writing {len(payload)} bytes...")
             self._write(FLASH_BASE, image)
             if keep_config:
                 self._write(CONFIG_REGION_START, config)

@@ -68,6 +68,15 @@ selection has no effect.
   whole flash to `~/.firestarter/backups/` before the mass erase. `fw --install` sends the ROM
   touch (open at 1200 baud, drop DTR) only to a port whose firmware identified itself as
   `micropetal`. The same touch starts the bootloader of a Leonardo.
+- `firestarter/usb_boards.py` — the boards on the USB bus, from their USB identity only (no port
+  is opened): Firestarter firmware, Arduino Uno, Leonardo, a USB-serial bridge, or a PY32 ROM
+  loader. `fw` (`manage_firmware_update(auto_target=True)`, set only by the CLI) uses it to find
+  the board, to ask which one when several are attached, and to pick the avrdude MCU probes.
+  `tests/conftest.py` makes the bus empty for every test.
+- `firestarter/avrdude_fetch.py` — finds avrdude (PATH, the Arduino IDE, PlatformIO, an earlier
+  download). If there is none, the CLI asks, then downloads the avrdude 8.3 release build for the
+  platform. Each build's SHA-256 is pinned in the module. The build is unpacked to
+  `~/.firestarter/tools/`.
 - `firestarter/py32_image.py` — the PY32F071 flash map and the Intel HEX / binary image loader
   that the HID install uses. The flash map mirrors the firmware linker script.
 

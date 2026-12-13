@@ -1546,3 +1546,46 @@ def test_info_config_verbose_keeps_stdout_json_only_through_real_startup():
         check=True,
     )
     assert "DEBUG" in plain.stdout
+
+
+def test_fw_without_board_lets_the_manager_detect_it(runner: CliRunner) -> None:
+    """No --board: the board is detected, and the CLI asks the manager to find
+    the target on the USB bus."""
+    fw_mgr = Mock(spec=FirmwareManager)
+    fw_mgr.manage_firmware_update.return_value = True
+    app = make_app_context(firmware_manager=fw_mgr)
+    result = runner.invoke(cli, ["fw", "-i"], obj=app)
+    assert result.exit_code == 0, result.output
+    kwargs = fw_mgr.manage_firmware_update.call_args.kwargs
+    assert kwargs["board_explicit"] is False
+    assert kwargs["board_override"] == "uno"
+    assert kwargs["auto_target"] is True
+
+
+def test_fw_typed_board_is_explicit(runner: CliRunner) -> None:
+    fw_mgr = Mock(spec=FirmwareManager)
+    fw_mgr.manage_firmware_update.return_value = True
+    app = make_app_context(firmware_manager=fw_mgr)
+    result = runner.invoke(cli, ["fw", "-i", "-b", "uno"], obj=app)
+    assert result.exit_code == 0, result.output
+    kwargs = fw_mgr.manage_firmware_update.call_args.kwargs
+    assert kwargs["board_explicit"] is True and kwargs["board_override"] == "uno"
+
+
+def test_fw_hidden_avrdude_options_still_work(runner: CliRunner) -> None:
+    """--avrdude-path and -c are gone from --help but a script can pass them."""
+    fw_mgr = Mock(spec=FirmwareManager)
+    fw_mgr.manage_firmware_update.return_value = True
+    app = make_app_context(firmware_manager=fw_mgr)
+    result = runner.invoke(
+        cli,
+        ["fw", "-i", "--avrdude-path", "/opt/avrdude", "-c", "/opt/avrdude.conf"],
+        obj=app,
+    )
+    assert result.exit_code == 0, result.output
+    kwargs = fw_mgr.manage_firmware_update.call_args.kwargs
+    assert kwargs["avrdude_path_override"] == "/opt/avrdude"
+    assert kwargs["avrdude_config_override"] == "/opt/avrdude.conf"
+    help_text = runner.invoke(cli, ["fw", "--help"], obj=app).output
+    assert "--avrdude-path" not in help_text
+    assert "--avrdude-config-path" not in help_text

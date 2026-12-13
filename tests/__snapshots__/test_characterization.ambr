@@ -72,7 +72,7 @@
     config    Handles CONFIGURATION values.
     dev       Development and diagnostic commands for the RURP shield.
     erase     Erase an EPROM, if supported.
-    fw        Firmware version.
+    fw        Check and install the programmer firmware.
     hw        Hardware revision.
     id        Checks an EPROM, if supported.
     info      EPROM info.
@@ -207,14 +207,20 @@
   '''
   Usage: firestarter fw [OPTIONS]
   
-    Firmware version.
+    Check and install the programmer firmware.
+  
+    'firestarter fw' reads the firmware version and offers an update. On a board
+    with no Firestarter firmware it offers the install. 'firestarter fw -i'
+    installs without asking. The CLI finds the board itself; with more than one
+    board attached it asks which one.
   
     A stable CLI installs stable firmware only. A pre-release CLI installs pre-
     release firmware by default. --firmware-version and --stable are mutually
     exclusive.
   
   Options:
-    -i, --install                   Try to install the latest firmware.
+    -i, --install                   Install the latest firmware without asking
+                                    first.
     --firmware-version VERSION      Pin exact firmware version (e.g. 3.1.0,
                                     3.1.0b2, 3.1.0rc1).
     --stable                        Use stable firmware. A pre-release CLI uses
@@ -226,15 +232,11 @@
                                     With --board, list only the releases that
                                     have a build for that board.
     -b, --board [uno|uno328pb|leonardo|micropetal]
-                                    Microcontroller board (optional), defaults
-                                    to 'uno'. An AVR install on a programmer
-                                    with no readable firmware detects the board
-                                    from the MCU signature; a --board that
-                                    disagrees with it is refused unless --force.
-    --avrdude-path TEXT             Full path to avrdude (optional), set if
-                                    avrdude is not found.
-    -c, --avrdude-config-path TEXT  Full path to avrdude config (optional), set
-                                    if avrdude version is 6.3 or not found.
+                                    The board. Not needed: the CLI detects it.
+                                    Use it to override the detection, or to
+                                    filter --list. A --board that disagrees with
+                                    the detected board is refused unless
+                                    --force.
     -f, --force                     Will install firmware even if the version is
                                     the same.
     --allow-newer-firmware          Install firmware that is newer than this
@@ -249,14 +251,20 @@
   '''
   Usage: firestarter fw [OPTIONS]
   
-    Firmware version.
+    Check and install the programmer firmware.
+  
+    'firestarter fw' reads the firmware version and offers an update. On a board
+    with no Firestarter firmware it offers the install. 'firestarter fw -i'
+    installs without asking. The CLI finds the board itself; with more than one
+    board attached it asks which one.
   
     A stable CLI installs stable firmware only. A pre-release CLI installs pre-
     release firmware by default. --firmware-version and --stable are mutually
     exclusive.
   
   Options:
-    -i, --install                   Try to install the latest firmware.
+    -i, --install                   Install the latest firmware without asking
+                                    first.
     --firmware-version VERSION      Pin exact firmware version (e.g. 3.1.0).
     --stable                        Use stable firmware. A pre-release CLI uses
                                     pre-release firmware by default. With
@@ -267,15 +275,11 @@
                                     With --board, list only the releases that
                                     have a build for that board.
     -b, --board [uno|uno328pb|leonardo]
-                                    Microcontroller board (optional), defaults
-                                    to 'uno'. An AVR install on a programmer
-                                    with no readable firmware detects the board
-                                    from the MCU signature; a --board that
-                                    disagrees with it is refused unless --force.
-    --avrdude-path TEXT             Full path to avrdude (optional), set if
-                                    avrdude is not found.
-    -c, --avrdude-config-path TEXT  Full path to avrdude config (optional), set
-                                    if avrdude version is 6.3 or not found.
+                                    The board. Not needed: the CLI detects it.
+                                    Use it to override the detection, or to
+                                    filter --list. A --board that disagrees with
+                                    the detected board is refused unless
+                                    --force.
     -f, --force                     Will install firmware even if the version is
                                     the same.
     --allow-newer-firmware          Install firmware that is newer than this

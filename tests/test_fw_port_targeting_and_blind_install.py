@@ -150,9 +150,10 @@ class TestNamedPortRestrictsTheSearch:
         )
         message = str(exc.value)
         assert "/dev/ttyACM1" in message, "the failure must name the port asked for"
-        assert "--board" in message, (
+        assert "fw --install" in message, (
             "the message must point at the one escape hatch for unidentifiable "
-            "firmware, otherwise it is a dead end"
+            "firmware (an install that detects the board from the MCU "
+            "signature), otherwise it is a dead end"
         )
 
     def test_remembered_port_still_falls_through_to_other_ports(self, monkeypatch):
