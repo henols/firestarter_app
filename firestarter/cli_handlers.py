@@ -1871,10 +1871,29 @@ def _prerelease_only(option: Callable[[Any], Any]) -> Callable[[Any], Any]:
     return lambda f: f
 
 
-def _print_attached_boards() -> None:
+def _attached_boards() -> list[usb_boards.Target]:
+    """The boards on the USB bus, the PY32 ROM loader included. Opens no port."""
+    return usb_boards.list_targets(include_ports=True, include_loader=True)
+
+
+def _attached_boards_json(targets: list[usb_boards.Target]) -> list[dict[str, Any]]:
+    """The `attached_boards` entries of `fw --list --json`. A value that the
+    USB identity does not give is null."""
+    return [
+        {
+            "port": t.port,
+            "kind": t.kind,
+            "board": t.label,
+            "serial": t.serial,
+            "firmware": t.firmware,
+        }
+        for t in targets
+    ]
+
+
+def _print_attached_boards(targets: list[usb_boards.Target]) -> None:
     """Print the boards on the USB bus with their USB serial number and the
-    firmware they announce. Opens no port. Prints nothing with no board."""
-    targets = usb_boards.list_targets(include_ports=True, include_loader=True)
+    firmware they announce. Prints nothing with no board."""
     if not targets:
         return
     rows = [
@@ -1964,7 +1983,7 @@ def _print_attached_boards() -> None:
         "--json",
         "json_output",
         is_flag=True,
-        help="Output --list results as JSON array (only with --list).",
+        help="Output --list results as JSON: the releases and the attached boards (only with --list).",
     )
 )
 @click.pass_context
@@ -2020,7 +2039,11 @@ def fw(
         if json_output:
             import json as _json
 
-            print(_json.dumps(releases, indent=2))
+            out = {
+                "releases": releases,
+                "attached_boards": _attached_boards_json(_attached_boards()),
+            }
+            print(_json.dumps(out, indent=2))
         else:
             print(f"{'Version':<12} {'Channel':<14} {'Published':<25} Boards")
             for r in releases:
@@ -2034,7 +2057,7 @@ def fw(
                     f"{app_feature[0]}.{app_feature[1]}" if app_feature else app_version
                 )
                 print(f"No releases found{for_board} that match CLI version {line}.")
-            _print_attached_boards()
+            _print_attached_boards(_attached_boards())
         sys.exit(0)
 
     # A pinned target is known from the command line, so it can be judged with

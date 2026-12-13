@@ -167,11 +167,12 @@ def test_fw_list_json_on_genuine_empty_parses_to_empty_list(
     runner: CliRunner, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """`fw --list --json` with `list_releases` returning `[]`: exit 0 and
-    `result.stdout` parses as JSON to an empty list. Reverting the guard
+    `result.stdout` parses as JSON with an empty release list and an empty
+    attached-board list (the test bus is empty). Reverting the guard
     makes this test fail only incidentally (this path never enters the
     guard), but it is the D-13 companion this module carries so the two
     genuine-empty cases sit next to their failure-path counterparts."""
     monkeypatch.setattr(FirmwareManager, "list_releases", lambda self, **_kw: [])
     result = runner.invoke(cli, ["fw", "--list", "--json", "--board", "uno"])
     assert result.exit_code == 0
-    assert json.loads(result.stdout) == []
+    assert json.loads(result.stdout) == {"releases": [], "attached_boards": []}

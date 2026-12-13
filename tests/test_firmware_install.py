@@ -605,7 +605,7 @@ class TestFirmwareList:
     Supports channel filtering (all / pre / stable).
 
     Decisions pinned: D-10 (plain text table default), D-11 (PEP 440 descending sort),
-                      D-12 (--json outputs a JSON array; each entry names its boards),
+                      D-12 (--json outputs {"releases", "attached_boards"}; each release names its boards),
                       D-13 (channel filter).
     """
 
@@ -833,7 +833,7 @@ class TestFirmwareList:
             cli_handlers.cli, ["fw", "--list", "--json", "--board", "uno"]
         )
         assert result.exit_code == 0, result.output
-        versions = [r["version"] for r in json.loads(result.stdout)]
+        versions = [r["version"] for r in json.loads(result.stdout)["releases"]]
         assert versions == ["3.1.0rc1", "3.1.0b10", "3.1.0b1"]
 
     def test_fw_list_cli_names_the_cli_version_when_none_match(self, monkeypatch):
@@ -973,13 +973,24 @@ class TestFirmwareList:
         assert result.exit_code == 0, result.output
         assert "Attached boards" not in result.stdout
 
-    def test_fw_list_json_has_no_attached_boards(self, monkeypatch):
-        """--json stays a list of releases."""
+    def test_fw_list_json_has_releases_and_attached_boards(self, monkeypatch):
+        """--json gives one object: the releases, and the attached boards with
+        null for a value that the USB identity does not give."""
         from types import SimpleNamespace
 
         from firestarter import usb_boards
 
-        port = SimpleNamespace(
+        micropetal = SimpleNamespace(
+            device="/dev/ttyACM1",
+            vid=0x1209,
+            pid=0xFE57,
+            manufacturer="Firestarter",
+            description="Firestarter PY32F071",
+            product="Firestarter PY32F071",
+            serial_number="4150345035393519003E6447",
+            interface="3.3.2b7.dev12:micropetal",
+        )
+        uno = SimpleNamespace(
             device="/dev/ttyACM0",
             vid=0x2341,
             pid=0x0043,
@@ -987,12 +998,38 @@ class TestFirmwareList:
             description=None,
             product=None,
         )
-        monkeypatch.setattr(usb_boards, "_comports", lambda: [port])
+        monkeypatch.setattr(usb_boards, "_comports", lambda: [micropetal, uno])
+        monkeypatch.setattr(usb_boards, "_loader_count", lambda: 1)
         result = self._invoke_list(
             monkeypatch, [self._release("3.3.1", "uno")], "--json"
         )
         assert result.exit_code == 0, result.output
-        assert [r["version"] for r in json.loads(result.stdout)] == ["3.3.1"]
+        out = json.loads(result.stdout)
+        assert set(out) == {"releases", "attached_boards"}
+        assert [r["version"] for r in out["releases"]] == ["3.3.1"]
+        assert out["attached_boards"] == [
+            {
+                "port": "/dev/ttyACM0",
+                "kind": "uno",
+                "board": "Arduino Uno",
+                "serial": None,
+                "firmware": None,
+            },
+            {
+                "port": "/dev/ttyACM1",
+                "kind": "firestarter",
+                "board": "Firestarter PY32F071 (Firestarter firmware)",
+                "serial": "4150345035393519003E6447",
+                "firmware": "3.3.2b7.dev12:micropetal",
+            },
+            {
+                "port": None,
+                "kind": "py32-loader",
+                "board": "MicroPetal Uno (bootloader)",
+                "serial": None,
+                "firmware": None,
+            },
+        ]
 
     def test_fw_list_board_keeps_releases_with_that_board(self, monkeypatch):
         """A typed --board lists only the releases with a build for it."""
@@ -1007,7 +1044,7 @@ class TestFirmwareList:
             "--json",
         )
         assert result.exit_code == 0, result.output
-        out = json.loads(result.stdout)
+        out = json.loads(result.stdout)["releases"]
         assert [r["version"] for r in out] == ["3.3.1"]
         assert out[0]["boards"] == ["uno", "leonardo"]
 
