@@ -572,11 +572,16 @@ class FirmwareManager:
         self,
         channel_filter: Literal["all", "pre", "stable"] = "all",
         board: str = "uno",
+        app_version: str | None = None,
     ) -> list[ReleaseInfo] | None:
         """Enumerate available firmware releases sorted by PEP 440 version descending.
 
         Omits draft releases and releases without a board-matching .hex asset.
         Omits releases whose tag_name cannot be parsed by packaging.version.Version.
+
+        app_version: when given, keep only the releases on the same feature
+        version (major, minor) as this CLI version. If app_version cannot be
+        read, no release matches. None keeps every feature version.
 
         channel_filter='all'    → include stable + prerelease.
         channel_filter='pre'    → prerelease only.
@@ -594,6 +599,7 @@ class FirmwareManager:
             logger.error(f"Failed to fetch releases for list: {e}")
             return None
 
+        app_feature = feature_version(app_version) if app_version is not None else None
         out: list[ReleaseInfo] = []
         for r in all_releases:
             # Skip drafts.
@@ -614,6 +620,10 @@ class FirmwareManager:
                 Version(tag)
             except InvalidVersion:
                 logger.warning(f"Skipping release with unparseable tag: {tag!r}")
+                continue
+
+            # Skip a release on another feature version than this CLI.
+            if app_version is not None and feature_version(tag) != app_feature:
                 continue
 
             # Resolve board-matching asset.

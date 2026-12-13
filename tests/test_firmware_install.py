@@ -25,11 +25,13 @@ Wave 0 contract:
   matching the Phase 15 / Phase 6 monkeypatch.setattr style.
 """
 
+import json
 import logging
 from unittest.mock import MagicMock
 
 import pytest
 import requests as _requests
+from click.testing import CliRunner
 
 from firestarter import firmware
 from firestarter.constants import FIRESTARTER_RELEASES_URL, FLAG_FORCE
@@ -792,6 +794,63 @@ class TestFirmwareList:
             f"Expected only stable channel; got: {[r['channel'] for r in result]}"
         )
         assert len(result) == 1  # only 3.0.0
+
+    @pytest.mark.parametrize(
+        ("app_version", "expected"),
+        [
+            ("3.1.0b5", ["3.1.0rc1", "3.1.0b10", "3.1.0b1"]),
+            ("3.1.2", ["3.1.0rc1", "3.1.0b10", "3.1.0b1"]),
+            ("3.1.1.dev4+gabc123", ["3.1.0rc1", "3.1.0b10", "3.1.0b1"]),
+            ("3.0.7", ["3.0.0"]),
+            ("3.2.0", []),
+            ("not-a-version", []),
+        ],
+    )
+    def test_list_releases_app_version_keeps_matching_feature_only(
+        self, monkeypatch, app_version, expected
+    ):
+        """app_version keeps only the releases on its (major, minor). The patch
+        number and the pre-release suffix are ignored. An unreadable
+        app_version matches no release."""
+        mock = mock_releases_factory(self._mixed_releases())
+        monkeypatch.setattr(firmware.requests, "get", lambda *a, **kw: mock)
+        fm = FirmwareManager(config_manager=MagicMock())
+        result = fm.list_releases(
+            channel_filter="all", board="uno", app_version=app_version
+        )
+        assert [r["version"] for r in result] == expected
+
+    def test_fw_list_cli_shows_only_this_cli_feature_version(self, monkeypatch):
+        """`fw --list` lists only the firmware on the CLI's feature version."""
+        import firestarter as _pkg
+        from firestarter import cli_handlers
+
+        mock = mock_releases_factory(self._mixed_releases())
+        monkeypatch.setattr(firmware.requests, "get", lambda *a, **kw: mock)
+        monkeypatch.setattr(_pkg, "__version__", "3.1.0b5")
+        monkeypatch.setattr(cli_handlers, "_PRE_CHANNEL_ENABLED", True)
+        result = CliRunner().invoke(
+            cli_handlers.cli, ["fw", "--list", "--json", "--board", "uno"]
+        )
+        assert result.exit_code == 0, result.output
+        versions = [r["version"] for r in json.loads(result.stdout)]
+        assert versions == ["3.1.0rc1", "3.1.0b10", "3.1.0b1"]
+
+    def test_fw_list_cli_names_the_cli_version_when_none_match(self, monkeypatch):
+        """With no matching release, `fw --list` names the CLI feature version."""
+        import firestarter as _pkg
+        from firestarter import cli_handlers
+
+        mock = mock_releases_factory(self._mixed_releases())
+        monkeypatch.setattr(firmware.requests, "get", lambda *a, **kw: mock)
+        monkeypatch.setattr(_pkg, "__version__", "3.4.1")
+        result = CliRunner().invoke(cli_handlers.cli, ["fw", "--list"])
+        assert result.exit_code == 0, result.output
+        assert "No releases found for board uno that match CLI version 3.4." in (
+            result.stdout
+        )
+        assert "3.1.0rc1" not in result.stdout
+        assert "3.0.0" not in result.stdout
 
 
 class TestChannelDefault:

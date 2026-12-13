@@ -103,7 +103,7 @@ from firestarter.exceptions import (
     SerialError,
 )
 from firestarter.firmware import FIRMWARE_VERSION_RE, FirmwareManager
-from firestarter.fw_release_gate import require_installable_release
+from firestarter.fw_release_gate import feature_version, require_installable_release
 from firestarter.hardware import HardwareManager, bandgap_from_measured_vcc
 from firestarter.lock_status import (
     classify_protection_response,
@@ -1887,7 +1887,10 @@ def config(
     "--list",
     "list_releases",
     is_flag=True,
-    help="List available firmware releases for the configured board.",
+    help=(
+        "List the firmware releases for the board that match the major.minor "
+        "version of this CLI."
+    ),
 )
 @click.option(
     "-b",
@@ -1969,13 +1972,20 @@ def fw(
         raise click.UsageError("--json requires --list")
 
     if list_releases:
+        # Dereferenced at call time, so a test can monkeypatch
+        # firestarter.__version__ without reloading this module.
+        import firestarter as _pkg
+
+        app_version = _pkg.__version__
         channel_filter: Literal["all", "pre", "stable"]
         if stable or not _PRE_CHANNEL_ENABLED:
             channel_filter = "stable"
         else:
             channel_filter = "all"
+        # Only the releases on this CLI's feature version (major, minor). A
+        # release of another feature version is refused or is not tested.
         releases = app.firmware_manager.list_releases(
-            channel_filter=channel_filter, board=board
+            channel_filter=channel_filter, board=board, app_version=app_version
         )
         if releases is None:
             click.echo(
@@ -1996,7 +2006,14 @@ def fw(
                     f"{r['version']:<12} {r['channel']:<14} {r['published']:<25} {r['asset_url']}"
                 )
             if not releases:
-                print(f"No releases found for board {board}.")
+                app_feature = feature_version(app_version)
+                line = (
+                    f"{app_feature[0]}.{app_feature[1]}" if app_feature else app_version
+                )
+                print(
+                    f"No releases found for board {board} that match "
+                    f"CLI version {line}."
+                )
         sys.exit(0)
 
     # A pinned target is known from the command line, so it can be judged with
@@ -2004,8 +2021,8 @@ def fw(
     # manage_firmware_update; this one only avoids paying for a refusal.
     #
     # Placed after the --list exit on purpose: --list is the operator's
-    # read-only way to discover which releases exist, and it must keep working
-    # while an install is refused.
+    # read-only way to discover which releases this CLI can install, and it
+    # must keep working while an install is refused.
     if firmware_version:
         import firestarter as _pkg
 
