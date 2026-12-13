@@ -109,9 +109,8 @@ _LEGACY_MICROPETAL_BOARD = "micropetal_uno"
 _LAST_FIRMWARE_WITHOUT_ROM_TOUCH = Version("3.3.2b5")
 
 _OTHER_LOADER_ATTACHED = (
-    "A PY32 bootloader is already attached. That is another board: the board "
-    "to install on is running its firmware. Disconnect the other board, then "
-    "install again."
+    "Another MicroPetal is already attached in its bootloader. Disconnect it "
+    "and try again."
 )
 
 
@@ -229,7 +228,7 @@ def hid_isp_install_hint() -> str:
     """How to put a MicroPetal Uno in its loader and install."""
     from firestarter.py32_hid_isp import BOOTLOADER_HELP
 
-    return f"{BOOTLOADER_HELP} Then run: firestarter fw --install"
+    return f"{BOOTLOADER_HELP} Then run: firestarter fw -i"
 
 
 def asset_candidates(board: str) -> list[str]:
@@ -875,7 +874,7 @@ class FirmwareManager:
                     f"Could not save the flash backup, nothing was erased: {e}"
                 ) from e
             backup_path.append(path)
-            logger.info(f"Saved the current flash to {path}")
+            logger.debug(f"Saved the current flash to {path}")
 
         touched = False
         flasher = Py32HidIspFlasher()
@@ -886,22 +885,14 @@ class FirmwareManager:
                 # Check the image first: after the touch the board stays in its
                 # loader until an install (or a replug) starts the firmware.
                 py32_hid_isp.check_image(image_path)
-                logger.info(
-                    f"Asking the firmware on {touch_port} to restart in its ROM "
-                    "loader..."
-                )
+                logger.debug(f"ROM touch on {touch_port}")
                 if not py32_hid_isp.request_loader(touch_port):
                     raise FirmwareOperationError(
-                        f"The firmware on {touch_port} did not restart in its ROM "
-                        "loader. If the board now shows no serial port, it can "
-                        "be in its loader: disconnect and reconnect USB. Firmware "
-                        "without the ROM touch needs the BOOT jumper. "
-                        f"{hid_isp_install_hint()}"
+                        f"The MicroPetal on {touch_port} did not start its "
+                        f"bootloader. {hid_isp_install_hint()}"
                     )
                 touched = True
-            logger.info(
-                f"Installing firmware on {board} over the USB-HID bootloader..."
-            )
+            logger.info(f"Installing firmware on {board}...")
             result = flasher.flash(image_path, backup=save_backup)
         except (HidIspError, ImageError) as e:
             if backup_path:
@@ -917,29 +908,21 @@ class FirmwareManager:
                 f"Could not read the firmware image {image_path}: {e}"
             ) from e
 
-        kept = (
-            "kept the saved configuration"
-            if result.config_restored
-            else "no saved configuration to keep"
+        kept = "kept" if result.config_restored else "none to keep"
+        logger.debug(
+            f"{result.image_bytes} bytes written, saved configuration: {kept}."
         )
-        logger.info(
-            f"Firmware written and verified on {board} ({result.image_bytes} bytes, "
-            f"{kept}, {result.elapsed_s:.2f}s)."
-        )
+        logger.info(f"Firmware installed and verified ({result.elapsed_s:.1f} s).")
         app_back = py32_hid_isp.wait_for_app()
         if not touched and app_back:
             # The loader started the new firmware. With the jumper fitted, the
             # next power-up starts the loader again.
             logger.info(
                 "The programmer restarted with the new firmware. If the BOOT "
-                "jumper is fitted, disconnect USB and remove it before the next "
-                "power-up."
+                "jumper is fitted, remove it before the next power-up."
             )
         elif not touched:
-            logger.info(
-                "Disconnect USB, remove the BOOT jumper and reconnect before you "
-                "use the programmer."
-            )
+            logger.info("Disconnect USB, remove the BOOT jumper and reconnect.")
         elif app_back:
             logger.info("The programmer restarted with the new firmware.")
         else:
@@ -975,7 +958,9 @@ class FirmwareManager:
         if count == 1:
             return True
         if count == 0:
-            logger.error(f"No PY32 bootloader was found. {hid_isp_install_hint()}")
+            logger.error(
+                f"The MicroPetal is not in its bootloader. {hid_isp_install_hint()}"
+            )
         else:
             logger.error(
                 f"{count} PY32 bootloaders are attached. Connect only the board "
@@ -995,10 +980,7 @@ class FirmwareManager:
             from firestarter.py32_hid_isp import loader_present
 
             if loader_present():
-                logger.info(
-                    "A PY32 USB-HID bootloader is attached. If this is a "
-                    "MicroPetal Uno, install with: firestarter fw --install"
-                )
+                logger.info("A MicroPetal is in its bootloader. Run: firestarter fw -i")
         except Exception:  # a hint must never break the flow
             pass
 
@@ -1087,17 +1069,11 @@ class FirmwareManager:
     @staticmethod
     def _nothing_found_message() -> str:
         """What to do when no board, port or loader was found."""
-        message = (
-            "No programmer was found. Connect the Arduino with its USB cable and "
-            "run the command again, or name its port with --port."
-        )
+        message = "No programmer was found. Connect it with USB, or name its port with --port."
         if is_board_available("micropetal"):
             from firestarter.py32_hid_isp import BOOTLOADER_HELP
 
-            message += (
-                " For a MicroPetal Uno with no Firestarter firmware: "
-                f"{BOOTLOADER_HELP} Then run: firestarter fw --install"
-            )
+            message += f" A new MicroPetal: {BOOTLOADER_HELP}"
         return message
 
     def _ensure_avrdude(self, avrdude_path_override: str | None) -> str | None:
@@ -1240,7 +1216,6 @@ class FirmwareManager:
         board_to_use = current_board or board_override
         if loader_target and not board_explicit:
             # The MicroPetal Uno is the only board with a PY32 ROM loader.
-            logger.info("A PY32 ROM loader is attached: this is a MicroPetal Uno.")
             board_to_use = "micropetal"
         elif (
             target_kind == usb_boards.KIND_FIRESTARTER
@@ -1284,12 +1259,13 @@ class FirmwareManager:
             and (loader_target or port_override)
             and sys.stdin.isatty()
         ):
-            where = "the board in its ROM loader" if loader_target else port_override
-            if not Confirm.ask(
-                f"No Firestarter firmware answered on {where}. Install the "
-                "firmware now?",
-                default=False,
-            ):
+            question = (
+                "The MicroPetal is in its bootloader. Install the firmware now?"
+                if loader_target
+                else f"No Firestarter firmware answered on {port_override}. "
+                "Install the firmware now?"
+            )
+            if not Confirm.ask(question, default=False):
                 logger.info("Firmware installation cancelled by user.")
                 return True
             install_flag = True

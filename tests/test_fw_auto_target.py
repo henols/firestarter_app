@@ -135,7 +135,7 @@ class TestLoader:
         rig = Rig(monkeypatch, loaders=1)
         rig.answers = [True]
         assert rig.run() is True
-        assert "ROM loader" in rig.asked[0]
+        assert "bootloader" in rig.asked[0]
         assert rig.installed[0]["board"] == "micropetal"
 
 
@@ -231,7 +231,7 @@ class TestSeveralBoards:
             assert rig.run(install_flag=True) is True
         assert rig.asked == ["Install the firmware on which board?"]
         assert "1) /dev/ttyACM1  Arduino Uno" in caplog.text
-        assert "3) PY32 ROM loader" in caplog.text
+        assert "3) MicroPetal Uno (bootloader)" in caplog.text
         assert rig.checked[0]["preferred_port"] == "/dev/ttyACM2"
         assert rig.checked[0]["restrict_to_port"] is True
         assert rig.installed[0]["board"] == "leonardo"

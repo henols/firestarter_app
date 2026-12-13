@@ -49,7 +49,7 @@ _SERIAL_BRIDGE_VIDS = {0x1A86: "CH340", 0x0403: "FTDI", 0x10C4: "CP210x"}
 _MANUFACTURER_WORDS = ("Arduino", "FTDI", "CH340")
 _DESCRIPTION_WORDS = ("USB Serial",)
 
-_LOADER_LABEL = "PY32 ROM loader (a MicroPetal Uno in its bootloader)"
+_LOADER_LABEL = "MicroPetal Uno (bootloader)"
 
 
 def classify(port: Any) -> str | None:

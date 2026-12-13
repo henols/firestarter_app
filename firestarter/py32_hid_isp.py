@@ -86,13 +86,9 @@ SYNC = 0x7F
 _HID_TIMEOUT_MS = 5000
 _ERASE_TIMEOUT_S = 10.0
 
-MICROPETAL_WIKI_URL = "https://github.com/henols/firestarter/wiki/MicroPetal-Uno"
-
 BOOTLOADER_HELP = (
-    "Put the MicroPetal Uno in its factory bootloader: remove every chip from "
-    "the socket, disconnect USB, fit the BOOT jumper, then reconnect USB. After "
-    "the install, disconnect USB, remove the BOOT jumper and reconnect. The "
-    f"jumper position is on the wiki page: {MICROPETAL_WIKI_URL}"
+    "Fit the BOOT jumper (J3 pins 3-4) with USB disconnected and the socket "
+    "empty, then reconnect USB."
 )
 
 
@@ -409,9 +405,9 @@ class Py32HidIspFlasher:
             config = previous[CONFIG_REGION_START - FLASH_BASE :]
             keep_config = any(b != 0xFF for b in config)
 
-            logger.info("Erasing flash...")
+            logger.debug("Erasing flash...")
             self._mass_erase()
-            logger.info(f"Writing {len(payload)} bytes...")
+            logger.debug(f"Writing {len(payload)} bytes...")
             self._write(FLASH_BASE, image)
             if keep_config:
                 self._write(CONFIG_REGION_START, config)

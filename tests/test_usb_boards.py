@@ -87,7 +87,7 @@ class TestListTargets:
         assert usb_boards.list_targets() == []
         (loader,) = usb_boards.list_targets(include_loader=True)
         assert loader.is_loader and loader.port is None
-        assert "ROM loader" in loader.describe()
+        assert "bootloader" in loader.describe()
 
     def test_port_kind_and_presence(self, monkeypatch):
         monkeypatch.setattr(usb_boards, "_comports", lambda: [LEONARDO])
