@@ -21,20 +21,43 @@ def _bare(port="/dev/ttyACM0", partno="atmega32u4") -> Avrdude:
 
 LEO = "3-7.4"  # the USB location of the Leonardo
 UNO = "3-7.1"
+OTHER = "3-7.2"  # the USB location of a second Leonardo
 
 
 class _Port:
-    def __init__(self, device, location):
+    def __init__(self, device, location, vid=None, pid=None):
         self.device = device
         self.location = f"{location}:1.0" if location else None
+        self.vid = vid
+        self.pid = pid
+
+
+# A state value with a USB identity: (location, vid, pid).
+def boot(location):
+    return (location, 0x2341, 0x0036)
+
+
+def sketch(location):
+    return (location, 0x2341, 0x8036)
+
+
+def bridge(location):
+    return (location, 0x1A86, 0x7523)
+
+
+def _make_port(device, value):
+    if isinstance(value, tuple):
+        return _Port(device, *value)
+    return _Port(device, value)
 
 
 @pytest.fixture
 def bus(monkeypatch):
     """A fake pyserial port list that changes on each poll, and a fake open.
 
-    Each state is a dict port -> USB location, or an exception that the
-    listing raises (pyserial does that while a device re-enumerates).
+    Each state is a dict port -> USB location (or a (location, vid, pid)
+    tuple), or an exception that the listing raises (pyserial does that while
+    a device re-enumerates).
     """
     states: list = []
     opened: list[tuple[str, int]] = []
@@ -43,7 +66,7 @@ def bus(monkeypatch):
         state = states.pop(0) if len(states) > 1 else states[0]
         if isinstance(state, Exception):
             raise state
-        return [_Port(d, loc) for d, loc in state.items()]
+        return [_make_port(d, value) for d, value in state.items()]
 
     class FakeSerial:
         def __init__(self, port, baudrate):
@@ -140,6 +163,37 @@ class TestTriggerReset:
         assert avrdude._trigger_reset() is True
         assert avrdude.port == "COM4"
 
+    def test_unrelated_new_port_is_ignored(self, bus):
+        """Without a USB location, a new port with another known USB identity
+        (here a CH340 bridge) is not the bootloader."""
+        states, _ = bus
+        states += [
+            {"COM3": sketch(None)},
+            {"COM3": sketch(None), "COM8": bridge(None)},
+            {"COM3": sketch(None), "COM8": bridge(None), "COM4": boot(None)},
+        ]
+        avrdude = _bare("COM3")
+        assert avrdude._trigger_reset() is True
+        assert avrdude.port == "COM4"
+
+    def test_other_leonardo_sketch_is_not_taken_without_location(self, bus):
+        states, _ = bus
+        states += [
+            {"COM3": sketch(None)},
+            {"COM3": sketch(None), "COM5": sketch(None)},
+        ]
+        avrdude = _bare("COM3")
+        assert avrdude._trigger_reset() is True
+        assert avrdude.port == "COM3"
+
+    def test_port_already_in_the_bootloader_gets_no_reset(self, bus):
+        states, opened = bus
+        states += [{"COM4": boot(LEO)}]
+        avrdude = _bare("COM4")
+        assert avrdude._trigger_reset() is True
+        assert opened == []
+        assert avrdude.port == "COM4"
+
     def test_open_failure(self, bus, monkeypatch):
         states, _ = bus
         states += [{}]
@@ -158,6 +212,28 @@ class TestExecuteCommand:
         commands = _fake_popen(monkeypatch)
         avrdude = _bare("COM3")
         avrdude.flash_firmware("fw.hex")
+        (cmd,) = commands
+        assert cmd[cmd.index("-P") + 1] == "COM4"
+
+    def test_other_boards_bootloader_first_selected_one_later(self, bus, monkeypatch):
+        """Two Leonardos: the other board's bootloader comes up first."""
+        states, _ = bus
+        states += [
+            {"COM3": sketch(LEO), "COM5": sketch(OTHER)},
+            {"COM6": boot(OTHER)},
+            {"COM6": boot(OTHER), "COM4": boot(LEO)},
+        ]
+        commands = _fake_popen(monkeypatch)
+        _bare("COM3").flash_firmware("fw.hex")
+        (cmd,) = commands
+        assert cmd[cmd.index("-P") + 1] == "COM4"
+
+    def test_port_already_in_the_bootloader_is_used_directly(self, bus, monkeypatch):
+        states, opened = bus
+        states += [{"COM4": boot(LEO)}]
+        commands = _fake_popen(monkeypatch)
+        _bare("COM4").flash_firmware("fw.hex")
+        assert opened == []
         (cmd,) = commands
         assert cmd[cmd.index("-P") + 1] == "COM4"
 

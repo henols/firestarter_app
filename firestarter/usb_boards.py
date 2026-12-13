@@ -38,8 +38,9 @@ _UNO_IDS = frozenset(
     {(0x2341, 0x0043), (0x2341, 0x0001), (0x2341, 0x0243), (0x2A03, 0x0043)}
 )
 # Arduino Leonardo: the sketch (0x8036) and the Caterina bootloader (0x0036).
-_LEONARDO_IDS = frozenset(
-    {(0x2341, 0x8036), (0x2341, 0x0036), (0x2A03, 0x8036), (0x2A03, 0x0036)}
+_LEONARDO_BOOTLOADER_IDS = frozenset({(0x2341, 0x0036), (0x2A03, 0x0036)})
+_LEONARDO_IDS = (
+    frozenset({(0x2341, 0x8036), (0x2A03, 0x8036)}) | _LEONARDO_BOOTLOADER_IDS
 )
 # USB-serial bridge chips on Uno-class clones. Such a board has a 328P or a
 # 328PB. It never has a 32U4, so it never gets the 1200-baud reset.
@@ -65,6 +66,12 @@ def classify(port: Any) -> str | None:
     if ids[0] in _SERIAL_BRIDGE_VIDS:
         return KIND_SERIAL_BRIDGE
     return None
+
+
+def is_leonardo_bootloader(port: Any) -> bool:
+    """True when the USB identity of the port is the Leonardo bootloader."""
+    ids = (getattr(port, "vid", None), getattr(port, "pid", None))
+    return ids in _LEONARDO_BOOTLOADER_IDS
 
 
 def is_candidate(port: Any) -> bool:
