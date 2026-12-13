@@ -101,11 +101,6 @@ def test_release_below_the_floor_is_refused(release_version, refused) -> None:
     assert is_refused("3.4.0", release_version) is refused
 
 
-def test_allow_newer_does_not_waive_the_floor() -> None:
-    with pytest.raises(FirmwareReleaseRefusedError):
-        require_installable_release("3.4.0", "3.1.1", allow_newer=True)
-
-
 def test_too_old_refusal_names_the_release_the_floor_and_the_remedy() -> None:
     with pytest.raises(FirmwareReleaseRefusedError) as exc:
         require_installable_release("3.4.0", "3.1.1")
@@ -152,22 +147,27 @@ def test_absent_release_does_not_refuse(release_version) -> None:
 
 
 # ---------------------------------------------------------------------------
-# D. The override
+# D. No waiver
 # ---------------------------------------------------------------------------
 
 
-def test_allow_newer_waives_the_refusal() -> None:
-    require_installable_release("3.4.0", "3.5.0", allow_newer=True)
+def test_the_gate_takes_no_waiver() -> None:
+    """--allow-newer-firmware is gone: the gate has no argument to waive with."""
+    with pytest.raises(TypeError):
+        require_installable_release("3.4.0", "3.5.0", allow_newer=True)  # type: ignore[call-arg]
 
 
-def test_allow_newer_waives_the_unreadable_case() -> None:
-    require_installable_release("garbage", "3.4.0", allow_newer=True)
-
-
-def test_override_defaults_to_false_for_library_callers() -> None:
-    """Omitting the kwarg must not silently grant the waiver."""
-    with pytest.raises(FirmwareReleaseRefusedError):
-        require_installable_release("3.4.0", "3.5.0")
+def test_fw_has_no_allow_newer_firmware_option(runner, monkeypatch) -> None:
+    fw_manager = Mock(spec=FirmwareManager)
+    monkeypatch.setattr(_pkg, "__version__", "3.4.0")
+    result = runner.invoke(
+        cli,
+        ["fw", "--allow-newer-firmware", "--firmware-version", "3.5.0"],
+        obj=make_app_context(firmware_manager=fw_manager),
+    )
+    assert result.exit_code == 2
+    assert "No such option '--allow-newer-firmware'" in result.output
+    fw_manager.manage_firmware_update.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -198,9 +198,9 @@ def test_unreadable_message_is_the_other_format_constant() -> None:
 
 
 @pytest.mark.parametrize("template", [_REFUSAL_FORMAT, _UNREADABLE_FORMAT])
-def test_every_refusal_names_the_remedy_and_the_escape(template) -> None:
+def test_every_refusal_names_the_remedy_and_no_escape(template) -> None:
     assert "pip install --upgrade firestarter" in template
-    assert "--allow-newer-firmware" in template
+    assert "--allow-newer-firmware" not in template
 
 
 # ---------------------------------------------------------------------------
@@ -247,7 +247,7 @@ def test_pinned_too_old_refuses_before_any_port_or_request(
     monkeypatch.setattr(_pkg, "__version__", "3.4.0")
     result = runner.invoke(
         cli,
-        ["fw", "--allow-newer-firmware", "--firmware-version", "3.1.1"],
+        ["fw", "--firmware-version", "3.1.1"],
         obj=make_app_context(firmware_manager=fw_manager),
     )
     assert result.exit_code == 1
@@ -268,19 +268,6 @@ def test_pinned_same_feature_version_reaches_the_manager(
     )
     assert result.exit_code == 0
     fw_manager.manage_firmware_update.assert_called_once()
-
-
-def test_override_flag_reaches_the_manager(runner, fw_manager, monkeypatch) -> None:
-    monkeypatch.setattr(_pkg, "__version__", "3.4.0")
-    fw_manager.manage_firmware_update.return_value = True
-    result = runner.invoke(
-        cli,
-        ["fw", "--allow-newer-firmware", "--firmware-version", "3.5.0"],
-        obj=make_app_context(firmware_manager=fw_manager),
-    )
-    assert result.exit_code == 0
-    kwargs = fw_manager.manage_firmware_update.call_args.kwargs
-    assert kwargs["allow_newer_firmware"] is True
 
 
 def test_list_still_enumerates_a_too_new_release(
@@ -332,11 +319,9 @@ def test_is_prerelease_version(raw, expected) -> None:
 
 
 @pytest.mark.parametrize("release_version", ["3.4.7b1", "3.4.0rc1", "3.5.0.dev1"])
-@pytest.mark.parametrize("allow_newer", [False, True])
-def test_stable_cli_refuses_a_prerelease(release_version, allow_newer) -> None:
-    """No waiver: --allow-newer-firmware does not open this refusal."""
+def test_stable_cli_refuses_a_prerelease(release_version) -> None:
     with pytest.raises(FirmwareReleaseRefusedError) as exc:
-        require_installable_release("3.4.6", release_version, allow_newer=allow_newer)
+        require_installable_release("3.4.6", release_version)
     assert str(exc.value) == _PRERELEASE_ON_STABLE_FORMAT.format(
         app="3.4.6", release=release_version
     )
@@ -413,7 +398,6 @@ def test_pre_channel_on_stable_library_call_refuses_before_download(
             install_flag=True,
             channel="pre",
             app_version="3.4.6",
-            allow_newer_firmware=True,
         )
 
 
@@ -439,11 +423,9 @@ def test_matches_stable_cli(app_version, fw_version, expected) -> None:
     assert matches_stable_cli(app_version, fw_version) is expected
 
 
-@pytest.mark.parametrize("allow_newer", [False, True])
-def test_stable_cli_refuses_an_older_line(allow_newer) -> None:
-    """No waiver: --allow-newer-firmware does not open this refusal."""
+def test_stable_cli_refuses_an_older_line() -> None:
     with pytest.raises(FirmwareReleaseRefusedError) as exc:
-        require_installable_release("3.4.6", "3.3.1", allow_newer=allow_newer)
+        require_installable_release("3.4.6", "3.3.1")
     assert str(exc.value) == _OLDER_LINE_ON_STABLE_FORMAT.format(
         app="3.4.6", release="3.3.1", app_feature="3.4", release_feature="3.3"
     )

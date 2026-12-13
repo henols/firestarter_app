@@ -1551,16 +1551,6 @@ class TestNewerFirmwareRefusal:
         download.assert_not_called()
         install.assert_not_called()
 
-    def test_override_allows_the_install(self, monkeypatch):
-        fm, _download, install = self._manager(
-            monkeypatch, current="3.4.0", latest="3.5.0"
-        )
-        result = fm.manage_firmware_update(
-            install_flag=True, app_version="3.4.0", allow_newer_firmware=True
-        )
-        assert result is True
-        install.assert_called_once()
-
     def test_force_flag_does_not_waive_the_refusal(self, monkeypatch):
         """FLAG_FORCE means "reinstall the same version", never "ignore a mismatch".
 
@@ -1598,7 +1588,6 @@ class TestNewerFirmwareRefusal:
                 install_flag=True,
                 flags=FLAG_FORCE,
                 app_version="3.4.0",
-                allow_newer_firmware=True,
             )
         download.assert_not_called()
         install.assert_not_called()

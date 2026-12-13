@@ -70,8 +70,9 @@ def test_simulated_stable_help_omits_micropetal() -> None:
 def test_simulated_stable_board_choice_rejects_micropetal() -> None:
     """Click's own `Choice` rejection -- proves the board is genuinely absent
     from the choice set, not merely hidden from `--help`."""
-    result = run_cli_fresh(_STABLE_VERSION, "fw", "--board", "micropetal", "--list")
+    result = run_cli_fresh(_STABLE_VERSION, "fw", "--board", "micropetal")
     assert result.exit_code == 2
+    assert "Invalid value for '-b' / '--board'" in result.output
 
 
 def test_simulated_stable_help_names_no_prerelease_version() -> None:
@@ -149,18 +150,19 @@ def test_board_choices_are_computed_at_import_not_cached_across_a_version_change
 
 
 @pytest.mark.parametrize(
-    ("pre_enabled", "expected_filter"), [(False, "stable"), (True, "all")]
+    ("argv", "expected_filter"),
+    [(("--list", "--stable"), "stable"), (("--list",), "all")],
 )
-def test_list_channel_filter_follows_the_build_channel(
-    monkeypatch: pytest.MonkeyPatch, pre_enabled: bool, expected_filter: str
+def test_list_channel_filter_follows_stable(
+    argv: tuple[str, ...], expected_filter: str
 ) -> None:
-    """A stable build lists stable releases only; a pre-release build lists all."""
-    monkeypatch.setattr(cli_handlers, "_PRE_CHANNEL_ENABLED", pre_enabled)
+    """--list (pre-release builds only) lists both channels; --stable narrows
+    it to stable releases."""
     fw_manager = Mock(spec=FirmwareManager)
     fw_manager.list_releases.return_value = []
     result = CliRunner().invoke(
         cli_handlers.cli,
-        ["fw", "--list"],
+        ["fw", *argv],
         obj=make_app_context(firmware_manager=fw_manager),
     )
     assert result.exit_code == 0

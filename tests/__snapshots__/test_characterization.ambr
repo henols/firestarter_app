@@ -209,15 +209,6 @@
   
     Check and install the programmer firmware.
   
-    'firestarter fw' reads the firmware version and offers an update. On a board
-    with no Firestarter firmware it offers the install. 'firestarter fw -i'
-    installs without asking. The CLI finds the board itself; with more than one
-    board attached it asks which one.
-  
-    A stable CLI installs stable firmware only. A pre-release CLI installs pre-
-    release firmware by default. --firmware-version and --stable are mutually
-    exclusive.
-  
   Options:
     -i, --install                   Install the latest firmware without asking
                                     first.
@@ -239,8 +230,6 @@
                                     --force.
     -f, --force                     Will install firmware even if the version is
                                     the same.
-    --allow-newer-firmware          Install firmware that is newer than this
-                                    CLI. The pairing is not tested.
     --json                          Output --list results as JSON array (only
                                     with --list).
     --help                          Show this message and exit.
@@ -253,39 +242,16 @@
   
     Check and install the programmer firmware.
   
-    'firestarter fw' reads the firmware version and offers an update. On a board
-    with no Firestarter firmware it offers the install. 'firestarter fw -i'
-    installs without asking. The CLI finds the board itself; with more than one
-    board attached it asks which one.
-  
-    A stable CLI installs stable firmware only. A pre-release CLI installs pre-
-    release firmware by default. --firmware-version and --stable are mutually
-    exclusive.
-  
   Options:
     -i, --install                   Install the latest firmware without asking
                                     first.
-    --firmware-version VERSION      Pin exact firmware version (e.g. 3.1.0).
-    --stable                        Use stable firmware. A pre-release CLI uses
-                                    pre-release firmware by default. With
-                                    --list, list stable releases only.
-    --list                          List the firmware releases that match the
-                                    major.minor version of this CLI, and the
-                                    boards that each release has a build for.
-                                    With --board, list only the releases that
-                                    have a build for that board.
     -b, --board [uno|uno328pb|leonardo]
                                     The board. Not needed: the CLI detects it.
-                                    Use it to override the detection, or to
-                                    filter --list. A --board that disagrees with
-                                    the detected board is refused unless
-                                    --force.
+                                    Use it to override the detection. A --board
+                                    that disagrees with the detected board is
+                                    refused unless --force.
     -f, --force                     Will install firmware even if the version is
                                     the same.
-    --allow-newer-firmware          Install firmware that is newer than this
-                                    CLI. The pairing is not tested.
-    --json                          Output --list results as JSON array (only
-                                    with --list).
     --help                          Show this message and exit.
   
   '''
