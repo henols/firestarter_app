@@ -5,9 +5,9 @@ Copyright (c) 2026 Henrik Olsson
 Permission is hereby granted under MIT license.
 
 The `fw` options per release channel. A stable build has -i/--install,
--b/--board and -f/--force only. --firmware-version, --stable, --list and
---json exist on a pre-release build only: a stable build does not show them
-and refuses them. --allow-newer-firmware exists on no build.
+-b/--board and -f/--force only. --firmware-version, --list and --json exist
+on a pre-release build only: a stable build does not show them and refuses
+them. --stable and --allow-newer-firmware exist on no build.
 
 The options are registered at import, from the build's version, so each case
 runs in a new process that reports the simulated version (`tests/fresh_cli.py`).
@@ -24,7 +24,7 @@ from .fresh_cli import run_cli_fresh
 _STABLE_VERSION = "3.3.1"
 _PRERELEASE_VERSION = "3.3.1b10"
 
-_PRERELEASE_ONLY = ("--firmware-version", "--stable", "--list", "--json")
+_PRERELEASE_ONLY = ("--firmware-version", "--list", "--json")
 
 
 def _options_shown(help_text: str) -> set[str]:
@@ -52,14 +52,12 @@ def test_stable_help_shows_install_board_and_force_only() -> None:
         "--help",
     }
     assert "--list" not in result.output
-    assert "--stable" not in result.output
 
 
 @pytest.mark.parametrize(
     "argv",
     [
         ("--firmware-version", "3.3.1"),
-        ("--stable",),
         ("--list",),
         ("--json",),
     ],
@@ -79,9 +77,10 @@ def test_prerelease_help_shows_the_prerelease_options() -> None:
 
 
 @pytest.mark.parametrize("version", [_STABLE_VERSION, _PRERELEASE_VERSION])
-def test_no_build_has_allow_newer_firmware(version: str) -> None:
+@pytest.mark.parametrize("option", ["--stable", "--allow-newer-firmware"])
+def test_no_build_has_the_option(version: str, option: str) -> None:
     help_result = run_cli_fresh(version, "fw", "--help")
-    assert "--allow-newer-firmware" not in help_result.output
-    result = run_cli_fresh(version, "fw", "--allow-newer-firmware")
+    assert option not in help_result.output
+    result = run_cli_fresh(version, "fw", option)
     assert result.exit_code == 2
-    assert "No such option '--allow-newer-firmware'" in result.output
+    assert f"No such option '{option}'" in result.output

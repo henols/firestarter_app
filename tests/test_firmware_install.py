@@ -16,7 +16,7 @@ Wave 0 contract:
     FIRMWARE_VERSION_RE (firmware.py)
     _resolve_fw_channel (cli_handlers.py)
     create_firmware_args returning fw_parser (main.py, new return contract)
-    --firmware-version / --list / --stable / --json flags (cli_handlers.py)
+    --firmware-version / --list / --json flags (cli_handlers.py)
 - pytest collection SUCCEEDS because `from firestarter import firmware` and
   `from firestarter.firmware import FirmwareManager` import cleanly today.
 - Imports of missing symbols are placed INSIDE test method bodies so that
@@ -606,7 +606,7 @@ class TestFirmwareList:
 
     Decisions pinned: D-10 (plain text table default), D-11 (PEP 440 descending sort),
                       D-12 (--json outputs a JSON array; each entry names its boards),
-                      D-13 (--stable channel filter).
+                      D-13 (channel filter).
     """
 
     def _mixed_releases(self):
@@ -954,9 +954,8 @@ class TestFirmwareList:
 class TestChannelDefault:
     """INST-02: the build picks the firmware channel; no flag selects pre.
 
-    A pre-release CLI resolves the pre channel unless --stable or
-    --firmware-version is given. A stable CLI always resolves the stable
-    channel.
+    A pre-release CLI resolves the pre channel unless --firmware-version is
+    given. A stable CLI always resolves the stable channel.
     """
 
     def test_dev_suffix_is_prerelease(self, monkeypatch):
@@ -966,7 +965,7 @@ class TestChannelDefault:
         monkeypatch.setattr(_pkg, "__version__", "2.0.7_dev")
         from firestarter.cli_handlers import _resolve_fw_channel
 
-        assert _resolve_fw_channel(None, False) == "pre"
+        assert _resolve_fw_channel(None) == "pre"
 
     def test_stable_install_resolves_stable(self, monkeypatch):
         """A stable CLI never resolves the pre channel."""
@@ -975,7 +974,7 @@ class TestChannelDefault:
         monkeypatch.setattr(_pkg, "__version__", "2.0.7")
         from firestarter.cli_handlers import _resolve_fw_channel
 
-        assert _resolve_fw_channel(None, False) == "stable"
+        assert _resolve_fw_channel(None) == "stable"
 
     def test_explicit_firmware_version_is_pinned(self, monkeypatch):
         """--firmware-version opts out of the pre default."""
@@ -984,32 +983,22 @@ class TestChannelDefault:
         monkeypatch.setattr(_pkg, "__version__", "2.0.7_dev")
         from firestarter.cli_handlers import _resolve_fw_channel
 
-        assert _resolve_fw_channel("3.0.0", False) == "pinned"
-
-    def test_explicit_stable_flag_opts_out(self, monkeypatch):
-        """CR-01: --stable on a pre-release CLI resolves the stable channel."""
-        import firestarter as _pkg
-
-        monkeypatch.setattr(_pkg, "__version__", "2.0.7_dev")
-        from firestarter.cli_handlers import _resolve_fw_channel
-
-        assert _resolve_fw_channel(None, True) == "stable"
+        assert _resolve_fw_channel("3.0.0") == "pinned"
 
     def test_pre_default_logs_info_line(self, monkeypatch, caplog):
-        """D-25: the pre default logs 'Beta app detected' and names both
-        opt-outs."""
+        """D-25: the pre default logs 'Beta app detected' and names the
+        --firmware-version opt-out."""
         import firestarter as _pkg
 
         monkeypatch.setattr(_pkg, "__version__", "2.0.7_dev")
         from firestarter.cli_handlers import _resolve_fw_channel
 
         caplog.set_level(logging.INFO)
-        _resolve_fw_channel(None, False)
+        _resolve_fw_channel(None)
         messages = [r.message for r in caplog.records]
         assert any("Beta app detected" in m for m in messages), messages
-        assert any("--stable" in m and "--firmware-version" in m for m in messages), (
-            messages
-        )
+        assert any("--firmware-version" in m for m in messages), messages
+        assert not any("--stable" in m for m in messages), messages
 
     def test_stable_cli_does_not_log_beta_line(self, monkeypatch, caplog):
         import firestarter as _pkg
@@ -1018,7 +1007,7 @@ class TestChannelDefault:
         from firestarter.cli_handlers import _resolve_fw_channel
 
         with caplog.at_level(logging.INFO):
-            _resolve_fw_channel(None, False)
+            _resolve_fw_channel(None)
         assert not any("beta app detected" in r.message.lower() for r in caplog.records)
 
 

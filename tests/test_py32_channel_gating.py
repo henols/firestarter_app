@@ -149,23 +149,14 @@ def test_board_choices_are_computed_at_import_not_cached_across_a_version_change
 # In-process: what `fw --list` asks the firmware manager for, per channel
 
 
-@pytest.mark.parametrize(
-    ("argv", "expected_filter"),
-    [(("--list", "--stable"), "stable"), (("--list",), "all")],
-)
-def test_list_channel_filter_follows_stable(
-    argv: tuple[str, ...], expected_filter: str
-) -> None:
-    """--list (pre-release builds only) lists both channels; --stable narrows
-    it to stable releases."""
+def test_list_shows_both_channels() -> None:
+    """--list exists on a pre-release build only and lists both channels."""
     fw_manager = Mock(spec=FirmwareManager)
     fw_manager.list_releases.return_value = []
     result = CliRunner().invoke(
         cli_handlers.cli,
-        ["fw", *argv],
+        ["fw", "--list"],
         obj=make_app_context(firmware_manager=fw_manager),
     )
     assert result.exit_code == 0
-    assert fw_manager.list_releases.call_args.kwargs["channel_filter"] == (
-        expected_filter
-    )
+    assert fw_manager.list_releases.call_args.kwargs["channel_filter"] == "all"

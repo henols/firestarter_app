@@ -433,15 +433,6 @@ def test_error_write_missing_args(snapshot):
     assert stderr == snapshot
 
 
-def test_error_fw_firmware_version_stable_mutex(snapshot):
-    """fw --firmware-version --stable → mutually exclusive, exit 2."""
-    stdout, stderr, rc = _run_firestarter_at_version(
-        "3.0.0b1", "fw", "--firmware-version", "3.0.0", "--stable"
-    )
-    assert rc == 2
-    assert stderr == snapshot
-
-
 def test_error_read_bad_address(snapshot):
     """read with bad --address value → invalid address, exit 1.
 

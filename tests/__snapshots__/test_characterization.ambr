@@ -1,13 +1,4 @@
 # serializer version: 1
-# name: test_error_fw_firmware_version_stable_mutex
-  '''
-  Usage: firestarter fw [OPTIONS]
-  Try 'firestarter fw --help' for help.
-  
-  Error: --firmware-version is mutually exclusive with --stable.
-  
-  '''
-# ---
 # name: test_error_info_bad_chip
   '''
   EPROM 'NOTACHIP' not found in database.
@@ -214,9 +205,6 @@
                                     first.
     --firmware-version VERSION      Pin exact firmware version (e.g. 3.1.0,
                                     3.1.0b2, 3.1.0rc1).
-    --stable                        Use stable firmware. A pre-release CLI uses
-                                    pre-release firmware by default. With
-                                    --list, list stable releases only.
     --list                          List the firmware releases that match the
                                     major.minor version of this CLI, and the
                                     boards that each release has a build for.

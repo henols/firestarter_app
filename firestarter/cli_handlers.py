@@ -201,8 +201,8 @@ def _complete_eprom(
 _ALL_BOARDS: tuple[str, ...] = ("uno", "uno328pb", "leonardo") + PY32_BOARDS
 _BOARD_CHOICES: list[str] = available_boards(_ALL_BOARDS)
 # A stable build never offers pre-release firmware: `fw` resolves the stable
-# channel and `fw --list` shows stable releases only. fw_release_gate refuses
-# the install. A pre-release build uses pre-release firmware by default.
+# channel, and fw_release_gate refuses the install. A pre-release build uses
+# pre-release firmware by default.
 _PRE_CHANNEL_ENABLED: bool = is_prerelease_build()
 
 
@@ -296,7 +296,7 @@ def build_arg_flags(args: object) -> int:
 
 
 def _resolve_fw_channel(
-    firmware_version: str | None, stable: bool
+    firmware_version: str | None,
 ) -> Literal["stable", "pre", "pinned"]:
     """Return the firmware channel for one `fw` invocation.
 
@@ -304,8 +304,8 @@ def _resolve_fw_channel(
 
     * A stable CLI uses the stable channel. It never installs pre-release
       firmware; fw_release_gate refuses that too.
-    * A pre-release CLI uses the pre channel, unless `--stable` or
-      `--firmware-version` is given.
+    * A pre-release CLI uses the pre channel, unless `--firmware-version` is
+      given.
 
     `install` is deliberately not an input. Gating on it once made bare `fw` on a
     pre-release app compare against the newest STABLE firmware ("already up to
@@ -314,15 +314,13 @@ def _resolve_fw_channel(
     """
     if firmware_version:
         return "pinned"
-    if stable:
-        return "stable"
     # An unreadable version is not a pre-release here: the worst case is the
     # wrong channel, which fw_release_gate then judges and refuses (it fails
     # CLOSED on the same input). Do not "align" the two polarities.
     if is_prerelease_build():
         logging.getLogger(__name__).info(
             "Beta app detected: using pre-release firmware. "
-            "Use --stable or --firmware-version X.Y.Z for a stable version."
+            "Use --firmware-version X.Y.Z for a stable version."
         )
         return "pre"
     return "stable"
@@ -1854,12 +1852,10 @@ def config(
 # ---------------------------------------------------------------------------
 # Firmware command
 # A stable build registers only -i/--install, -b/--board and -f/--force (and the
-# hidden avrdude paths). --firmware-version, --stable, --list and --json are
-# registered on a pre-release build only: a stable build does not show them, and
-# Click refuses them as unknown options. The --firmware-version / --stable mutex
-# is enforced post-parse at the top of fw()'s body. _FirmwareVersionType is a
-# custom ParamType. UsageError on --json without --list. _resolve_fw_channel
-# picks the channel.
+# hidden avrdude paths). --firmware-version, --list and --json are registered
+# on a pre-release build only: a stable build does not show them, and Click
+# refuses them as unknown options. _FirmwareVersionType is a custom ParamType.
+# UsageError on --json without --list. _resolve_fw_channel picks the channel.
 # ---------------------------------------------------------------------------
 
 
@@ -1889,16 +1885,6 @@ def _prerelease_only(option: Callable[[Any], Any]) -> Callable[[Any], Any]:
         default=None,
         metavar="VERSION",
         help="Pin exact firmware version (e.g. 3.1.0, 3.1.0b2, 3.1.0rc1).",
-    )
-)
-@_prerelease_only(
-    click.option(
-        "--stable",
-        is_flag=True,
-        help=(
-            "Use stable firmware. A pre-release CLI uses pre-release firmware "
-            "by default. With --list, list stable releases only."
-        ),
     )
 )
 @_prerelease_only(
@@ -1973,7 +1959,6 @@ def fw(
     avrdude_config_path: str | None,
     force: bool,
     firmware_version: str | None = None,
-    stable: bool = False,
     list_releases: bool = False,
     json_output: bool = False,
 ) -> None:
@@ -1981,13 +1966,6 @@ def fw(
     # The pre-release-only parameters keep their defaults on a stable build,
     # where Click does not pass them.
     app: AppContext = ctx.obj
-
-    # Enforced post-parse, with a deterministic error message that doesn't
-    # depend on the user's option ordering. Raises click.UsageError → exit 2.
-    if firmware_version and stable:
-        raise click.UsageError(
-            "--firmware-version is mutually exclusive with --stable."
-        )
 
     # Narrow UsageError upgrade (was a parser-level error).
     if json_output and not list_releases:
@@ -1999,16 +1977,14 @@ def fw(
         import firestarter as _pkg
 
         app_version = _pkg.__version__
-        # --list exists on a pre-release build only, so it lists both channels
-        # unless --stable asks for stable releases only.
-        channel_filter: Literal["all", "pre", "stable"] = "stable" if stable else "all"
         # Only a typed --board filters.
         board_filter = board
         for_board = f" for board {board_filter}" if board_filter else ""
         # Only the releases on this CLI's feature version (major, minor). A
         # release of another feature version is refused or is not tested.
         releases = app.firmware_manager.list_releases(
-            channel_filter=channel_filter,
+            # --list exists on a pre-release build only: list both channels.
+            channel_filter="all",
             boards=_BOARD_CHOICES,
             app_version=app_version,
         )
@@ -2053,7 +2029,7 @@ def fw(
 
         require_installable_release(_pkg.__version__, firmware_version)
 
-    channel = _resolve_fw_channel(firmware_version, stable)
+    channel = _resolve_fw_channel(firmware_version)
 
     # Pull a fresh port reference from config for the install pathway —
     # mirrors main.py:840 which passes `port_override=args.port`. The Click
