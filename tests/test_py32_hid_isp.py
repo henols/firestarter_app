@@ -614,6 +614,15 @@ class TestRomTouch:
         monkeypatch.setattr(py32_hid_isp, "loader_count", lambda: count)
         assert py32_hid_isp.request_loader("/dev/ttyACM0", wait_s=0.0) is expected
 
+    def test_missing_hidapi_is_not_a_failed_touch(self, monkeypatch):
+        def missing():
+            raise py32_hid_isp.HidapiMissingError("pip install hidapi")
+
+        monkeypatch.setattr(py32_hid_isp, "open_loader", missing)
+        monkeypatch.setattr(py32_hid_isp, "loader_count", missing)
+        with pytest.raises(py32_hid_isp.HidapiMissingError):
+            py32_hid_isp.request_loader("/dev/ttyACM0", wait_s=0.0)
+
     def test_port_that_cannot_open_is_false(self, monkeypatch):
         import serial
 
@@ -703,9 +712,20 @@ class TestTouchInstall:
     ):
         path, _ = image
         fm = self._manager(monkeypatch, tmp_path)
-        monkeypatch.setattr(py32_hid_isp, "loader_present", lambda: True)
         monkeypatch.setattr(py32_hid_isp, "open_loader", lambda: (self.loader, "SER1"))
         with caplog.at_level("INFO"):
-            assert fm._install_with_hid_isp(path, "micropetal", "/dev/ttyACM0")
+            assert fm._install_with_hid_isp(path, "micropetal")
         assert self.touched == []
         assert "remove the BOOT jumper" in caplog.text
+
+    def test_loader_already_attached_is_not_the_touched_board(
+        self, monkeypatch, tmp_path, image
+    ):
+        path, _ = image
+        fm = self._manager(monkeypatch, tmp_path)
+        monkeypatch.setattr(py32_hid_isp, "loader_present", lambda: True)
+        monkeypatch.setattr(py32_hid_isp, "open_loader", lambda: (self.loader, "SER1"))
+        with pytest.raises(FirmwareOperationError, match="already attached"):
+            fm._install_with_hid_isp(path, "micropetal", "/dev/ttyACM0")
+        assert self.touched == []
+        assert self.loader.erases == 0

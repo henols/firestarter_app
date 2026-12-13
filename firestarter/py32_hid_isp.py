@@ -263,7 +263,8 @@ def request_loader(port: str, wait_s: float = _LOADER_WAIT_S) -> bool:
 
     Only call this for a port whose firmware identified itself as a
     MicroPetal: on a Leonardo the same 1200-baud touch starts its bootloader.
-    True when exactly one loader is attached within `wait_s`. Never raises.
+    True when exactly one loader is attached within `wait_s`. Raises
+    HidapiMissingError (hidapi cannot list the loader); never raises otherwise.
 
     udev gives the user access to the loader's hidraw node a moment after the
     node appears, so wait until the loader opens. A loader that is listed but
@@ -290,6 +291,8 @@ def request_loader(port: str, wait_s: float = _LOADER_WAIT_S) -> bool:
     def loader_opens() -> bool:
         try:
             device, _ = open_loader()
+        except HidapiMissingError:
+            raise
         except Exception:
             return False
         device.close()
@@ -299,6 +302,8 @@ def request_loader(port: str, wait_s: float = _LOADER_WAIT_S) -> bool:
         return True
     try:
         return loader_count() == 1
+    except HidapiMissingError:
+        raise
     except Exception:
         return False
 
@@ -307,7 +312,8 @@ def app_port_present() -> bool:
     """True when a serial port of the Firestarter firmware is listed and the
     user can open it. Never raises.
 
-    udev gives access to a new port a moment after the port appears.
+    udev gives access to a new port a moment after the port appears. On
+    Windows the port name (COM5) is not a path, so only the listing counts.
     """
     try:
         import serial.tools.list_ports
@@ -316,7 +322,7 @@ def app_port_present() -> bool:
 
         return any(
             FIRMWARE_USB_MANUFACTURER in (port.manufacturer or "")
-            and os.access(port.device, os.R_OK | os.W_OK)
+            and (os.name != "posix" or os.access(port.device, os.R_OK | os.W_OK))
             for port in serial.tools.list_ports.comports()
         )
     except Exception:

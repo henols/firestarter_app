@@ -166,7 +166,7 @@ class TestBlindInstallWiring:
         monkeypatch.setattr(
             firmware.FirmwareManager,
             "_hid_isp_loader_ready",
-            staticmethod(lambda allow_none=False: False),
+            staticmethod(lambda touch=False: False),
         )
         fm.manage_firmware_update(
             install_flag=True, board_override="micropetal", board_explicit=True
