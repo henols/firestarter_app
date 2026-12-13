@@ -1853,10 +1853,25 @@ def config(
 
 # ---------------------------------------------------------------------------
 # Firmware command
-# The --firmware-version / --stable mutex is enforced post-parse at the top of
-# fw()'s body. _FirmwareVersionType is a custom ParamType. UsageError on --json
-# without --list. _resolve_fw_channel picks the channel.
+# A stable build registers only -i/--install, -b/--board and -f/--force (and the
+# hidden avrdude paths). --firmware-version, --stable, --list and --json are
+# registered on a pre-release build only: a stable build does not show them, and
+# Click refuses them as unknown options. The --firmware-version / --stable mutex
+# is enforced post-parse at the top of fw()'s body. _FirmwareVersionType is a
+# custom ParamType. UsageError on --json without --list. _resolve_fw_channel
+# picks the channel.
 # ---------------------------------------------------------------------------
+
+
+def _prerelease_only(option: Callable[[Any], Any]) -> Callable[[Any], Any]:
+    """Register a `fw` option on a pre-release build only.
+
+    Decided once at import, like `_BOARD_CHOICES`: a wheel's version is fixed
+    when it is built. On a stable build the option does not exist.
+    """
+    if _PRE_CHANNEL_ENABLED:
+        return option
+    return lambda f: f
 
 
 @cli.command(name="fw")
@@ -1866,35 +1881,37 @@ def config(
     is_flag=True,
     help="Install the latest firmware without asking first.",
 )
-@click.option(
-    "--firmware-version",
-    "firmware_version",
-    type=_FirmwareVersionType(),
-    default=None,
-    metavar="VERSION",
-    help=(
-        "Pin exact firmware version (e.g. 3.1.0, 3.1.0b2, 3.1.0rc1)."
-        if _PRE_CHANNEL_ENABLED
-        else "Pin exact firmware version (e.g. 3.1.0)."
-    ),
+@_prerelease_only(
+    click.option(
+        "--firmware-version",
+        "firmware_version",
+        type=_FirmwareVersionType(),
+        default=None,
+        metavar="VERSION",
+        help="Pin exact firmware version (e.g. 3.1.0, 3.1.0b2, 3.1.0rc1).",
+    )
 )
-@click.option(
-    "--stable",
-    is_flag=True,
-    help=(
-        "Use stable firmware. A pre-release CLI uses pre-release firmware by "
-        "default. With --list, list stable releases only."
-    ),
+@_prerelease_only(
+    click.option(
+        "--stable",
+        is_flag=True,
+        help=(
+            "Use stable firmware. A pre-release CLI uses pre-release firmware "
+            "by default. With --list, list stable releases only."
+        ),
+    )
 )
-@click.option(
-    "--list",
-    "list_releases",
-    is_flag=True,
-    help=(
-        "List the firmware releases that match the major.minor version of this "
-        "CLI, and the boards that each release has a build for. With --board, "
-        "list only the releases that have a build for that board."
-    ),
+@_prerelease_only(
+    click.option(
+        "--list",
+        "list_releases",
+        is_flag=True,
+        help=(
+            "List the firmware releases that match the major.minor version of "
+            "this CLI, and the boards that each release has a build for. With "
+            "--board, list only the releases that have a build for that board."
+        ),
+    )
 )
 @click.option(
     "-b",
@@ -1903,8 +1920,13 @@ def config(
     default=None,
     help=(
         "The board. Not needed: the CLI detects it. Use it to override the "
-        "detection, or to filter --list. A --board that disagrees with the "
-        "detected board is refused unless --force."
+        + (
+            "detection, or to filter --list. "
+            if _PRE_CHANNEL_ENABLED
+            else "detection. "
+        )
+        + "A --board that disagrees with the detected board is refused unless "
+        "--force."
     ),
 )
 # Hidden: the CLI finds avrdude (PATH, the Arduino IDE, PlatformIO) or offers
@@ -1932,44 +1954,32 @@ def config(
     is_flag=True,
     help="Will install firmware even if the version is the same.",
 )
-@click.option(
-    "--allow-newer-firmware",
-    "allow_newer_firmware",
-    is_flag=True,
-    help="Install firmware that is newer than this CLI. The pairing is not tested.",
-)
-@click.option(
-    "--json",
-    "json_output",
-    is_flag=True,
-    help="Output --list results as JSON array (only with --list).",
+@_prerelease_only(
+    click.option(
+        "--json",
+        "json_output",
+        is_flag=True,
+        help="Output --list results as JSON array (only with --list).",
+    )
 )
 @click.pass_context
 @map_typed_errors
 def fw(
     ctx: click.Context,
+    *,
     install: bool,
-    firmware_version: str | None,
-    stable: bool,
-    list_releases: bool,
     board: str | None,
     avrdude_path: str | None,
     avrdude_config_path: str | None,
     force: bool,
-    allow_newer_firmware: bool,
-    json_output: bool,
+    firmware_version: str | None = None,
+    stable: bool = False,
+    list_releases: bool = False,
+    json_output: bool = False,
 ) -> None:
-    """Check and install the programmer firmware.
-
-    'firestarter fw' reads the firmware version and offers an update. On a
-    board with no Firestarter firmware it offers the install. 'firestarter fw
-    -i' installs without asking. The CLI finds the board itself; with more than
-    one board attached it asks which one.
-
-    A stable CLI installs stable firmware only. A pre-release CLI installs
-    pre-release firmware by default. --firmware-version and --stable are
-    mutually exclusive.
-    """
+    """Check and install the programmer firmware."""
+    # The pre-release-only parameters keep their defaults on a stable build,
+    # where Click does not pass them.
     app: AppContext = ctx.obj
 
     # Enforced post-parse, with a deterministic error message that doesn't
@@ -1989,11 +1999,9 @@ def fw(
         import firestarter as _pkg
 
         app_version = _pkg.__version__
-        channel_filter: Literal["all", "pre", "stable"]
-        if stable or not _PRE_CHANNEL_ENABLED:
-            channel_filter = "stable"
-        else:
-            channel_filter = "all"
+        # --list exists on a pre-release build only, so it lists both channels
+        # unless --stable asks for stable releases only.
+        channel_filter: Literal["all", "pre", "stable"] = "stable" if stable else "all"
         # Only a typed --board filters.
         board_filter = board
         for_board = f" for board {board_filter}" if board_filter else ""
@@ -2043,11 +2051,7 @@ def fw(
     if firmware_version:
         import firestarter as _pkg
 
-        require_installable_release(
-            _pkg.__version__,
-            firmware_version,
-            allow_newer=allow_newer_firmware,
-        )
+        require_installable_release(_pkg.__version__, firmware_version)
 
     channel = _resolve_fw_channel(firmware_version, stable)
 
@@ -2073,7 +2077,6 @@ def fw(
         channel=channel,
         pinned_version=firmware_version,
         board_explicit=board_explicit,
-        allow_newer_firmware=allow_newer_firmware,
         auto_target=True,
     )
     sys.exit(0 if ok else 1)

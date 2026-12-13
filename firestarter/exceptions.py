@@ -210,9 +210,9 @@ class FirmwareReleaseRefusedError(FirmwareOperationError):
     before the download -- no byte reaches avrdude or the USB-HID loader.
 
     Raised when the release's feature version (major, minor) is above this
-    CLI's, or when either version cannot be read. `--allow-newer-firmware`
-    waives it; `--force` does not, because `--force` means "reinstall the same
-    version" and is also a wire flag (FLAG_FORCE).
+    CLI's, or when either version cannot be read. Nothing waives it; `--force`
+    does not, because `--force` means "reinstall the same version" and is also
+    a wire flag (FLAG_FORCE).
 
     Also raised when this CLI is a stable release and the firmware release is a
     pre-release. Nothing waives that refusal.

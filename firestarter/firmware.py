@@ -1175,7 +1175,6 @@ class FirmwareManager:
         pinned_version: str | None = None,
         board_explicit: bool = False,
         *,
-        allow_newer_firmware: bool = False,
         app_version: str | None = None,
         auto_target: bool = False,
     ) -> bool:
@@ -1417,11 +1416,7 @@ class FirmwareManager:
         #
         # The same call refuses a pre-release on a stable CLI. That covers a
         # library caller that asks a stable CLI for channel="pre".
-        require_installable_release(
-            app_version,
-            latest_version,
-            allow_newer=allow_newer_firmware,
-        )
+        require_installable_release(app_version, latest_version)
 
         if not current_version and not install_flag and not force_install:
             logger.error(

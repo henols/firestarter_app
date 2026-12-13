@@ -56,8 +56,7 @@ release there is nothing to flash, and `manage_firmware_update` already reports
 the failed fetch. Turning a GitHub outage into a version-mismatch refusal would
 be a lie. This is the one place the gate looks fail-open and is not.
 
-Escape for the feature-version refusal: `--allow-newer-firmware`. Never an
-environment variable. The floor, pre-release and older-line refusals have no escape.
+No refusal has an escape: no flag and no environment variable waives one.
 
 Unlike the pre-serial gates, the authoritative call runs AFTER the release
 metadata fetch, because the release tag is only known then. It still runs before
@@ -88,9 +87,7 @@ _REFUSAL_FORMAT = (
     "Then run this command again.\n"
     "To install a firmware release this CLI supports, run "
     "'firestarter fw --list', then "
-    "'firestarter fw --firmware-version X.Y.Z'.\n"
-    "To install firmware {release} on CLI {app}, add --allow-newer-firmware. "
-    "This pairing is not tested."
+    "'firestarter fw --firmware-version X.Y.Z'."
 )
 
 _UNREADABLE_FORMAT = (
@@ -101,9 +98,7 @@ _UNREADABLE_FORMAT = (
     "no error.\n"
     "Upgrade the CLI first. Run 'pip install --upgrade firestarter'.\n"
     "Run 'firestarter fw --list' to see the releases with a readable version.\n"
-    "Then run 'firestarter fw --firmware-version X.Y.Z'.\n"
-    "To install firmware {release} with no comparison, add "
-    "--allow-newer-firmware. This pairing is not tested."
+    "Then run 'firestarter fw --firmware-version X.Y.Z'."
 )
 
 _PRERELEASE_ON_STABLE_FORMAT = (
@@ -195,15 +190,10 @@ def is_refused(app_version: str | None, release_version: str | None) -> bool:
 def require_installable_release(
     app_version: str | None,
     release_version: str | None,
-    *,
-    allow_newer: bool = False,
 ) -> None:
     """Raise FirmwareReleaseRefusedError when this CLI must not flash this release.
 
-    Returns None on pass. `allow_newer` waives the too-new and unreadable
-    refusals; it defaults to False so a library caller that does not ask for
-    the waiver does not get it. Nothing waives the too-old refusal, nor the
-    pre-release or older-line refusal on a stable CLI.
+    Returns None on pass. Nothing waives a refusal.
 
     An unreadable version on either side is not judged by the stable-CLI rules.
     The feature-version check refuses it.
@@ -235,7 +225,7 @@ def require_installable_release(
                     release_feature=f"{release[0]}.{release[1]}",
                 )
             )
-    if allow_newer or not is_refused(app_version, release_version):
+    if not is_refused(app_version, release_version):
         return
     template = _REFUSAL_FORMAT if (app and release) else _UNREADABLE_FORMAT
     raise FirmwareReleaseRefusedError(
