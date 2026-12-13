@@ -11,6 +11,7 @@ import logging
 import os
 import re
 import time
+from collections.abc import Sequence
 from typing import Literal, TypedDict
 
 import requests
@@ -70,7 +71,8 @@ class ReleaseInfo(TypedDict):
     tag: str  # raw tag_name (same as version for firmware releases)
     channel: str  # "stable" or "prerelease"
     published: str  # published_at as ISO 8601 in CET
-    asset_url: str  # browser_download_url for the board-matching .hex asset
+    boards: list[str]  # the asked-for boards this release has a build for
+    assets: dict[str, str]  # board -> browser_download_url of its build
 
 
 HOME_PATH = os.path.join(os.path.expanduser("~"), ".firestarter")
@@ -571,12 +573,14 @@ class FirmwareManager:
     def list_releases(
         self,
         channel_filter: Literal["all", "pre", "stable"] = "all",
-        board: str = "uno",
+        boards: Sequence[str] = ("uno",),
         app_version: str | None = None,
     ) -> list[ReleaseInfo] | None:
         """Enumerate available firmware releases sorted by PEP 440 version descending.
 
-        Omits draft releases and releases without a board-matching .hex asset.
+        boards: the boards to look for. Each entry names the boards of this
+        list that the release has a build for, in the order of this list.
+        Omits draft releases and releases with a build for none of the boards.
         Omits releases whose tag_name cannot be parsed by packaging.version.Version.
 
         app_version: when given, keep only the releases on the same feature
@@ -588,7 +592,7 @@ class FirmwareManager:
         channel_filter='stable' → stable only.
 
         Returns a flat list of ReleaseInfo dicts (version, tag, channel,
-        published, asset_url), or `None` if the fetch itself did not succeed.
+        published, boards, assets), or `None` if the fetch itself did not succeed.
         `None` means the fetch did not succeed; `[]` means it succeeded and
         no release carried a board-matching asset — the two states are
         distinguishable and must never be conflated.
@@ -626,10 +630,14 @@ class FirmwareManager:
             if app_version is not None and feature_version(tag) != app_feature:
                 continue
 
-            # Resolve board-matching asset.
-            asset_url = _pick_asset(r.get("assets", []), board)
-            if not asset_url:
-                continue  # Silently omit releases without the board asset.
+            # Resolve the build of each board.
+            assets: dict[str, str] = {}
+            for board in boards:
+                url = _pick_asset(r.get("assets", []), board)
+                if url:
+                    assets[board] = url
+            if not assets:
+                continue  # Silently omit releases with no build for the boards.
 
             out.append(
                 ReleaseInfo(
@@ -637,7 +645,8 @@ class FirmwareManager:
                     tag=tag,
                     channel="prerelease" if is_pre else "stable",
                     published=iso_text_to_cet(r.get("published_at") or ""),
-                    asset_url=asset_url,
+                    boards=list(assets),
+                    assets=assets,
                 )
             )
 

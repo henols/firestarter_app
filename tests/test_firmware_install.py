@@ -605,7 +605,7 @@ class TestFirmwareList:
     Supports channel filtering (all / pre / stable).
 
     Decisions pinned: D-10 (plain text table default), D-11 (PEP 440 descending sort),
-                      D-12 (--json outputs JSON array with 5 keys),
+                      D-12 (--json outputs a JSON array; each entry names its boards),
                       D-13 (--stable channel filter).
     """
 
@@ -666,14 +666,14 @@ class TestFirmwareList:
         """INST-04 / D-11 — list_releases returns PEP 440 descending order.
 
         rc1 > b10 > b1 > 3.0.0 stable (with PEP 440 sort, not string sort).
-        Each returned element must have keys: version, tag, channel, published, asset_url.
+        Each returned element must have keys: version, tag, channel, published, boards, assets.
 
         RED today: FirmwareManager has no list_releases method — AttributeError.
         """  # noqa: E501
         mock = mock_releases_factory(self._mixed_releases())
         monkeypatch.setattr(firmware.requests, "get", lambda *a, **kw: mock)
         fm = FirmwareManager(config_manager=MagicMock())
-        releases = fm.list_releases(channel_filter="all", board="uno")
+        releases = fm.list_releases(channel_filter="all", boards=("uno",))
         assert len(releases) == 4
         # Check PEP 440 descending: rc1 must come first
         assert releases[0]["version"] == "3.1.0rc1"
@@ -683,7 +683,7 @@ class TestFirmwareList:
         # GitHub's UTC published_at is shown as ISO 8601 in CET (CEST in May)
         assert releases[0]["published"] == "2026-05-20T11:00:00+02:00"
         # Each element must have all 5 required keys
-        required_keys = {"version", "tag", "channel", "published", "asset_url"}
+        required_keys = {"version", "tag", "channel", "published", "boards", "assets"}
         for r in releases:
             assert required_keys <= r.keys(), (
                 f"Missing keys in release entry: {r.keys()} (expected {required_keys})"
@@ -723,7 +723,7 @@ class TestFirmwareList:
         mock = mock_releases_factory(releases)
         monkeypatch.setattr(firmware.requests, "get", lambda *a, **kw: mock)
         fm = FirmwareManager(config_manager=MagicMock())
-        result = fm.list_releases(channel_filter="all", board="uno")
+        result = fm.list_releases(channel_filter="all", boards=("uno",))
         versions = [r["version"] for r in result]
         assert "3.0.0" in versions
         assert "2.9.9" not in versions, "Release without uno asset must be omitted"
@@ -762,7 +762,7 @@ class TestFirmwareList:
         mock = mock_releases_factory(releases)
         monkeypatch.setattr(firmware.requests, "get", lambda *a, **kw: mock)
         fm = FirmwareManager(config_manager=MagicMock())
-        result = fm.list_releases(channel_filter="all", board="uno")
+        result = fm.list_releases(channel_filter="all", boards=("uno",))
         versions = [r["version"] for r in result]
         assert "9.9.9b1" not in versions, "Draft release must be excluded"
         assert "3.0.0" in versions
@@ -775,7 +775,7 @@ class TestFirmwareList:
         mock = mock_releases_factory(self._mixed_releases())
         monkeypatch.setattr(firmware.requests, "get", lambda *a, **kw: mock)
         fm = FirmwareManager(config_manager=MagicMock())
-        result = fm.list_releases(channel_filter="pre", board="uno")
+        result = fm.list_releases(channel_filter="pre", boards=("uno",))
         assert all(r["channel"] == "prerelease" for r in result), (
             f"Expected only prerelease channel; got: {[r['channel'] for r in result]}"
         )
@@ -789,7 +789,7 @@ class TestFirmwareList:
         mock = mock_releases_factory(self._mixed_releases())
         monkeypatch.setattr(firmware.requests, "get", lambda *a, **kw: mock)
         fm = FirmwareManager(config_manager=MagicMock())
-        result = fm.list_releases(channel_filter="stable", board="uno")
+        result = fm.list_releases(channel_filter="stable", boards=("uno",))
         assert all(r["channel"] == "stable" for r in result), (
             f"Expected only stable channel; got: {[r['channel'] for r in result]}"
         )
@@ -816,7 +816,7 @@ class TestFirmwareList:
         monkeypatch.setattr(firmware.requests, "get", lambda *a, **kw: mock)
         fm = FirmwareManager(config_manager=MagicMock())
         result = fm.list_releases(
-            channel_filter="all", board="uno", app_version=app_version
+            channel_filter="all", boards=("uno",), app_version=app_version
         )
         assert [r["version"] for r in result] == expected
 
@@ -846,11 +846,109 @@ class TestFirmwareList:
         monkeypatch.setattr(_pkg, "__version__", "3.4.1")
         result = CliRunner().invoke(cli_handlers.cli, ["fw", "--list"])
         assert result.exit_code == 0, result.output
-        assert "No releases found for board uno that match CLI version 3.4." in (
-            result.stdout
-        )
+        assert "No releases found that match CLI version 3.4." in result.stdout
         assert "3.1.0rc1" not in result.stdout
         assert "3.0.0" not in result.stdout
+
+    @staticmethod
+    def _release(tag, *boards):
+        """One stable GitHub release with a .hex build for each board."""
+        return {
+            "tag_name": tag,
+            "prerelease": False,
+            "draft": False,
+            "published_at": "2026-05-15T11:00:00Z",
+            "assets": [
+                {
+                    "name": f"firestarter_{board}.hex",
+                    "browser_download_url": f"https://example.com/{tag}/{board}.hex",
+                }
+                for board in boards
+            ],
+        }
+
+    def test_list_releases_names_the_boards_of_each_release(self, monkeypatch):
+        """Each entry names the asked-for boards with a build, in the asked
+        order, and maps each board to its download URL. A release with a
+        build for none of the boards is omitted."""
+        releases = [
+            self._release("3.3.1", "leonardo", "uno"),
+            self._release("3.3.0", "uno328pb"),
+            self._release("3.2.9", "micropetal"),
+        ]
+        mock = mock_releases_factory(releases)
+        monkeypatch.setattr(firmware.requests, "get", lambda *a, **kw: mock)
+        fm = FirmwareManager(config_manager=MagicMock())
+        out = fm.list_releases(boards=("uno", "uno328pb", "leonardo"))
+        assert [(r["version"], r["boards"]) for r in out] == [
+            ("3.3.1", ["uno", "leonardo"]),
+            ("3.3.0", ["uno328pb"]),
+        ]
+        assert out[0]["assets"] == {
+            "uno": "https://example.com/3.3.1/uno.hex",
+            "leonardo": "https://example.com/3.3.1/leonardo.hex",
+        }
+
+    def _invoke_list(self, monkeypatch, releases, *args):
+        import firestarter as _pkg
+        from firestarter import cli_handlers
+
+        mock = mock_releases_factory(releases)
+        monkeypatch.setattr(firmware.requests, "get", lambda *a, **kw: mock)
+        monkeypatch.setattr(_pkg, "__version__", "3.3.2")
+        monkeypatch.setattr(
+            cli_handlers, "_BOARD_CHOICES", ["uno", "uno328pb", "leonardo"]
+        )
+        return CliRunner().invoke(cli_handlers.cli, ["fw", "--list", *args])
+
+    def test_fw_list_table_shows_boards_not_urls(self, monkeypatch):
+        """The table has a Boards column and no download URL."""
+        result = self._invoke_list(
+            monkeypatch,
+            [
+                self._release("3.3.1", "uno", "leonardo"),
+                self._release("3.3.0", "uno328pb"),
+            ],
+        )
+        assert result.exit_code == 0, result.output
+        lines = result.stdout.splitlines()
+        assert lines[0].split() == ["Version", "Channel", "Published", "Boards"]
+        assert lines[1].startswith("3.3.1")
+        assert lines[1].endswith("uno, leonardo")
+        assert lines[2].startswith("3.3.0")
+        assert lines[2].endswith("uno328pb")
+        assert "https://" not in result.stdout
+
+    def test_fw_list_board_keeps_releases_with_that_board(self, monkeypatch):
+        """A typed --board lists only the releases with a build for it."""
+        result = self._invoke_list(
+            monkeypatch,
+            [
+                self._release("3.3.1", "uno", "leonardo"),
+                self._release("3.3.0", "uno328pb"),
+            ],
+            "--board",
+            "leonardo",
+            "--json",
+        )
+        assert result.exit_code == 0, result.output
+        out = json.loads(result.stdout)
+        assert [r["version"] for r in out] == ["3.3.1"]
+        assert out[0]["boards"] == ["uno", "leonardo"]
+
+    def test_fw_list_board_with_no_build_names_the_board(self, monkeypatch):
+        """With no release for the typed board, the message names it."""
+        result = self._invoke_list(
+            monkeypatch,
+            [self._release("3.3.1", "uno")],
+            "--board",
+            "uno328pb",
+        )
+        assert result.exit_code == 0, result.output
+        assert (
+            "No releases found for board uno328pb that match CLI version 3.3."
+            in result.stdout
+        )
 
 
 class TestChannelDefault:
@@ -1043,8 +1141,8 @@ class TestUno328pbResolution:
         assert "uno328pb_rc1.hex" in url
 
     def test_uno328pb_list_releases_enumerates_correctly(self, monkeypatch):
-        """INST-03 / D-01 — list_releases(board='uno328pb') returns ReleaseInfo
-        entries in PEP 440 descending order with the same 5-key shape as for
+        """INST-03 / D-01 — list_releases(boards=('uno328pb',)) returns ReleaseInfo
+        entries in PEP 440 descending order with the same key shape as for
         uno/leonardo. Stable 3.0.1 wins over pre-release 3.0.1b2 per PEP 440.
         """
         releases = [
@@ -1065,18 +1163,19 @@ class TestUno328pbResolution:
         mock = mock_releases_factory(releases)
         monkeypatch.setattr(firmware.requests, "get", lambda *a, **kw: mock)
         fm = FirmwareManager(config_manager=MagicMock())
-        out = fm.list_releases(channel_filter="all", board="uno328pb")
+        out = fm.list_releases(channel_filter="all", boards=("uno328pb",))
         assert len(out) == 2
         # Stable 3.0.1 > pre-release 3.0.1b2 per PEP 440 descending.
         assert out[0]["version"] == "3.0.1"
         assert out[1]["version"] == "3.0.1b2"
-        required_keys = {"version", "tag", "channel", "published", "asset_url"}
+        required_keys = {"version", "tag", "channel", "published", "boards", "assets"}
         for entry in out:
             assert required_keys <= entry.keys(), (
                 f"Missing keys in release entry: {entry.keys()} "
                 f"(expected {required_keys})"
             )
-            assert "uno328pb" in entry["asset_url"]
+            assert entry["boards"] == ["uno328pb"]
+            assert "uno328pb" in entry["assets"]["uno328pb"]
 
     def test_uno328pb_avrdude_profile_resolution(self, monkeypatch, tmp_path):
         """INST-01 / D-01..D-04 + GATE-01 anti-regression anchor.

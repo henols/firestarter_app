@@ -1888,8 +1888,9 @@ def config(
     "list_releases",
     is_flag=True,
     help=(
-        "List the firmware releases for the board that match the major.minor "
-        "version of this CLI."
+        "List the firmware releases that match the major.minor version of this "
+        "CLI, and the boards that each release has a build for. With --board, "
+        "list only the releases that have a build for that board."
     ),
 )
 @click.option(
@@ -1982,38 +1983,47 @@ def fw(
             channel_filter = "stable"
         else:
             channel_filter = "all"
+        # The "uno" default does not filter: only a typed --board does.
+        board_filter = (
+            board
+            if ctx.get_parameter_source("board") != click.core.ParameterSource.DEFAULT
+            else None
+        )
+        for_board = f" for board {board_filter}" if board_filter else ""
         # Only the releases on this CLI's feature version (major, minor). A
         # release of another feature version is refused or is not tested.
         releases = app.firmware_manager.list_releases(
-            channel_filter=channel_filter, board=board, app_version=app_version
+            channel_filter=channel_filter,
+            boards=_BOARD_CHOICES,
+            app_version=app_version,
         )
         if releases is None:
             click.echo(
-                f"Could not list firmware releases for board {board}: the release "
+                f"Could not list firmware releases{for_board}: the release "
                 f"endpoint {FIRESTARTER_RELEASES_URL} could not be read. No release "
                 "information was retrieved.",
                 err=True,
             )
             sys.exit(1)
+        if board_filter:
+            releases = [r for r in releases if board_filter in r["boards"]]
         if json_output:
             import json as _json
 
             print(_json.dumps(releases, indent=2))
         else:
-            print(f"{'Version':<12} {'Channel':<14} {'Published':<25} Asset URL")
+            print(f"{'Version':<12} {'Channel':<14} {'Published':<25} Boards")
             for r in releases:
                 print(
-                    f"{r['version']:<12} {r['channel']:<14} {r['published']:<25} {r['asset_url']}"
+                    f"{r['version']:<12} {r['channel']:<14} {r['published']:<25} "
+                    f"{', '.join(r['boards'])}"
                 )
             if not releases:
                 app_feature = feature_version(app_version)
                 line = (
                     f"{app_feature[0]}.{app_feature[1]}" if app_feature else app_version
                 )
-                print(
-                    f"No releases found for board {board} that match "
-                    f"CLI version {line}."
-                )
+                print(f"No releases found{for_board} that match CLI version {line}.")
         sys.exit(0)
 
     # A pinned target is known from the command line, so it can be judged with

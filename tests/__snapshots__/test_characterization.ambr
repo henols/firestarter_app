@@ -220,9 +220,11 @@
     --stable                        Use stable firmware. A pre-release CLI uses
                                     pre-release firmware by default. With
                                     --list, list stable releases only.
-    --list                          List the firmware releases for the board
-                                    that match the major.minor version of this
-                                    CLI.
+    --list                          List the firmware releases that match the
+                                    major.minor version of this CLI, and the
+                                    boards that each release has a build for.
+                                    With --board, list only the releases that
+                                    have a build for that board.
     -b, --board [uno|uno328pb|leonardo|micropetal]
                                     Microcontroller board (optional), defaults
                                     to 'uno'. An AVR install on a programmer
@@ -259,9 +261,11 @@
     --stable                        Use stable firmware. A pre-release CLI uses
                                     pre-release firmware by default. With
                                     --list, list stable releases only.
-    --list                          List the firmware releases for the board
-                                    that match the major.minor version of this
-                                    CLI.
+    --list                          List the firmware releases that match the
+                                    major.minor version of this CLI, and the
+                                    boards that each release has a build for.
+                                    With --board, list only the releases that
+                                    have a build for that board.
     -b, --board [uno|uno328pb|leonardo]
                                     Microcontroller board (optional), defaults
                                     to 'uno'. An AVR install on a programmer
