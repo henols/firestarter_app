@@ -1861,7 +1861,10 @@ def config(
 
 @cli.command(name="fw")
 @click.option(
-    "-i", "--install", is_flag=True, help="Try to install the latest firmware."
+    "-i",
+    "--install",
+    is_flag=True,
+    help="Install the latest firmware without asking first.",
 )
 @click.option(
     "--firmware-version",
@@ -1897,20 +1900,22 @@ def config(
     "-b",
     "--board",
     type=click.Choice(_BOARD_CHOICES),
-    default="uno",
+    default=None,
     help=(
-        "Microcontroller board (optional), defaults to 'uno'. An AVR install "
-        "on a programmer with no readable firmware detects the board from the "
-        "MCU signature; a --board that disagrees with it is refused unless "
-        "--force."
+        "The board. Not needed: the CLI detects it. Use it to override the "
+        "detection, or to filter --list. A --board that disagrees with the "
+        "detected board is refused unless --force."
     ),
 )
+# Hidden: the CLI finds avrdude (PATH, the Arduino IDE, PlatformIO) or offers
+# to download it. Still accepted, so a script that passes them keeps working.
 @click.option(
     "--avrdude-path",
     "avrdude_path",
     type=str,
     default=None,
-    help="Full path to avrdude (optional), set if avrdude is not found.",
+    hidden=True,
+    help="Full path to avrdude.",
 )
 @click.option(
     "-c",
@@ -1918,7 +1923,8 @@ def config(
     "avrdude_config_path",
     type=str,
     default=None,
-    help="Full path to avrdude config (optional), set if avrdude version is 6.3 or not found.",
+    hidden=True,
+    help="Full path to avrdude.conf (avrdude 6.3 only).",
 )
 @click.option(
     "-f",
@@ -1946,14 +1952,19 @@ def fw(
     firmware_version: str | None,
     stable: bool,
     list_releases: bool,
-    board: str,
+    board: str | None,
     avrdude_path: str | None,
     avrdude_config_path: str | None,
     force: bool,
     allow_newer_firmware: bool,
     json_output: bool,
 ) -> None:
-    """Firmware version.
+    """Check and install the programmer firmware.
+
+    'firestarter fw' reads the firmware version and offers an update. On a
+    board with no Firestarter firmware it offers the install. 'firestarter fw
+    -i' installs without asking. The CLI finds the board itself; with more than
+    one board attached it asks which one.
 
     A stable CLI installs stable firmware only. A pre-release CLI installs
     pre-release firmware by default. --firmware-version and --stable are
@@ -1983,12 +1994,8 @@ def fw(
             channel_filter = "stable"
         else:
             channel_filter = "all"
-        # The "uno" default does not filter: only a typed --board does.
-        board_filter = (
-            board
-            if ctx.get_parameter_source("board") != click.core.ParameterSource.DEFAULT
-            else None
-        )
+        # Only a typed --board filters.
+        board_filter = board
         for_board = f" for board {board_filter}" if board_filter else ""
         # Only the releases on this CLI's feature version (major, minor). A
         # release of another feature version is refused or is not tested.
@@ -2050,24 +2057,24 @@ def fw(
     # reading it back here is the equivalent operation.
     port_override = app.config_manager.get_value("port", None)
 
-    # Did the operator actually type --board, or is this the "uno" default? A
-    # typed --board that disagrees with the attached programmer is a conflict the
-    # service layer must refuse rather than silently override.
-    board_explicit = (
-        ctx.get_parameter_source("board") != click.core.ParameterSource.DEFAULT
-    )
+    # A typed --board that disagrees with the attached programmer is a conflict
+    # the service layer must refuse rather than silently override. With no
+    # --board, the service layer detects the board; "uno" is only its
+    # placeholder.
+    board_explicit = board is not None
 
     ok = app.firmware_manager.manage_firmware_update(
         install_flag=install,
         avrdude_path_override=avrdude_path,
         avrdude_config_override=avrdude_config_path,
         port_override=port_override,
-        board_override=board,
+        board_override=board or "uno",
         flags=_build_op_flags(force=force),
         channel=channel,
         pinned_version=firmware_version,
         board_explicit=board_explicit,
         allow_newer_firmware=allow_newer_firmware,
+        auto_target=True,
     )
     sys.exit(0 if ok else 1)
 

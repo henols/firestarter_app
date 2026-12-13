@@ -88,6 +88,17 @@ def _short_drain_window(monkeypatch):
 # Every test gets its own empty config directory and a fresh ConfigManager
 # singleton, so no test reads the developer's ~/.firestarter (config, local
 # database or pin-map overrides) or sees another test's settings.
+# `fw` lists the boards on the USB bus (usb_boards) when it chooses where to
+# install. A board on the developer's desk must not change a test, so the bus
+# is empty unless a test patches `usb_boards._comports` or `_loader_count`.
+@pytest.fixture(autouse=True)
+def _empty_usb_bus(monkeypatch):
+    from firestarter import usb_boards
+
+    monkeypatch.setattr(usb_boards, "_comports", lambda: [])
+    monkeypatch.setattr(usb_boards, "_loader_count", lambda: 0)
+
+
 @pytest.fixture(autouse=True)
 def _isolated_config(tmp_path, monkeypatch):
     from firestarter import config, firmware

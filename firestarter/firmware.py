@@ -10,6 +10,7 @@ Firmware Management Module
 import logging
 import os
 import re
+import sys
 import time
 from collections.abc import Sequence
 from typing import Literal, TypedDict
@@ -18,8 +19,9 @@ import requests
 from packaging.version import InvalidVersion, Version
 
 # Add this line with the other imports
-from rich.prompt import Confirm
+from rich.prompt import Confirm, IntPrompt
 
+from firestarter import avrdude_fetch, usb_boards
 from firestarter.avr_tool import (
     Avrdude,
     AvrdudeConfigNotFoundError,
@@ -99,6 +101,9 @@ _BOARD_FLASH_METHODS = {
     "micropetal": FLASH_METHOD_HID_ISP,
 }
 
+# The former board name, which early MicroPetal pre-release images report.
+_LEGACY_MICROPETAL_BOARD = "micropetal_uno"
+
 # The last MicroPetal firmware without the 1200-baud ROM touch (fw #151). Only
 # a later version gets the touch; an older one gets the BOOT jumper steps.
 _LAST_FIRMWARE_WITHOUT_ROM_TOUCH = Version("3.3.2b5")
@@ -150,14 +155,25 @@ def flash_method(board: str | None) -> str:
 # protocol, so it goes first. The 1200-baud reset that a 32U4 probe triggers
 # goes last, so it only runs on a port that answered neither probe before it.
 # `-F` lets avrdude print the signature instead of aborting on a mismatch.
-# Uno and MicroPetal Uno share the 328P signature; detection reports `uno`.
+#
+# The USB identity of the port (usb_boards.classify) picks a shorter probe
+# list. A genuine Uno tries the 328P first, a Leonardo only the 32U4, and a
+# USB-serial bridge never gets the 1200-baud reset. A port with Firestarter
+# firmware (the MicroPetal Uno, a PY32) gets no probe: on firmware with the ROM
+# touch the 1200-baud reset restarts it in its ROM loader. The signature is
+# still the authority for the board.
 # ---------------------------------------------------------------------------
 
-_AVR_PROBES = (
-    ("atmega328pb", "urclock", 115200),
-    ("atmega328p", "arduino", 115200),
-    ("atmega32u4", "avr109", 57600),
-)
+_PROBE_328PB = ("atmega328pb", "urclock", 115200)
+_PROBE_328P = ("atmega328p", "arduino", 115200)
+_PROBE_32U4 = ("atmega32u4", "avr109", 57600)
+_AVR_PROBES = (_PROBE_328PB, _PROBE_328P, _PROBE_32U4)
+_PROBES_BY_KIND: dict[str | None, tuple[tuple[str, str, int], ...]] = {
+    usb_boards.KIND_UNO: (_PROBE_328P, _PROBE_328PB),
+    usb_boards.KIND_LEONARDO: (_PROBE_32U4,),
+    usb_boards.KIND_SERIAL_BRIDGE: (_PROBE_328PB, _PROBE_328P),
+    usb_boards.KIND_FIRESTARTER: (),
+}
 _AVR_SIGNATURE_BOARDS = {
     "1e9516": "uno328pb",
     "1e950f": "uno",
@@ -177,13 +193,15 @@ def detect_avr_board(
     port: str,
     avrdude_path: str | None = None,
     avrdude_config_path: str | None = None,
+    kind: str | None = None,
 ) -> tuple[str, str] | None:
     """Read the MCU signature on `port` and return (board, signature).
 
+    `kind` is the usb_boards.classify result of the port; it picks the probes.
     Returns None when no probe yields a signature or the signature is not one
     of the supported AVR boards. Never raises.
     """
-    for partno, programmer_id, baud_rate in _AVR_PROBES:
+    for partno, programmer_id, baud_rate in _PROBES_BY_KIND.get(kind, _AVR_PROBES):
         try:
             avrdude = Avrdude(
                 partno=partno,
@@ -211,7 +229,7 @@ def hid_isp_install_hint() -> str:
     """How to put a MicroPetal Uno in its loader and install."""
     from firestarter.py32_hid_isp import BOOTLOADER_HELP
 
-    return f"{BOOTLOADER_HELP} Then run: firestarter fw --install --board micropetal"
+    return f"{BOOTLOADER_HELP} Then run: firestarter fw --install"
 
 
 def asset_candidates(board: str) -> list[str]:
@@ -280,10 +298,14 @@ class FirmwareManager:
         self,
         preferred_port: str | None = None,
         flags: int = 0,
+        restrict_to_port: bool | None = None,
     ) -> tuple[str | None, str | None, str | None]:
         """
         Checks the currently installed firmware version on the programmer.
         Returns: (port_name, current_version, board_name) or (None, None, None) on failure.
+
+        ``restrict_to_port=True`` probes only ``preferred_port``: the operator
+        chose that board. None lets ``find_and_connect`` decide.
 
         ``allow_outdated_firmware=True`` is passed deliberately and is the
         whole point of this method existing separately from every other
@@ -308,6 +330,7 @@ class FirmwareManager:
                 self.config_manager,
                 preferred_port=preferred_port,
                 allow_outdated_firmware=True,
+                restrict_to_port=restrict_to_port,
             )
             # find_and_connect gets the initial OK from the programmer.
             # The firmware then executes the fw_version command and sends a second OK with the payload.
@@ -903,12 +926,21 @@ class FirmwareManager:
             f"Firmware written and verified on {board} ({result.image_bytes} bytes, "
             f"{kept}, {result.elapsed_s:.2f}s)."
         )
-        if not touched:
+        app_back = py32_hid_isp.wait_for_app()
+        if not touched and app_back:
+            # The loader started the new firmware. With the jumper fitted, the
+            # next power-up starts the loader again.
+            logger.info(
+                "The programmer restarted with the new firmware. If the BOOT "
+                "jumper is fitted, disconnect USB and remove it before the next "
+                "power-up."
+            )
+        elif not touched:
             logger.info(
                 "Disconnect USB, remove the BOOT jumper and reconnect before you "
                 "use the programmer."
             )
-        elif py32_hid_isp.wait_for_app():
+        elif app_back:
             logger.info("The programmer restarted with the new firmware.")
         else:
             # Firmware without the USB-start pulse is not seen by the host
@@ -965,11 +997,147 @@ class FirmwareManager:
             if loader_present():
                 logger.info(
                     "A PY32 USB-HID bootloader is attached. If this is a "
-                    "MicroPetal Uno, install with: firestarter fw --install "
-                    "--board micropetal"
+                    "MicroPetal Uno, install with: firestarter fw --install"
                 )
         except Exception:  # a hint must never break the flow
             pass
+
+    # ------------------------------------------------------------------
+    # Target discovery for the CLI (auto_target=True)
+    # ------------------------------------------------------------------
+
+    def _choose_target(
+        self,
+        port_override: str | None,
+        board_override: str | None,
+        board_explicit: bool,
+    ) -> tuple[bool, usb_boards.Target | None]:
+        """Find the board to install on. Returns (ok, target).
+
+        A --port typed on this run is obeyed as it is. Otherwise the boards on
+        the bus are listed from their USB identity. One board is used, and for
+        several the operator is asked. target None with ok True: no board was
+        found. ok False: the operator was asked and gave no answer, or there
+        is no terminal to ask on (the reason is logged).
+        """
+        if port_override and self.config_manager.is_transient("port") is True:
+            return True, usb_boards.Target(
+                port_override, usb_boards.port_kind(port_override), "typed --port"
+            )
+
+        hid_board = flash_method(board_override) == FLASH_METHOD_HID_ISP
+        include_loader = is_board_available("micropetal") and (
+            not board_explicit or hid_board
+        )
+        targets = usb_boards.list_targets(
+            include_ports=True, include_loader=include_loader
+        )
+        if board_explicit and hid_board:
+            # The MicroPetal is either in its loader or runs Firestarter.
+            targets = [
+                t
+                for t in targets
+                if t.is_loader or t.kind == usb_boards.KIND_FIRESTARTER
+            ]
+        elif board_explicit:
+            targets = [t for t in targets if not t.is_loader]
+
+        # A port remembered from an earlier run that is still attached but has
+        # no known USB identity stays a candidate, as before.
+        remembered = port_override if usb_boards.port_present(port_override) else None
+        if remembered and all(t.port != remembered for t in targets):
+            targets.append(usb_boards.Target(remembered, None, "remembered port"))
+
+        if not targets:
+            return True, None
+        if len(targets) == 1:
+            return True, targets[0]
+        chosen = self._ask_target(targets, remembered)
+        return chosen is not None, chosen
+
+    @staticmethod
+    def _ask_target(
+        targets: list[usb_boards.Target], remembered: str | None
+    ) -> usb_boards.Target | None:
+        """Ask which board to install on. None when there is no terminal."""
+        lines = [f"  {i}) {t.describe()}" for i, t in enumerate(targets, 1)]
+        listing = "\n".join(lines)
+        if not sys.stdin.isatty():
+            logger.error(
+                "More than one board is attached:\n"
+                f"{listing}\n"
+                "Name the board to install on with --port <port>, or "
+                "disconnect the others."
+            )
+            return None
+        default = next(
+            (i for i, t in enumerate(targets, 1) if t.port == remembered), None
+        )
+        logger.info(f"More than one board is attached:\n{listing}")
+        question = "Install the firmware on which board?"
+        choices = [str(i) for i in range(1, len(targets) + 1)]
+        if default is None:
+            choice = IntPrompt.ask(question, choices=choices, show_choices=False)
+        else:
+            choice = IntPrompt.ask(
+                question, choices=choices, default=default, show_choices=False
+            )
+        return targets[choice - 1]
+
+    @staticmethod
+    def _nothing_found_message() -> str:
+        """What to do when no board, port or loader was found."""
+        message = (
+            "No programmer was found. Connect the Arduino with its USB cable and "
+            "run the command again, or name its port with --port."
+        )
+        if is_board_available("micropetal"):
+            from firestarter.py32_hid_isp import BOOTLOADER_HELP
+
+            message += (
+                " For a MicroPetal Uno with no Firestarter firmware: "
+                f"{BOOTLOADER_HELP} Then run: firestarter fw --install"
+            )
+        return message
+
+    def _ensure_avrdude(self, avrdude_path_override: str | None) -> str | None:
+        """The path of an avrdude, found or downloaded. None when there is none
+        (the reason is logged). Asks before a download."""
+        configured = avrdude_path_override or self.config_manager.get_value(
+            "avrdude-path"
+        )
+        found = avrdude_fetch.find_avrdude(configured)
+        if found:
+            if avrdude_path_override is None and found != configured:
+                self.config_manager.set_value("avrdude-path", found)
+            return found
+
+        asset = avrdude_fetch.asset_for_platform()
+        if asset is None or not sys.stdin.isatty():
+            logger.error(
+                "avrdude was not found. The firmware of an Arduino board is "
+                f"installed with avrdude. {avrdude_fetch.install_hint()}"
+            )
+            return None
+        logger.info(
+            "avrdude was not found. The firmware of an Arduino board is "
+            "installed with avrdude."
+        )
+        prompt = (
+            f"Download {avrdude_fetch.describe_download(asset)} to "
+            f"{avrdude_fetch.tools_dir()}?"
+        )
+        if not Confirm.ask(prompt, default=False):
+            logger.error(f"avrdude is needed. {avrdude_fetch.install_hint()}")
+            return None
+        try:
+            path = avrdude_fetch.download_avrdude()
+        except avrdude_fetch.AvrdudeDownloadError as e:
+            logger.error(f"{e} {avrdude_fetch.install_hint()}")
+            return None
+        logger.info(f"avrdude is installed at {path}")
+        self.config_manager.set_value("avrdude-path", path)
+        return path
 
     def _install_firmware(
         self,
@@ -1016,6 +1184,7 @@ class FirmwareManager:
         *,
         allow_newer_firmware: bool = False,
         app_version: str | None = None,
+        auto_target: bool = False,
     ) -> bool:
         """
         Manages the firmware update process: checks version, prompts user, and installs if needed.
@@ -1024,16 +1193,64 @@ class FirmwareManager:
         channel='stable'  → uses /releases/latest (default, INST-01 non-regression).
         channel='pre'     → selects the highest release, stable or pre-release.
         channel='pinned'  → uses exact tag from pinned_version.
+
+        auto_target=True (the CLI) finds the board from the USB bus, asks
+        which one when there are several, finds or offers to download avrdude,
+        and offers the install when no firmware answers. Library callers keep
+        the explicit behaviour of the arguments.
         """
-        connected_port, current_version, current_board = self.check_current_firmware(
-            preferred_port=port_override, flags=flags
-        )
+        restrict_to_port: bool | None = None
+        loader_target = False
+        target_kind: str | None = None
+        if auto_target:
+            ok, target = self._choose_target(
+                port_override, board_override, board_explicit
+            )
+            if not ok:
+                return False
+            if target is None:
+                logger.error(self._nothing_found_message())
+                return False
+            target_kind = target.kind
+            if target.is_loader:
+                loader_target = True
+                port_override = None
+            else:
+                port_override = target.port
+                restrict_to_port = True
+
+        if loader_target:
+            # A PY32 ROM loader has no serial port and runs no firmware.
+            connected_port, current_version, current_board = None, None, None
+        else:
+            extra = {} if restrict_to_port is None else {"restrict_to_port": True}
+            connected_port, current_version, current_board = (
+                self.check_current_firmware(
+                    preferred_port=port_override, flags=flags, **extra
+                )
+            )
+        if current_board and current_board.lower() == _LEGACY_MICROPETAL_BOARD:
+            # Older MicroPetal images report the former board name.
+            current_board = "micropetal"
 
         # Use board detected from firmware if available, else use CLI override or default
         # Resolved BEFORE the port check: a USB-HID board sitting in its loader
         # answers no identity query and exposes no serial port, so the board is
         # what decides whether a port is required at all.
         board_to_use = current_board or board_override
+        if loader_target and not board_explicit:
+            # The MicroPetal Uno is the only board with a PY32 ROM loader.
+            logger.info("A PY32 ROM loader is attached: this is a MicroPetal Uno.")
+            board_to_use = "micropetal"
+        elif (
+            target_kind == usb_boards.KIND_FIRESTARTER
+            and not current_board
+            and not board_explicit
+            and is_board_available("micropetal")
+        ):
+            # Only the MicroPetal Uno has the Firestarter USB identity. Its
+            # firmware did not answer, so the BOOT jumper is the way in.
+            board_to_use = "micropetal"
 
         # A detected board silently wins over --board. That is right when --board
         # was left at its default, and dangerous when it was not: asking for
@@ -1056,6 +1273,26 @@ class FirmwareManager:
 
         method = flash_method(board_to_use)
         force_install = flags & FLAG_FORCE
+
+        # No firmware answered, but the board is known: offer the install
+        # instead of telling the operator to run the command again with -i.
+        if (
+            auto_target
+            and not current_version
+            and not install_flag
+            and not force_install
+            and (loader_target or port_override)
+            and sys.stdin.isatty()
+        ):
+            where = "the board in its ROM loader" if loader_target else port_override
+            if not Confirm.ask(
+                f"No Firestarter firmware answered on {where}. Install the "
+                "firmware now?",
+                default=False,
+            ):
+                logger.info("Firmware installation cancelled by user.")
+                return True
+            install_flag = True
 
         # The ROM touch (a 1200-baud DTR close) restarts a running MicroPetal
         # in its ROM loader. Send it only to the port whose firmware identified
@@ -1109,17 +1346,24 @@ class FirmwareManager:
         # MCU detection. Only when no firmware identified itself, an install was
         # asked for, and the board is flashed by avrdude. The signature picks
         # the board when --board was not given, and guards it when it was.
+        avrdude_ready = False
         if (
             not current_board
             and (install_flag or force_install)
             and port_to_use
             and method == FLASH_METHOD_AVRDUDE
         ):
+            if auto_target:
+                avrdude_path_override = self._ensure_avrdude(avrdude_path_override)
+                if not avrdude_path_override:
+                    return False
+                avrdude_ready = True
             detected = detect_avr_board(
                 port_to_use,
                 avrdude_path_override or self.config_manager.get_value("avrdude-path"),
                 avrdude_config_override
                 or self.config_manager.get_value("avrdude-config-path"),
+                kind=usb_boards.port_kind(port_to_use),
             )
             if detected:
                 detected_board, signature = detected
@@ -1248,7 +1492,7 @@ class FirmwareManager:
         elif install_flag:
             if not is_up_to_date:
                 logger.info(
-                    f"Proceeding with firmware update for {board_to_use} (current: {current_version}, latest: {latest_version})."
+                    f"Proceeding with firmware update for {board_to_use} (current: {current_version or 'none'}, latest: {latest_version})."
                 )
                 should_install_now = True
             else:  # install_flag is true, but already up-to-date
@@ -1296,6 +1540,10 @@ class FirmwareManager:
                 touch=bool(touch_port)
             ):
                 return False
+            if auto_target and method == FLASH_METHOD_AVRDUDE and not avrdude_ready:
+                avrdude_path_override = self._ensure_avrdude(avrdude_path_override)
+                if not avrdude_path_override:
+                    return False
 
             hex_file = self._download_firmware_file(download_url)
             if not hex_file:

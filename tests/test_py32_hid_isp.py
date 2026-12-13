@@ -439,6 +439,8 @@ def _bare_manager(monkeypatch, tmp_path) -> firmware.FirmwareManager:
     fm = firmware.FirmwareManager.__new__(firmware.FirmwareManager)
     monkeypatch.setattr(firmware, "HOME_PATH", str(tmp_path))
     monkeypatch.setattr(firmware, "is_board_available", lambda board: True)
+    # The firmware does not come back after a fake install.
+    monkeypatch.setattr(py32_hid_isp, "wait_for_app", lambda: False)
     return fm
 
 
@@ -716,7 +718,26 @@ class TestTouchInstall:
         with caplog.at_level("INFO"):
             assert fm._install_with_hid_isp(path, "micropetal")
         assert self.touched == []
-        assert "remove the BOOT jumper" in caplog.text
+        assert "BOOT jumper" in caplog.text and "remove" in caplog.text
+
+    @pytest.mark.parametrize(
+        ("app_back", "message"),
+        [
+            (True, "restarted with the new firmware"),
+            (False, "remove the BOOT jumper and reconnect"),
+        ],
+    )
+    def test_jumper_install_reports_whether_the_firmware_started(
+        self, monkeypatch, tmp_path, image, caplog, app_back, message
+    ):
+        """The loader GO starts the new firmware, also with the jumper on."""
+        path, _ = image
+        fm = self._manager(monkeypatch, tmp_path, app_back=app_back)
+        monkeypatch.setattr(py32_hid_isp, "open_loader", lambda: (self.loader, "SER1"))
+        with caplog.at_level("INFO"):
+            assert fm._install_with_hid_isp(path, "micropetal")
+        assert message in caplog.text
+        assert "BOOT jumper" in caplog.text
 
     def test_loader_already_attached_is_not_the_touched_board(
         self, monkeypatch, tmp_path, image

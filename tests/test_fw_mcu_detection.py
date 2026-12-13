@@ -185,3 +185,33 @@ class TestBlindInstallWiring:
         fm, _, calls = _manager(monkeypatch, ("uno", "1e950f"))
         fm.manage_firmware_update(port_override=PORT)
         assert calls == []
+
+
+class TestProbePlanFromUsbIdentity:
+    """The USB identity of the port picks the probes; the signature decides."""
+
+    @pytest.mark.parametrize(
+        ("kind", "order"),
+        [
+            ("uno", ["atmega328p", "atmega328pb"]),
+            ("leonardo", ["atmega32u4"]),
+            ("serial-bridge", ["atmega328pb", "atmega328p"]),
+            (None, ["atmega328pb", "atmega328p", "atmega32u4"]),
+        ],
+    )
+    def test_probe_order(self, monkeypatch, kind, order):
+        probed = _fake_avrdude(monkeypatch, {})
+        assert detect_avr_board(PORT, kind=kind) is None
+        assert [p[0] for p in probed] == order
+
+    def test_firestarter_port_is_never_probed(self, monkeypatch):
+        """The 1200-baud reset of a 32U4 probe restarts a MicroPetal with the
+        ROM touch in its ROM loader."""
+        probed = _fake_avrdude(monkeypatch, {})
+        assert detect_avr_board(PORT, kind="firestarter") is None
+        assert probed == []
+
+    def test_signature_still_decides(self, monkeypatch):
+        """A 328PB on a genuine-Uno USB identity is still a 328PB."""
+        _fake_avrdude(monkeypatch, {"atmega328pb": _out("1e9516")})
+        assert detect_avr_board(PORT, kind="uno") == ("uno328pb", "1e9516")

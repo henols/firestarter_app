@@ -82,7 +82,7 @@ def test_named_port_message_names_a_parameter_refusal(monkeypatch) -> None:
     assert "It answered 'Command refused: an address line is outside the bus'." in text
     assert "refused the command parameters" in text
     # The reflash advice stays, as the second explanation.
-    assert "fw --board <board> --install" in text
+    assert "fw --install" in text
 
 
 def test_any_port_message_names_a_parameter_refusal(monkeypatch) -> None:

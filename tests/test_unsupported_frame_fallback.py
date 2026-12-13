@@ -141,7 +141,7 @@ def test_bad_command_renders_its_reason(make_comm, fake_serial):
 
 @pytest.mark.parametrize(
     ("firmware_version", "advice"),
-    [(2, "Upgrade the CLI"), (0, "firestarter fw --board <board> --install")],
+    [(2, "Upgrade the CLI"), (0, "firestarter fw --install")],
 )
 def test_frame_version_mismatch_names_the_side_to_upgrade(
     make_comm, fake_serial, firmware_version, advice
@@ -223,7 +223,7 @@ def test_newer_frame_version_firmware_still_refuses_fw(monkeypatch):
 
 
 def test_fw_install_replaces_older_frame_version_firmware(monkeypatch):
-    """The refusal tells the operator to run `fw --board <board> --install`;
+    """The refusal tells the operator to run `fw --install`;
     that command must reach the flasher, on the port that refused."""
     fm = _manager(monkeypatch, firmware=cf.VERSION - 1)
     installed = {}

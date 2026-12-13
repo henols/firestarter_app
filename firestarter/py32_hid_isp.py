@@ -154,6 +154,12 @@ UDEV_RULE = (
     'MODE="0660", TAG+="uaccess"'
 )
 UDEV_RULE_FILE = "/etc/udev/rules.d/70-micropetal.rules"
+# One command that installs the rule and applies it. The rule has no single
+# quote, so it can go in single quotes.
+UDEV_INSTALL_COMMAND = (
+    f"echo '{UDEV_RULE}' | sudo tee {UDEV_RULE_FILE} && "
+    "sudo udevadm control --reload-rules && sudo udevadm trigger"
+)
 
 
 def _is_linux() -> bool:
@@ -190,9 +196,10 @@ def _access_message(path: object, error: OSError) -> str:
     )
     if _is_linux():
         return (
-            f"{message} Your user has no read and write access to it. Add this udev "
-            f"rule to {UDEV_RULE_FILE}:\n  {UDEV_RULE}\nThen run "
-            "'sudo udevadm control --reload-rules' and reconnect the board."
+            f"{message} Your user has no read and write access to it. This "
+            "command installs a udev rule that gives access. Run it, then "
+            "reconnect the board:\n"
+            f"  {UDEV_INSTALL_COMMAND}"
         )
     return f"{message} Close any other program that uses it, then reconnect the board."
 
@@ -318,7 +325,7 @@ def app_port_present() -> bool:
     try:
         import serial.tools.list_ports
 
-        from firestarter.serial_comm import FIRMWARE_USB_MANUFACTURER
+        from firestarter.usb_boards import FIRMWARE_USB_MANUFACTURER
 
         return any(
             FIRMWARE_USB_MANUFACTURER in (port.manufacturer or "")
