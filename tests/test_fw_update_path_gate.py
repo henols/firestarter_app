@@ -281,25 +281,18 @@ class TestChannelAutoRouteIsNotGatedOnInstall:
         from firestarter.cli_handlers import _resolve_fw_channel
 
         monkeypatch.setattr(_pkg, "__version__", "3.0.0b21")
-        assert _resolve_fw_channel(None, False) == "pre"
+        assert _resolve_fw_channel(None) == "pre"
 
     def test_stable_app_resolves_stable(self, monkeypatch):
         import firestarter as _pkg
         from firestarter.cli_handlers import _resolve_fw_channel
 
         monkeypatch.setattr(_pkg, "__version__", "2.0.7")
-        assert _resolve_fw_channel(None, False) == "stable"
-
-    def test_explicit_stable_opts_out(self, monkeypatch):
-        import firestarter as _pkg
-        from firestarter.cli_handlers import _resolve_fw_channel
-
-        monkeypatch.setattr(_pkg, "__version__", "3.0.0b21")
-        assert _resolve_fw_channel(None, True) == "stable"
+        assert _resolve_fw_channel(None) == "stable"
 
     def test_explicit_pinned_version_opts_out(self, monkeypatch):
         import firestarter as _pkg
         from firestarter.cli_handlers import _resolve_fw_channel
 
         monkeypatch.setattr(_pkg, "__version__", "3.0.0b21")
-        assert _resolve_fw_channel("2.0.6", False) == "pinned"
+        assert _resolve_fw_channel("2.0.6") == "pinned"

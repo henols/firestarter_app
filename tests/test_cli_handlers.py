@@ -1188,17 +1188,6 @@ def test_fw_pre_is_not_an_option(
     fw_mgr.manage_firmware_update.assert_not_called()
 
 
-def test_fw_mutex_firmware_version_and_stable(runner: CliRunner) -> None:
-    """TRAP #4 / D-13.4: --firmware-version + --stable exits 2."""
-    fw_mgr = Mock(spec=FirmwareManager)
-    app = make_app_context(firmware_manager=fw_mgr)
-    result = runner.invoke(
-        cli, ["fw", "-i", "--firmware-version", "3.0.0", "--stable"], obj=app
-    )
-    assert result.exit_code == 2
-    assert "mutually exclusive" in result.output.lower()
-
-
 def test_fw_invalid_firmware_version(runner: CliRunner) -> None:
     """TRAP #5 / D-13.5: --firmware-version with non-matching value exits 2.
 
