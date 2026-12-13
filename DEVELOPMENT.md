@@ -57,6 +57,7 @@ Do not edit these files. Change the source, run the generator, and commit the re
 | `firestarter/messages.py` | `tools/catalog/messages.toml` in the meta repository | `tools/catalog/sync_to_subrepos.sh` in the meta repository |
 | `firestarter/command_frame.py`, `tests/golden/command_vectors.json` | `tools/protocol/command_frame.toml` in the meta repository | `tools/protocol/sync_to_subrepos.sh` in the meta repository |
 | `firestarter/eprom_rows.py` | `tools/protocol/eprom_rows.toml` in the meta repository | `tools/protocol/sync_to_subrepos.sh` in the meta repository |
+| `firestarter/protocols.py` | `tools/protocol/protocols.toml` in the meta repository | `tools/protocol/sync_to_subrepos.sh` in the meta repository |
 
 `firestarter/data/pinouts.json` holds the pin maps. You edit it by hand. After a change, run
 `build_db.py`, then make the firmware SDP test header again:
