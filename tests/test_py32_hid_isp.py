@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import sys
+import types
 
 import pytest
 
@@ -27,6 +28,7 @@ from firestarter.py32_hid_isp import (
     OPTION_ADDR,
     OPTION_SIZE,
     REPORT_SIZE,
+    HidIspAccessError,
     HidIspDeviceNotFoundError,
     HidIspProtocolError,
     HidIspVerifyError,
@@ -297,11 +299,65 @@ class TestFlash:
 
 
 class _FakeHid:
-    def __init__(self, devices: list[dict]) -> None:
+    def __init__(self, devices: list[dict], open_error: OSError | None = None) -> None:
         self.devices = devices
+        self.open_error = open_error
 
     def enumerate(self, vid: int, pid: int) -> list[dict]:
         return list(self.devices)
+
+    def device(self) -> _FakeHidDevice:
+        return _FakeHidDevice(self.open_error)
+
+
+class _FakeHidDevice:
+    def __init__(self, open_error: OSError | None) -> None:
+        self.open_error = open_error
+
+    def open_path(self, path: bytes) -> None:
+        if self.open_error is not None:
+            raise self.open_error
+
+    def set_nonblocking(self, value: bool) -> None:
+        pass
+
+
+def _backend(monkeypatch, name: str) -> types.ModuleType:
+    """Put a stand-in hidapi backend module `name` in sys.modules."""
+    module = types.ModuleType(name)
+    monkeypatch.setitem(sys.modules, name, module)
+    return module
+
+
+class _ReadFailsAfterErase(FakeLoader):
+    """A loader whose USB link drops after the mass erase."""
+
+    def read(self, size: int, timeout_ms: int = 0) -> list[int]:
+        if self.erases:
+            raise OSError("read error")
+        return super().read(size, timeout_ms)
+
+
+class TestBackend:
+    def test_linux_prefers_hidraw(self, monkeypatch):
+        """The libusb `hid` backend needs root on Linux; hidraw does not."""
+        monkeypatch.setattr(sys, "platform", "linux")
+        hidraw = _backend(monkeypatch, "hidraw")
+        _backend(monkeypatch, "hid")
+        assert py32_hid_isp._require_hid() is hidraw
+
+    def test_linux_falls_back_to_hid(self, monkeypatch):
+        monkeypatch.setattr(sys, "platform", "linux")
+        monkeypatch.setitem(sys.modules, "hidraw", None)
+        hid = _backend(monkeypatch, "hid")
+        assert py32_hid_isp._require_hid() is hid
+
+    @pytest.mark.parametrize("platform", ["win32", "darwin"])
+    def test_other_platforms_use_hid(self, monkeypatch, platform):
+        monkeypatch.setattr(sys, "platform", platform)
+        _backend(monkeypatch, "hidraw")
+        hid = _backend(monkeypatch, "hid")
+        assert py32_hid_isp._require_hid() is hid
 
 
 class TestDiscovery:
@@ -333,6 +389,7 @@ class TestDiscovery:
         The hint installs it into the running environment."""
         monkeypatch.setattr(sys, "prefix", str(tmp_path))
         monkeypatch.setitem(sys.modules, "hid", None)
+        monkeypatch.setitem(sys.modules, "hidraw", None)
         with pytest.raises(py32_hid_isp.HidapiMissingError) as excinfo:
             py32_hid_isp._require_hid()
         message = str(excinfo.value)
@@ -347,11 +404,34 @@ class TestDiscovery:
         (venv / "pipx_metadata.json").write_text("{}")
         monkeypatch.setattr(sys, "prefix", str(venv))
         monkeypatch.setitem(sys.modules, "hid", None)
+        monkeypatch.setitem(sys.modules, "hidraw", None)
         with pytest.raises(py32_hid_isp.HidapiMissingError) as excinfo:
             py32_hid_isp._require_hid()
         message = str(excinfo.value)
         assert "pipx inject firestarter 'hidapi>=0.14'" in message
         assert "pip install" not in message
+
+    def test_loader_that_cannot_be_opened_on_linux_gives_the_udev_rule(
+        self, monkeypatch
+    ):
+        monkeypatch.setattr(sys, "platform", "linux")
+        fake = _FakeHid([{"path": b"/dev/hidraw4"}], OSError("open failed"))
+        monkeypatch.setattr(py32_hid_isp, "_require_hid", lambda: fake)
+        with pytest.raises(HidIspAccessError) as excinfo:
+            py32_hid_isp.open_loader()
+        message = str(excinfo.value)
+        assert "/dev/hidraw4" in message and "open failed" in message
+        assert 'ATTRS{idVendor}=="ffff", ATTRS{idProduct}=="0448"' in message
+        assert "udevadm control --reload-rules" in message
+
+    def test_loader_that_cannot_be_opened_elsewhere_has_no_udev_rule(self, monkeypatch):
+        monkeypatch.setattr(sys, "platform", "win32")
+        fake = _FakeHid([{"path": b"hid-0003:FFFF:0448"}], OSError("open failed"))
+        monkeypatch.setattr(py32_hid_isp, "_require_hid", lambda: fake)
+        with pytest.raises(HidIspAccessError) as excinfo:
+            py32_hid_isp.open_loader()
+        assert "udev" not in str(excinfo.value)
+        assert "other program" in str(excinfo.value)
 
     def test_wiki_url_matches_firmware_module(self):
         assert py32_hid_isp.MICROPETAL_WIKI_URL == firmware.MICROPETAL_WIKI_URL
@@ -404,3 +484,61 @@ class TestFirmwareManagerInstall:
         monkeypatch.setattr(firmware, "is_board_available", lambda board: False)
         with pytest.raises(FirmwareOperationError):
             fm._install_with_hid_isp(path, "micropetal")
+
+    def test_unopenable_loader_is_not_reported_as_a_backup_failure(
+        self, monkeypatch, tmp_path, image
+    ):
+        path, _ = image
+        monkeypatch.setattr(sys, "platform", "linux")
+        fake = _FakeHid([{"path": b"/dev/hidraw4"}], OSError("open failed"))
+        monkeypatch.setattr(py32_hid_isp, "_require_hid", lambda: fake)
+        fm = self._manager(monkeypatch, tmp_path)
+        with pytest.raises(FirmwareOperationError) as excinfo:
+            fm._install_with_hid_isp(path, "micropetal")
+        message = str(excinfo.value)
+        assert "flash backup" not in message
+        assert "udev rule" in message
+
+    def test_usb_error_after_erase_does_not_say_nothing_was_erased(
+        self, monkeypatch, tmp_path, image
+    ):
+        path, _ = image
+        loader = _ReadFailsAfterErase(_sketch_flash())
+        monkeypatch.setattr(py32_hid_isp, "open_loader", lambda: (loader, "SER1"))
+        fm = self._manager(monkeypatch, tmp_path)
+        with pytest.raises(FirmwareOperationError) as excinfo:
+            fm._install_with_hid_isp(path, "micropetal")
+        message = str(excinfo.value)
+        assert loader.erases == 1
+        assert "USB error" in message and "read error" in message
+        assert "nothing was erased" not in message
+        assert loader.closed
+
+    def test_backup_that_cannot_be_saved_stops_before_the_erase(
+        self, monkeypatch, tmp_path, image
+    ):
+        path, _ = image
+        (tmp_path / "backups").write_text("a file, not a directory")
+        loader = FakeLoader(_sketch_flash())
+        monkeypatch.setattr(py32_hid_isp, "open_loader", lambda: (loader, "SER1"))
+        fm = self._manager(monkeypatch, tmp_path)
+        with pytest.raises(
+            FirmwareOperationError,
+            match="Could not save the flash backup, nothing was erased",
+        ):
+            fm._install_with_hid_isp(path, "micropetal")
+        assert loader.erases == 0
+        assert loader.flash == bytearray(_sketch_flash())
+
+    def test_unreadable_image_is_a_firmware_operation_error(
+        self, monkeypatch, tmp_path
+    ):
+        loader = FakeLoader(_sketch_flash())
+        monkeypatch.setattr(py32_hid_isp, "open_loader", lambda: (loader, "SER1"))
+        fm = self._manager(monkeypatch, tmp_path)
+        missing = str(tmp_path / "missing.hex")
+        with pytest.raises(
+            FirmwareOperationError, match="Could not read the firmware image"
+        ):
+            fm._install_with_hid_isp(missing, "micropetal")
+        assert loader.erases == 0

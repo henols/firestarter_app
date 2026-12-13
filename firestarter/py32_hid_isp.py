@@ -27,11 +27,16 @@ An install keeps everything that is not the application:
   sketch or an older image can be restored if anything goes wrong.
 
 hidapi installs with firestarter. It is imported lazily, so that commands that
-do not install MicroPetal firmware never load it.
+do not install MicroPetal firmware never load it. On Linux the hidapi wheel
+has two backends with the same API. This module uses `hidraw`, which opens the
+loader's /dev/hidraw* node. The other backend, `hid`, goes through libusb and
+needs write access to the /dev/bus/usb node, which only root has without a
+udev rule.
 """
 
 from __future__ import annotations
 
+import importlib
 import logging
 import sys
 import time
@@ -102,6 +107,10 @@ class HidIspDeviceNotFoundError(HidIspError):
     """No PY32 ROM loader is on the bus, or more than one is."""
 
 
+class HidIspAccessError(HidIspError):
+    """A PY32 ROM loader is attached, but it cannot be opened."""
+
+
 class HidIspProtocolError(HidIspError):
     """The loader refused a command or answered something unexpected."""
 
@@ -138,16 +147,53 @@ def _install_command(requirement: str) -> str:
     return f"pip install '{requirement}'"
 
 
+# A udev rule that gives the logged-in user access to the loader's hidraw node.
+UDEV_RULE = (
+    'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="ffff", ATTRS{idProduct}=="0448", '
+    'MODE="0660", TAG+="uaccess"'
+)
+UDEV_RULE_FILE = "/etc/udev/rules.d/70-micropetal.rules"
+
+
+def _is_linux() -> bool:
+    return sys.platform.startswith("linux")
+
+
 def _require_hid() -> Any:
-    try:
-        import hid  # type: ignore[import-not-found]
-    except ImportError as e:
-        raise HidapiMissingError(
-            "Installing firmware on the MicroPetal Uno needs the hidapi package, "
-            "which installs with firestarter. This installation does not have it. "
-            f"Install it with: {_install_command(_HIDAPI_REQUIREMENT)}"
-        ) from e
-    return hid
+    """Import the hidapi backend. On Linux, prefer `hidraw` to the libusb `hid`.
+
+    The libusb backend needs write access to the /dev/bus/usb node of the
+    loader, which a normal user does not have. The hidraw node usually gives
+    the logged-in user access. Both backends have the same API.
+    """
+    names = ("hidraw", "hid") if _is_linux() else ("hid",)
+    error: ImportError | None = None
+    for name in names:
+        try:
+            return importlib.import_module(name)
+        except ImportError as e:
+            error = error or e
+    raise HidapiMissingError(
+        "Installing firmware on the MicroPetal Uno needs the hidapi package, "
+        "which installs with firestarter. This installation does not have it. "
+        f"Install it with: {_install_command(_HIDAPI_REQUIREMENT)}"
+    ) from error
+
+
+def _access_message(path: object, error: OSError) -> str:
+    """Why the attached loader could not be opened, and how to fix it."""
+    if isinstance(path, bytes):
+        path = path.decode(errors="replace")
+    message = (
+        f"The PY32 bootloader is attached, but it cannot be opened ({path}: {error})."
+    )
+    if _is_linux():
+        return (
+            f"{message} Your user has no read and write access to it. Add this udev "
+            f"rule to {UDEV_RULE_FILE}:\n  {UDEV_RULE}\nThen run "
+            "'sudo udevadm control --reload-rules' and reconnect the board."
+        )
+    return f"{message} Close any other program that uses it, then reconnect the board."
 
 
 def open_loader() -> tuple[HidDevice, str]:
@@ -166,7 +212,10 @@ def open_loader() -> tuple[HidDevice, str]:
         )
     info = found[0]
     device = hid.device()
-    device.open_path(info["path"])
+    try:
+        device.open_path(info["path"])
+    except OSError as e:
+        raise HidIspAccessError(_access_message(info["path"], e)) from e
     try:
         device.set_nonblocking(False)
     except Exception:  # not every hidapi build has it; blocking is the default
@@ -307,9 +356,25 @@ class Py32HidIspFlasher:
             finally:
                 self._dev = None
 
+    def _dev_write(self, data: bytes) -> int:
+        try:
+            return self._device.write(data)
+        except OSError as e:
+            raise HidIspProtocolError(
+                f"USB error talking to the bootloader: {e}"
+            ) from e
+
+    def _dev_read(self, size: int, timeout_ms: int) -> bytes:
+        try:
+            return bytes(self._device.read(size, timeout_ms))
+        except OSError as e:
+            raise HidIspProtocolError(
+                f"USB error talking to the bootloader: {e}"
+            ) from e
+
     def _report(self, data: bytes) -> None:
         report = bytes(data) + bytes(REPORT_SIZE - len(data))
-        written = self._device.write(bytes([0]) + report)
+        written = self._dev_write(bytes([0]) + report)
         if written < REPORT_SIZE:
             raise HidIspProtocolError("Short HID write to the bootloader.")
 
@@ -320,7 +385,7 @@ class Py32HidIspFlasher:
     def _receive(self, size: int) -> bytes:
         data = b""
         while len(data) < size:
-            report = bytes(self._device.read(REPORT_SIZE, self._timeout_ms))
+            report = self._dev_read(REPORT_SIZE, self._timeout_ms)
             if not report:
                 break
             data += report[: size - len(data)]
@@ -368,7 +433,7 @@ class Py32HidIspFlasher:
     def _info(self, command: int) -> bytes:
         """GET-style command: ACK report, then one report [n, n+1 bytes, ACK]."""
         self._command(command)
-        report = bytes(self._device.read(REPORT_SIZE, self._timeout_ms))
+        report = self._dev_read(REPORT_SIZE, self._timeout_ms)
         if not report:
             raise HidIspProtocolError(f"No reply to command 0x{command:02X}.")
         size = report[0]
