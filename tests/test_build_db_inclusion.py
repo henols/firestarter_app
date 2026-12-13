@@ -57,22 +57,18 @@ def _aliases(chip):
 
 
 class TestVariantDecodeClassification:
-    """VAR-03 (Phase 86): FM1608 + X88C64 classification, pinned BEFORE the
+    """VAR-03 (Phase 86): FM1608 classification, pinned BEFORE the
     Plan-02 classifier rewrite so Plan 02 is a refactor-under-test.
 
-    These two assertions describe the POST-Plan-02 state, as amended by
+    This assertion describes the POST-Plan-02 state, as amended by
     197-04 (D-08/D-17):
       - FM1608  : GREEN against the current DB (algorithm 40 / SRAM /
                   DIP28_6264 — the type=4 SRAM arm; the Phase-84
                   'FRAM' relabel was deleted as a defect in 197-04, which
                   also moved electrical.vcc_mv from 3300 to 5000 because the
                   relabel had been bypassing the SRAM single-rail rewrite).
-      - X88C64  : RED against the current DB (electrical.type is 'UV-EPROM' today
-                  because flags & 0x10 == 0 makes the flags rule miss the 0x34
-                  XICOR NovRAM/EEPROM). Plan 02's proto_id==0x34 -> EEPROM arm
-                  closes this gap. The RED expectation is recorded in 86-01-SUMMARY.
 
-    Source grounding: tools/DECODE-NOTES.md §4 (X88C64) + §5 (FM1608);
+    Source grounding: tools/DECODE-NOTES.md §5 (FM1608);
     upstream constants header#L70 MP_SRAM=0x04; database.c#L1918 (high byte = algo_number,
     NOT a classifier). Locked taxonomy strings are unchanged.
     """
@@ -116,65 +112,26 @@ class TestVariantDecodeClassification:
                 f"got {pinout!r}"
             )
 
-    def test_x88c64_electrical_type_eeprom(self):
-        """X88C64 (XICOR, proto 0x34) must classify as electrical.type 'EEPROM'
-        with support_status 'protocol-not-implemented' (display-only fix; dispatch
-        unchanged — the chip stays non-dispatchable).
 
-        RED against the current DB: X88C64 is electrical.type 'UV-EPROM' today
-        (flags & 0x10 == 0 → the flags EEPROM rule misses 0x34). Plan 02 adds the
-        proto_id==0x34 -> EEPROM arm. The RED expectation is recorded in 86-01-SUMMARY.
-        """
-        db = _load_db()
-        found = []
-        for mfg, chip in _all_chips(db):
-            al = _aliases(chip)
-            if "X88C64" in al or "X88C64P" in al:
-                found.append((mfg, chip))
+class TestProtocol0x34Removed:
+    """henols/firestarter#224: protocol 0x34 and the X88C64P chip are gone."""
 
-        assert found, "X88C64 / X88C64P not found in chip_database.json"
-        for mfg, chip in found:
-            etype = chip.get("electrical", {}).get("type")
-            ss = chip.get("support_status")
-            assert etype == "EEPROM", (
-                f"{mfg}/{chip.get('part_number')}: expected electrical.type='EEPROM' "
-                f"(proto 0x34 XICOR NovRAM/EEPROM, DECODE-NOTES.md §4), got {etype!r} "
-                f"(RED until Plan 02 adds the 0x34->EEPROM arm)"
-            )
-            assert ss == "protocol-not-implemented", (
-                f"{mfg}/{chip.get('part_number')}: expected support_status="
-                f"'protocol-not-implemented' (display-only fix; dispatch unchanged), got {ss!r}"
+    def test_no_row_uses_algorithm_0x34(self):
+        for mfg, chip in _all_chips(_load_db()):
+            assert chip["programming"]["algorithm"] != 0x34, (
+                f"{mfg}/{chip['part_number']}"
             )
 
-
-class TestProtocolNotImplementedInclusion:
-    """DB-01: X88C64P (proto 0x34) appears with support_status=protocol-not-implemented."""
-
-    def test_x88c64_included(self):
-        """After DB regen, XICOR X88C64 or X88C64P appears in chip_database.json
-        with support_status == 'protocol-not-implemented'.
-
-        GREEN (Plan 03): X88C64P is included with support_status=protocol-not-implemented;
-        proto 0x34 is in KNOWN_PROTOCOLS and the chip passes the inclusion gate.
-        """
-        db = _load_db()
-        found = []
-        for mfg, chip in _all_chips(db):
-            al = _aliases(chip)
-            if "X88C64" in al or "X88C64P" in al:
-                found.append((mfg, chip))
-
-        assert found, (
-            "X88C64 / X88C64P not found in chip_database.json (DB-01 not implemented)"
-        )
-
-        # Every matching entry must have support_status == "protocol-not-implemented"
-        for mfg, chip in found:
-            ss = chip.get("support_status")
-            assert ss == "protocol-not-implemented", (
-                f"{mfg}/{chip.get('part_number')}: expected support_status="
-                f"'protocol-not-implemented', got {ss!r}"
+    def test_x88c64_is_not_in_the_database(self):
+        for mfg, chip in _all_chips(_load_db()):
+            assert not _aliases(chip) & {"X88C64", "X88C64P", "X88C64S"}, (
+                f"{mfg}/{chip['part_number']}"
             )
+
+    def test_the_generator_does_not_know_protocol_0x34(self):
+        from tools import build_db
+
+        assert 0x34 not in build_db.KNOWN_PROTOCOLS
 
 
 class TestIntel28fVppOnAddressPin:
@@ -744,7 +701,7 @@ class TestUnsupportedReasonStrings:
             )
 
     def test_protocol_not_implemented_reason_contains_not_implemented(self):
-        """X88C64P unsupported_reason contains 'protocol not implemented'.
+        """Every protocol-not-implemented row has a reason that contains 'protocol not implemented'.
 
         DB-04 SC#2: protocol-not-implemented reason must contain 'protocol not implemented'
         so the host renders it verbatim. Also must contain 'not implemented' substring
@@ -753,11 +710,10 @@ class TestUnsupportedReasonStrings:
         db = _load_db()
         found = []
         for mfg, chip in _all_chips(db):
-            al = _aliases(chip)
-            if "X88C64P" in al or "X88C64S" in al:
+            if chip.get("support_status") == "protocol-not-implemented":
                 found.append((mfg, chip))
 
-        assert found, "X88C64P not found in chip_database.json"
+        assert found, "no protocol-not-implemented row in chip_database.json"
         for mfg, chip in found:
             reason = chip.get("unsupported_reason", "")
             assert "protocol not implemented" in reason.lower(), (
@@ -804,27 +760,6 @@ class TestUnsupportedReasonStrings:
             assert "AT28C04 Adapter" not in reason, (
                 f"{mfg}/{chip.get('part_number')}: reason must not reference the "
                 f"retired adapter wiki page, got: {reason!r}"
-            )
-
-    def test_x88c64p_reason_does_not_say_serial_parallel_hybrid(self):
-        """X88C64P unsupported_reason must NOT contain 'serial-parallel hybrid'.
-
-        Regression guard: the old string was datasheet-wrong. D-02 replaces it.
-        The chip IS parallel (not a serial-parallel hybrid); the old string must not reappear.
-        """
-        db = _load_db()
-        found = []
-        for mfg, chip in _all_chips(db):
-            al = _aliases(chip)
-            if "X88C64P" in al or "X88C64S" in al:
-                found.append((mfg, chip))
-
-        assert found, "X88C64P not found in chip_database.json"
-        for mfg, chip in found:
-            reason = chip.get("unsupported_reason", "")
-            assert "serial-parallel hybrid" not in reason.lower(), (
-                f"{mfg}/{chip.get('part_number')}: reason must not contain old wrong wording "
-                f"'serial-parallel hybrid', got: {reason!r}"
             )
 
 

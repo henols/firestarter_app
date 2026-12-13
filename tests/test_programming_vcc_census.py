@@ -81,7 +81,7 @@ _FA_DIR = Path(__file__).parent.parent
 _DB_FILE = _FA_DIR / "firestarter" / "data" / "chip_database.json"
 _OVERRIDES_FILE = _FA_DIR / "tools" / "datasheet_overrides.json"
 
-_EXPECTED_DATABASE_ROWS = 749
+_EXPECTED_DATABASE_ROWS = 748
 _EXPECTED_VDD_HISTOGRAM = {5500: 162, 6000: 13, 6250: 7, 6500: 105}
 _EXPECTED_ALGORITHM_HISTOGRAM = {7: 164, 8: 102, 11: 21}
 _EXPECTED_VENDOR_COUNT = 34

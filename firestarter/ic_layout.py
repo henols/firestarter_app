@@ -281,18 +281,6 @@ class EpromSpecBuilder:
                     "Simple read/write operations",
                 ),
             ),
-            (
-                # X88C64 (1 DB chip) can surface in `info`. The bullet is a
-                # minimal placeholder: name-only
-                # scope, with prose reconciliation left to the doc.
-                0x34,
-                "EEPROM - XICOR 8051-bus",
-                (
-                    "XICOR 8051-multiplexed bus; not implemented on RURP (FUT-01)",
-                    "",
-                    "",
-                ),
-            ),
         ]
         for pid, _ptype, desc_tuple in protocol_info_data:
             if pid == protocol_id:
@@ -405,9 +393,8 @@ class EpromSpecBuilder:
     # entries lacking electrical.type) and _get_protocol_info_structured's
     # `type` field (the `firestarter info` "Protocol:" line) read from this ONE
     # dict — preventing the two vocabularies from re-diverging, which is a
-    # recurring class of bug here. 0x34 added / 0x11 dropped / 0x35+0x39 stay
-    # excluded per the full-coverage reconcile against the 12-protocol
-    # canonical DB set.
+    # recurring class of bug here. 0x11 dropped / 0x35+0x39 stay
+    # excluded per the full-coverage reconcile against the canonical DB set.
     _PROTOCOL_DISPLAY_NAME = {
         0x05: "Flash - 5V page-write (EEPROM-like)",
         0x06: "Flash - AMD/SST unlock-sequence NOR",
@@ -420,7 +407,6 @@ class EpromSpecBuilder:
         0x27: "SRAM - 24-pin async, 5V",
         0x28: "SRAM/FRAM - 28-pin",
         0x29: "SRAM - 32-pin large battery-backed NVRAM, 512K-1M",
-        0x34: "EEPROM - XICOR 8051-bus",
     }
 
     # Curated map from electrical.type DB ground truth to display label.

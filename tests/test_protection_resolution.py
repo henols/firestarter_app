@@ -2,8 +2,7 @@
 
 Proves, in order:
   1. Algorithm-derived classes, table-driven over the four protocol-id sets.
-  2. The `0x34` row (`XICOR/X88C64P,X88C64S`) resolves `not_implemented`, named
-     separately, per OD-2 / `151-DESIGN.md` §4.
+  2. Protocol `0x34` (removed, henols/firestarter#224) is not a named class.
   3. The `W29C022` named leg -- D-06's own stated acceptance condition.
   4. The C-6 alias-set leg (`W29C040,W29C042`) -- both offending aliases named,
      each with a different readability state.
@@ -32,7 +31,6 @@ from firestarter.protection_readability import (
     NO_MECHANISM_PROTOCOL_IDS,
     NOT_IMPLEMENTED_PROTOCOL_IDS,
     NOT_READABLE_PROTOCOL_IDS,
-    REASON_NOT_IMPLEMENTED,
     protection_gate_for_entry,
 )
 
@@ -75,36 +73,11 @@ def test_curation_protocol_ids_are_disjoint_from_algorithm_derived_sets() -> Non
         seen |= s
 
 
-def test_0x34_xicor_x88c64p_resolves_not_implemented() -> None:
-    """OD-2: D-09's seven no-mechanism algorithms sum to 405, not 406. The
-    406th row is algorithm 0x34 (52) -- `XICOR/X88C64P,X88C64S` -- which
-    carries `protect_off_before: true`, so classing it `no_mechanism` would
-    assert an absence of mechanism upstream directly contradicts. It resolves
-    `not_implemented` instead, making that census 40 (superseding
-    VALIDATION.md's 39). The reason must never read as unprotected -- assert
-    it contains the not-implemented reason fragment constant.
-    """
-    token, reason = protection_gate_for_entry(
-        {"protocol-id": 0x34, "name": "X88C64P,X88C64S"}, "X88C64P"
-    )
-    assert token == "not_implemented"
-    assert REASON_NOT_IMPLEMENTED in reason
-    assert "protected" not in reason
-    assert "unprotected" not in reason
-
-
-def test_0x10_and_0x34_are_distinguished_in_the_not_implemented_reason() -> None:
-    """Both members of NOT_IMPLEMENTED_PROTOCOL_IDS share the class token but
-    must carry different reasons: 0x10 documents readability this release
-    does not implement; 0x34 has no protocol handler at all.
-    """
-    _token_10, reason_10 = protection_gate_for_entry(
-        {"protocol-id": 0x10, "name": "2716"}, "2716"
-    )
-    _token_34, reason_34 = protection_gate_for_entry(
-        {"protocol-id": 0x34, "name": "X88C64P,X88C64S"}, "X88C64P"
-    )
-    assert reason_10 != reason_34
+def test_0x34_is_an_unknown_protocol_and_fails_closed() -> None:
+    """Protocol 0x34 was removed (henols/firestarter#224); the gate refuses it."""
+    assert 0x34 not in NOT_IMPLEMENTED_PROTOCOL_IDS
+    with pytest.raises(ValueError, match="not classed"):
+        protection_gate_for_entry({"protocol-id": 0x34, "name": "UNKNOWN"}, "UNKNOWN")
 
 
 def test_w29c022_named_in_the_refusal() -> None:

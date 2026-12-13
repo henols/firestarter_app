@@ -22846,31 +22846,6 @@
       "pin-count": 28,
       "pulse-delay": 0,
       "vpp_mv": 12000
-    },
-    "XICOR|X88C64P,X88C64S|8": {
-      "algorithm": 52,
-      "bus-config": {
-        "bus": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10
-        ],
-        "rw-pin": 11
-      },
-      "chip-id": 0,
-      "flags": 2,
-      "memory-size": 8192,
-      "pin-count": 24,
-      "pulse-delay": 0,
-      "vpp_mv": 12000
     }
   }
 }

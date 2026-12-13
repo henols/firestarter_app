@@ -60,15 +60,15 @@ def test_resolve_chip_conversion_correctness(db):
 
 
 def test_resolve_chip_non_supported_raises_not_implemented(db):
-    """X88C64P (protocol-not-implemented, 0x34) must raise ChipNotImplementedError.
+    """AM27LV010 (protocol-not-implemented, 3.3V) must raise ChipNotImplementedError.
 
     The host guard fires before convert_to_programmer builds any wire dict, so the
     unimplemented firmware handler is never reached. Re-anchored from M2716 in
     Phase 79: M2716 graduated to 'supported' (NMOS-02), so the 'vpp-exceeds-max'
-    category is now empty — X88C64P is the still-non-supported exemplar.
+    category is now empty — AM27LV010 is the still-non-supported exemplar.
     """
     with pytest.raises(ChipNotImplementedError):
-        resolve_chip("X88C64P", db=db)
+        resolve_chip("AM27LV010", db=db)
 
 
 def test_resolve_chip_nmos_graduated_resolves(db):
@@ -133,7 +133,7 @@ def test_resolve_chip_guard_fires_before_convert_to_programmer(db):
     """
     with patch.object(db, "convert_to_programmer") as mock_convert:
         with pytest.raises(ChipNotImplementedError):
-            resolve_chip("X88C64P", db=db)
+            resolve_chip("AM27LV010", db=db)
         mock_convert.assert_not_called()
 
 
@@ -342,7 +342,7 @@ def test_the_vcc_guard_refuses_exactly_the_rows_the_generator_refuses(db):
                 refused = "shield supplies 5V" in str(exc)
             assert refused == low_vcc, name
             checked += 1
-    assert checked == 749
+    assert checked == 748
 
 
 def test_resolve_chip_accepts_an_18_line_intel_28f_chip(db):
@@ -392,7 +392,7 @@ def test_read_only_ok_does_not_unlock_other_refused_rows():
     """read_only_ok only admits the read-only status, not 3V or adapter rows."""
     db = EpromDatabase(skip_local_override=True)
     with pytest.raises(ChipNotImplementedError):
-        resolve_chip("X88C64P", db=db, read_only_ok=True)
+        resolve_chip("AM27LV010", db=db, read_only_ok=True)
 
 
 def test_list_marks_the_read_only_row(db, caplog):

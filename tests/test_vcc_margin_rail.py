@@ -19,7 +19,7 @@ DECODED VALUE alone, never a part number, type, or algorithm.
 Coverage:
   1. Zero-at-rail: no chip in the regenerated database has
      `electrical.vcc_mv == 4000`.
-  2. Exactly 56 movers: exactly 56 chips moved off `4000` relative to the
+  2. Exactly 55 movers: exactly 55 chips moved off `4000` relative to the
      (un-re-pinned, D-11) baseline. 49 landed on their own `vdd_mv`. 7 are 3V
      parts (AT28LV64, FM28V020 ...) whose VPP byte names a 3.3V VCC; they
      are refused (DECODE-NOTES.md §9.6).
@@ -154,11 +154,11 @@ def test_zero_chips_at_margin_rail():
     )
 
 
-# Test 2: exactly 56 movers, every one landing on its own vdd_mv
+# Test 2: exactly 55 movers, every one landing on its own vdd_mv
 
 
-def test_exactly_56_chips_moved_4000_to_5000_onto_their_own_vdd():
-    """Exactly 56 chips moved vcc_mv off 4000 relative to the baseline. Each
+def test_exactly_55_chips_moved_4000_to_5000_onto_their_own_vdd():
+    """Exactly 55 chips moved vcc_mv off 4000 relative to the baseline. Each
     one that is not a refused 3V part landed on ITS OWN vdd_mv (not a fixed
     5000 literal) -- proving the substitution reads vdd_mv per-chip rather
     than hardcoding the (measured, but not guaranteed-forever) 5000 value.
@@ -195,8 +195,8 @@ def test_exactly_56_chips_moved_4000_to_5000_onto_their_own_vdd():
         "Every margin-rail mover must land on its OWN vdd_mv, not a fixed "
         f"literal; offenders: {offenders_not_on_own_vdd}"
     )
-    assert len(movers) == 56, (
-        "Expected exactly 56 chips to move vcc_mv 4000 -> 5000 (measured "
+    assert len(movers) == 55, (
+        "Expected exactly 55 chips to move vcc_mv 4000 -> 5000 (measured "
         "blast radius, 148-CONTEXT.md D-03). A different count means the "
         "margin-rail condition was widened or narrowed and must be "
         f"re-measured against the four-way split table (55/16/12/1), never "

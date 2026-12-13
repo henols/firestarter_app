@@ -34,7 +34,7 @@ from firestarter.jumper_table import (
 
 from .plan_corpus import REAL_DB
 
-ROW_COUNT = 749
+ROW_COUNT = 748
 PIN_MAP_COUNT = 20
 
 
@@ -289,7 +289,7 @@ def test_rev_2_0_does_not_matter_only_on_24pin_rows(
         if s["jumpers"][REV20_KEY]["jumpers"]["jp4"]["selected_label"]
         == Jp4Rev20.DOES_NOT_MATTER.value
     ]
-    assert len(rows) == 15 + 1 + 16 + 19 + 7
+    assert len(rows) == 15 + 1 + 16 + 19 + 6
     assert {p.split("_")[0] for p in rows} == {"DIP24"}
 
 
@@ -297,7 +297,7 @@ def test_probe_pending_rows_are_marked(rendered: list[tuple[str, dict]]) -> None
     marked = [
         p for p, s in rendered if PROBE_PENDING_TEXT in s["jumpers"][REV20_KEY]["notes"]
     ]
-    assert len(marked) == 58 + 58 + 70
+    assert len(marked) == 57 + 58 + 70
     assert set(marked) == {k for k, e in JUMPER_TABLE.items() if e.probe_pending}
     for pin_map, spec in rendered:
         assert PROBE_PENDING_TEXT not in spec["jumpers"][REV01_KEY]["notes"], pin_map

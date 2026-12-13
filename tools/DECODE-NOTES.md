@@ -121,7 +121,7 @@ fields that the upstream implementation uses to classify a device.
 | 0x12 | 4 | (1,0x08) | ROM32P |
 | 0x13 | 7 | (1,0x08) | ROM32P |
 | 0x14 | 27 | (1,0x08) | ROM32P |
-| 0x31 | 41 | (1,0x07) ×40, (1,0x34) ×1 (X88C64P) | ROM28P / GEN_ |
+| 0x31 | 41 | (1,0x07) ×40, (1,0x34) ×1 (X88C64P, skipped) | ROM28P / GEN_ |
 | 0x32 | 56 | (1,0x07) | ROM28P |
 | 0x33 | 44 | (1,0x07) | ROM28P |
 | 0x34 | 9 | (1,0x04), DataFlash, skipped by the KNOWN_PROTOCOLS gate | AT45D |
@@ -152,14 +152,14 @@ protocol family, not from a separate meaning.
 
 ### 2.3 The two collision cells (why the high byte cannot be the classifier)
 
-These two cells are the FM1608 and X88C64 cases. They show that classification cannot use the high
+These two cells are the FM1608 and (removed) X88C64 cases. They show that classification cannot use the high
 byte:
 
 - **`hi = 0x41`** holds `(1,0x07)` real 28C EEPROMs **and** `(4,0x07)` FRAM/NVRAM parts. Both have
   the same variant `0x4126`. FM1608 (type=4) and AT28C64 (type=1) have **the same `variant`**. The
   discriminator is **`type`** (4 or 1).
-- **`hi = 0x31`** is the 27512 EPROM family (variant `0x3110`). X88C64P is the only `(1,0x34)`
-  entry, with variant `0x3100`. **`protocol_id`** (0x34) separates it from the EPROMs, not the high
+- **`hi = 0x31`** is the 27512 EPROM family (variant `0x3110`). X88C64P was the only `(1,0x34)`
+  entry, with variant `0x3100`. **`protocol_id`** (0x34) separated it from the EPROMs, not the high
   byte.
 
 **Do not branch `classify()` on `variant >> 8`.** That rule fits by coincidence. It fails as soon
@@ -177,26 +177,12 @@ as FM1608 and AT28C64 (shared `0x4126`) need a different `electrical.type`. Use
 
 ---
 
-## 4. X88C64 fix rationale (`proto_id == 0x34` → `electrical.type = EEPROM`)
+## 4. Protocol 0x34 (XICOR X88C64P) removed
 
-**Ground-truth tuple** `[VERIFIED: infoic.xml INFOIC2PLUS @ a8efaedc]`:
-
-```
-X88C64P: type=1  protocol_id=0x34  variant=0x3100  flags=0x00414200
-         voltages=0x0200  pin_map=0x9000e600 (pm_idx=0)  size=0x2000
-```
-
-- `flags & 0x10 == 0`, so the flags-based "electrically erasable" EEPROM rule does not catch it.
-  Without the fix, the row falls through to the `UV-EPROM` default, with `algorithm = 52` (0x34)
-  and `support_status = "protocol-not-implemented"`.
-- **The fix:** `classify()` gives `protocol_id == 0x34` (XICOR NovRAM/EEPROM) the value
-  `electrical.type = "EEPROM"`. This changes the displayed classification only.
-- X88C64P stays `support_status = "protocol-not-implemented"`. It stays **non-dispatchable**. The
-  generator writes no wire dict and no serial byte for it, and the host guard
-  `chip_resolver.resolve_chip` refuses it.
-- A 0x34 programming handler needs a PCB change. It is not part of this fix.
-- X88C64P is the **only** `0x34` DIP-parallel chip in scope, so the change affects this one record
-  only.
+Protocol `0x34` and its one chip, X88C64P, were removed (henols/firestarter#224). The part has an
+8051 multiplexed bus, and the RURP hardware cannot drive it. `0x34` is not in `KNOWN_PROTOCOLS`, so
+the generator WARN-skips any row with this `protocol_id`, and the firmware sends an unknown
+protocol to its fail-closed not-implemented handler.
 
 ---
 
@@ -773,7 +759,7 @@ The generator uses the mask in three ways:
   which maps 9, 11 and 13 leave unbonded. That key is now `DIP32_28C040`, with WE on pin 31.
 - **The width warning.** If the chip's address width, `(code_memory_size - 1).bit_length()`, is
   greater than the key's address lines, the generator prints a WARN. Today: the three 27011 rows
-  (page-addressed; henols/firestarter#136) and XICOR X88C64P (not dispatchable).
+  (page-addressed; henols/firestarter#136).
 - **The 0x10 VPP-pin rule.** The `0x10` handler of the firmware routes VPP to socket pin 1
   (`CTRL_VPP_P1_ENABLE`). A smaller part sits bottom-aligned in the socket, so socket pin 1 is chip
   pin 1 only on a 32-pin part. If a `0x10` row uses chip pin 1 of a 32-pin part as an address line

@@ -1487,7 +1487,6 @@
   | X28C010             | XICOR            |   32 |            | Flash/EEPROM| -    |
   | X28C64,X28HC64      | XICOR            |   28 |            | EEPROM      | -    |
   | X28C64(NonStandard)…| XICOR            |   28 |            | EEPROM      | -    |
-  | X88C64P,X88C64S     | XICOR            |   24 |            | EEPROM      | -    |
   +---------------------+------------------+------+------------+-------------+------+
   * This name also selects chips that program differently. Add @MANUFACTURER to choose one, e.g. NMC2732@FAIRCHILD
   
