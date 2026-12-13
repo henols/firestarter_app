@@ -46,6 +46,27 @@ Commit the regenerated database together with the change.
 
 [tools/DECODE-NOTES.md](tools/DECODE-NOTES.md) tells you how the generator decodes each field.
 
+## Generated files
+
+Do not edit these files. Change the source, run the generator, and commit the result.
+
+| File | Source | Generator |
+|---|---|---|
+| `firestarter/data/chip_database.json` | `infoic.xml`, `tools/extra_chips.json`, `tools/datasheet_overrides.json`, `firestarter/data/pinouts.json` | `python tools/build_db.py` |
+| `firestarter/messages.py` | `tools/catalog/messages.toml` in the meta repository | `tools/catalog/sync_to_subrepos.sh` in the meta repository |
+| `firestarter/command_frame.py`, `tests/golden/command_vectors.json` | `tools/protocol/command_frame.toml` in the meta repository | `tools/protocol/sync_to_subrepos.sh` in the meta repository |
+| `firestarter/eprom_rows.py` | `tools/protocol/eprom_rows.toml` in the meta repository | `tools/protocol/sync_to_subrepos.sh` in the meta repository |
+
+`firestarter/data/pinouts.json` holds the pin maps. You edit it by hand. After a change, run
+`build_db.py`, then make the firmware SDP test header again:
+
+```bash
+python tools/gen_sdp_bus_config.py --target ../firestarter_fw/test/native/avr/_shared/sdp_bus_config.h
+```
+
+The meta repository [DEVELOPMENT.md](https://github.com/henols/firestarter/blob/main/DEVELOPMENT.md)
+tells you how to run its generators.
+
 ## Releases
 
 All work goes to `main` through pull requests. A merge publishes nothing. A release happens only
