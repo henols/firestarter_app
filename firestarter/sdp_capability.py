@@ -18,16 +18,23 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 # Import purity: the module's top-level imports are standard library only
-# ({"__future__", "collections.abc", "typing"}) — no click, no serial, no
-# firestarter.* imports.
+# ({"__future__", "collections.abc", "typing"}) plus firestarter.protocols, the
+# generated protocol table, which is itself standard library only — no click,
+# no serial, no other firestarter.* imports.
 from typing import Any
+
+from firestarter.protocols import PROTOCOLS
 
 # The DB's `protocol-id` value (mirrored from `programming.algorithm` by
 # `database.py:_map_data`) that identifies the `0x0D` / EEPROM_PARALLEL
 # dispatch bucket this predicate is scoped to. Read `protocol-id` from
 # `db.get_eprom()`'s output — never `algorithm` from `resolve_chip()` /
 # `convert_to_programmer()`, which do not carry this key.
-SDP_PROTOCOL_ID = 13
+(SDP_PROTOCOL_ID,) = (
+    protocol_id
+    for protocol_id, (_, family, _) in PROTOCOLS.items()
+    if family == "eeprom_28c"
+)
 
 # The distinct uppercased alias tokens for the allowed parts, comma-split from
 # their part_number strings.

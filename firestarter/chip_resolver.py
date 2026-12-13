@@ -15,11 +15,10 @@ from firestarter.exceptions import (
     ChipNotFoundError,
     ChipNotImplementedError,
 )
+from firestarter.protocols import PIN1_VPP_PROTOCOL_IDS
 
 _NON_ZERO_WIRE_FIELDS = ("memory-size", "pin-count", "vpp_mv")
 
-# The 0x10 (Intel 28F) handler routes 12V to socket pin 1 (CTRL_VPP_P1_ENABLE).
-_INTEL_28F_ALGORITHM = 0x10
 
 # The shield supplies a fixed 5V VCC. Must agree with SHIELD_MIN_VCC_MV in
 # tools/build_db.py.
@@ -183,7 +182,7 @@ def resolve_chip(
     if (
         bus
         and not read_only_pass
-        and algorithm == _INTEL_28F_ALGORITHM
+        and algorithm in PIN1_VPP_PROTOCOL_IDS
         and pin_conversions[32][1] in bus
     ):
         raise ChipNotImplementedError(

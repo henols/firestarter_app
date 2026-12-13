@@ -50,6 +50,7 @@ from firestarter.constants import (
 )
 from firestarter.exceptions import NegativeStartAddressError
 from firestarter.flash4_erase_gate import FLASH4_PROTOCOL_ID
+from firestarter.protocols import SRAM_PROTOCOL_IDS
 from firestarter.sdp_capability import SDP_PROTOCOL_ID
 
 # D-01: this set is defined by what the firmware pre-flights TODAY, not by
@@ -86,12 +87,11 @@ not underscore-prefixed, mirroring `FLASH4_PROTOCOL_ID`
 (`flash4_erase_gate.py:41`) and `SDP_PROTOCOL_ID` (`sdp_capability.py:31`),
 so callers and tests import the name rather than retyping the literal."""
 
-SRAM_PROTOCOL_IDS: frozenset[int] = frozenset({0x0E, 0x27, 0x28, 0x29})
-"""SRAM/FRAM -- a NAMED exemption, not an accident of a flag test. These
-parts are volatile or byte-rewritable and have no factory-blank state at
-all; the firmware has no blank-check op for them (`check_eprom_blank`'s own
-SRAM/FRAM short-circuit, above this module, answers the same question for
-the read-back compare path)."""
+# SRAM/FRAM (`SRAM_PROTOCOL_IDS`, from the generated protocol table) is a NAMED
+# exemption, not an accident of a flag test. These parts are volatile or
+# byte-rewritable and have no factory-blank state at all; the firmware has no
+# blank-check op for them (`check_eprom_blank`'s own SRAM/FRAM short-circuit,
+# above this module, answers the same question for the read-back compare path).
 
 NAMED_EXEMPT_PROTOCOL_IDS: frozenset[int] = SRAM_PROTOCOL_IDS | {
     FLASH4_PROTOCOL_ID,

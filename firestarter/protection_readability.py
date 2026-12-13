@@ -36,8 +36,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 # Import purity: this module's top-level imports are limited to the standard
-# library (__future__, collections.abc, typing) and firestarter.sdp_capability.
-# That last one is admitted only because it is itself import-pure, keeping the
+# library (__future__, collections.abc, typing), firestarter.protocols (the
+# generated protocol table, itself stdlib-only) and firestarter.sdp_capability.
+# The last one is admitted only because it is itself import-pure, keeping the
 # tree shallow and checkable, and because exactly one name is needed from it --
 # `split_part_number_tokens`, whose
 # no-parenthetical-stripping rule is a measured correctness requirement that
@@ -53,7 +54,17 @@ from typing import Any
 # here because its no-parenthetical-stripping rule
 # (`120-SDP-PARTITION.md` §5) is a measured correctness requirement, and a
 # second copy would be exactly the drift this codebase keeps removing.
+from firestarter.protocols import EPROM_PROTOCOL_IDS, PROTOCOLS, SRAM_PROTOCOL_IDS
 from firestarter.sdp_capability import split_part_number_tokens
+
+
+def _protocol_ids_of_family(*families: str) -> frozenset[int]:
+    return frozenset(
+        protocol_id
+        for protocol_id, (_, family, _) in PROTOCOLS.items()
+        if family in families
+    )
+
 
 # The three readability states, frozen. `undocumented` deliberately has no
 # backing collection anywhere in this module — it is the complement of the
@@ -104,12 +115,14 @@ GATE_TOKEN_UNDOCUMENTED_ALIAS: str = "undocumented_alias"
 # branch. Counts measured directly against the shipped
 # `chip_database.json` (`programming.algorithm`, summed per protocol id);
 # 405 + 40 + 84 + 217 == 746, the full row count.
-NO_MECHANISM_PROTOCOL_IDS: frozenset[int] = frozenset({7, 8, 11, 14, 39, 40, 41})
+NO_MECHANISM_PROTOCOL_IDS: frozenset[int] = EPROM_PROTOCOL_IDS | SRAM_PROTOCOL_IDS
 # 405 rows — the seven named no-mechanism algorithms: UV-EPROM 0x07
 # (170) / 0x08 (127) / 0x0B (32); SRAM/NVRAM 0x0E (20) / 0x27 (2) / 0x28
 # (34) / 0x29 (20). 170+127+32+20+2+34+20 == 405.
 
-NOT_IMPLEMENTED_PROTOCOL_IDS: frozenset[int] = frozenset({16, 52})
+NOT_IMPLEMENTED_PROTOCOL_IDS: frozenset[int] = _protocol_ids_of_family(
+    "flash_intel", "not_implemented"
+)
 # 40 rows — the corrected census, superseding
 # VALIDATION.md's earlier figure of 39:
 #   0x10 (16, 39 rows: Intel/AMD/Catalyst/ST) — documented-readable per
@@ -125,14 +138,16 @@ NOT_IMPLEMENTED_PROTOCOL_IDS: frozenset[int] = frozenset({16, 52})
 #   honest reading for both members: neither has code in this project that
 #   reads its protection state, for two different reasons.
 
-NOT_READABLE_PROTOCOL_IDS: frozenset[int] = frozenset({13})
+NOT_READABLE_PROTOCOL_IDS: frozenset[int] = _protocol_ids_of_family("eeprom_28c")
 # 84 rows — the 0x0D EEPROM_PARALLEL family. No curated
 # token table is consulted for this protocol id: every row is documented
 # as not having a readable protection state (`sdp_capability.py`'s SDP
 # lock/unlock capability is a different question — whether the *command*
 # is safe to send — not whether the *state* is readable back).
 
-CURATION_PROTOCOL_IDS: frozenset[int] = frozenset({5, 6})
+CURATION_PROTOCOL_IDS: frozenset[int] = _protocol_ids_of_family(
+    "flash_5v_page", "flash_nor_unlock"
+)
 # 217 rows (0x05: 27, 0x06: 190) — the only two protocol ids for which
 # `readability_for_token` (and therefore `DOCUMENTED_READABLE_TOKENS` /
 # `DOCUMENTED_NOT_READABLE_TOKENS` / `AMBIGUOUS_DOC_CITATIONS`) is
