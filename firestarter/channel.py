@@ -90,8 +90,7 @@ def beta_only_message(board: str) -> str:
     """The single explanation used by every refusal, so they read identically."""
     return (
         f"Firmware install for board {board!r} is available in pre-release builds "
-        f"only. This is a stable build. The {board} target has not been validated "
-        f"on hardware yet; install a pre-release to use it:\n"
+        f"only. This is a stable build. Install a pre-release to use it:\n"
         f"    pip install --pre --upgrade firestarter"
     )
 
