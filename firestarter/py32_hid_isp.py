@@ -87,7 +87,7 @@ _HID_TIMEOUT_MS = 5000
 _ERASE_TIMEOUT_S = 10.0
 
 BOOTLOADER_HELP = (
-    "Fit the BOOT jumper (J3 pins 3-4) with USB disconnected and the socket "
+    "Fit the BOOT jumper (J3 pins 1-3) with USB disconnected and the socket "
     "empty, then reconnect USB."
 )
 
