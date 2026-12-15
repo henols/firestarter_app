@@ -11,7 +11,7 @@ decoded_response, write_success_frames, read_phase_frames.
 Port and comm: fake_serial, AnsweringSerial, PortDropSerial, port_opens,
 make_comm, comm_on, fresh_serial_and_comm, connect_via.
 CLI: runner, make_app_context, adapter_required_db.
-Autouse: _offline_gh, _short_drain_window, _isolated_config.
+Autouse: _offline_gh, _short_drain_window, _isolated_config, _no_login_shell.
 
 The reference CRC implementation here is deliberately table-free (the
 production code in firestarter.serial_comm uses a 256-byte lookup table).
@@ -97,6 +97,13 @@ def _empty_usb_bus(monkeypatch):
 
     monkeypatch.setattr(usb_boards, "_comports", lambda: [])
     monkeypatch.setattr(usb_boards, "_loader_count", lambda: 0)
+
+
+@pytest.fixture(autouse=True)
+def _no_login_shell(monkeypatch):
+    # The CLI writes a completion script for $SHELL on first run. A test that
+    # invokes the CLI must never write to the real home folder.
+    monkeypatch.delenv("SHELL", raising=False)
 
 
 @pytest.fixture(autouse=True)
