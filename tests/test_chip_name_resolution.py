@@ -178,6 +178,13 @@ def test_completion_offers_the_qualified_names():
     assert "M2732A" not in offered
 
 
+def test_completion_offers_each_alias_on_its_own():
+    """A row whose part_number lists several aliases gives one name each."""
+    offered = [item.value for item in _complete_eprom(None, None, "W27")]
+    assert {"W27C512", "W27E512"} <= set(offered)
+    assert not any("," in name for name in offered)
+
+
 def test_alternatives_leave_out_rows_that_program_the_same():
     """A name matching several rows with one wire dict needs no choice."""
     for name in ("M2732A", "27C256", "DS1220"):
