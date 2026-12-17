@@ -172,25 +172,14 @@ class AppContext:
 def _complete_eprom(
     ctx: click.Context, param: click.Parameter, incomplete: str
 ) -> list[click.shell_completion.CompletionItem]:
-    """Click shell_complete callback — chip names matching `incomplete` (case-insensitive prefix).
-
-    Runs out-of-process during shell completion; instantiates its own
-    EpromDatabase rather than going through ctx.obj (ctx is not constructed
-    by Click during completion). Mirrors the argcomplete EpromCompleter
-    semantics at main.py:39-45.
-    """
-    db = EpromDatabase()
-    qualified = db.names_needing_qualifier()
-    # A row whose name also names chips that program differently is offered
-    # by the qualified name that selects it.
-    names = (
-        qualified.get((e["manufacturer"], e["name"]), e["name"])
-        for e in db.get_eproms()
-    )
+    """Click shell_complete callback: the chip names that start with
+    `incomplete`, case ignored. Click calls it with no ctx.obj, so it opens
+    its own database."""
+    prefix = incomplete.lower()
     return [
         click.shell_completion.CompletionItem(name)
-        for name in names
-        if name.lower().startswith(incomplete.lower())
+        for name in EpromDatabase().chip_names()
+        if name.lower().startswith(prefix)
     ]
 
 

@@ -182,7 +182,7 @@ class EpromDatabase:
     def __init__(self, skip_local_override: bool = False):
         self.proms: dict[str, Any] = {}
         self.pin_maps: dict[str, Any] = {}
-        self._names_needing_qualifier: dict[tuple[str, str], str] | None = None
+        self._ambiguous: dict[str, list[tuple[dict, str]]] | None = None
         self._initialize_database_core(skip_local_override=skip_local_override)
         logger.debug("EpromDatabase initialized.")
 
@@ -579,12 +579,10 @@ class EpromDatabase:
         )
         return f"{alias}@{short}"
 
-    def names_needing_qualifier(self) -> dict[tuple[str, str], str]:
-        """Every row with an alias that, typed as shown, also selects rows that
-        program differently, keyed (manufacturer, part_number), with the
-        qualified name that selects it. Such a row can only be named with
-        `@MANUFACTURER`."""
-        if self._names_needing_qualifier is None:
+    def _ambiguous_aliases(self) -> dict[str, list[tuple[dict, str]]]:
+        """Every alias, in lower case, that selects rows that program
+        differently, with those rows as (config_dict, manufacturer) pairs."""
+        if self._ambiguous is None:
             by_name: dict[str, list[tuple[dict, str]]] = {}
             for manufacturer, ics in self.proms.items():
                 for ic_config in ics:
@@ -592,22 +590,45 @@ class EpromDatabase:
                         by_name.setdefault(alias.strip().lower(), []).append(
                             (ic_config, manufacturer)
                         )
-            needing: dict[tuple[str, str], str] = {}
+            self._ambiguous = {}
             for name, rows in by_name.items():
                 if len(rows) < 2:
                     continue
                 wires = [
                     self.convert_to_programmer(self._map_data(ic, m)) for ic, m in rows
                 ]
-                if all(w == wires[0] for w in wires[1:]):
-                    continue
-                for ic, m in rows:
-                    needing.setdefault(
-                        (m, ic.get("part_number", "")),
-                        self.qualified_chip_name(name, ic, m),
-                    )
-            self._names_needing_qualifier = needing
-        return self._names_needing_qualifier
+                if any(w != wires[0] for w in wires[1:]):
+                    self._ambiguous[name] = rows
+        return self._ambiguous
+
+    def names_needing_qualifier(self) -> dict[tuple[str, str], str]:
+        """Every row with an alias that, typed as shown, also selects rows that
+        program differently, keyed (manufacturer, part_number), with the
+        qualified name that selects it. Such a row can only be named with
+        `@MANUFACTURER`."""
+        needing: dict[tuple[str, str], str] = {}
+        for name, rows in self._ambiguous_aliases().items():
+            for ic, m in rows:
+                needing.setdefault(
+                    (m, ic.get("part_number", "")),
+                    self.qualified_chip_name(name, ic, m),
+                )
+        return needing
+
+    def chip_names(self) -> list[str]:
+        """Every name a user can type to select a chip, one for each alias of
+        each row. An alias that also selects rows that program differently
+        is given as the qualified name of each of its rows."""
+        ambiguous = self._ambiguous_aliases()
+        names: dict[str, None] = {}
+        for manufacturer, ics in self.proms.items():
+            for ic_config in ics:
+                for alias in ic_config.get("part_number", "").split(","):
+                    alias = alias.strip()
+                    if alias.lower() in ambiguous:
+                        alias = self.qualified_chip_name(alias, ic_config, manufacturer)
+                    names[alias] = None
+        return list(names)
 
     def ambiguous_alternatives(self, chip_name: str) -> list[str]:
         """Name the other rows `chip_name` selects that program differently
