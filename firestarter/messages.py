@@ -12,7 +12,7 @@ tools/catalog/codegen.py from tools/catalog/messages.toml,
 then synced here. Edit the catalog there and re-sync.
 
 Catalog version: 1
-Total messages: 92
+Total messages: 93
 """
 
 from dataclasses import dataclass
@@ -142,6 +142,7 @@ MSG_DATA_VPE_VOLTAGE = 0xE5
 MSG_DATA_CHUNK = 0xE6
 MSG_DATA_ADC_RAW = 0xE7
 MSG_DATA_VPE_MV = 0xE8
+MSG_DATA_BOOT_READY = 0xE9
 MSG_DEBUG = 0xF0
 
 
@@ -989,6 +990,15 @@ CATALOG: dict[int, MessageDef] = {
         format="VPE: %u mV, Internal VCC: %u mV",
         params=(("u16", "dec"), ("u16", "dec")),
         param_bytes=4,
+        wire_format="id_frame",
+    ),
+    0xE9: MessageDef(
+        id=0xE9,
+        name="MSG_DATA_BOOT_READY",
+        severity=SEVERITY_DATA,
+        format="Firmware ready",
+        params=(),
+        param_bytes=0,
         wire_format="id_frame",
     ),
     0xF0: MessageDef(

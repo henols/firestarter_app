@@ -64,6 +64,7 @@ from firestarter.frame_parser import (  # noqa: F401  — re-exports for test_de
 )
 from firestarter.messages import (
     CATALOG,
+    MSG_DATA_BOOT_READY,
     MSG_ERR_BAD_FRAME,
     MSG_ERR_EMPTY_INPUT,
     MSG_ERR_FRAME_VERSION,
@@ -83,7 +84,10 @@ rurp_logger = logging.getLogger("RURP")
 
 DEFAULT_SERIAL_TIMEOUT = 1.0  # seconds for read operations
 DEFAULT_RESPONSE_TIMEOUT = 10  # seconds for waiting for a specific response
-CONNECTION_STABILIZE_DELAY = 2.0  # seconds after opening port
+# The longest wait after opening a port that resets the board. Firmware that
+# sends MSG_DATA_BOOT_READY at the end of its setup ends the wait early; older
+# firmware sends nothing, so the full delay elapses.
+CONNECTION_STABILIZE_DELAY = 2.0
 # The drain window after opening the port and at disconnect: the host reads
 # until no byte arrives for this long.
 INPUT_DRAIN_WINDOW_S = 0.5
@@ -228,8 +232,9 @@ class SerialCommunicator:
                 # Opening the port does not reset the board: nothing to wait for.
                 self.drain_window_s = NATIVE_USB_DRAIN_WINDOW_S
                 logger.debug(f"{self.port_name} is native USB: no settle delay.")
-            else:
-                time.sleep(CONNECTION_STABILIZE_DELAY)  # Allow port to stabilize
+            elif self._wait_for_boot_ready(CONNECTION_STABILIZE_DELAY):
+                # The firmware is in its loop and sent all its boot output.
+                self.drain_window_s = NATIVE_USB_DRAIN_WINDOW_S
             logger.debug(f"Successfully connected to {self.port_name}.")
         except (
             OSError,
@@ -239,6 +244,37 @@ class SerialCommunicator:
             logger.error(f"Failed to open serial port {self.port_name}: {e}")
             self.connection = None
             raise SerialError(f"Could not connect to {self.port_name}: {e}") from e
+
+    def _wait_for_boot_ready(self, timeout: float) -> bool:
+        """Wait up to `timeout` seconds for MSG_DATA_BOOT_READY after the port
+        open reset the board. True when the frame came. False when the time
+        elapsed (firmware that does not send the frame) or the read failed:
+        the caller then continues as after a fixed delay."""
+        if timeout <= 0 or self.connection is None:
+            return False
+        original_timeout = self.connection.timeout
+        self.connection.timeout = 0.05
+        deadline = time.monotonic() + timeout
+        try:
+            # The reader restarts its own timer after each frame, so the
+            # deadline here bounds the total wait.
+            while (remaining := deadline - time.monotonic()) > 0:
+                for response in self._read_and_parse_lines(remaining):
+                    if response.id == MSG_DATA_BOOT_READY:
+                        logger.debug(
+                            f"{self.port_name}: firmware ready after "
+                            f"{timeout - (deadline - time.monotonic()):.2f} s."
+                        )
+                        return True
+                    if time.monotonic() >= deadline:
+                        break
+            logger.debug(f"{self.port_name}: no ready frame in {timeout} s.")
+            return False
+        except SerialError as e:
+            logger.debug(f"{self.port_name}: read failed while waiting: {e}")
+            return False
+        finally:
+            self.connection.timeout = original_timeout
 
     def is_connected(self) -> bool:
         """Return True if the underlying serial port is open."""
