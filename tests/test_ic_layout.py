@@ -64,7 +64,7 @@ def test_generate_pin_names_for_display_list_valued_pins_no_crash(
     [
         ("TMS2764", "NC", "PGM"),  # DIP28_2764
         ("AM27128A", "A13", "PGM"),  # DIP28_27128
-        ("AT28C256", "A13", "R/W(WE)"),  # DIP28_28C256: a real WE
+        ("AT28C256", "A13", "WE"),  # DIP28_28C256: a real WE
     ],
 )
 def test_pgm_pin_is_labelled_pgm_and_not_we(
@@ -87,7 +87,7 @@ def test_pgm_pin_is_labelled_pgm_and_not_we(
         ("AM27C010", 30, "NC"),  # infoic map 10 leaves pin 30 unbonded
         ("AM27C020", 30, "A17"),
         ("AT28C010", 30, "NC"),
-        ("AT28C010", 31, "R/W(WE)"),
+        ("AT28C010", 31, "WE"),
         ("AT28C040", 1, "A18"),
     ],
 )
@@ -322,7 +322,7 @@ def test_the_jumper_blocks_are_rev_0_1_rev_2_0_2_1_and_rev_2_2_2_3(
     spec_builder: EpromSpecBuilder,
     db: EpromDatabase,
 ) -> None:
-    """The 2.2/2.3 block is required now (JMP-03). It shows the three-position JP4 header and
+    """The Rev 2.2 and later block is required now (JMP-03). It shows the three-position JP4 header and
     never a JP5 entry, because JP5 is a bridged solder jumper, not a header."""
     eprom = db.get_eprom("AM27C040")
     assert eprom is not None, "AM27C040 not found in database"
@@ -333,9 +333,9 @@ def test_the_jumper_blocks_are_rev_0_1_rev_2_0_2_1_and_rev_2_2_2_3(
     assert result is not None
 
     jumpers = result["jumpers"]
-    assert list(jumpers) == ["0 & 1", "2.0 & 2.1", "2.2 & 2.3"]
+    assert list(jumpers) == ["0 & 1", "2.0 & 2.1", "2.2 and later"]
     assert set(jumpers["2.0 & 2.1"]["jumpers"]) == {"jp4"}
-    assert set(jumpers["2.2 & 2.3"]["jumpers"]) == {"jp4"}
+    assert set(jumpers["2.2 and later"]["jumpers"]) == {"jp4"}
     for block in jumpers.values():
         assert "jp5" not in block["jumpers"]
         assert block["drawing"]
@@ -377,3 +377,82 @@ def test_info_type_line_tells_sram_retention(
     )
     assert result is not None
     assert result["type_str"] == expected
+
+
+# --- The DIP drawing names each pin from the pin map only --------------------------------------
+
+
+def _expected_names(pins: dict, pin_count: int, nc_pins: list) -> list[str]:
+    """Each pin's functions from pinouts.json, written out without the shared helper."""
+
+    def as_list(value):
+        return value if isinstance(value, list) else [] if value is None else [value]
+
+    funcs: dict[int, list[str]] = {}
+    vcc = as_list(pins.get("vcc-pin"))
+    for key, name in (
+        ("vcc-pin", "VCC"),
+        ("gnd-pin", "GND"),
+        ("ce-pin", "CE"),
+        ("oe-pin", "OE"),
+        ("pgm-pin", "PGM"),
+        ("rw-pin", "WE"),
+        ("vpp-pin", "VPP"),
+    ):
+        for p in as_list(pins.get(key)):
+            funcs.setdefault(p, []).append(name)
+    for p in as_list(pins.get("static-high-pins")):
+        if p not in vcc:
+            funcs.setdefault(p, []).append("CE2")
+    for i, p in enumerate(as_list(pins.get("address-bus-pins"))):
+        if p not in funcs and p not in nc_pins:
+            funcs[p] = [f"A{i}"]
+    for i, p in enumerate(as_list(pins.get("data-bus-pins"))):
+        funcs.setdefault(p, [f"D{i}"])
+    return ["/".join(funcs.get(p, ["NC"])) for p in range(1, pin_count + 1)]
+
+
+def test_every_chip_drawing_matches_its_pin_map(
+    spec_builder: EpromSpecBuilder, db: EpromDatabase
+) -> None:
+    seen = set()
+    for eprom in db.get_eproms():
+        pin_map = eprom.get("pin-map")
+        nc_pins = eprom.get("nc-pins") or []
+        key = (eprom.get("pin-count"), pin_map, tuple(nc_pins))
+        if not pin_map or key in seen:
+            continue
+        seen.add(key)
+        pins = db.pin_maps[pin_map]["pins"]
+        expected = _expected_names(pins, eprom["pin-count"], nc_pins)
+        assert spec_builder._generate_pin_names_for_display(eprom) == expected, key
+        adapter = db.get_adapter_table(eprom["pin-count"], pin_map, nc_pins)
+        assert [name for _, name in adapter] == expected, key
+    assert len({k[1] for k in seen}) == len(db.pin_maps)
+
+
+@pytest.mark.parametrize(
+    ("chip_name", "pin", "label"),
+    [
+        ("2732", 20, "OE/VPP"),  # DIP24_2732: VPP shares OE
+        ("AM27512", 22, "OE/VPP"),  # DIP28_27512
+        ("AM27C080", 24, "OE/VPP"),  # DIP32_27C801
+        ("AM27C080", 1, "A19"),
+        ("2532", 20, "CE"),  # DIP24_2532 has no OE
+        ("2532", 18, "A11"),
+        ("DS1225(RW)", 26, "CE2"),  # DIP28_6264: static-high pin 26
+        ("AT28C256", 27, "WE"),
+    ],
+)
+def test_shared_and_special_pins_are_named_from_the_pin_map(
+    spec_builder: EpromSpecBuilder,
+    db: EpromDatabase,
+    chip_name: str,
+    pin: int,
+    label: str,
+) -> None:
+    eprom = db.get_eprom(chip_name)
+    assert eprom is not None, chip_name
+    names = spec_builder._generate_pin_names_for_display(eprom)
+    assert names is not None
+    assert names[pin - 1] == label

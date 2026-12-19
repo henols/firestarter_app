@@ -333,43 +333,74 @@ class EpromDatabase:
 
         return map_config
 
-    def get_adapter_table(self, pin_count: int, pinout_key: str, nc_pins=()) -> list:
-        """
-        Returns [(pin_number, signal_name), ...] for every physical DIP pin 1..pin_count.
-        Derived directly from pinouts.json. Returns [] if the pinout key is unknown.
-        Used to display adapter wiring via `firestarter info --adapter`.
+    def get_pin_signals(
+        self, pin_count: int, pinout_key: str, nc_pins=()
+    ) -> list[str] | None:
+        """Return the signal name of each DIP pin 1..pin_count, from pinouts.json only.
+
+        This is the one source of the pin names. The `info` DIP drawing and the
+        `info --adapter` table both use it. Returns None if the pinout key is unknown.
+
+        - A pin with two functions gets both names, for example "OE/VPP".
+        - A static-high pin that is not VCC is an active-high chip enable: "CE2".
+        - An address pin in `nc_pins` (unbonded on this chip) and a pin with no
+          function are "NC".
         """
         pin_map_data = self.get_pin_map(pin_count, pinout_key)
         if not pin_map_data:
-            return []
+            return None
 
         pin_signals: dict[int, str] = {}
 
+        def _pins(value) -> list:
+            if isinstance(value, list):
+                return value
+            return [] if value is None else [value]
+
         def _assign(pins_val, signal):
-            for p in pins_val if isinstance(pins_val, list) else [pins_val]:
-                if p in pin_signals and signal not in pin_signals[p]:
+            for p in _pins(pins_val):
+                if p in pin_signals and signal not in pin_signals[p].split("/"):
                     pin_signals[p] = pin_signals[p] + "/" + signal
                 else:
                     pin_signals[p] = signal
 
-        _assign(pin_map_data.get("vcc-pin", []), "VCC")
-        _assign(pin_map_data.get("gnd-pin", []), "GND")
-        _assign(pin_map_data.get("ce-pin", []), "CE")
-        _assign(pin_map_data.get("oe-pin", []), "OE")
-        _assign(pin_map_data.get("pgm-pin", []), "PGM")
+        vcc_pins = _pins(pin_map_data.get("vcc-pin"))
+        _assign(vcc_pins, "VCC")
+        _assign(pin_map_data.get("gnd-pin"), "GND")
+        _assign(pin_map_data.get("ce-pin"), "CE")
+        _assign(pin_map_data.get("oe-pin"), "OE")
+        _assign(pin_map_data.get("pgm-pin"), "PGM")
+        _assign(pin_map_data.get("rw-pin"), "WE")
+        _assign(pin_map_data.get("vpp-pin"), "VPP")  # "OE/VPP" when shared
         _assign(
-            pin_map_data.get("vpp-pin", []), "VPP"
-        )  # may append "/VPP" to OE if shared
+            [
+                p
+                for p in _pins(pin_map_data.get("static-high-pins"))
+                if p not in vcc_pins
+            ],
+            "CE2",
+        )
 
-        for i, p in enumerate(pin_map_data.get("address-bus-pins", [])):
+        for i, p in enumerate(_pins(pin_map_data.get("address-bus-pins"))):
             if p not in pin_signals and p not in nc_pins:
                 pin_signals[p] = f"A{i}"
 
-        for i, p in enumerate(pin_map_data.get("data-bus-pins", [])):
+        for i, p in enumerate(_pins(pin_map_data.get("data-bus-pins"))):
             if p not in pin_signals:
                 pin_signals[p] = f"D{i}"
 
-        return [(p, pin_signals.get(p, "NC")) for p in range(1, pin_count + 1)]
+        return [pin_signals.get(p, "NC") for p in range(1, pin_count + 1)]
+
+    def get_adapter_table(self, pin_count: int, pinout_key: str, nc_pins=()) -> list:
+        """
+        Returns [(pin_number, signal_name), ...] for every physical DIP pin 1..pin_count.
+        Derived directly from pinouts.json (`get_pin_signals`). Returns [] if the pinout
+        key is unknown. Used to display adapter wiring via `firestarter info --adapter`.
+        """
+        signals = self.get_pin_signals(pin_count, pinout_key, nc_pins)
+        if signals is None:
+            return []
+        return list(enumerate(signals, start=1))
 
     def map_chip_record(self, ic: dict, manufacturer: str) -> dict:
         """Public alias for `_map_data` — stable surface for callers outside this module.

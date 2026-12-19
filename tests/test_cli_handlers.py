@@ -315,13 +315,12 @@ def test_read_protocol_not_implemented_typed_refusal(runner: CliRunner) -> None:
     SC#3 protocol-not-implemented (AM27LV010, a 3.3V part the shield cannot supply).
     The Phase 66 ChipNotImplementedError guard in resolve_chip refuses before
     any wire dict is built; @map_typed_errors converts to exit 1 with "Chip not
-    usable:" and the not-implemented reason substring. No Traceback in output.
+    usable:" and the status. No Traceback in output.
     """
     app = make_app_context()
     result = runner.invoke(cli, ["read", "AM27LV010", "out.bin"], obj=app)
     assert result.exit_code == 1
-    assert "AM27LV010" in result.output
-    assert "not implemented" in result.output.lower()
+    assert "AM27LV010: protocol-not-implemented" in result.output
     assert "Traceback (most recent call last)" not in result.output
 
 
@@ -1500,7 +1499,8 @@ def test_info_protocol_not_impl_shows_status(runner: CliRunner, caplog) -> None:
     assert result.exit_code == 0
     log_text = " ".join(r.getMessage() for r in caplog.records)
     assert "Support status" in log_text
-    assert "not implemented" in log_text.lower()
+    assert "protocol-not-implemented" in log_text
+    assert "Reason" not in log_text
 
 
 # Each test asserts: exit 1, status-specific text in output, no traceback,
@@ -1525,7 +1525,7 @@ def test_read_non_supported_status_refusal(runner: CliRunner) -> None:
 
 
 def test_read_adapter_required_status_refusal(runner: CliRunner) -> None:
-    """The adapter-required refusal prints the row's own reason text.
+    """The adapter-required refusal prints the status, never the row's reason text.
 
     Guard fires in resolve_chip before any serial byte.
     """
@@ -1534,7 +1534,8 @@ def test_read_adapter_required_status_refusal(runner: CliRunner) -> None:
         cli, ["read", ADAPTER_REQUIRED_TEST_CHIP, "out.bin"], obj=app
     )
     assert result.exit_code == 1
-    assert ADAPTER_REQUIRED_TEST_REASON in result.output
+    assert f"{ADAPTER_REQUIRED_TEST_CHIP}: adapter-required" in result.output
+    assert ADAPTER_REQUIRED_TEST_REASON not in result.output
     assert "Chip not usable:" not in result.output
     assert "Traceback (most recent call last)" not in result.output
 
@@ -1548,7 +1549,7 @@ def test_read_protocol_not_implemented_status_refusal(runner: CliRunner) -> None
     app = make_app_context()
     result = runner.invoke(cli, ["read", "AM27LV010", "out.bin"], obj=app)
     assert result.exit_code == 1
-    assert "not implemented" in result.output.lower()
+    assert "AM27LV010: protocol-not-implemented" in result.output
     assert "Chip not usable:" not in result.output
     assert "Traceback (most recent call last)" not in result.output
 

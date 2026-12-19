@@ -113,8 +113,8 @@ def resolve_chip(
     if support_status == "read-only" and read_only_ok:
         pass
     elif support_status != "supported":
-        reason = raw_config.get("unsupported_reason", "unsupported on this hardware")
-        raise ChipNotImplementedError(f"{name}: {reason}")
+        # The refusal names the status only, never the reason text.
+        raise ChipNotImplementedError(f"{name}: {support_status}")
 
     # Algorithm-presence guard: mirrors the firmware's
     # fail-closed protocol==0 -> 0xBB dispatch refusal. A chip entry

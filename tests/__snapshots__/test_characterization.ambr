@@ -432,7 +432,7 @@
          28-DIP package
           -----v-----
     A14 -|  1     28 |- VCC   
-    A12 -|  2     27 |- R/W(WE)
+    A12 -|  2     27 |- WE    
     A7  -|  3     26 |- A13   
     A6  -|  4     25 |- A8    
     A5  -|  5     24 |- A9    
@@ -460,11 +460,10 @@
     JP4 silkscreen: "Only for ROMs with VPP on P1"
     JP4  ●  ■   No jumper (Open).
   
-  Jumper config (Rev 2.2 & 2.3):
-    JP4 silkscreen: "Only for ROMs with VPP on P1"
-    JP4  ■  ●  24-pin pole, toward the board edge
+  Jumper config (Rev 2.2 and later):
+    JP4  ●  ■  toward the board edge
   
-         ●     28-pin pole, toward the ZIF socket
+            ●  toward the ZIF socket
     No jumper.
   
   Protocol: EEPROM - 5V parallel, SDP + DQ7 poll (ID: 0x0D)
@@ -502,7 +501,7 @@
     A6  -|  4     25 |- A8    
     A5  -|  5     24 |- A9    
     A4  -|  6     23 |- A11   
-    A3  -|  7     22 |- VPP   
+    A3  -|  7     22 |- OE/VPP
     A2  -|  8     21 |- A10   
     A1  -|  9     20 |- CE    
     A0  -| 10     19 |- D7    
@@ -525,11 +524,10 @@
     JP4 silkscreen: "Only for ROMs with VPP on P1"
     JP4  ●  ■   No jumper (Open).
   
-  Jumper config (Rev 2.2 & 2.3):
-    JP4 silkscreen: "Only for ROMs with VPP on P1"
-    JP4  ■  ●  24-pin pole, toward the board edge
+  Jumper config (Rev 2.2 and later):
+    JP4  ●  ■  toward the board edge
   
-         ●     28-pin pole, toward the ZIF socket
+            ●  toward the ZIF socket
     No jumper.
   
   Protocol: EPROM - 28-pin UV/EE, 13V VPP (ID: 0x07)
@@ -552,7 +550,6 @@
   Name:               MBM27C1000P,MBM27C1000
   Manufacturer:       FUJITSU
   Support status:      adapter-required
-  Reason:              adapter required: the shield drives chip pin 22 as CE and pin 24 as OE, but pin map DIP32_27C301 needs other functions on pins [2, 24]. An adapter must move those pins.
   Number of pins:     32
   Memory size         0x20000
   Type:               UV-EPROM
@@ -598,11 +595,10 @@
     JP4 silkscreen: "Only for ROMs with VPP on P1"
     JP4  ●  ■   No jumper (Open).
   
-  Jumper config (Rev 2.2 & 2.3):
-    JP4 silkscreen: "Only for ROMs with VPP on P1"
-    JP4  ■  ●  24-pin pole, toward the board edge
+  Jumper config (Rev 2.2 and later):
+    JP4  ●  ■  toward the board edge
   
-         ●     28-pin pole, toward the ZIF socket
+            ●  toward the ZIF socket
     No jumper.
   
   Protocol: EPROM - 32-pin UV/EE, 13V VPP (ID: 0x08)
@@ -668,11 +664,10 @@
     JP4 silkscreen: "Only for ROMs with VPP on P1"
     JP4  ●  ■   No jumper (Open).
   
-  Jumper config (Rev 2.2 & 2.3):
-    JP4 silkscreen: "Only for ROMs with VPP on P1"
-    JP4  ■  ●  24-pin pole, toward the board edge
+  Jumper config (Rev 2.2 and later):
+    JP4  ●  ■  toward the board edge
   
-         ●     28-pin pole, toward the ZIF socket
+            ●  toward the ZIF socket
     No jumper.
   
   Protocol: EPROM - 32-pin UV/EE, 13V VPP (ID: 0x08)
