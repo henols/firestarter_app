@@ -1853,18 +1853,14 @@ def test_baseline_gate_closes_dead_write_path_allow_chip_full_leg():
     )
 
     counts = count_applicable(plan, results)
-    assert counts.n_ran == 6, (
-        f"measured n_ran={counts.n_ran}, expected 6 -- Phase 153 raised "
-        "this from 5 (erase is now a real supported step that runs); see "
-        "this test's THIRD-GENERATION accounting docstring; do not change "
-        "this to match a stale generation's figure without re-deriving "
-        "the arithmetic"
+    assert counts.n_ran == 7, (
+        f"measured n_ran={counts.n_ran}, expected 7 -- the blank-check "
+        "after the 0x0D software erase now runs (6 -> 7)"
     )
-    assert counts.m_applicable == 10, (
-        f"measured m_applicable={counts.m_applicable}, expected 10 "
-        "(4 shipped-supported [read/write/verify/erase] + 6 "
-        "SDP-leg-supported, since id AND blank-check are the only NA "
-        "steps for this chip after Phase 153 restored FLAG_CAN_ERASE)"
+    assert counts.m_applicable == 11, (
+        f"measured m_applicable={counts.m_applicable}, expected 11 "
+        "(5 shipped-supported [read/write/verify/erase/blank-check] + 6 "
+        "SDP-leg-supported; id is the only NA step for this chip)"
     )
 
 

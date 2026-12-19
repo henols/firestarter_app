@@ -1,70 +1,34 @@
 """Core exhaustiveness gate for the SDP capability partition (Phase 120 HOST-04).
 
-Reads firestarter/data/chip_database.json directly (not through EpromDatabase),
-so this measures the shipped data rather than the loader's interpretation --
-mirroring test_sdp_db_invariant.py's approach.
+SDP capability is a fact of the chip: `programming.protect_on_after`
+(infoic.xml flags bit 15). Reads firestarter/data/chip_database.json directly
+(not through EpromDatabase), so this measures the shipped data rather than the
+loader's interpretation -- mirroring test_sdp_db_invariant.py's approach.
+
+The expected partition below is TRANSCRIBED from 120-sdp-partition.json
+(itself derived from infoic.xml flags bit 15). It is the independent
+expectation the predicate is checked against, so a decode change that flips
+one chip's bit is caught by name.
 
 Coverage:
-  1. Totality: the 84 shipped chip_database.json entries with
-     programming.algorithm == 13 (protocol 0x0D) partition exactly into
-     EXPECTED_ALLOW_PART_NUMBERS (43 pairs / 40 distinct strings) and
-     EXPECTED_REFUSE_PART_NUMBERS (41 pairs / 41 distinct strings), with no
-     part_number left over and the two sets disjoint.
-  2. Token-set equality: comma-splitting all 84 part_number values yields 134
-     token instances / 130 distinct uppercased tokens, split 65 ALLOW / 65
-     REFUSE with an empty intersection, and the ALLOW-side set equals
-     sdp_capability.SDP_CAPABLE_TOKENS exactly -- catching a transcription
-     typo between 120-sdp-partition.json and the production module.
-  3. Predicate agreement: sdp_capability_for_entry() agrees with the derived
-     partition on all 84 real DB entries, using a minimal literal
-     {"name": ..., "protocol-id": ...} dict built from the shipped ground
-     truth (not db.get_eprom(), which plan 120-05's shape leg separately
-     proves produces this same shape for real parts).
+  1. Totality: the 84 shipped entries with programming.algorithm == 13
+     (protocol 0x0D) partition exactly into EXPECTED_ALLOW_PART_NUMBERS and
+     EXPECTED_REFUSE_PART_NUMBERS, with no part_number left over.
+  3. Predicate agreement: sdp_capability_for_entry() agrees with the
+     expected partition on all 84 real DB entries.
   4. Non-vacuity: a synthetic unknown 0x0D entry is refused by both the
-     predicate and the totality helper, proving this gate is capable of
-     failing rather than a vacuous always-pass check.
-
-This module intentionally carries NO skip marker of any kind: it reads only
-the packaged chip_database.json, which is always present in host-only CI. A
-skip marker here would silently make HOST-04's partition gate vacuous.
-
-The expected partition below is TRANSCRIBED from
-120-sdp-partition.json (itself derived from infoic.xml flags bit 15 --
-see 120-SDP-PARTITION.md), and is the independent expectation the production
-allow-list (sdp_capability.SDP_CAPABLE_TOKENS) is checked against. Production
-holds only the ALLOW half; the REFUSE half living here -- not re-derived from
-production -- is what makes the gate non-vacuous rather than a tautology that
-would pass no matter what SDP_CAPABLE_TOKENS contained.
-
-  5. Named refusal (DIP24_2816): all 19 algorithm==13 entries on pinout
-     DIP24_2816 -- the highest-harm group under F-120-01 -- are refused with
-     REASON_NOT_CAPABLE, a fact now derived from infoic.xml bit 15 rather
-     than asserted on a judgement call.
-  6. Named refusal (FRAM): both FRAM parts (FM28V020, MB85R256H) refuse with
-     REASON_FRAM present and REASON_NOT_CAPABLE absent, proving the FRAM
-     branch fires ahead of the generic allow-list branch.
-  7. Named refusal (HOST-04 pre-SDP class): every entry whose token set
-     intersects PRE_SDP_NAMED_TOKENS -- exactly 8 entries, spanning two
-     pinouts (RESEARCH F-03) -- is refused.
-  8. Named refusal (adapter-required): all 9 support_status ==
-     "adapter-required" algorithm==13 entries are refused by capability,
-     exercising D-08's ordering on the whole population, not a hypothetical
-     subset.
-  9. Structural invariants: the allow-set contains no adapter-required part
-     and no DIP24_2816 part -- consequences of the derivation, never its
-     rule (RESEARCH F-03 still holds: DIP28_28C64 splits 15 ALLOW / 20
-     REFUSE).
-  10. F-06 dict-shape anti-vacuity: resolve_chip()'s real programmer dict
-      lacks protocol-id/name/electrical-type; sdp_capability is proven
-      name-keyed against it, and sdp_capability_for_entry raises rather than
-      silently defaulting when handed that dict -- the failure mode that
-      made check_eprom_blank's SRAM_PROTOCOL_IDS short-circuit vacuous in
-      production.
+     predicate and the totality helper.
+  5. Named refusal (DIP24_2816): all 19 entries on DIP24_2816 are refused
+     with REASON_NOT_CAPABLE.
+  6. Named refusal (FRAM): both FRAM parts (FM28V020, MB85R256H) are refused.
+  9. Structural invariant: the allow-set contains no DIP24_2816 part.
+  10. F-06 dict-shape anti-vacuity: sdp_capability_for_entry raises rather
+      than silently defaulting when handed resolve_chip()'s programmer dict.
   12. Runtime local-override refusal: a synthetic algorithm==13 entry
       reaching the live DB only through the ~/.firestarter/database.json
-      merge seam (database.py:187-199, invisible to CI) is refused at
-      runtime -- proving the fail-closed property on the one path CI
-      cannot see.
+      merge seam is refused at runtime.
+
+This module intentionally carries NO skip marker of any kind.
 """
 
 import json
@@ -267,53 +231,6 @@ def test_partition_covers_exactly_the_84_0x0d_entries() -> None:
     )
 
 
-# Leg 2: allow/refuse token sets are disjoint, total, and match production
-
-
-def test_allow_and_refuse_token_sets_are_disjoint_and_total() -> None:
-    db = json.loads(_DB_FILE.read_text(encoding="utf-8"))
-    selected = _select_0x0d_chips(db)
-
-    all_token_instances: list[str] = []
-    allow_tokens: set[str] = set()
-    refuse_tokens: set[str] = set()
-    for _mfr, chip in selected:
-        part_number = chip.get("part_number", "?")
-        tokens = sdp.split_part_number_tokens(part_number)
-        all_token_instances.extend(tokens)
-        if part_number in EXPECTED_ALLOW_PART_NUMBERS:
-            allow_tokens.update(tokens)
-        elif part_number in EXPECTED_REFUSE_PART_NUMBERS:
-            refuse_tokens.update(tokens)
-
-    assert len(all_token_instances) == 134, (
-        f"HOST-04: expected 134 total comma-split token instances across the "
-        f"84 0x0D entries, found {len(all_token_instances)}."
-    )
-    distinct_tokens = set(all_token_instances)
-    assert len(distinct_tokens) == 130, (
-        f"HOST-04: expected 130 distinct uppercased tokens, found "
-        f"{len(distinct_tokens)}."
-    )
-    assert len(allow_tokens) == 65, (
-        f"HOST-04: expected 65 distinct ALLOW-side tokens, found {len(allow_tokens)}."
-    )
-    assert len(refuse_tokens) == 65, (
-        f"HOST-04: expected 65 distinct REFUSE-side tokens, found {len(refuse_tokens)}."
-    )
-    assert allow_tokens.isdisjoint(refuse_tokens), (
-        "HOST-04: ALLOW-side and REFUSE-side token sets must be disjoint -- "
-        f"overlap: {allow_tokens & refuse_tokens}."
-    )
-    # The leg that catches a typo in the production transcription: production
-    # SDP_CAPABLE_TOKENS must equal the derived allow-side token set exactly.
-    assert allow_tokens == sdp.SDP_CAPABLE_TOKENS, (
-        "HOST-04: sdp_capability.SDP_CAPABLE_TOKENS does not equal the "
-        "allow-side tokens derived from 120-sdp-partition.json. Symmetric "
-        f"difference: {allow_tokens ^ sdp.SDP_CAPABLE_TOKENS}."
-    )
-
-
 # Leg 3: predicate agrees with the derived partition on all 84 entries
 
 
@@ -334,6 +251,7 @@ def test_predicate_agrees_with_the_derived_partition_on_all_84_entries() -> None
         entry = {
             "name": part_number,
             "protocol-id": chip["programming"]["algorithm"],
+            "protect-on-after": chip["programming"].get("protect_on_after"),
         }
         allowed, reason = sdp.sdp_capability_for_entry(entry, part_number)
         expected_allowed = part_number in EXPECTED_ALLOW_PART_NUMBERS
@@ -369,6 +287,7 @@ def test_synthetic_unknown_0x0d_entry_is_refused_non_vacuous() -> None:
     entry = {
         "name": chip["part_number"],
         "protocol-id": chip["programming"]["algorithm"],
+        "protect-on-after": chip["programming"].get("protect_on_after"),
     }
     allowed, reason = sdp.sdp_capability_for_entry(entry, chip["part_number"])
     assert not allowed and sdp.REASON_NOT_CAPABLE in reason, reason
@@ -406,7 +325,11 @@ def test_all_dip24_2816_parts_are_refused() -> None:
     offenders = []
     for mfr, chip in dip24_2816:
         part_number = chip.get("part_number", "?")
-        entry = {"name": part_number, "protocol-id": chip["programming"]["algorithm"]}
+        entry = {
+            "name": part_number,
+            "protocol-id": chip["programming"]["algorithm"],
+            "protect-on-after": chip["programming"].get("protect_on_after"),
+        }
         allowed, reason = sdp.sdp_capability_for_entry(entry, part_number)
         if allowed or sdp.REASON_NOT_CAPABLE not in reason:
             offenders.append(
@@ -419,16 +342,13 @@ def test_all_dip24_2816_parts_are_refused() -> None:
     )
 
 
-# Leg 6: both FRAM parts are refused with the FRAM reason (branch order)
+# Leg 6: both FRAM parts are refused
 
 
-def test_both_fram_parts_are_refused_with_the_fram_reason() -> None:
-    """FM28V020 and MB85R256H both carry electrical.type == "EEPROM" in the
-    DB -- nothing in the DB says FRAM -- so no structural rule can find them;
-    this is why HOST-04 says the FRAM refusal is "resolved in code" via the
-    FRAM_TOKENS branch, which must fire ahead of the generic
-    SDP_CAPABLE_TOKENS check (proven here by asserting REASON_NOT_CAPABLE is
-    absent from the reason)."""
+def test_both_fram_parts_are_refused() -> None:
+    """FM28V020 and MB85R256H are FRAM parts on 0x0D. They have no SDP:
+    infoic.xml flags bit 15 is clear on both, so they are refused with the
+    not-capable reason."""
     db = json.loads(_DB_FILE.read_text(encoding="utf-8"))
     selected = _select_0x0d_chips(db)
 
@@ -445,52 +365,19 @@ def test_both_fram_parts_are_refused_with_the_fram_reason() -> None:
     offenders = []
     for mfr, chip in fram:
         part_number = chip.get("part_number", "?")
-        entry = {"name": part_number, "protocol-id": chip["programming"]["algorithm"]}
+        entry = {
+            "name": part_number,
+            "protocol-id": chip["programming"]["algorithm"],
+            "protect-on-after": chip["programming"].get("protect_on_after"),
+        }
         allowed, reason = sdp.sdp_capability_for_entry(entry, part_number)
-        if allowed or sdp.REASON_FRAM not in reason or sdp.REASON_NOT_CAPABLE in reason:
+        if allowed or sdp.REASON_NOT_CAPABLE not in reason:
             offenders.append(
                 f"{mfr}/{part_number}: allowed={allowed} reason={reason!r}"
             )
 
     assert not offenders, (
-        "HOST-04: both FRAM parts must be refused with REASON_FRAM present "
-        "and REASON_NOT_CAPABLE absent (proves branch order). Offenders:\n"
-        + "\n".join(offenders)
-    )
-
-
-def test_host04_named_pre_sdp_class_is_refused() -> None:
-    """2804/2816 sit on DIP24_2816 while 2817 sits on DIP28_28C64 -- the trio
-    spans two pinouts and no pinout rule can express it (RESEARCH F-03),
-    which is why the token table -- not a structural predicate -- is the
-    thing a reviewer must not "simplify" away."""
-    db = json.loads(_DB_FILE.read_text(encoding="utf-8"))
-    selected = _select_0x0d_chips(db)
-
-    named = [
-        (mfr, chip)
-        for mfr, chip in selected
-        if set(sdp.split_part_number_tokens(chip.get("part_number", "")))
-        & sdp.PRE_SDP_NAMED_TOKENS
-    ]
-    assert len(named) == 8, (
-        "HOST-04: expected exactly 8 algorithm==13 entries whose token set "
-        f"intersects PRE_SDP_NAMED_TOKENS, found {len(named)}: "
-        f"{[chip.get('part_number', '?') for _mfr, chip in named]}."
-    )
-
-    offenders = []
-    for mfr, chip in named:
-        part_number = chip.get("part_number", "?")
-        entry = {"name": part_number, "protocol-id": chip["programming"]["algorithm"]}
-        allowed, reason = sdp.sdp_capability_for_entry(entry, part_number)
-        if allowed:
-            offenders.append(
-                f"{mfr}/{part_number}: allowed={allowed} reason={reason!r}"
-            )
-
-    assert not offenders, (
-        "HOST-04: every named pre-SDP-class entry must be refused. "
+        "HOST-04: both FRAM parts must be refused with REASON_NOT_CAPABLE. "
         "Offenders:\n" + "\n".join(offenders)
     )
 
@@ -499,9 +386,8 @@ def test_host04_named_pre_sdp_class_is_refused() -> None:
 
 
 def test_all_nineteen_dip24_2816_parts_are_refused_by_capability() -> None:
-    """The DIP24_2816 family has no SDP. Nine of its parts were adapter-required
-    and are now supported, so the capability refusal is what keeps the SDP
-    unlock off every one of them."""
+    """The DIP24_2816 family has no SDP, so the capability refusal keeps the
+    SDP unlock off every one of them."""
     db = json.loads(_DB_FILE.read_text(encoding="utf-8"))
     selected = _select_0x0d_chips(db)
 
@@ -509,12 +395,15 @@ def test_all_nineteen_dip24_2816_parts_are_refused_by_capability() -> None:
     assert len(dip24) == 19, (
         f"expected exactly 19 algorithm==13 entries on DIP24_2816, found {len(dip24)}."
     )
-    assert all(chip["support_status"] == "supported" for _, chip in dip24)
 
     offenders = []
     for mfr, chip in dip24:
         part_number = chip.get("part_number", "?")
-        entry = {"name": part_number, "protocol-id": chip["programming"]["algorithm"]}
+        entry = {
+            "name": part_number,
+            "protocol-id": chip["programming"]["algorithm"],
+            "protect-on-after": chip["programming"].get("protect_on_after"),
+        }
         allowed, reason = sdp.sdp_capability_for_entry(entry, part_number)
         if allowed:
             offenders.append(
@@ -530,7 +419,7 @@ def test_all_nineteen_dip24_2816_parts_are_refused_by_capability() -> None:
 # Leg 9: structural invariants -- consequences of the derivation, not its rule
 
 
-def test_allow_set_contains_no_adapter_required_and_no_dip24_2816_part() -> None:
+def test_allow_set_contains_no_dip24_2816_part() -> None:
     """Two structural invariants the derived partition happens to satisfy --
     consequences of the derivation, never its rule (RESEARCH F-03 still
     holds: DIP28_28C64 splits 15 ALLOW / 20 REFUSE, so no structural rule
@@ -544,16 +433,12 @@ def test_allow_set_contains_no_adapter_required_and_no_dip24_2816_part() -> None
         part_number = chip.get("part_number", "?")
         if part_number not in EXPECTED_ALLOW_PART_NUMBERS:
             continue
-        if chip.get("support_status") == "adapter-required":
-            offenders.append(
-                f"{mfr}/{part_number}: adapter-required part on the allow side"
-            )
         if chip.get("pinout") == "DIP24_2816":
             offenders.append(f"{mfr}/{part_number}: DIP24_2816 part on the allow side")
 
     assert not offenders, (
-        "HOST-04: the allow-set must contain no adapter-required part and no "
-        "DIP24_2816 part. Offenders:\n" + "\n".join(offenders)
+        "HOST-04: the allow-set must contain no DIP24_2816 part. Offenders:\n"
+        + "\n".join(offenders)
     )
 
 

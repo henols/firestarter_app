@@ -157,19 +157,39 @@ def test_erase_accepted(
     assert erase_accepted(electrical_type, algorithm) is expected
 
 
-@pytest.mark.parametrize("chip", ["AT28BV64", "SST39VF040"])
-def test_not_supported_erasable_chip_does_not_say_yes(
-    db: EpromDatabase, chip: str
-) -> None:
-    eprom = db.get_eprom(chip)
+def test_an_erasable_chip_that_cannot_be_programmed_does_not_say_yes() -> None:
+    """A chip that resolve_chip refuses even with --force cannot be erased
+    on this shield, so info does not say Yes. The row is AT28C256 with a
+    VPP above the 25V ceiling, in a database of its own (the module `db`
+    fixture is shared)."""
+    db = EpromDatabase(skip_local_override=True)
+    chip = "AT28C256"
     raw, manufacturer = db.get_eprom_config(chip)
-    assert eprom is not None and raw is not None
-    assert raw["support_status"] != "supported"
+    assert raw is not None
+    raw["electrical"]["vpp_mv"] = 30000
+    eprom = db.get_eprom(chip)
+    assert eprom is not None
     data = EpromConsolePresenter(db).prepare_detailed_eprom_data(
         chip, eprom, None, raw, manufacturer
     )
     assert data is not None
     assert data["can_erase_str"] == CAN_ERASE_NOT_SUPPORTED
+    assert "at most 25V" in data["cannot_program"]
+
+
+@pytest.mark.parametrize("chip", ["AT28BV64", "SST39VF040"])
+def test_a_low_vcc_erasable_chip_says_yes(db: EpromDatabase, chip: str) -> None:
+    """A 3V erasable chip can be erased with --force, so info says Yes and
+    shows no "Cannot program" line."""
+    eprom = db.get_eprom(chip)
+    raw, manufacturer = db.get_eprom_config(chip)
+    assert eprom is not None and raw is not None
+    data = EpromConsolePresenter(db).prepare_detailed_eprom_data(
+        chip, eprom, None, raw, manufacturer
+    )
+    assert data is not None
+    assert data["can_erase_str"] != CAN_ERASE_NOT_SUPPORTED
+    assert not data.get("cannot_program")
 
 
 def test_dip24_2816_rows_say_erase_is_not_supported(

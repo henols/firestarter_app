@@ -645,7 +645,9 @@ FROZEN_HASHES: dict[str, str] = {
     "m27c512-full-canonical-name": "776846bf2dc8",
     "m27c512-full-comma-joined-name": "37ad34d39a19",
     "m27c512-full-runs-1": "e4838f7bb1d3",
-    "at28c256-full-all-ok-sdp": "050ad3830704",
+    # Re-keyed when the 0x0D blank-check after the software erase began to
+    # run (it was NA): the shape gained a supported blank-check step.
+    "at28c256-full-all-ok-sdp": "9f2503490e2f",
     "sst27sf512-full-all-ok": "14d306256076",
     "w27e257-full-all-ok": "3a9f95aba65e",
     "prune03-synthesized-fingerprint-match": "3b83a55efb3a",

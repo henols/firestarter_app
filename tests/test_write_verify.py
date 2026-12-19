@@ -9,8 +9,7 @@ Phase 203 Plan 03 -- `write --verify` (WRITE-04, WRITE-05).
 Task 2 (this file's operator-tier section): `EpromOperator.write_eprom` and
 `EpromOperator.verify_eprom` each gain a keyword-only `suppress_verdict_line`
 parameter, and `write_eprom` gains a second transient cause channel,
-`last_write_attempt_verdict`, sibling of `last_write_guard_verdict` (Plan
-01). Task 3 (appended below) drives the CLI tier's `--verify`/`--full`
+`last_write_attempt_verdict`. Task 3 (appended below) drives the CLI tier's `--verify`/`--full`
 options and the seven-arm exit-code branch in `cli_handlers.write` -- see
 this plan's `exit_code_contract_resolved` section for the full table.
 
@@ -43,7 +42,6 @@ from .conftest import (
     write_success_frames,
 )
 from .conftest import make_app_context as _make_app_context
-from .test_write_blank_guard import _m27c512_data
 
 _FIND_AND_CONNECT = "firestarter.serial_comm.SerialCommunicator.find_and_connect"
 _NOT_FOUND = ProgrammerNotFoundError("No compatible programmer found on any port.")
@@ -53,18 +51,22 @@ _NOT_FOUND = ProgrammerNotFoundError("No compatible programmer found on any port
 # ---------------------------------------------------------------------------
 
 
+def _m27c512_data() -> dict:
+    """A real, resolved M27C512 wire dict (protocol 0x07)."""
+    from firestarter.chip_resolver import resolve_chip
+    from firestarter.database import EpromDatabase
+
+    return resolve_chip("m27c512", db=EpromDatabase(skip_local_override=True))
+
+
 def _at28c256_data() -> dict:
-    """A real, resolved AT28C256 wire dict -- protocol 0x0D / algorithm 13:
-    not in GUARDED_PROTOCOL_IDS (D-01/Fork A), so `write_eprom`'s guard is
-    always skipped for it regardless of flags -- exactly what most of this
-    module's tests need, so the write's own `_operation_context` is reached
-    directly without a guard-read connection first."""
+    """A real, resolved AT28C256 wire dict -- protocol 0x0D / algorithm 13."""
     db = EpromDatabase(skip_local_override=True)
     return resolve_chip("at28c256", db=db)
 
 
 # ---------------------------------------------------------------------------
-# Single-connection drive helper (unguarded chip -- one COMMAND_WRITE only)
+# Single-connection drive helper (one COMMAND_WRITE only)
 # ---------------------------------------------------------------------------
 
 
@@ -80,8 +82,7 @@ def _drive_write(
     suppress_verdict_line: bool = False,
     connect_side_effect=None,
 ) -> tuple[bool, EpromOperator]:
-    """Drive the genuine `write_eprom` over one fake serial connection
-    (an unguarded chip by default, so no guard read precedes it) and return
+    """Drive the genuine `write_eprom` over one fake serial connection and return
     `(ok, operator)` so callers can inspect the cause-channel attributes.
 
     `connect_side_effect` replaces the connection: `find_and_connect`
@@ -265,62 +266,8 @@ def test_verify_eprom_size_str_none_resolves_region_to_input_file_length(
 
 
 # ---------------------------------------------------------------------------
-# last_write_guard_verdict -- the four states, pinned here per Task 2
-# ---------------------------------------------------------------------------
-
-
-def test_last_write_guard_verdict_none_when_guard_not_run(tmp_path) -> None:
-    """Unguarded protocol (0x0D) -- the guard is skipped entirely."""
-    ok, operator = _drive_write(tmp_path, frames=write_success_frames())
-    assert ok is True
-    assert operator.last_write_guard_verdict is None
-
-
-def test_last_write_guard_verdict_two_on_guard_read_transport_failure(
-    tmp_path,
-) -> None:
-    """A guarded chip (M27C512) whose guard-read connection fails: guard
-    verdict 2, write never attempted (`last_write_attempt_verdict is None`),
-    `write_eprom` returns False, and no COMMAND_WRITE frame is ever sent."""
-    input_file = tmp_path / "guard_transport_fail.bin"
-    input_file.write_bytes(b"\xaa" * 64)
-
-    operator = EpromOperator(ConfigManager())
-    with patch(_FIND_AND_CONNECT, side_effect=_NOT_FOUND):
-        ok = operator.write_eprom("m27c512", _m27c512_data(), str(input_file))
-
-    assert ok is False
-    assert operator.last_write_guard_verdict == 2
-    assert operator.last_write_attempt_verdict is None
-
-
-# ---------------------------------------------------------------------------
 # last_write_attempt_verdict -- the four states
 # ---------------------------------------------------------------------------
-
-
-def test_last_write_attempt_verdict_none_when_write_never_attempted_guard_refusal(
-    tmp_path,
-) -> None:
-    """A guard refusal (M27C512, non-blank region): the write's own
-    operation context is never entered, so `last_write_attempt_verdict`
-    stays `None` -- distinct from `last_write_guard_verdict`, which is 1."""
-    region_payload = bytearray(b"\xff" * 64)
-    region_payload[10] = 0xAB
-    input_file = tmp_path / "refused.bin"
-    input_file.write_bytes(b"\xaa" * 64)
-
-    serial, factory = fresh_serial_and_comm()
-    for frame in read_phase_frames(bytes(region_payload)):
-        serial.feed(frame)
-
-    operator = EpromOperator(ConfigManager())
-    with connect_via(factory):
-        ok = operator.write_eprom("m27c512", _m27c512_data(), str(input_file))
-
-    assert ok is False
-    assert operator.last_write_guard_verdict == 1
-    assert operator.last_write_attempt_verdict is None
 
 
 def test_last_write_attempt_verdict_zero_on_successful_write(tmp_path) -> None:
@@ -437,10 +384,10 @@ def test_last_write_attempt_verdict_zero_when_skip_sdp_unlock_ack_check_fails(
 # =============================================================================
 # Task 3 -- `write --verify` and `--full` at the CLI tier
 #
-# The seven-arm exit-code table (`exit_code_contract_resolved` in
+# The exit-code table (`exit_code_contract_resolved` in
 # 203-03-PLAN.md), driven against a `Mock(spec=EpromOperator)` with fixed
-# `write_eprom`/`verify_eprom` return values and fixed `last_write_guard_verdict`
-# / `last_write_attempt_verdict`, one test per arm -- the
+# `write_eprom`/`verify_eprom` return values and a fixed
+# `last_write_attempt_verdict`, one test per arm -- the
 # `tests/test_cli_handlers.py` house style (see its `test_verify_*` legs).
 # =============================================================================
 
@@ -487,7 +434,6 @@ def test_write_without_verify_never_calls_verify_eprom_regardless_of_verdicts(
     of what either cause-channel attribute holds."""
     operator = Mock(spec=EpromOperator)
     operator.write_eprom.return_value = False
-    operator.last_write_guard_verdict = 2
     operator.last_write_attempt_verdict = 2
     result = _run_write(runner, operator)
     assert result.exit_code == 1
@@ -495,67 +441,20 @@ def test_write_without_verify_never_calls_verify_eprom_regardless_of_verdicts(
 
     operator2 = Mock(spec=EpromOperator)
     operator2.write_eprom.return_value = True
-    operator2.last_write_guard_verdict = 2
     operator2.last_write_attempt_verdict = 2
     result2 = _run_write(runner, operator2)
     assert result2.exit_code == 0
     assert operator2.verify_eprom.call_count == 0
 
 
-def test_write_verify_arm1_guard_refusal_exits_1_and_prints_nothing_more(
-    runner: CliRunner,
-) -> None:
-    """Arm 1: guard verdict 1. The guard already printed its own one line
-    (via logger, not click.echo) -- write's own output must be empty, a
-    line-list equality against the empty list."""
-    operator = Mock(spec=EpromOperator)
-    operator.write_eprom.return_value = False
-    operator.last_write_guard_verdict = 1
-    operator.last_write_attempt_verdict = None
-    result = _run_write(runner, operator, extra_args=["--verify"])
-    assert isinstance(result.exception, SystemExit), result.exception
-    assert result.exit_code == 1
-    operator.write_eprom.assert_called_once()
-    assert operator.verify_eprom.call_count == 0
-    lines = [line for line in result.output.splitlines() if line.strip()]
-    assert lines == []
-
-
-def test_write_verify_arm2_guard_read_transport_failure_exits_2_no_write_line(
-    runner: CliRunner,
-) -> None:
-    """Arm 2: guard verdict 2 -- the guard read itself failed for a
-    transport/hardware reason, the write never ran. Exit 2, the NO-WRITE
-    line (not could-not-verify: nothing landed)."""
-    operator = Mock(spec=EpromOperator)
-    operator.write_eprom.return_value = False
-    operator.last_write_guard_verdict = 2
-    operator.last_write_attempt_verdict = None
-    result = _run_write(runner, operator, extra_args=["--verify"])
-    assert result.exit_code == 2
-    assert operator.verify_eprom.call_count == 0
-    from firestarter.cli_handlers import (
-        _WRITE_VERIFY_VERDICT_NO_WRITE,
-        _WRITE_VERIFY_VERDICT_UNREADABLE,
-    )
-
-    expected = _WRITE_VERIFY_VERDICT_NO_WRITE.format(eprom="W27C512")
-    assert expected in result.output
-    unreadable = _WRITE_VERIFY_VERDICT_UNREADABLE.format(eprom="W27C512")
-    assert unreadable not in result.output
-
-
 def test_write_verify_arm3_write_transport_failure_exits_2_no_write_line(
     runner: CliRunner,
 ) -> None:
     """Arm 3: the write itself was attempted and failed for a transport,
-    connection, or hardware reason (`last_write_attempt_verdict == 2`,
-    `last_write_guard_verdict` is NOT 1 or 2 -- e.g. None, the guard was
-    skipped). This is the arm a plan review found missing; it must exit 2,
-    not 1, and print the same no-write line as arm 2."""
+    connection, or hardware reason (`last_write_attempt_verdict == 2`). It
+    must exit 2, not 1, and print the no-write line."""
     operator = Mock(spec=EpromOperator)
     operator.write_eprom.return_value = False
-    operator.last_write_guard_verdict = None
     operator.last_write_attempt_verdict = 2
     result = _run_write(runner, operator, extra_args=["--verify"])
     assert result.exit_code == 2
@@ -574,7 +473,6 @@ def test_write_verify_arm4_host_or_firmware_decided_failure_exits_1(
     line."""
     operator = Mock(spec=EpromOperator)
     operator.write_eprom.return_value = False
-    operator.last_write_guard_verdict = None
     operator.last_write_attempt_verdict = 1
     result = _run_write(runner, operator, extra_args=["--verify"])
     assert result.exit_code == 1
@@ -596,7 +494,6 @@ def test_write_verify_arm4b_landed_but_sdp_skip_unacknowledged_exits_1(
     207.1 D-06)."""
     operator = Mock(spec=EpromOperator)
     operator.write_eprom.return_value = False
-    operator.last_write_guard_verdict = None
     operator.last_write_attempt_verdict = 0
     result = _run_write(runner, operator, extra_args=["--verify"])
 
@@ -714,34 +611,20 @@ def test_could_not_verify_line_absent_from_the_other_six_arms(
     runner: CliRunner,
 ) -> None:
     """The could-not-verify line (arm 5's own) must never appear on any of
-    the other six arms."""
+    the other arms."""
     from firestarter.cli_handlers import _WRITE_VERIFY_VERDICT_UNREADABLE
 
     unreadable = _WRITE_VERIFY_VERDICT_UNREADABLE.format(eprom="W27C512")
 
     arms: list[tuple[Mock, list[str]]] = []
 
-    op1 = Mock(spec=EpromOperator)
-    op1.write_eprom.return_value = False
-    op1.last_write_guard_verdict = 1
-    op1.last_write_attempt_verdict = None
-    arms.append((op1, ["--verify"]))
-
-    op2 = Mock(spec=EpromOperator)
-    op2.write_eprom.return_value = False
-    op2.last_write_guard_verdict = 2
-    op2.last_write_attempt_verdict = None
-    arms.append((op2, ["--verify"]))
-
     op3 = Mock(spec=EpromOperator)
     op3.write_eprom.return_value = False
-    op3.last_write_guard_verdict = None
     op3.last_write_attempt_verdict = 2
     arms.append((op3, ["--verify"]))
 
     op4 = Mock(spec=EpromOperator)
     op4.write_eprom.return_value = False
-    op4.last_write_guard_verdict = None
     op4.last_write_attempt_verdict = 1
     arms.append((op4, ["--verify"]))
 

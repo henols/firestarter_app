@@ -1323,12 +1323,12 @@ class TestAbsentChipHardFail:
     def test_dev_test_present_but_unsupported_still_sweeps(
         self, runner: CliRunner
     ) -> None:
-        """The synthetic adapter-required row IS in the DB (get_eprom truthy)
-        but `resolve_chip` refuses it (ChipNotImplementedError). The guard
-        must NOT swallow this -- the sweep still runs (hardware read reached,
-        report rendered) and the refusal is recorded as SKIPPED findings,
-        never a bare exit -- proving the guard keys off `get_eprom` emptiness
-        only. The shipped database has no adapter-required row."""
+        """The synthetic row that needs an adapter IS in the DB (get_eprom
+        truthy) but `resolve_chip` refuses it (ChipNotImplementedError). The
+        guard must NOT swallow this -- the sweep still runs (hardware read
+        reached, report rendered) and the refusal is recorded as SKIPPED
+        findings, never a bare exit -- proving the guard keys off
+        `get_eprom` emptiness only."""
         chip = ADAPTER_REQUIRED_TEST_CHIP
         operator = make_clean_operator()
         hw = make_hardware_manager()
@@ -1340,26 +1340,17 @@ class TestAbsentChipHardFail:
         hw.read_programmer_identity.assert_called()
         data = _load_report(chip)
         steps = {s["op"]: s for s in data["steps"]}
-        assert steps["id"]["verdict"] == "NA"
+        # MBM27C1000 has a chip ID, so the id step is reached and refused too.
+        assert steps["id"]["verdict"] == "SKIPPED"
         assert steps["read"]["verdict"] == "SKIPPED"
         assert "adapter" in steps["read"]["reason"]
-        # Quick task 260807-kaq moved this assertion: AT28C16 is protocol
-        # 0x0D (28C family, measured), so derive_plan now emits blank-check
-        # as NA-by-family-fact (case 3, auto-erase-on-write) BEFORE run_plan
-        # ever reaches resolve_chip's adapter refusal -- blank-check no
-        # longer carries the adapter reason at all. "write" below remains
-        # this test's proof that the adapter-required guard still surfaces
-        # as SKIPPED, never a bare exit, on a step that DOES reach
-        # resolve_chip.
-        #
-        # Quick task 260822-gxx delta (operator reversal, mid-run): every
-        # NA-verdict step's exported reason is now suppressed to "" -- this
-        # used to assert the 0x0D family-fact prose was PRESENT; that
-        # assertion is deliberately inverted below, not a regression.
-        assert steps["blank-check"]["verdict"] == "NA"
-        assert steps["blank-check"]["reason"] == "", steps["blank-check"]
-        assert steps["write"]["verdict"] == "SKIPPED"
-        assert "adapter" in steps["write"]["reason"]
+        # The synthetic row is a copy of a UV 27C301-layout row, so its
+        # blank-check is the UV pre-write step. It reaches resolve_chip and
+        # carries the adapter refusal as SKIPPED.
+        assert steps["blank-check"]["verdict"] == "SKIPPED"
+        assert "adapter" in steps["blank-check"]["reason"]
+        # The id step did not pass, so the chip-ID gate holds the write.
+        assert steps["write-partial"]["verdict"] == "SKIPPED"
 
 
 class TestExitCodeMapping:
@@ -2149,26 +2140,22 @@ class TestBlankCheckAfterEraseKaq:
         steps = {s["op"]: s for s in data["steps"]}
         assert steps["blank-check"]["verdict"] == "OK", steps["blank-check"]
 
-    def test_auto_erase_on_write_chip_never_calls_blank_check_and_exits_0(
+    def test_28c_chip_blank_check_runs_after_the_software_erase(
         self, runner: CliRunner
     ) -> None:
-        """AT28C256 (protocol 0x0D, 28C family): no step in this plan can
-        ever leave the device blank (each page write auto-erases
-        internally), so blank-check is emitted NA -- `run_plan` skips an
-        unsupported step WITHOUT any operator call. A non-blank device
-        (`check_eprom_blank.return_value = 1`) must not matter at all: the
-        run still exits 0 and the operator method is never dispatched.
+        """AT28C256 (protocol 0x0D): the blank-check runs after the software
+        chip erase and is its oracle. A device that is blank only once the
+        erase has run verdicts OK and the run exits 0.
 
-        AT28C256 is also one of the 43 SDP-ALLOW chips, so its plan carries
-        the six-step SDP leg -- `make_held_lock_operator()` (this suite's
-        established clean-success ALLOW-chip double, see
-        `TestHoldStateLeg12` above) is used instead of `make_clean_operator()`
-        so the leg's own baseline/lock/inhibited/unlock/restore steps
-        genuinely succeed and do not confound this test's own exit-0
-        assertion with an unrelated SDP-leg BAD/NOT-HELD."""
+        AT28C256 has software data protection, so its plan carries the
+        six-step SDP leg -- `make_held_lock_operator()` is used so the
+        leg's own steps succeed and do not confound the exit-0 assertion."""
         operator = make_held_lock_operator()
-        # 202-05 D-10: check_eprom_blank's "not blank" verdict is now 1.
-        operator.check_eprom_blank.return_value = 1
+
+        def _blank_only_after_erase(name: str, eprom_data: dict, **kwargs) -> int:
+            return 0 if operator.erase_eprom.called else 1
+
+        operator.check_eprom_blank.side_effect = _blank_only_after_erase
         app = make_app_context(
             eprom_operator=operator, hardware_manager=make_hardware_manager()
         )
@@ -2176,8 +2163,8 @@ class TestBlankCheckAfterEraseKaq:
         assert result.exit_code == 0, result.output
         data = _load_report(_CHIP_ALLOW)
         steps = {s["op"]: s for s in data["steps"]}
-        assert steps["blank-check"]["verdict"] == "NA", steps["blank-check"]
-        operator.check_eprom_blank.assert_not_called()
+        assert steps["blank-check"]["verdict"] == "OK", steps["blank-check"]
+        operator.check_eprom_blank.assert_called()
 
 
 # Write-coverage provenance end to end (quick task 260821-wna, Task 5): a

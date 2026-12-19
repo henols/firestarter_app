@@ -69,34 +69,22 @@ def test_bad_cell_exits_one_with_the_failure(runner: CliRunner) -> None:
     assert "Bad bits:   0x04" in result.output
 
 
-@pytest.mark.parametrize(
-    ("chip", "text"),
-    [
-        ("AT28C256", "not a RAM"),
-        ("FM1608", "Use --force"),
-        ("DS1225(TEST)", "Use --force"),
-    ],
-)
-def test_refusal_exits_two_without_opening_the_port(
-    runner: CliRunner, chip: str, text: str
-) -> None:
+def test_refusal_exits_two_without_opening_the_port(runner: CliRunner) -> None:
     app, operator = _app()
 
-    result = _invoke(runner, app, chip)
+    result = _invoke(runner, app, "AT28C256")
 
     assert result.exit_code == 2, result.output
-    assert text in result.output
+    assert "not a RAM" in result.output
     operator.ram_test.assert_not_called()
 
 
 @pytest.mark.parametrize("chip", ["FM1608", "DS1225(TEST)"])
-def test_force_runs_a_non_volatile_part_with_a_warning(
-    runner: CliRunner, chip: str
-) -> None:
+def test_a_non_volatile_part_runs_with_a_warning(runner: CliRunner, chip: str) -> None:
     app, operator = _app()
     operator.ram_test.return_value = (True, None, None)
 
-    result = _invoke(runner, app, chip, "--force")
+    result = _invoke(runner, app, chip)
 
     assert result.exit_code == 0, result.output
     assert "all data on this part will be overwritten" in result.output

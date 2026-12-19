@@ -8,15 +8,15 @@ CAP-02 — shield-revision safety gate + extended MSG_OK_READY decode.
 
 Chips whose bus-config routes VPP to bus line 11 (socket pin 21 on the
 DIP24_2716 / DIP24_2532 pinouts) need the 3-position JP4 header introduced on
-RURP shield Rev 2.2. Driving them on an earlier shield is a chip-damage path,
-so the host refuses at connect time.
+RURP shield Rev 2.2. A shield that is known to lack it (Rev 0, Rev 1, Rev 2.1)
+cannot route VPP there, so the host refuses at connect time. A revision that
+says nothing (the Rev 2.0 ADC bucket, which also covers Rev 2.2; unknown; no
+byte) is not refused: the host cannot tell those boards apart.
 
 Three things are proved here:
 
-  1. `_validate_hardware_revision` -- the pure policy. Most importantly that it
-     is an ALLOWLIST and not a `>=` comparison: REVISION_UNKNOWN is 0xFE, which
-     is numerically ABOVE REVISION_2_2 (0x04), so a comparison would admit
-     precisely the boards whose revision could not be determined.
+  1. `_validate_hardware_revision` -- the pure policy: a denylist of the
+     revisions known to lack the header.
   2. `_decode_id_frame` -- that the extended ack is parsed, that the legacy
      2-byte ack still yields its buffer size, and that a malformed length
      prefix degrades to "no identity" (reject) rather than a partial string.
@@ -67,56 +67,20 @@ def test_gated_chip_passes_on_rev_2_2_and_later(allowed):
     _validate(GATED_CMD, allowed)  # must not raise
 
 
-@pytest.mark.parametrize(
-    "refused",
-    [REVISION_0, REVISION_1, REVISION_2_0, REVISION_2_1],
-)
-def test_gated_chip_refused_on_earlier_shields(refused):
-    """Every pre-2.2 revision is refused, including the REVISION_2_0 bucket.
-
-    REVISION_2_0 is the broad ADC bucket covering Rev 2.0/2.1/2.2, so a genuine
-    Rev 2.2 lands here until the operator writes the EEPROM override. Refusing
-    is the intended outcome: the operator must look at the physical header and
-    assert it, and that assertion IS the safety mechanism.
-    """
+@pytest.mark.parametrize("refused", [REVISION_0, REVISION_1, REVISION_2_1])
+def test_gated_chip_refused_on_shields_without_the_header(refused):
+    """Rev 0, Rev 1 and Rev 2.1 are known to have no 3-position JP4."""
     with pytest.raises(HardwareRevisionUnsupportedError):
         _validate(GATED_CMD, refused)
 
 
-def test_revision_unknown_is_refused_despite_being_numerically_higher():
-    """THE trap this gate exists to avoid.
-
-    REVISION_UNKNOWN (0xFE) is numerically greater than REVISION_2_2 (0x04), so
-    the obvious `detected >= REVISION_2_2` spelling would ADMIT a board whose
-    revision could not be determined -- the single case most deserving a
-    refusal. The first assertion pins that arithmetic so this test keeps
-    explaining itself if the enum values ever move.
-    """
-    assert REVISION_UNKNOWN > REVISION_2_2, (
-        "the REVISION_* bytes are not a version-ordered scale; if this ever "
-        "becomes false the allowlist is still correct but this test's "
-        "rationale needs rewriting"
-    )
-    with pytest.raises(HardwareRevisionUnsupportedError):
-        _validate(GATED_CMD, REVISION_UNKNOWN)
-
-
-def test_override_absent_sentinel_is_refused():
-    """0xFF ("no EEPROM override active") is not a revision and must refuse."""
-    with pytest.raises(HardwareRevisionUnsupportedError):
-        _validate(GATED_CMD, 0xFF)
-
-
-def test_absent_revision_is_refused():
-    """Firmware predating CAP-02 sends no revision byte -> detected is None.
-
-    None must be a REJECT, never a pass: "the firmware didn't tell me" is not
-    evidence that the shield is safe.
-    """
-    with pytest.raises(HardwareRevisionUnsupportedError) as exc_info:
-        _validate(GATED_CMD, None)
-    assert exc_info.value.detected is None
-    assert "firmware predates" in str(exc_info.value)
+@pytest.mark.parametrize("unknown", [REVISION_2_0, REVISION_UNKNOWN, 0xFF, None])
+def test_gated_chip_passes_when_the_revision_says_nothing(unknown):
+    """REVISION_2_0 is the broad ADC bucket covering Rev 2.0/2.1/2.2;
+    REVISION_UNKNOWN, the 0xFF override-absent value and a missing byte say
+    nothing about the header. The host cannot know, so it does not refuse --
+    the same reason it does not refuse on JP5."""
+    _validate(GATED_CMD, unknown)  # must not raise
 
 
 @pytest.mark.parametrize(
@@ -140,17 +104,13 @@ def test_ungated_chips_pass_on_any_revision(command):
 
 
 def test_refusal_message_gives_the_exact_remedy():
-    """The error must name the byte to write, not the silkscreen number.
-
-    An operator who reads "Rev 2.2" on the silkscreen types '--rev 2.2'.
-    `config --rev` refuses that, so the message must give the code 4.
-    """
+    """The error must name the byte to write, not the silkscreen number:
+    `config --rev` takes the code 4, not '2.2'."""
     with pytest.raises(HardwareRevisionUnsupportedError) as exc_info:
-        _validate(GATED_CMD, REVISION_2_0)
+        _validate(GATED_CMD, REVISION_1)
     text = str(exc_info.value)
     assert "firestarter config --rev 4" in text
-    assert "--rev 2.2" in text and "refused" in text
-    assert exc_info.value.detected == REVISION_2_0
+    assert exc_info.value.detected == REVISION_1
 
 
 # 2. Extended MSG_OK_READY decode
@@ -241,7 +201,7 @@ def _probe(command, revision):
         )
 
 
-def test_probe_port_refuses_gated_chip_on_rev_2_0_class_board():
+def test_probe_port_refuses_gated_chip_on_a_rev_1_board():
     """The refusal must ESCAPE _probe_port as its own typed error.
 
     _probe_port's default failure mode is `return None`, which find_and_connect
@@ -250,7 +210,7 @@ def test_probe_port_refuses_gated_chip_on_rev_2_0_class_board():
     attached and the real answer is "wrong shield for this chip".
     """
     with pytest.raises(HardwareRevisionUnsupportedError):
-        _probe(GATED_CMD, REVISION_2_0)
+        _probe(GATED_CMD, REVISION_1)
 
 
 def test_probe_port_allows_gated_chip_on_asserted_rev_2_2():

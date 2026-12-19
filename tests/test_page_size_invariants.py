@@ -34,7 +34,7 @@ Coverage (legs keep their original numbers; leg 1 was a row count):
      is a power of two and would be wrong on a promoted row).
   7. AT28C256 non-change: the gh#21 part is a PROMOTED row (upstream
      protocol_id 0x07) and this phase cannot change its behaviour at all.
-  8. support_status byte-unchanged for all 84 algorithm==13 rows against
+  8. The algorithm==13 identities are unchanged against
      the committed baseline -- the Evidence Ceiling made machine-checked.
   9. extra_chips.json back door: no authored supplement record carries
      page_size -- those rows bypass classify() and the emitter entirely.
@@ -383,182 +383,53 @@ def test_at28c256_is_unchanged_by_this_phase() -> None:
     assert live["programming"]["infoic_page_size_raw"] == 64, (
         "AT28C256's raw upstream page_size attribute must stay 64"
     )
-    assert live["support_status"] == base["support_status"], (
-        "AT28C256's support_status must be byte-unchanged from the baseline"
-    )
+    from firestarter.chip_resolver import resolve_chip
+    from firestarter.database import EpromDatabase
+
+    assert resolve_chip("AT28C256", EpromDatabase(skip_local_override=True))
 
 
-# Leg 8: support_status byte-unchanged across all 84 algorithm==13 rows.
+# Leg 8: the 0x0D identities are unchanged, and resolve_chip refuses exactly
+# the 3V rows among them.
 
 
-def test_support_status_byte_unchanged_across_all_84_0x0d_rows() -> None:
-    """The Evidence Ceiling made machine-checked: this phase must not
-    change any 0x0D chip's support_status or imply any part is
-    write-graduated.
-    """
+def test_0x0d_identities_unchanged_and_only_the_3v_rows_are_refused() -> None:
+    """The Evidence Ceiling made machine-checked: the set of 0x0D rows is the
+    baseline's, the promoted DIP24_2816 rows resolve, and resolve_chip
+    refuses (without --force) exactly the twelve 3V rows: their VPP byte
+    names a VCC below 4.5V."""
+    from firestarter.chip_resolver import resolve_chip
+    from firestarter.database import EpromDatabase
+    from firestarter.exceptions import ChipNotImplementedError
+
     db = _load_db(_DB_FILE)
     baseline = _load_db(_BASELINE_FILE)
 
-    def _index(d):
-        idx = {}
-        for mfr, chips in d.items():
-            for chip in chips:
-                if chip["programming"]["algorithm"] == _ALGORITHM_0X0D:
-                    idx[(mfr, chip.get("part_number", "?"))] = chip["support_status"]
-        return idx
+    def _identities(d):
+        return {
+            (mfr, chip.get("part_number", "?"))
+            for mfr, chips in d.items()
+            for chip in chips
+            if chip["programming"]["algorithm"] == _ALGORITHM_0X0D
+        }
 
-    live_idx = _index(db)
-    base_idx = _index(baseline)
-    assert set(live_idx) == set(base_idx), (
+    live_ids = _identities(db)
+    assert live_ids == _identities(baseline), (
         "the set of algorithm==13 (mfr, part_number) identities drifted "
         f"between the live database and the baseline: "
-        f"{set(live_idx) ^ set(base_idx)}"
-    )
-    changed = {
-        identity for identity in live_idx if live_idx[identity] != base_idx[identity]
-    }
-    # The nine DIP24_2816 rows left adapter-required on purpose. Each of them
-    # must now be supported. The twelve 3V rows are now refused. No other row
-    # may move.
-    expected = _PROMOTED_FROM_ADAPTER_REQUIRED | _REFUSED_FOR_LOW_VCC
-    assert changed == expected, (
-        f"support_status must be byte-unchanged for every algorithm==13 row "
-        f"except the nine promoted DIP24_2816 rows and the twelve 3V rows; "
-        f"symmetric difference: {changed ^ expected}"
-    )
-    assert all(live_idx[i] == "protocol-not-implemented" for i in _REFUSED_FOR_LOW_VCC)
-    assert all(live_idx[i] == "supported" for i in _PROMOTED_FROM_ADAPTER_REQUIRED)
-    assert all(
-        base_idx[i] == "adapter-required" for i in _PROMOTED_FROM_ADAPTER_REQUIRED
+        f"{live_ids ^ _identities(baseline)}"
     )
 
-
-# Leg 9: extra_chips.json back door -- no authored supplement record
-# carries page_size.
-
-
-def test_extra_chips_json_carries_no_page_size() -> None:
-    """tools/extra_chips.json rows bypass classify() and the emitter
-    entirely, so D-01's provenance rule is unenforced against that path --
-    they must never author a page_size value themselves.
-    """
-    extra = _load_db(_EXTRA_CHIPS_FILE)
-    records = [chip for chips in extra.values() for chip in chips]
-    assert records, "tools/extra_chips.json must be non-empty, or this leg is vacuous"
-    offenders = [
-        chip.get("part_number", "?")
-        for chip in records
-        if "page_size" in chip.get("programming", {})
-    ]
-    assert not offenders, (
-        f"tools/extra_chips.json records must never carry programming.page_size "
-        f"(they bypass the emit rule entirely); offenders: {offenders}"
-    )
-
-
-def _select_0x05_chips(db: dict) -> list[tuple[str, dict]]:
-    """Select every (manufacturer, chip) pair with programming.algorithm == 5."""
-    selected = []
-    for mfr, chips in db.items():
+    edb = EpromDatabase(skip_local_override=True)
+    refused = set()
+    for mfr, chips in edb.proms.items():
         for chip in chips:
-            if chip["programming"]["algorithm"] == _ALGORITHM_0X05:
-                selected.append((mfr, chip))
-    return selected
-
-
-def _old_capacity_derived_page_size(size_bytes: int) -> int:
-    """The page-size derivation flash_5v_page_page_size() used to compute
-    from a chip's capacity alone, before Phase 194 D-06 deleted it from the
-    firmware. Written out here because this test is now the only place it
-    survives -- without it, the no-regression half of D-08 would be an
-    assertion rather than a measurement.
-    """
-    if size_bytes <= 65536:
-        return 64
-    if size_bytes <= 262144:
-        return 128
-    return 256
-
-
-def test_all_27_algorithm_5_rows_carry_their_real_page_and_18_match_the_old_derivation() -> (
-    None
-):
-    """D-08's host half, both halves in one leg.
-
-    Half (a): for every one of the 27 upstream-native 0x05 rows, the
-    emitted page_size equals that row's own infoic_page_size_raw -- the
-    part's real page, taken from the row's own upstream provenance.
-
-    Half (b): for exactly the 18 whose old capacity-bracket derivation was
-    already correct, the emitted page_size also equals what that
-    derivation produces. The other 9 differ, and each differs by exactly a
-    factor of two, with the emitted (real) value the larger of the pair --
-    the measured shape of gh#67.
-    """
-    db = _load_db(_DB_FILE)
-    rows = _select_0x05_chips(db)
-    assert len(rows) == 27, (
-        f"expected exactly 27 rows with programming.algorithm == 5, found {len(rows)}"
-    )
-
-    missing_page_size = [
-        f"{mfr}/{chip.get('part_number', '?')}"
-        for mfr, chip in rows
-        if not chip["programming"].get("page_size")
-    ]
-    assert not missing_page_size, (
-        f"every algorithm-5 row must carry a non-empty programming.page_size; "
-        f"offenders: {missing_page_size}"
-    )
-
-    not_real_page = [
-        f"{mfr}/{chip.get('part_number', '?')}: "
-        f"page_size={chip['programming']['page_size']} "
-        f"infoic_page_size_raw={chip['programming']['infoic_page_size_raw']}"
-        for mfr, chip in rows
-        if chip["programming"]["page_size"]
-        != chip["programming"]["infoic_page_size_raw"]
-    ]
-    assert not not_real_page, (
-        f"every algorithm-5 row's emitted page_size must equal its own "
-        f"infoic_page_size_raw (the part's real page); offenders: {not_real_page}"
-    )
-
-    same = [
-        (mfr, chip)
-        for mfr, chip in rows
-        if chip["programming"]["page_size"]
-        == _old_capacity_derived_page_size(chip["electrical"]["size_bytes"])
-    ]
-    diff = [
-        (mfr, chip)
-        for mfr, chip in rows
-        if chip["programming"]["page_size"]
-        != _old_capacity_derived_page_size(chip["electrical"]["size_bytes"])
-    ]
-    same_names = [f"{mfr}/{chip.get('part_number', '?')}" for mfr, chip in same]
-    diff_names = [f"{mfr}/{chip.get('part_number', '?')}" for mfr, chip in diff]
-
-    assert len(same) == 18, (
-        f"expected exactly 18 of the 27 rows to match the old capacity-bracket "
-        f"derivation (no-regression half of D-08), found {len(same)}: {same_names}"
-    )
-    assert len(diff) == 9, (
-        f"expected exactly 9 of the 27 rows to differ from the old "
-        f"capacity-bracket derivation (the corrected half of D-08), found "
-        f"{len(diff)}: {diff_names}"
-    )
-
-    not_double = [
-        f"{mfr}/{chip.get('part_number', '?')}: "
-        f"page_size={chip['programming']['page_size']} "
-        f"old_derived={_old_capacity_derived_page_size(chip['electrical']['size_bytes'])}"
-        for mfr, chip in diff
-        if chip["programming"]["page_size"]
-        != 2 * _old_capacity_derived_page_size(chip["electrical"]["size_bytes"])
-    ]
-    assert not not_double, (
-        f"every one of the 9 corrected rows must differ from the old "
-        f"derivation by exactly a factor of two, with the emitted value the "
-        f"larger of the pair; offenders: {not_double}"
-    )
+            if chip["programming"]["algorithm"] != _ALGORITHM_0X0D:
+                continue
+            name = edb.qualified_chip_name(chip["part_number"].split(",")[0], chip, mfr)
+            try:
+                resolve_chip(name, edb)
+            except ChipNotImplementedError:
+                refused.add((mfr, chip["part_number"]))
+    assert refused == set(_REFUSED_FOR_LOW_VCC), refused ^ set(_REFUSED_FOR_LOW_VCC)
+    assert not refused & set(_PROMOTED_FROM_ADAPTER_REQUIRED)

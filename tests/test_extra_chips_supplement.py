@@ -17,11 +17,10 @@ This test pins:
       fails loudly);
   (b) 2516 retains its SAFE-04 posture — algorithm 0x0B, pinout DIP24_2716,
       vpp_mv 25000, size_bytes 2048, UV-EPROM — verbatim from the v1.15 user-override
-      (DECODE-AUDIT.md), and is marked UNVERIFIED / not write-graduated (its
-      support_status stays "supported" so it is still resolvable for read/info, and
-      its host-guard posture is unchanged);
-  (c) every supplement record carries a non-upstream source marker AND a datasheet
-      citation field (D-11 — honest-provenance, not a guessed chip);
+      (DECODE-AUDIT.md), and resolves;
+  (c) every supplement record in tools/extra_chips.json carries a non-upstream
+      source marker AND a datasheet citation field (D-11 — honest-provenance, not a
+      guessed chip), and the merge writes only the fact keys into the generated DB;
   (d) the 24-pin VPP-pin safety holds: every supplement chip sits on a pinout that
       HAS a vpp-pin (the GATE-03 structural invariant check_dispatch.py enforces),
       so 12-25V VPP lands on a real VPP pin, never an address/WE line.
@@ -124,20 +123,16 @@ class TestSafe04WireStability:
         assert c["electrical"]["size_bytes"] == 2048, c["electrical"]
         assert c["electrical"]["pin_count"] == 24, c["electrical"]
 
-    def test_2516_unverified_not_write_graduated(self):
-        """SAFE-04 / D-11: 2516 is resolvable (support_status 'supported', host guard
-        unchanged) but explicitly UNVERIFIED — NOT write-graduated. The UNVERIFIED
-        marker must be present so the chip is not mistaken for a write-proven part."""
-        db = _load(_DB_FILE)
-        c = _find(db, "2516")
-        assert c is not None, "2516 missing"
-        # Resolvable for read/info: support_status stays "supported" (host guard
-        # only refuses non-"supported" chips; 2516 must remain readable).
-        assert c.get("support_status") == "supported", c.get("support_status")
-        # ... but explicitly UNVERIFIED (not write-graduated).
-        assert c.get("verification_status") == "UNVERIFIED", c.get(
-            "verification_status"
-        )
+    def test_2516_resolves(self):
+        """2516 resolves for every command: it is a 5V 0x0B part on a pin map
+        the shield drives. The database holds no verification status; the
+        source file keeps the citation."""
+        from firestarter.chip_resolver import resolve_chip
+        from firestarter.database import EpromDatabase
+
+        wire = resolve_chip("2516", EpromDatabase(skip_local_override=True))
+        assert wire["algorithm"] == 0x0B
+        assert wire["vpp_mv"] == 25000
 
     def test_2532_basic_decode(self):
         """2532 is a 4KB non-JEDEC 24-pin UV-EPROM on the DIP24_2532 pinout, 0x0B."""
@@ -148,9 +143,6 @@ class TestSafe04WireStability:
         assert c["pinout"] == "DIP24_2532", c["pinout"]
         assert c["electrical"]["type"] == "UV-EPROM", c["electrical"]
         assert c["electrical"]["size_bytes"] == 4096, c["electrical"]
-        assert c.get("verification_status") == "UNVERIFIED", c.get(
-            "verification_status"
-        )
 
     def test_hn482764g_basic_decode(self):
         """HN482764G is an 8KB 28-pin UV-EPROM on the DIP28_2764 pinout, algorithm 7."""
@@ -162,9 +154,6 @@ class TestSafe04WireStability:
         assert c["electrical"]["type"] == "UV-EPROM", c["electrical"]
         assert c["electrical"]["size_bytes"] == 8192, c["electrical"]
         assert c["electrical"]["vpp_mv"] == 21000, c["electrical"]
-        assert c.get("verification_status") == "UNVERIFIED", c.get(
-            "verification_status"
-        )
 
     def test_tmm27128ad_basic_decode(self):
         """TMM27128AD is a 16KB 28-pin UV-EPROM on the DIP28_27128 pinout, algorithm 7,
@@ -182,9 +171,6 @@ class TestSafe04WireStability:
         assert c["programming"]["pulse_duration_us"] == 1000, c["programming"]
         assert c["programming"]["chip_id_check"] is True, c["programming"]
         assert int(c["programming"]["chip_id_value"], 16) == 0x98D3, c["programming"]
-        assert c.get("verification_status") == "UNVERIFIED", c.get(
-            "verification_status"
-        )
 
     def test_m5l2764k_basic_decode(self):
         """M5L2764K / M5L2764K-2 is an 8KB 28-pin UV-EPROM on the DIP28_2764 pinout, algorithm 7."""
@@ -196,9 +182,6 @@ class TestSafe04WireStability:
         assert c["electrical"]["type"] == "UV-EPROM", c["electrical"]
         assert c["electrical"]["size_bytes"] == 8192, c["electrical"]
         assert c["electrical"]["vpp_mv"] == 21000, c["electrical"]
-        assert c.get("verification_status") == "UNVERIFIED", c.get(
-            "verification_status"
-        )
 
 
 class TestSupplementProvenance:
@@ -218,16 +201,21 @@ class TestSupplementProvenance:
                 f"{pn}: missing datasheet citation (D-11 field-cites-a-datasheet)"
             )
 
-    def test_supplement_records_carry_source_marker_in_generated_db(self):
-        """The non-upstream source marker survives the merge into the generated DB so
-        diff_db.py can fence the rows as cited supplement rows."""
+    def test_the_merge_writes_only_fact_keys(self):
+        """The source marker and the citation stay in tools/extra_chips.json.
+        The merge writes only the fact keys into the generated DB
+        (tools/DECODE-NOTES.md §14)."""
         db = _load(_DB_FILE)
         for alias in ("2516", "2532", "HN482764G", "M5L2764K-2", "TMM27128AD"):
             c = _find(db, alias)
             assert c is not None, f"{alias} missing"
-            assert c.get("source") == _SUPPLEMENT_SOURCE, (
-                f"{alias}: source marker not preserved through the build_db.py merge"
-            )
+            assert set(c) <= {
+                "part_number",
+                "electrical",
+                "programming",
+                "pinout",
+                "nc_pins",
+            }, f"{alias}: {sorted(c)}"
 
 
 class TestSupplementVppSafety:

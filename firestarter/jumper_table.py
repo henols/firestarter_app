@@ -47,7 +47,10 @@ from enum import Enum
 from typing import Any
 
 from firestarter.database import ROM_CE, ROM_OE, pin_conversions
-from firestarter.jp5_gate import GATED_ADDRESS_BIT
+
+# An address line at or above this bit on socket pin 1 shares that pin with
+# the JP5-switched programming rail on RURP Rev 2.x, so JP5 must be cut.
+GATED_ADDRESS_BIT = 19
 
 # ---------------------------------------------------------------------------
 # Where VPP lands, and what the chip's pin 1 carries
@@ -238,8 +241,8 @@ def notes_for(entry: JumperEntry) -> dict[str, tuple[Note, ...]]:
 
     - VPP on socket pin 25 (24-pin chip pin 21): only the Rev 2.2 and later JP4 reaches that pin.
       Rev 0/1 and Rev 2.0/2.1 need an adapter that moves VPP to a pin they can switch.
-    - An address line at or above A19 on pin 1 (`jp5_gate.GATED_ADDRESS_BIT`, the rule of the JP5
-      write gate): on Rev 2.x, that bus line is the pin-1 VPP switch, which reaches socket pin 1
+    - An address line at or above A19 on pin 1 (`GATED_ADDRESS_BIT`): on Rev 2.x, that bus line
+      is the pin-1 VPP switch, which reaches socket pin 1
       through the bridged JP5. Rev 0/1 drives the line as a logic level through D33. Only a 32-pin
       chip has an address line this high, so chip pin 1 is socket pin 1.
     """
@@ -433,7 +436,7 @@ JUMPER_TABLE: Mapping[str, JumperEntry] = {
         rev20_jp4=Jp4Rev20.OPEN,
         rev22_jp4=Jp4Rev22.NO_JUMPER,
     ),
-    # VPP shares OE. Chip pin 1 is A19. The JP5 gate (jp5_gate.py) controls write and erase.
+    # VPP shares OE. Chip pin 1 is A19. Cut JP5 before a write or erase.
     "DIP32_27C801": JumperEntry(
         vpp_lands=VppLanding.OE,
         pin1_signal="A19",

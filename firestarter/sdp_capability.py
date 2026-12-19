@@ -1,13 +1,9 @@
-"""SDP (Software Data Protection) capability predicate for protocol 0x0D.
+"""SDP (Software Data Protection) capability of a protocol 0x0D chip.
 
-This module is a static fail-closed allow-list. A 0x0D part a user adds to
-`~/.firestarter/database.json` -- merged live, invisible to CI -- is therefore
-REFUSED by default rather than silently permitted, because it can never appear
-on the list below.
-
-Source: the upstream catalog (`infoic.xml`), flags bit 15 (MP_PROTECT_AFTER). Nothing reads
-that file at runtime or in CI, and it is not committed here: the table below is
-a TRANSCRIPTION, not a computation.
+The answer is a fact of the chip: `programming.protect_on_after` in the chip
+database, decoded from the upstream catalog (`infoic.xml`) flags bit 15
+(MP_PROTECT_AFTER). A chip without it has no SDP command decoder, so the SDP
+sequences would be stored as data at the bus-truncated magic addresses.
 
 Bit 15 is NOT a page-write proxy: it disagrees with `page_size > 1` on
 12 of the 84 entries, so do not substitute one for the other.
@@ -36,123 +32,14 @@ from firestarter.protocols import PROTOCOLS
     if family == "eeprom_28c"
 )
 
-# The distinct uppercased alias tokens for the allowed parts, comma-split from
-# their part_number strings.
-SDP_CAPABLE_TOKENS: frozenset[str] = frozenset(
-    {
-        # ATMEL
-        "AT28BV256",
-        "AT28LV256",
-        "AT28BV64B",
-        "AT28LV64B",
-        "AT28C010",
-        "AT28C010E",
-        "AT28C040",
-        "AT28C040E",
-        "AT28C256",
-        "AT28C256E",
-        "AT28C256F",
-        "AT28HC256",
-        "AT28HC256E",
-        "AT28HC256F",
-        "AT28HC256L",
-        "AT28C64B",
-        "AT28HC64B",
-        "AT28HC64BF",
-        "AT28LV010",
-        "AT28MC010",
-        "AT28MC020",
-        "AT28MC040",
-        # CATALYST(CSI)
-        "CAT28C010",
-        "CAT28C020",
-        "CAT28C040",
-        "CAT28C256",
-        "CAT28C257",
-        "CAT28C512",
-        "CAT28C64B",
-        "CAT28LV256",
-        "CAT28LV64",
-        "CAT28LV65",
-        # EXEL
-        "XLE28C256",
-        "XLS28C256",
-        "XLE28C64B",
-        "XLS28C64B",
-        # HITACHI
-        "HN58C256AP",
-        # MAXWELL
-        "28C010",
-        "28C010T",
-        "28C011",
-        "28C011T",
-        # MICROCHIP memory
-        "28C256",
-        "28C256F",
-        "28C64B",
-        # NEC
-        "UPD28C256",
-        # SAMSUNG
-        "KM28C64",
-        "KM28C64A",
-        "KM28C65A",
-        # SGS-THOMSON / ST (second-source duplicates — see docstring above)
-        "M28010",
-        "M28C64",
-        "M28C64A",
-        "M28C64-XXW",
-        "M28256",
-        "M28LV64",
-        # WED
-        "WE128K8",
-        "WE256K8",
-        "WE512K8",
-        "WME128K8",
-        # XICOR
-        "X28256",
-        "X28C256",
-        "X28C010",
-        "X28C64(NONSTANDARD)",
-        "X28HC64(NONSTANDARD)",
-        "X28C64",
-        "X28HC64",
-    }
-)
-
-# Ferroelectric RAM parts. Both carry `electrical.type == "EEPROM"` in the DB
-# (nothing in the DB says FRAM), so the existing `etype in ("SRAM", "FRAM")`
-# idiom (`write_blank_guard.SRAM_PROTOCOL_IDS` short-circuit) is blind to
-# them and no structural rule can find them — this is why the contract says
-# "resolved in code".
-FRAM_TOKENS: frozenset[str] = frozenset({"FM28V020", "MB85R256H"})
-
-# The named pre-SDP class plus its identical-generation second sources.
-# `2817` sits on `DIP28_28C64` while `2804`/`2816` sit on `DIP24_2816`, so the
-# trio spans two pinouts and no pinout rule can express it.
-PRE_SDP_NAMED_TOKENS: frozenset[str] = frozenset(
-    {
-        "2804",
-        "2816",
-        "2817",
-        "X2804A",
-        "X2804AI",
-        "X2816A",
-        "X2816B",
-        "X2816C",
-        "XL2804A",
-        "XL2816A",
-        "XLE28C16A",
-        "XLS28C16A",
-    }
-)
-
-# Reason-fragment constants — tests assert on these stable substrings rather
+# Reason fragments. Tests assert on these, so they are short phrases rather
 # than whole sentences.
 REASON_NOT_FOUND = "not found in the chip database"
 REASON_WRONG_PROTOCOL = "SDP lock/unlock applies only to protocol 0x0D parallel EEPROMs"
-REASON_FRAM = "ferroelectric RAM (FRAM)"
-REASON_NOT_CAPABLE = "not on the SDP-capable list"
-REASON_ALLOWED = "SDP-capable per infoic.xml INFOIC2PLUS flags bit 15"
+REASON_NOT_CAPABLE = (
+    "has no software data protection (infoic.xml flags bit 15 is clear)"
+)
+REASON_ALLOWED = "SDP-capable per infoic.xml flags bit 15"
 
 
 def split_part_number_tokens(part_number: str) -> tuple[str, ...]:
@@ -174,15 +61,6 @@ def sdp_capability_for_entry(
 ) -> tuple[bool, str]:
     """Decide SDP capability for a `db.get_eprom()`-shaped full entry dict.
 
-    Unanimity rule: if any alias token of `entry["name"]` is not on the
-    allow-list, the whole entry is refused — fail-closed, because a single
-    DB entry can only be answered once, never token-by-token. For example
-    `EXEL/XL2816A,XLE28C16A,XLS28C16A` refuses as a whole entry even though
-    two of its three tokens (`XLE28C16A`, `XLS28C16A`) look like `28C`-
-    generation parts that might otherwise seem plausibly SDP-capable — the
-    partition's own answer for this entry is REFUSE, and no per-token
-    leniency is applied.
-
     Pure: no serial, no Click, no DB construction, no file I/O.
     """
     if not entry:
@@ -194,9 +72,7 @@ def sdp_capability_for_entry(
             "'protocol-id' key. This is very likely the *programmer* dict "
             "returned by resolve_chip()/convert_to_programmer(), which carries "
             "neither 'protocol-id' nor 'name' — pass the full dict returned by "
-            "db.get_eprom() instead. A silent default here is exactly how "
-            "check_eprom_blank's SRAM_PROTOCOL_IDS short-circuit became vacuous "
-            "in production (RESEARCH F-06); this predicate hard-fails instead."
+            "db.get_eprom() instead."
         )
 
     protocol_id = entry["protocol-id"]
@@ -206,29 +82,11 @@ def sdp_capability_for_entry(
             f"(observed protocol 0x{protocol_id:02X})"
         )
 
-    name = entry.get("name") or display_name
-    tokens = split_part_number_tokens(name)
-
-    if any(token in FRAM_TOKENS for token in tokens):
+    if not entry.get("protect-on-after"):
         return False, (
-            f"{display_name.upper()}: {REASON_FRAM} has no EEPROM software-data-"
-            "protection command decoder at all; the SDP sequence would be "
-            "stored as data rather than recognised as a command."
-        )
-
-    unrecognised = [token for token in tokens if token not in SDP_CAPABLE_TOKENS]
-    if unrecognised:
-        described = [
-            f"{token} (pre-SDP generation)"
-            if token in PRE_SDP_NAMED_TOKENS
-            else f"{token} (unrecognised)"
-            for token in unrecognised
-        ]
-        return False, (
-            f"{display_name.upper()}: {REASON_NOT_CAPABLE}: {', '.join(described)}. "
-            "Refused fail-closed because the SDP command sequence is not inert "
-            "on a part without an SDP command decoder — its bytes are stored "
-            "as data at the bus-truncated magic addresses."
+            f"{display_name.upper()}: {REASON_NOT_CAPABLE}. The SDP command "
+            "sequence would be stored as data at the bus-truncated magic "
+            "addresses."
         )
 
     return True, f"{display_name.upper()}: {REASON_ALLOWED}"

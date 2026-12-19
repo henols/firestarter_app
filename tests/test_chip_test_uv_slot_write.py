@@ -4,60 +4,24 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Criterion-4 regression for Phase 179 (UV Slot Writes -- the skip-blank-check
-signal, hardware-gated). FWBLANK-04 (Phase 205) retired the wire bit
-(`0x08`) this signal used to travel as; it now reaches `write_eprom` as an
-explicit `blank_check_requested` keyword instead, derived from the same
-monotonicity witness described below.
+UV slot writes: the host path of a `dev test` write on a UV part that already
+holds data outside the target slot.
 
-This module proves the HOST path: that the engine derives the
-blank-check-skip signal from the monotonicity witness, passes it to
-`write_eprom` explicitly, and adjudicates the UV pre-write blank-check so
-the run folds to `PASS`. It
-does NOT prove the hardware claim -- that a physical UV EPROM in a physical
-socket accepts the write -- which is `D-179-1`'s bench half and lands as
-`179-MEASUREMENT.md`. Naming that boundary here is the point: the failure
-this project has already recorded is a fixture-passing selftest read as
-working tooling.
+The firmware does no blank check before a write and the host has no pre-write
+guard, so the slot write is accepted. The pre-write `blank-check` step still
+finds the part not blank; the engine adjudicates that UV finding to SKIPPED
+so the run folds to `PASS`. This module does NOT prove the hardware claim
+that a physical UV EPROM accepts the write.
 
 Test taxonomy:
 
-  Operator-double harness
-    REAL_DB (tests/plan_corpus.py), OPERATOR_METHODS
-    (tests/fixtures/operator_doubles.py), _result. `OPERATOR_METHODS`
-    backs leg 12's `Mock(spec=OPERATOR_METHODS)` -- no chip state is
-    needed there, and `spec=` is what makes a typo'd method raise
-    `AttributeError` rather than silently answering truthy, the
-    absent-chip false-green family this project refuses.
-
-  Criterion 4's committed core (legs 3-6)
     test_uv_slot_write_on_a_non_blank_part_reaches_pass_with_run_count_two
-      -- the criterion-4 claim itself.
-    test_the_skip_signal_reaches_write_eprom_on_every_cycle
-      -- the skip signal reaches `write_eprom` for BOTH cycles, not just
-      the first.
+      -- the claim itself.
     test_the_blank_check_adjudication_is_what_lifts_the_run_to_pass
       -- the PASS is produced by the adjudication, not by the run
       happening to contain no BAD for some other reason.
     test_uv_slot_write_preserves_the_not_blank_finding
       -- the finding survives the verdict change (Q7).
-
-  The witness wins -- ROADMAP criterion 3 (legs 7-8)
-    test_uv_slot_policy_without_the_witness_does_not_set_the_flag
-    test_fixed_policy_with_the_witness_sets_the_flag
-      -- the two signals constructed in disagreement, in both directions,
-      via the public `WriteContext.cycle_targets` injection seam -- never a
-      monkeypatch of `_resolve_write_target`.
-
-  Anti-vacuity siblings (legs 9-12)
-    test_the_witness_is_false_for_absent_empty_and_unmasked_targets
-      -- the fail-closed empty cases.
-    test_the_prescribed_probe_read_string_equality_would_never_match
-      -- `.planning/research/SUMMARY.md:89`'s prescribed witness form is
-      measured to never match; this leg turns a future regression to it
-      into a RED instead of a silent no-op.
-    test_a_non_uv_plan_never_sets_the_skip_blank_check_flag
-      -- the flag is not always-on.
     test_a_non_uv_blank_check_failure_is_still_bad
       -- the adjudication is not always-on.
 """
@@ -130,28 +94,8 @@ def test_uv_slot_write_on_a_non_blank_part_reaches_pass_with_run_count_two() -> 
     assert re.match(r"^\[dev test\] m27c512 — PASS \([0-9a-f]{12}\)$", title)
 
 
-def test_the_skip_signal_reaches_write_eprom_on_every_cycle() -> None:
-    """`chip.blank_check_requested_seen == [False, False]` after a
-    two-cycle run -- the skip signal reaches `write_eprom` for cycle 1 AND
-    cycle 2 (FWBLANK-04, Phase 205: the explicit keyword replaced the
-    retired 0x08 wire bit). The double records the keyword only; this leg
-    does not reach the wire. The second entry is the interesting one:
-    the staged tranche targets are the only ones that reach `write_eprom`,
-    so a witness that were not carried through `_uv_cycle_targets` would
-    give `[False, True]` -- or, one iteration earlier in this design's
-    history, `[True, True]` from a `current_source == "probe read"`
-    equality that never matches (see the anti-vacuity leg below)."""
-    chip, _full = _seeded_m27c512_double()
-    plan = ct.derive_plan("m27c512", REAL_DB, write_scope="full")
-    ct.run_plan(plan, chip, REAL_DB, runs=2)
-    assert chip.blank_check_requested_seen == [False, False]
-
-
 def test_the_blank_check_adjudication_is_what_lifts_the_run_to_pass() -> None:
-    """UV-02's own text: the skip-blank-check signal fixes the firmware
-    write-init pre-flight ONLY; the standalone `blank-check` step is a
-    second, independent defect, and "the write step going OK" is explicitly
-    not the criterion. Deep-copying the same results and forcing only the
+    """The write step going OK is not the criterion. Deep-copying the same results and forcing only the
     `blank-check` verdict back to `BAD` must fold to `FAIL` -- proving the
     `PASS` above was produced by the adjudication, not by the run happening
     to contain no `BAD` for some other reason."""
@@ -181,188 +125,6 @@ def test_uv_slot_write_preserves_the_not_blank_finding() -> None:
     assert sub._reason_text(blank_check.verdict, blank_check.reason) == (
         blank_check.reason
     )
-
-
-def test_uv_slot_policy_without_the_witness_does_not_set_the_flag() -> None:
-    """Direction A of ROADMAP criterion 3's disagreement: `region_policy ==
-    "uv-slot"` and the mask came from a probe read are CURRENTLY coextensive
-    but are NOT the same predicate, and were provably not coextensive one
-    design iteration ago. Injects a hand-built, UNMASKED target via the
-    public `WriteContext.cycle_targets` seam -- which short-circuits
-    `_resolve_write_target` (`_cycle_target`, `chip_test.py:1330-1345`) --
-    so the policy says uv-slot while the witness is absent. Asserts on THE
-    FLAGS THE DOUBLE RECORDED, never on the verdict, which is `OK` in both
-    directions and would prove nothing; and on ZERO `read_eprom` calls, so
-    the leg is proven to test the witness rather than the resolver."""
-    step = ct.Step(
-        op=ct.OP_WRITE,
-        supported=True,
-        reason="",
-        destructive=True,
-        write_region=(0xFF00, 256),
-        region_policy=ct.REGION_POLICY_UV_SLOT,
-        full_device_permitted=False,
-        cycle_payload=ct.CYCLE_PAYLOAD_UV_TRANCHE,
-    )
-    target = ct.WriteTarget(
-        region=(0xFF00, 256),
-        pattern=ct.generate_pattern(0xFF00, 256),
-        masked=False,
-        bits_cleared=0,
-        bits_retained=0,
-        current_source="address-derived pattern (unmasked)",
-        region_policy=ct.REGION_POLICY_UV_SLOT,
-    )
-    write_context = ct.WriteContext()
-    write_context.cycle_targets = [target]
-    write_context.cycle_index = 0
-    ed = ct.resolve_chip("m27c512", db=REAL_DB)
-    chip = WriteInitPreflightChip(65536, uv=True)
-    ct._dispatch_multi_run(
-        ct.OP_WRITE,
-        "m27c512",
-        ed,
-        chip,
-        runs=1,
-        step=step,
-        write_context=write_context,
-    )
-    assert chip.blank_check_requested_seen == [True]
-    assert sum(1 for call in chip.calls if call[0] == "read_eprom") == 0
-
-
-def test_fixed_policy_with_the_witness_sets_the_flag() -> None:
-    """Direction B, the converse: a `fixed`-policy `Step` with a hand-built,
-    MASKED, probe-read-witnessed target injected via the same
-    `WriteContext.cycle_targets` seam. The policy says fixed; the witness
-    is present; the flag must go ON regardless. Legs 7 and 8 together are
-    ROADMAP criterion 3's "constructed so the two signals disagree and the
-    witness wins" -- one direction alone would be satisfiable by a flag
-    that is simply always off."""
-    current = b"\xff" * 256
-    desired = ct.generate_pattern(0x1000, 256)
-    step = ct.Step(
-        op=ct.OP_WRITE,
-        supported=True,
-        reason="",
-        destructive=True,
-        write_region=(0x1000, 256),
-        region_policy=ct.REGION_POLICY_FIXED,
-        full_device_permitted=False,
-    )
-    target = ct.WriteTarget(
-        region=(0x1000, 256),
-        pattern=ct.mask_write_pattern(current, desired),
-        masked=True,
-        bits_cleared=ct.bits_cleared_by(current, desired),
-        bits_retained=ct.bits_retained_by(current, desired),
-        current_source="probe read",
-        current=current,
-        current_is_probe_read=True,
-        region_policy=ct.REGION_POLICY_FIXED,
-    )
-    write_context = ct.WriteContext()
-    write_context.cycle_targets = [target]
-    write_context.cycle_index = 0
-    ed = ct.resolve_chip("m27c512", db=REAL_DB)
-    chip = WriteInitPreflightChip(65536, uv=True)
-    ct._dispatch_multi_run(
-        ct.OP_WRITE,
-        "m27c512",
-        ed,
-        chip,
-        runs=1,
-        step=step,
-        write_context=write_context,
-    )
-    assert chip.blank_check_requested_seen == [False]
-    assert sum(1 for call in chip.calls if call[0] == "read_eprom") == 0
-
-
-def test_the_witness_is_false_for_absent_empty_and_unmasked_targets() -> None:
-    """The probe-surfaced `UV-03 / empty` edge, committed:
-    `_is_monotonic_masked_target` is `False` for `None`, for a `masked=False`
-    target, and for a `masked=True` target whose `current` is empty -- the
-    fail-closed cases -- and `True` only when all three conjuncts hold, so
-    this leg is not vacuously satisfied by a predicate that returns `False`
-    for everything."""
-    current = b"\xff" * 256
-    desired = ct.generate_pattern(0x1000, 256)
-    unmasked = ct.WriteTarget(
-        region=(0x1000, 256),
-        pattern=desired,
-        masked=False,
-        bits_cleared=0,
-        bits_retained=0,
-        current_source="address-derived pattern (unmasked)",
-    )
-    empty_current = ct.WriteTarget(
-        region=(0x1000, 256),
-        pattern=ct.mask_write_pattern(current, desired),
-        masked=True,
-        bits_cleared=ct.bits_cleared_by(current, desired),
-        bits_retained=ct.bits_retained_by(current, desired),
-        current_source="probe read",
-        current=b"",
-        current_is_probe_read=True,
-    )
-    full_witness = ct.WriteTarget(
-        region=(0x1000, 256),
-        pattern=ct.mask_write_pattern(current, desired),
-        masked=True,
-        bits_cleared=ct.bits_cleared_by(current, desired),
-        bits_retained=ct.bits_retained_by(current, desired),
-        current_source="probe read",
-        current=current,
-        current_is_probe_read=True,
-    )
-    assert ct._is_monotonic_masked_target(None) is False
-    assert ct._is_monotonic_masked_target(unmasked) is False
-    assert ct._is_monotonic_masked_target(empty_current) is False
-    assert ct._is_monotonic_masked_target(full_witness) is True
-
-
-def test_the_prescribed_probe_read_string_equality_would_never_match() -> None:
-    """`.planning/research/SUMMARY.md:89` prescribes the witness as
-    `target.current_source == "probe read"`. MEASURED, every target
-    `_plan_cycle_targets`/`_uv_cycle_targets` stages for a probed UV part
-    over a two-cycle run carries `current_source` reading
-    `"probe read (tranche N/2)"` (`chip_test.py:1518`) -- the equality
-    NEVER matches, while the prefix always holds. A witness written as that
-    equality would ship green and do nothing; this leg turns a future
-    "simplification" back to it into a RED instead of a silent no-op."""
-    current = b"\xff" * 256
-    desired = ct.generate_pattern(0xFF00, 256)
-    probe = ct.WriteTarget(
-        region=(0xFF00, 256),
-        pattern=ct.mask_write_pattern(current, desired),
-        masked=True,
-        bits_cleared=ct.bits_cleared_by(current, desired),
-        bits_retained=ct.bits_retained_by(current, desired),
-        current_source="probe read",
-        current=current,
-        current_is_probe_read=True,
-        region_policy=ct.REGION_POLICY_UV_SLOT,
-    )
-    staged = ct._uv_cycle_targets(probe, 2)
-    assert len(staged) == 2
-    for target in staged:
-        assert target.current_source != "probe read"
-        assert target.current_source.startswith("probe read ")
-
-
-def test_a_non_uv_plan_never_sets_the_skip_blank_check_flag() -> None:
-    """Without this leg an always-on flag would satisfy legs 3, 4 and 8
-    equally well. A full-scope two-cycle run on `at28c256` (non-UV) against
-    a `WriteInitPreflightChip` constructed with `uv=False` records only
-    `True` in `blank_check_requested_seen`: every write keeps its blank
-    check."""
-    full = REAL_DB.get_eprom("at28c256") or {}
-    mem_size = int(full.get("memory-size", 0) or 0)
-    chip = WriteInitPreflightChip(mem_size, uv=False)
-    plan = ct.derive_plan("at28c256", REAL_DB, write_scope="full")
-    ct.run_plan(plan, chip, REAL_DB, runs=2)
-    assert set(chip.blank_check_requested_seen) == {True}
 
 
 def test_a_non_uv_blank_check_failure_is_still_bad() -> None:

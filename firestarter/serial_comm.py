@@ -34,8 +34,9 @@ from firestarter.constants import (
     FLAG_OUTPUT_ENABLE,
     FLAG_SKIP_ERASE,
     FLAG_VPE_AS_VPP,
-    REVISION_2_2,
-    REVISION_2_3,
+    REVISION_0,
+    REVISION_1,
+    REVISION_2_1,
 )
 from firestarter.exceptions import (
     FirmwareFrameVersionError,
@@ -727,57 +728,36 @@ class SerialCommunicator:
 
     # Bus line 11 is where socket pin 21 lands on the 24-pin RURP wiring, and
     # it is the VPP line for exactly two pinouts — DIP24_2716 and DIP24_2532.
-    # Those parts need the 3-position JP4 header introduced on shield Rev 2.2;
-    # driving them on an earlier board is a chip-damage path.
+    # Those parts need the 3-position JP4 header introduced on shield Rev 2.2.
     _VPP_LINE_REQUIRING_REV_2_2 = 11
-    # ALLOWLIST, deliberately not a `>=` comparison. The REVISION_* bytes are
-    # not a version-ordered scale: REVISION_UNKNOWN is 0xFE, numerically ABOVE
-    # REVISION_2_2 (0x04), so `detected >= REVISION_2_2` would admit precisely
-    # the boards whose revision could not be determined. Membership fails
-    # closed for 0xFE, for the 0xFF override-absent sentinel, for the
-    # REVISION_2_0 broad bucket, and for None (pre-CAP-02 firmware).
-    _REVISIONS_WITH_3_POSITION_JP4 = (REVISION_2_2, REVISION_2_3)
+    # The revisions that are known to have no 3-position JP4. The REVISION_2_0
+    # byte is a broad bucket that also covers Rev 2.2 (the ADC cannot tell them
+    # apart), and REVISION_UNKNOWN, the 0xFF override-absent value and None say
+    # nothing. Only a revision that is known to lack the header is refused.
+    _REVISIONS_WITHOUT_3_POSITION_JP4 = (REVISION_0, REVISION_1, REVISION_2_1)
 
     @staticmethod
     def _validate_hardware_revision(
         command_to_send: dict, detected: int | None
     ) -> None:
-        """Pure-policy shield-revision guard. Raises on reject, returns on pass.
+        """Pure-policy shield-revision check. Raises on reject, returns on pass.
 
-        Mirrors _validate_firmware_version's shape: no I/O, no environment
-        reads, no serial access — just the wire dict the host is about to act
-        on and the revision byte the firmware reported. That makes the policy
-        testable without a board and keeps _probe_port free of the reasoning.
-
-        Only chips whose bus-config routes VPP to bus line 11 are gated; every
-        other chip passes through untouched regardless of shield revision.
-
-        Note for operators hitting this: ADC detection collapses Rev 2.0, 2.1
-        and 2.2 into the single REVISION_2_0 bucket, so a genuine Rev 2.2 board
-        reports as 2.0-class until the EEPROM override is written. That is the
-        intended design — the operator has to look at the physical header and
-        assert it, and asserting it is the safety mechanism, not a workaround.
+        Only chips whose bus-config routes VPP to bus line 11 are checked, and
+        only a revision that is known to have no 3-position JP4 is refused.
         """
         bus_config = command_to_send.get("bus-config") or {}
         if bus_config.get("vpp-pin") != SerialCommunicator._VPP_LINE_REQUIRING_REV_2_2:
             return
-        if detected in SerialCommunicator._REVISIONS_WITH_3_POSITION_JP4:
+        if detected not in SerialCommunicator._REVISIONS_WITHOUT_3_POSITION_JP4:
             return
 
-        if detected is None:
-            reported = "nothing (firmware predates the revision-carrying ack)"
-        else:
-            reported = f"0x{detected:02X}"
         raise HardwareRevisionUnsupportedError(
             f"This chip routes VPP to socket pin 21, which needs the 3-position "
             f"JP4 header introduced on RURP shield Rev 2.2. The programmer "
-            f"reported {reported}. Refusing to program — an earlier shield "
-            f"cannot route VPP there and attempting it can damage the EPROM.\n"
-            f"If this board really is a Rev 2.2 or 2.3, ADC detection cannot "
-            f"tell it apart from a Rev 2.0, so you must assert it once with "
-            f"'firestarter config --rev 4' (4 = Rev 2.2, 5 = Rev 2.3). Note "
-            f"that --rev takes the revision code, not the silkscreen number: "
-            f"'--rev 2.2' is refused.",
+            f"reports revision 0x{detected:02X}, which has no such header, so "
+            f"it cannot route VPP there.\n"
+            f"If this board really is a Rev 2.2 or 2.3, set it once with "
+            f"'firestarter config --rev 4' (4 = Rev 2.2, 5 = Rev 2.3).",
             detected=detected,
         )
 

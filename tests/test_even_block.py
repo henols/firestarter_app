@@ -65,7 +65,6 @@ class TestEvenBlockWriteChunks:
                 "m27c512",
                 resolve_chip("m27c512", db=EpromDatabase(skip_local_override=True)),
                 str(input_file),
-                blank_check_requested=False,
             )
 
         assert ok is True

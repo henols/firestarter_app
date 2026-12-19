@@ -20,7 +20,11 @@ from typing import BinaryIO
 
 from firestarter import command_frame as cf
 from firestarter import transport_counters, write_budget
-from firestarter.address_parser import parse_address, parse_size
+from firestarter.address_parser import (
+    parse_address,
+    parse_size,
+    require_non_negative_address,
+)
 from firestarter.compare import (
     MAX_RETAINED_RANGES,
     CompareAccumulator,
@@ -62,7 +66,6 @@ from firestarter.exceptions import (
 )
 from firestarter.flash4_erase_gate import FLASH4_PROTOCOL_ID
 from firestarter.frame_parser import encode_crc_frame
-from firestarter.jp5_gate import require_acknowledged
 from firestarter.messages import (
     MSG_DATA_PROTECTION_STATUS,
     MSG_ERR_RAM_TEST,
@@ -76,6 +79,7 @@ from firestarter.page_size_gate import (
     require_page_size,
     requires_page_size,
 )
+from firestarter.protocols import SRAM_PROTOCOL_IDS
 from firestarter.ram_test import RamTestFailure, failure_from_params
 from firestarter.sdp_capability import SDP_PROTOCOL_ID
 from firestarter.serial_comm import (
@@ -85,13 +89,6 @@ from firestarter.serial_comm import (
 )
 from firestarter.timestamps import iso_cet_basic
 from firestarter.utils import extract_hex_to_decimal
-from firestarter.write_blank_guard import (
-    SRAM_PROTOCOL_IDS,
-    incomplete_refusal_text,
-    refusal_text,
-    require_non_negative_address,
-    requires_blank_check,
-)
 
 logger = logging.getLogger("EpromOperator")
 
@@ -331,13 +328,9 @@ def build_flags(
     # shape (a PlainArgs bag with no __contains__ must not raise TypeError) —
     # it is re-run as named task work in this same plan, unmodified.
     #
-    # FWBLANK-04 (Phase 205): `blank_check` no longer composes any wire bit
-    # at all -- the flag it used to set (0x08) is retired from both
-    # ladders. The parameter stays in its current position (both production
-    # callers pass it positionally, alongside `verbose`/`skip_erase`) but
-    # its value now travels only to `write_eprom`'s `blank_check_requested`
-    # keyword, which threads it to the host-side write guard
-    # (write_blank_guard.requires_blank_check) directly.
+    # `blank_check` composes no wire bit: the flag it used to set (0x08) is
+    # retired. The parameter stays in its position because both production
+    # callers pass it positionally, alongside `verbose`/`skip_erase`.
     flags = 0
     if skip_erase:
         flags |= FLAG_SKIP_ERASE
@@ -393,27 +386,6 @@ def _open_default_read_file(eprom_name: str) -> tuple[str, BinaryIO]:
         except FileExistsError:
             path = f"{base}-{n}.bin"
             n += 1
-
-
-def _write_blank_guard_refusal_message(
-    eprom_name: str, region_start: int, result: CompareResult
-) -> str:
-    """Selects the D-07/D-10 refusal text for one write-guard `CompareResult`.
-
-    `result.first_offset` is `None` exactly when `result.bad == 0`
-    (`compare.py`'s own contract for `CompareResult`) -- an incomplete read
-    that never observed a mismatching byte falls in that branch, so the
-    coverage-stating `incomplete_refusal_text` (203-REVIEW WR-02, 207.1
-    D-07) is used instead of fabricating an address and a value with
-    `refusal_text`. Module-level, not a nested closure, so the two-way
-    selection is directly unit-testable and keeps `_run_write_blank_guard`'s
-    own call site within `ruff format`'s line-length rule.
-    """
-    if result.first_offset is None:
-        return incomplete_refusal_text(eprom_name, result.compared, result.total)
-    return refusal_text(
-        eprom_name, region_start + result.first_offset, result.first_actual
-    )
 
 
 def hexdump(address, data, width=16):
@@ -523,36 +495,17 @@ class EpromOperator:
         self.last_firmware_error_code: int | None = None
         self.last_firmware_error_message: str | None = None
         self.last_firmware_error_params: tuple = ()
-        # WRITE-01 (Phase 203): the pre-write blank guard's own verdict --
-        # 0 blank/proceeded, 1 not blank/refused, 2 transport or setup
-        # failure, None when the guard was skipped entirely (no region,
-        # blank check not requested, erase-exempt, or an unguarded
-        # protocol).
-        # Set by `write_eprom` on every call, so a stale value from an
-        # earlier write can never leak into a later one's reporting.
-        # Transient per-invocation operator state, in the same family as
-        # `last_firmware_error_code` above -- the CLI tier MUST read this
-        # immediately after the `write_eprom` call returns (WRITE-04/
-        # WRITE-05, `cli_handlers.write`'s `--verify` exit-code branch),
-        # because it is what lets `write_eprom` keep returning a plain
-        # `bool` instead of forcing a bool-to-int migration across the
-        # roughly forty bool-valued test sites and `chip_test.py`'s
-        # documented PRECONDITION contract.
-        self.last_write_guard_verdict: int | None = None
-        # WRITE-04/WRITE-05 (Phase 203): the write phase's OWN cause channel,
-        # sibling of `last_write_guard_verdict` above -- the guard read has
-        # its cause channel, the read-back returns its cause as an int
-        # (`verify_eprom`), and this is the write phase's. States: `0` the
+        # WRITE-04/WRITE-05 (Phase 203): the write phase's OWN cause channel.
+        # The read-back returns its cause as an int (`verify_eprom`), and this
+        # is the write phase's. States: `0` the
         # write completed on the wire, `1` the write failed for a reason the
         # host or the firmware decided (a firmware ERROR frame, or a
         # malformed `-a` that never reached the wire), `2` the write failed
         # for a transport, connection, or setup reason, `None` when the
-        # write phase was never attempted at all -- a pure gate raised, a
-        # guard refusal, or a guard-read failure. Reset to `None` at the very
+        # write phase was never attempted at all -- a pure gate raised. Reset to `None` at the very
         # top of `write_eprom`, before any gate can raise, so a prior
         # invocation's verdict can never leak into this one. The CLI tier
-        # reads this immediately after the `write_eprom` call, in the same
-        # breath as `last_write_guard_verdict` -- together the pair is what
+        # reads this immediately after the `write_eprom` call. It is what
         # lets `write_eprom` keep its `-> bool` return type instead of
         # forcing a bool-to-int migration across the roughly forty
         # bool-valued test sites and `chip_test.py`'s documented
@@ -2434,97 +2387,6 @@ class EpromOperator:
         finally:
             self._disconnect_programmer()
 
-    def _run_write_blank_guard(
-        self,
-        eprom_name: str,
-        eprom_data_dict: dict,
-        operation_flags: int,
-        address_str: str | None,
-        region_length: int,
-    ) -> tuple[int, str | None]:
-        """WRITE-01 (Phase 203): the pre-write blank-guard read, called from
-        `write_eprom` between its pure pre-connect gates and its own
-        `_operation_context` (D-08). Region-scoped on every guarded family
-        (D-04): `address` .. `address + region_length`, computed by the
-        caller from the same `region_length` the write itself uses --
-        deliberately diverging from `flash_nor_unlock.cpp` /
-        `flash_intel.cpp`, which blank-check the whole device today.
-
-        Opens its OWN `_operation_context` with COMMAND_READ, the same
-        `operation_flags` (so `--force` still forces past the read's own
-        chip-ID check) and `str(region_length)` as the size -- mirroring
-        `verify_eprom`'s call shape, because `_drive_region_compare` reads
-        `cmd_data["memory-size"]` as the read's end address and
-        `_setup_operation` only narrows it for a `COMMAND_READ` with a size.
-
-        Fork D: the guard read shows no progress bar. It is not an
-        operation the operator asked for, and a bar that stops part-way and
-        is then followed by a refusal reads as a failure of the read rather
-        than a refusal of the write -- `--verify`'s own read (which the
-        operator DID ask for) keeps its bar. Suppressed with the
-        `consistency_check_eprom` precedent: swap `progress_callback` to a
-        truthy no-op, restore it in a `finally`.
-
-        Returns `(verdict, resolved_port)`. `verdict` is 0 (blank, proceed),
-        1 (not blank, refused -- and logs the one-line D-10 refusal at
-        `logger.error`), or 2 (transport or setup failure, including a
-        falsy `cmd_data`). `resolved_port` (203-CR-01) is the physical port
-        this connect actually reached -- captured from `self.comm.port_name`
-        INSIDE this method's own `with` block, before its `finally` tears
-        `self.comm` down -- or `None` when the connect never succeeded
-        (`cmd_data` falsy). The caller (`write_eprom`) uses a non-`None`
-        `resolved_port` to pin its own, separate COMMAND_WRITE connect to
-        this exact port, so the region this guard just proved blank and the
-        region the write actually touches can never silently diverge onto
-        two different boards.
-        """
-        prior_callback = self.progress_callback
-        self.progress_callback = lambda *a, **kw: None
-        try:
-            with self._operation_context(
-                eprom_name,
-                eprom_data_dict,
-                COMMAND_READ,
-                operation_flags,
-                address_str,
-                str(region_length),
-            ) as (cmd_data, _, op_name):
-                if not cmd_data:
-                    return 2, None
-
-                resolved_port = self.comm.port_name if self.comm else None
-                region_start = cmd_data.get("address", 0)
-                captured: list[CompareResult] = []
-
-                def _on_result(result: CompareResult, _captured=captured) -> None:
-                    _captured.append(result)
-
-                verdict = self._drive_region_compare(
-                    cmd_data,
-                    op_name,
-                    _blank_expected_bytes,
-                    full=False,
-                    region_length=region_length,
-                    on_result=_on_result,
-                )
-
-                if verdict == 1 and captured:
-                    result = captured[0]
-                    # 203-REVIEW WR-02, 207.1 D-07: `first_offset` is `None`
-                    # exactly when `bad == 0` (compare.py's own contract for
-                    # `CompareResult`). An incomplete read that never saw a
-                    # mismatch falls in that branch -- state the compare's
-                    # coverage instead of fabricating an address and a value.
-                    logger.error(
-                        _write_blank_guard_refusal_message(
-                            eprom_name, region_start, result
-                        )
-                    )
-
-                return verdict, resolved_port
-        finally:
-            self.progress_callback = prior_callback
-
     @staticmethod
     def _is_unaligned_page_write(
         eprom_data_dict: dict, address_str: str | None, input_file_path: str
@@ -2553,9 +2415,7 @@ class EpromOperator:
         operation_flags: int,
         address_str: str | None,
         *,
-        pin1_hazard_acknowledged: bool,
         suppress_verdict_line: bool,
-        blank_check_requested: bool,
     ) -> bool:
         """Write an unaligned payload to a protocol 0x05 part by read-modify-write.
 
@@ -2634,9 +2494,7 @@ class EpromOperator:
                 spliced_path,
                 operation_flags,
                 address_str=hex(aligned_start),
-                pin1_hazard_acknowledged=pin1_hazard_acknowledged,
                 suppress_verdict_line=suppress_verdict_line,
-                blank_check_requested=blank_check_requested,
             )
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
@@ -2649,23 +2507,14 @@ class EpromOperator:
         operation_flags: int = 0,
         address_str: str | None = None,
         pulse_us: int = 0,  # per-run pulse-width override (us; 0=not supplied, use the database value)
-        pin1_hazard_acknowledged: bool = False,
         *,
         suppress_verdict_line: bool = False,
-        blank_check_requested: bool = True,
     ) -> bool:
-        """Write `input_file_path` to `eprom_name`, running the WRITE-01
-        pre-write blank guard first on every guarded family.
+        """Write `input_file_path` to `eprom_name`.
 
-        `blank_check_requested` (FWBLANK-04, Phase 205): keyword-only,
-        default `True`. Threaded straight to
-        `write_blank_guard.requires_blank_check` as its own keyword-only
-        signal -- this is the explicit, host-side replacement for the
-        retired skip-blank-check wire bit (`0x08`, gone from both
-        ladders). `False` is `write -b`'s and `dev test`'s masked UV slot
-        write's route to the same bypass the retired bit used to grant;
-        every other existing caller keeps the default and is
-        byte-identical.
+        The host does not check that the target region is blank first. The
+        firmware verifies each byte it writes, so a bit that cannot change
+        (a 0 that would have to become 1) is reported as a verify failure.
 
         `suppress_verdict_line` (Phase 203, WRITE-05): keyword-only,
         default `False`. When `True`, skip this method's own trailing
@@ -2716,12 +2565,6 @@ class EpromOperator:
             )  # shallow copy -- never mutate caller's dict
             eprom_data_dict["pulse-delay"] = pulse_us
 
-        require_acknowledged(
-            eprom_name,
-            eprom_data_dict.get("bus-config"),
-            "write",
-            pin1_hazard_acknowledged,
-        )
         require_page_size(eprom_name, eprom_data_dict, "write")
         # Folded todo `2026-09-16-reject-negative-write-start-address.md`,
         # host half: refuse a signed start address before it can reach
@@ -2742,9 +2585,7 @@ class EpromOperator:
                 input_file_path,
                 operation_flags,
                 address_str,
-                pin1_hazard_acknowledged=pin1_hazard_acknowledged,
                 suppress_verdict_line=suppress_verdict_line,
-                blank_check_requested=blank_check_requested,
             )
         require_page_alignment(
             eprom_name, eprom_data_dict, "write", address_str, input_file_path
@@ -2760,91 +2601,6 @@ class EpromOperator:
         except OSError:
             region_length = None
 
-        # WRITE-01 / D-04 / D-07 / D-08 / D-11 (Phase 203): the host
-        # pre-write blank guard, region-scoped on every guarded family
-        # (D-04) -- deliberately diverging from `flash_nor_unlock.cpp` /
-        # `flash_intel.cpp`, which blank-check the whole device today. Runs
-        # here: after every pure pre-connect gate above (D-08), so a part
-        # refused on a pure ground is never read first, and before this
-        # write's own `_operation_context`, so it is a serial operation in
-        # its own right rather than one that could join the pure gates.
-        # Skipped (verdict recorded as `None`) when `region_length` is
-        # `None` or 0 -- a missing input file (`OSError` above) keeps
-        # surfacing exactly where it does today, at `_main_phase_send_data`
-        # once connected, and an empty input file is not refused by a
-        # zero-length compare (`_drive_region_compare` returns 1 for a
-        # zero-length region, which would otherwise refuse every empty
-        # write). The `return False` below sits BEFORE the `with` block --
-        # this write's own "Write to X failed." line never runs, so the
-        # guard's refusal is the only output (D-11, satisfied structurally
-        # rather than by wording).
-        # 203-CR-01: the port the guard's own connect resolved, when the
-        # guard actually ran and connected. `None` on every path that never
-        # opens a guard connect at all (skip-blank-check, erase-exempt, no
-        # region) -- those write invocations open exactly one connect
-        # anyway, so there is nothing for that single connect to diverge
-        # from, and it keeps its pre-existing, config-inferred discovery
-        # behaviour unchanged (single-connect operations must not start
-        # pinning).
-        # 205-CR-01: resolve the write's own start address once, so the
-        # guard can tell a whole-chip erase (address 0) apart from a
-        # sector erase (any other address) on protocol 0x06. Three cases,
-        # all deliberately resolving to 0 rather than to a refusal here:
-        # an absent `-a` is address 0 by definition; an unparseable `-a`
-        # stays `_setup_operation`'s `parse_address`/`ValueError` job --
-        # opening a port to produce a verdict-2 transport failure in place
-        # of today's clean argument error would change an established
-        # error contract this module must not touch
-        # (`require_non_negative_address`'s own stated rule, above); and a
-        # negative `-a` is already refused above by
-        # `require_non_negative_address`, before this line is ever
-        # reached. Do not "harden" the `except` below into a refusal.
-        try:
-            guard_address = parse_address(address_str) or 0
-        except ValueError:
-            guard_address = 0
-
-        guard_port: str | None = None
-        if not region_length:
-            self.last_write_guard_verdict = None
-        elif not requires_blank_check(
-            eprom_data_dict,
-            operation_flags,
-            blank_check_requested=blank_check_requested,
-            address=guard_address,
-        ):
-            self.last_write_guard_verdict = None
-        else:
-            guard_verdict, guard_port = self._run_write_blank_guard(
-                eprom_name,
-                eprom_data_dict,
-                operation_flags,
-                address_str,
-                region_length,
-            )
-            self.last_write_guard_verdict = guard_verdict
-            if guard_verdict != 0:
-                return False
-
-        # 203-CR-01: when the guard ran and its connect resolved a port,
-        # force this write's own connect onto that EXACT port
-        # (`restrict_to_port=True` makes it the only candidate
-        # `_list_potential_ports` returns). A change in port availability,
-        # enumeration order, or board identity between the guard's connect
-        # and this one then surfaces as a connect failure here (`cmd_data`
-        # falsy, verdict 2 below) -- never as a silent write to a board the
-        # guard never actually read. When `guard_port` is `None` (no guard
-        # ran), passing neither kwarg leaves `_setup_operation`/
-        # `find_and_connect`'s own config-inferred discovery untouched, so
-        # an operator-typed `-p` on an unguarded write still behaves exactly
-        # as it does today.
-        write_connect_kwargs: dict = {}
-        if guard_port:
-            write_connect_kwargs = {
-                "preferred_port": guard_port,
-                "restrict_to_port": True,
-            }
-
         with self._operation_context(
             eprom_name,
             eprom_data_dict,
@@ -2852,7 +2608,6 @@ class EpromOperator:
             operation_flags,
             address_str,
             region_length=region_length,
-            **write_connect_kwargs,
         ) as (cmd_data, buf_size, op_name):
             if not cmd_data:
                 # WRITE-04/WRITE-05: classify the cause before returning.
@@ -3019,9 +2774,8 @@ class EpromOperator:
         existed -- the finalised `CompareResult` is rendered via
         `render_compare_lines` exactly as today. When supplied, it is
         called with the finalised `CompareResult` INSTEAD of rendering --
-        the caller has taken responsibility for its own output. This is
-        what the write guard (`_run_write_blank_guard`) uses: the guard
-        aborts at the first non-blank byte, so a rendered range would
+        the caller has taken responsibility for its own output. A caller
+        that aborts at the first non-blank byte uses it, so a rendered range would
         always be one byte and the bucket would be classified from a
         one-byte sample, exactly the confident-verdict-from-a-short-prefix
         trap Phase 202's D-09 already named (D-11). `verify_eprom` and
@@ -3284,14 +3038,7 @@ class EpromOperator:
         eprom_data_dict: dict,
         operation_flags: int = 0,
         address_str: str | None = None,
-        pin1_hazard_acknowledged: bool = False,
     ) -> bool:
-        require_acknowledged(
-            eprom_name,
-            eprom_data_dict.get("bus-config"),
-            "erase",
-            pin1_hazard_acknowledged,
-        )
 
         with self._operation_context(
             eprom_name,

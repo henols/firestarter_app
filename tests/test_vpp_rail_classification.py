@@ -15,8 +15,8 @@ Coverage:
      programming.algorithm through the mirrored path constant below yields
      exactly `_EXPECTED_PATH_HISTOGRAM`, and no row's algorithm falls
      outside the mapping.
-  3. ALL SUPPORTED -- every row in the census carries support_status ==
-     "supported". Nothing in this phase moves a support_status; this is the
+  3. ALL RESOLVE -- every row in the census resolves except the 2532. Nothing
+     in this phase moves a fact that resolve_chip reads; this is the
      assertion that would catch it if something did.
   4. PER-PATH SHAPE -- every drop-resistor row is algorithm 0x07 with
      pin_count 28, and every direct-VPE row is algorithm 0x0B with
@@ -149,10 +149,7 @@ def _census(db: dict):
             for _, chip in rows
         )
     )
-    status_histogram = dict(
-        collections.Counter(chip.get("support_status") for _, chip in rows)
-    )
-    return rows, voltage_histogram, path_histogram, status_histogram
+    return rows, voltage_histogram, path_histogram, None
 
 
 def _rows_on_path(rows, path: str) -> list:
@@ -199,24 +196,24 @@ def test_path_histogram_has_no_unmapped_algorithm() -> None:
     )
 
 
-# The 2532: the shield drives its pin 18 (A11) as CE.
-_EXPECTED_NOT_SUPPORTED = {"adapter-required": 1}
+def test_every_row_in_the_census_resolves_except_the_2532() -> None:
+    """D-01: every row in the census resolves, except the 2532: its pin map
+    puts CE on pin 20, which the shield does not drive as CE. This is what
+    catches a fact change that makes a high-VPP row unusable."""
+    from firestarter.chip_resolver import resolve_chip
+    from firestarter.database import EpromDatabase
+    from firestarter.exceptions import ChipNotImplementedError
 
-
-def test_every_row_in_the_census_is_supported() -> None:
-    """D-01: every row in the census carries support_status ==
-    "supported", except the `_EXPECTED_NOT_SUPPORTED` rows. This assertion
-    is what catches a moved support_status.
-    """
-    rows, _, _, status_histogram = _census(_load_db())
-
-    expected = {
-        "supported": len(rows) - sum(_EXPECTED_NOT_SUPPORTED.values()),
-        **_EXPECTED_NOT_SUPPORTED,
-    }
-    assert status_histogram == expected, (
-        f"expected the status histogram {expected}, measured {status_histogram}"
-    )
+    rows, _, _, _ = _census(_load_db())
+    db = EpromDatabase(skip_local_override=True)
+    refused = []
+    for mfg, chip in rows:
+        name = db.qualified_chip_name(chip["part_number"].split(",")[0], chip, mfg)
+        try:
+            resolve_chip(name, db, force=True)
+        except ChipNotImplementedError:
+            refused.append(chip["part_number"])
+    assert refused == ["2532"]
 
 
 def test_per_path_algorithm_and_pin_count_are_uniform() -> None:
@@ -252,12 +249,25 @@ def test_per_path_algorithm_and_pin_count_are_uniform() -> None:
     )
 
 
-def _is_cited_supplement_row(chip: dict) -> bool:
-    return chip.get("source") == _SUPPLEMENT_SOURCE and chip.get("datasheet") not in (
-        None,
-        "",
-        "UNSOURCED",
+def _cited_supplement_part_numbers() -> set[str]:
+    """Part numbers of the tools/extra_chips.json rows that carry the
+    non-upstream source marker and a datasheet citation. The generated DB
+    holds facts only, so the citation is read from the source file."""
+    extra = json.loads(
+        (_FA_DIR / "tools" / "extra_chips.json").read_text(encoding="utf-8")
     )
+    return {
+        record["part_number"]
+        for records in extra.values()
+        if isinstance(records, list)
+        for record in records
+        if record.get("source") == _SUPPLEMENT_SOURCE
+        and record.get("datasheet") not in (None, "", "UNSOURCED")
+    }
+
+
+def _is_cited_supplement_row(chip: dict) -> bool:
+    return chip["part_number"] in _cited_supplement_part_numbers()
 
 
 def test_every_drop_resistor_row_above_the_floor_is_datasheet_backed() -> None:

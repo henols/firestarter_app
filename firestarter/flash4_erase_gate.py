@@ -21,13 +21,12 @@ So `FLAG_CAN_ERASE` stays clear for algorithm 5 in the database
 command before the operation starts when the firmware is older than
 `ERASE_MIN_FIRMWARE` (`needs_newer_firmware`).
 
-Like `jp5_gate.py` and `sdp_capability.py`, this is a pure predicate module:
-no I/O, no environment reads, no serial access.
+This is a pure predicate module: no I/O, no environment reads, no serial
+access.
 
 `is_flash4` FAILS OPEN on absent evidence (a wire dict with no `algorithm`
-key is "not flash4"), unlike `jp5_gate` and `sdp_capability`. Refusing every
-chip this predicate cannot classify would break `erase` for chips that are
-not flash4 at all.
+key is "not flash4"). Refusing every chip this predicate cannot classify
+would break `erase` for chips that are not flash4 at all.
 """
 
 from __future__ import annotations

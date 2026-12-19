@@ -159,7 +159,6 @@ def test_db_diff_surface_from_realistic_report():
 
     diff = extract_db_diff(obj)
 
-    assert diff["current_support_status"] == "supported"
     # Both id/read OK-only -> build_db_diff's all-OK candidate branch.
     assert "candidate" in diff["proposed_disposition"]
     assert diff["ladder_state"] == "community-reported"
@@ -183,7 +182,6 @@ def test_db_diff_tolerates_missing_db_diff_key():
     not raise -- defaults are supplied (D-01/D-02)."""
     diff = extract_db_diff({"schema_version": "1.0", "db_diff": None})
 
-    assert diff["current_support_status"] == "supported"
     assert diff["proposed_disposition"] == ""
     assert diff["ladder_state"] == ""
     assert diff["dedup_fingerprint"] == ""
@@ -203,7 +201,7 @@ def test_db_diff_tolerates_schema_1_0_shape_without_ladder_state():
     diff = extract_db_diff(schema_1_0_report)
 
     assert diff["ladder_state"] == ""
-    assert diff["current_support_status"] == "supported"
+    assert "current_support_status" not in diff
     assert diff["dedup_fingerprint"] == "aaaa11112222"
 
 

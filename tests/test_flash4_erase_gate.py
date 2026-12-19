@@ -177,8 +177,8 @@ def test_is_flash4_fails_open_on_absent_evidence(programmer_data):
 def test_predicate_matches_real_database_algorithm_5_rows_exactly():
     """COUPLING TO THE REAL DATABASE: the set of part numbers for
     which the predicate fires, each driven through `resolve_chip` against
-    the real shipped database, is exactly the set of shipped supported rows
-    whose `programming.algorithm` is 5. Both sides are derived from the
+    the real shipped database with --force, is exactly the set of shipped
+    rows whose `programming.algorithm` is 5. Both sides are derived from the
     database -- no literal count or membership list.
     """
     db = EpromDatabase(skip_local_override=True)
@@ -191,16 +191,13 @@ def test_predicate_matches_real_database_algorithm_5_rows_exactly():
             if not part_number:
                 continue
             all_part_numbers.add(part_number)
-            if (
-                chip.get("programming", {}).get("algorithm") == FLASH4_PROTOCOL_ID
-                and chip.get("support_status", "supported") == "supported"
-            ):
+            if chip.get("programming", {}).get("algorithm") == FLASH4_PROTOCOL_ID:
                 expected.add(part_number)
 
     actual = set()
     for name in all_part_numbers:
         try:
-            programmer_data = resolve_chip(name, db=db)
+            programmer_data = resolve_chip(name, db=db, force=True)
         except (ChipNotFoundError, ChipNotImplementedError):
             continue
         if is_flash4(programmer_data):

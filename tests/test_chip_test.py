@@ -345,10 +345,10 @@ def test_derive_plan_never_calls_resolve_chip(monkeypatch):
     spy.assert_not_called()
 
 
-def test_derive_bypasses_guard_for_non_supported_chip():
+def test_derive_plan_does_not_refuse_a_low_vcc_chip():
     name = "AM27LV010"
     raw_config, _manufacturer = REAL_DB.get_eprom_config(name)
-    assert raw_config.get("support_status") == "protocol-not-implemented"
+    assert raw_config["electrical"]["vcc_mv"] < 4500
 
     # must NOT raise ChipNotImplementedError
     plan = derive_plan(name, REAL_DB, write_scope="full")
@@ -386,17 +386,16 @@ def test_derive_plan_id_step_na_when_chip_id_absent():
     assert id_step.reason
 
 
-def test_derive_plan_flash4_erase_na():
-    # AE29F1008 -- protocol 0x05 (flash4), Flash/EEPROM. FLAG_CAN_ERASE is
-    # deliberately clear for 0x05 (auto-erase per page; Pitfall 6).
+def test_derive_plan_flash4_erase_supported():
+    # AE29F1008 -- protocol 0x05 (flash4), Flash/EEPROM. The firmware has a
+    # software chip erase for 0x05, so the erase step runs.
     full = REAL_DB.get_eprom("AE29F1008")
     assert full["protocol-id"] == 5
     assert full["electrical-type"] == "Flash/EEPROM"
 
     plan = derive_plan("AE29F1008", REAL_DB, write_scope="full")
     erase_step = _step(plan, "erase")
-    assert erase_step.supported is False
-    assert erase_step.reason
+    assert erase_step.supported is True
 
 
 def test_derive_plan_uv_eprom_erase_na():
@@ -469,16 +468,16 @@ def test_derive_plan_write_present_and_destructive():
     ("can_erase", "protocol", "supported"),
     [
         (True, 0x06, True),
-        (True, 0x05, False),
+        (True, 0x05, True),
         (False, 0x06, False),
-        (False, 0x05, False),
+        (False, 0x05, True),
     ],
 )
-def test_derive_plan_erase_needs_the_flag_and_a_non_flash4_protocol(
+def test_derive_plan_erase_needs_the_flag_or_flash4(
     monkeypatch, can_erase, protocol, supported
 ):
-    """The erase step runs only with FLAG_CAN_ERASE set AND a protocol
-    other than 0x05 (flash4 auto-erases per page), whatever the flag says."""
+    """The erase step runs with FLAG_CAN_ERASE set, and always on 0x05
+    (flash4), which has a software chip erase in the firmware."""
     from firestarter.constants import FLAG_CAN_ERASE
 
     real_convert = REAL_DB.convert_to_programmer
@@ -1404,7 +1403,7 @@ def test_cycle_block_bounds_matches_each_family_plan_shape():
         ("M8720", [OP_WRITE, OP_VERIFY, OP_ERASE, OP_BLANK_CHECK]),
         ("W27C512", [OP_WRITE, OP_VERIFY, OP_ERASE, OP_BLANK_CHECK]),
         ("M27C512", [OP_WRITE, OP_VERIFY, OP_ERASE]),
-        ("W29C040", [OP_WRITE, OP_VERIFY, OP_ERASE]),
+        ("W29C040", [OP_WRITE, OP_VERIFY, OP_ERASE, OP_BLANK_CHECK]),
     ):
         plan = derive_plan(name, REAL_DB, write_scope="full")
         bounds = chip_test_mod.cycle_block_bounds(plan.steps)
@@ -3020,17 +3019,18 @@ def test_count_applicable_sdp_gated_allow_chip_ratio_drops():
       headline ratio still DROPS, now from a misleading "4 of 4" to a
       real "6 of 10" under this leg.
 
-    Figures re-derived live in this session against this commit's
-    `chip_test.py` and `_gated_allow_operator` fixture (unchanged by this
-    plan), not transcribed from plan text.
+    Generation 4: the 0x0D blank-check NA is gone. 0x0D has a software
+      chip erase, so the blank-check after the erase is a real oracle and
+      runs. It joins both sets: `m_applicable` 10 -> 11, `n_ran` 6 -> 7.
+      Only id is NA now.
     """
     plan = derive_plan("AT28C256", REAL_DB, write_scope="full")
     operator = _gated_allow_operator()
     results = run_plan(plan, operator, REAL_DB)
 
     counts = count_applicable(plan, results)
-    assert counts.m_applicable == 10, counts  # erase joined M (9 -> 10)
-    assert counts.n_ran == 6, counts  # erase joined N (5 -> 6)
+    assert counts.m_applicable == 11, counts  # blank-check joined M (10 -> 11)
+    assert counts.n_ran == 7, counts  # blank-check joined N (6 -> 7)
     assert counts.n_ran < counts.m_applicable, counts
 
     erase_result = _result(results, OP_ERASE)
@@ -3093,7 +3093,7 @@ def test_count_applicable_sdp_banner_row_renders_the_dropped_ratio():
     # protocol-0x0D chip. See the docstring above on
     # `test_count_applicable_sdp_gated_allow_chip_ratio_drops` for the
     # full M/N delta accounting across all three generations.
-    assert banner.n_ran == 6 and banner.m_applicable == 10  # see the docstring above
+    assert banner.n_ran == 7 and banner.m_applicable == 11  # see the docstring above
 
     auto_capture = AutoCapture(
         host_version=firestarter.__version__, chip="AT28C256", protocol="0x0D"

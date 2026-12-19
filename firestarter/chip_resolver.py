@@ -7,21 +7,23 @@ Permission is hereby granted under MIT license.
 Single chokepoint between CLI dispatch and the EPROM database lookup/conversion.
 """
 
+import logging
 from typing import Any
 
+from firestarter.command_frame import VPP_MAX_MV
 from firestarter.database import ROM_CE, ROM_OE, EpromDatabase, pin_conversions
 from firestarter.exceptions import (
     AmbiguousChipNameError,
     ChipNotFoundError,
     ChipNotImplementedError,
 )
-from firestarter.protocols import PIN1_VPP_PROTOCOL_IDS
 
-_NON_ZERO_WIRE_FIELDS = ("memory-size", "pin-count", "vpp_mv")
+logger = logging.getLogger("Firestarter")
 
+_NON_ZERO_WIRE_FIELDS = ("memory-size", "pin-count")
 
-# The shield supplies a fixed 5V VCC. Must agree with SHIELD_MIN_VCC_MV in
-# tools/build_db.py.
+# The shield supplies a fixed 5V VCC. A chip whose operating VCC is below this
+# runs out of its rating.
 _SHIELD_MIN_VCC_MV = 4500
 
 
@@ -60,69 +62,64 @@ def describe_ambiguity(name: str, db: EpromDatabase) -> str | None:
     )
 
 
+def _misdriven_control_pins(pin_map: dict | None, pin_count: int) -> list[int]:
+    """Chip pins whose CE or OE function sits on a pin that the shield does not
+    drive as CE or OE. The shield wires one socket pin per package to its CE
+    driver and one to its OE driver."""
+    if not isinstance(pin_map, dict) or pin_count not in pin_conversions:
+        return []
+    drivers = {
+        line: pin
+        for pin, line in pin_conversions[pin_count].items()
+        if line in (ROM_CE, ROM_OE)
+    }
+    bad = set()
+    for field, line in (("ce-pin", ROM_CE), ("oe-pin", ROM_OE)):
+        pins = pin_map.get(field) or []
+        if isinstance(pins, int):
+            pins = [pins]
+        bad.update(p for p in pins if p != drivers.get(line))
+    return sorted(bad)
+
+
 def resolve_chip(
-    name: str, db: EpromDatabase | None = None, read_only_ok: bool = False
+    name: str, db: EpromDatabase | None = None, force: bool = False
 ) -> dict[str, Any]:
     """Resolve a chip name to its programmer-config dict.
 
     Looks ``name`` up in the EPROM database and converts the full record to the
     concise programmer format (the dict the firmware command builders consume).
 
-    Raises ``ChipNotFoundError`` when the name resolves to no chip — both a
-    missing record (``get_eprom_config`` returns ``(None, None)``) and an empty
-    conversion (``convert_to_programmer`` returns ``{}``) are treated as the
-    not-found condition.
+    Raises ``ChipNotFoundError`` when the name resolves to no chip, and
+    ``AmbiguousChipNameError`` (a ``ChipNotFoundError``) when the name selects
+    rows that program differently; the message names each of them.
 
-    Raises ``AmbiguousChipNameError`` (a ``ChipNotFoundError``) when the name
-    selects rows that program differently; the message names each of them.
+    Raises ``ChipNotImplementedError`` only when the operation cannot be done
+    on this hardware, calculated from the chip's facts:
 
-    Raises ``ChipNotImplementedError`` when the chip exists in the database but
-    its ``support_status`` is not ``"supported"`` (covers protocol-not-implemented,
-    adapter-required, and vpp-exceeds-max).  This guard fires BEFORE any wire dict
-    is built or serial byte emitted — the host will not drive hardware for a
-    non-supported chip.  The ``info``/``list``/``id`` display
-    paths bypass ``resolve_chip`` entirely and are unaffected.
+    - the row has no algorithm (no handler to dispatch to);
+    - its memory size or pin count is 0;
+    - its VPP is above what the shield can make;
+    - its pin map puts CE, OE or an address line on a pin the shield cannot
+      drive with that function;
+    - its pin map has fewer address lines than the chip's size needs.
+
+    A chip whose operating VCC is below the shield's 5V is refused unless
+    ``force`` is true. With ``force`` the chip resolves and a warning is shown.
 
     The ``db`` parameter is a dependency-injection seam: tests pass
-    ``EpromDatabase(skip_local_override=True)`` so no ``~/.firestarter`` overrides
-    or serial I/O are involved. In production ``db`` is ``None`` and a default
-    ``EpromDatabase()`` is constructed, which DOES honor ``~/.firestarter``
-    overrides (bench/prod parity).
-
-    A row with ``support_status`` ``read-only`` is safe to read and unsafe to
-    write or erase. It resolves only when the caller passes
-    ``read_only_ok=True``. The default refuses it, so a new command is safe
-    until it opts in.
+    ``EpromDatabase(skip_local_override=True)``. In production ``db`` is
+    ``None`` and a default ``EpromDatabase()`` is constructed, which honours
+    ``~/.firestarter`` overrides.
     """
     if db is None:
         db = EpromDatabase()
 
-    # Read the raw config to access support_status (not carried through _map_data).
     raw_config, _manufacturer = db.get_eprom_config(name)
-
-    # not-found takes priority over the support_status guard: an absent chip cannot
-    # have a support_status, so raise ChipNotFoundError immediately.
     if raw_config is None:
         raise ChipNotFoundError(name)
     refuse_if_ambiguous(name, db)
 
-    # Support-status guard: refuse every program-capable operation
-    # for non-supported chips BEFORE convert_to_programmer builds any wire dict.
-    # Driven by support_status, not the incidental electrical.type string.
-    support_status = raw_config.get("support_status", "supported")
-    if support_status == "read-only" and read_only_ok:
-        pass
-    elif support_status != "supported":
-        # The refusal names the status only, never the reason text.
-        raise ChipNotImplementedError(f"{name}: {support_status}")
-
-    # Algorithm-presence guard: mirrors the firmware's
-    # fail-closed protocol==0 -> 0xBB dispatch refusal. A chip entry
-    # (built-in or user-override) whose programming.algorithm is absent or 0 has
-    # no usable protocol to dispatch on and must be refused here, BEFORE
-    # convert_to_programmer builds any wire dict or a serial byte is sent. A
-    # non-zero-but-unknown algorithm is deliberately NOT refused here —
-    # it falls through to the firmware's own fail-closed dispatch.
     algorithm = raw_config.get("programming", {}).get("algorithm", 0)
     if not algorithm:
         raise ChipNotImplementedError(
@@ -130,13 +127,25 @@ def resolve_chip(
             "a chip entry must specify a non-zero 'algorithm' to be programmed"
         )
 
-    # A 3V part runs out of its rating on the shield's 5V supply. A user
-    # override that marks such a row supported is refused here, before any wire.
-    vcc_mv = raw_config.get("electrical", {}).get("vcc_mv")
-    if isinstance(vcc_mv, int) and 0 < vcc_mv < _SHIELD_MIN_VCC_MV:
+    electrical = raw_config.get("electrical", {})
+    vpp_mv = electrical.get("vpp_mv")
+    if isinstance(vpp_mv, int) and vpp_mv > VPP_MAX_MV:
         raise ChipNotImplementedError(
-            f"{name}: the chip's operating VCC is {vcc_mv / 1000:g}V, but the "
-            "shield supplies 5V. The programmer refuses the chip."
+            f"{name}: the chip needs VPP {vpp_mv / 1000:g}V, but the shield can "
+            f"supply at most {VPP_MAX_MV / 1000:g}V."
+        )
+
+    vcc_mv = electrical.get("vcc_mv")
+    if isinstance(vcc_mv, int) and 0 < vcc_mv < _SHIELD_MIN_VCC_MV:
+        if not force:
+            raise ChipNotImplementedError(
+                f"{name}: the chip's operating VCC is {vcc_mv / 1000:g}V, but the "
+                "shield supplies 5V. Use --force to run it at 5V anyway."
+            )
+        logger.warning(
+            f"{name}: the chip's operating VCC is {vcc_mv / 1000:g}V. "
+            "The shield supplies 5V, which is above the chip's rating and can "
+            "damage it."
         )
 
     full = db.get_eprom(name)
@@ -144,9 +153,6 @@ def resolve_chip(
     if not data:
         raise ChipNotFoundError(name)
 
-    # The firmware refuses a memory command whose memory-size, pin-count or
-    # vpp_mv is 0 (MSG_ERR_BAD_COMMAND), so the port walk sees no programmer.
-    # No shipped row has a 0 here; a user database override can.
     zero_fields = [key for key in _NON_ZERO_WIRE_FIELDS if not data.get(key)]
     if zero_fields:
         raise ChipNotImplementedError(
@@ -154,39 +160,31 @@ def resolve_chip(
             "The programmer cannot use a value of 0 there."
         )
 
-    # A pin map with fewer address lines than the chip's size needs would
-    # repeat one window of the chip across the whole operation, silently.
-    bus = data.get("bus-config", {}).get("bus")
+    pin_count = data["pin-count"]
+    misdriven = _misdriven_control_pins(
+        db.get_pin_map(pin_count, full.get("pin-map")), pin_count
+    )
+    if misdriven:
+        raise ChipNotImplementedError(
+            f"{name}: its pin map needs CE or OE on chip pins {misdriven}, but "
+            "the shield drives CE and OE on other pins. The chip needs an "
+            "adapter."
+        )
+
     # The shield wires one socket pin to its CE driver and one to its OE
     # driver. get_bus_config gives an address pin there the ROM_CE / ROM_OE
     # sentinel, which is not a bus line the firmware can drive.
+    bus = data.get("bus-config", {}).get("bus")
     if bus and {ROM_CE, ROM_OE} & set(bus):
         raise ChipNotImplementedError(
             f"{name}: its pin map puts an address line on a socket pin that the "
             "shield drives as CE or OE. The programmer cannot drive that "
-            "address line."
+            "address line. The chip needs an adapter."
         )
     if bus and data["memory-size"] > 1 << len(bus):
         raise ChipNotImplementedError(
             f"{name}: its pin map has {len(bus)} address lines, which reach "
             f"{1 << len(bus)} of its {data['memory-size']} bytes. The programmer "
             "cannot address the rest of the chip."
-        )
-    # The 0x10 handler puts 12V on socket pin 1, so a 0x10 chip whose bus uses
-    # that pin (A18 on the SST28SF040 family) would take 12V on an address
-    # line. Only a 32-pin chip has a pin there: a smaller chip sits
-    # bottom-aligned, and none of its pins converts to the socket pin 1 line.
-    # A read never starts the 0x10 high-voltage step, so a read-only row that the
-    # caller opened for read passes.
-    read_only_pass = support_status == "read-only" and read_only_ok
-    if (
-        bus
-        and not read_only_pass
-        and algorithm in PIN1_VPP_PROTOCOL_IDS
-        and pin_conversions[32][1] in bus
-    ):
-        raise ChipNotImplementedError(
-            f"{name}: algorithm 0x10 puts 12V on socket pin 1, but the chip's pin "
-            "map uses pin 1 as an address line. The programmer refuses the chip."
         )
     return data

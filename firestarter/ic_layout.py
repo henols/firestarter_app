@@ -456,7 +456,7 @@ class EpromSpecBuilder:
 
         # "Can be erased" states what `firestarter erase` does. It uses the rule that sets
         # FLAG_CAN_ERASE (erase_support.erase_accepted), so the line and the command agree.
-        # A not-supported chip is changed to "no" in eprom_info, where support_status is known.
+        # A chip the shield cannot drive is changed to "no" in eprom_info (resolve_chip).
         # SRAM and absent/unknown type: no can_erase_str row.
         if erase_accepted(
             etype, eprom_data.get("protocol-id"), eprom_data.get("pin-map")

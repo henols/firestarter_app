@@ -68,13 +68,17 @@ from firestarter.exceptions import (
     ProgrammerNotFoundError,
     SerialError,
 )
-from firestarter.flash4_erase_gate import FLASH4_PROTOCOL_ID
+from firestarter.flash4_erase_gate import (
+    FLASH4_PROTOCOL_ID,
+    is_flash4,
+    with_erase_flag,
+)
 from firestarter.log_capture import step_scope
+from firestarter.protocols import SRAM_PROTOCOL_IDS
 from firestarter.sdp_capability import (  # the SDP leg's derivation source
     SDP_PROTOCOL_ID,
     sdp_capability,
 )
-from firestarter.write_blank_guard import SRAM_PROTOCOL_IDS
 
 # ---------------------------------------------------------------------------
 # Address-derived pattern generator
@@ -214,10 +218,9 @@ def _synthesized_match_fingerprint(region_length: int) -> Fingerprint:
 # ---------------------------------------------------------------------------
 # Plan derivation -- the guard-BYPASSING path.
 #
-# `derive_plan` reads frozen DB fields only. The support-status guard lives
+# `derive_plan` reads frozen DB fields only. The fact-based refusals live
 # exclusively in `chip_resolver.resolve_chip`, which derivation never calls, so
-# a chip whose support_status would make resolve_chip refuse it still yields a
-# full plan. The guard-HONOURING path is `run_plan`, which re-resolves each
+# a chip that resolve_chip would refuse still yields a full plan. The guard-HONOURING path is `run_plan`, which re-resolves each
 # executed step through resolve_chip.
 #
 # Op inclusion is a PURE function of the frozen protocol-id / electrical-type /
@@ -237,17 +240,11 @@ _PROTOCOL_FLASH4 = FLASH4_PROTOCOL_ID
 # tester reads, which is forbidden.
 _PROTOCOL_EEPROM_28C = SDP_PROTOCOL_ID
 
-# The two protocols whose family auto-erases per page during the write, so no
-# step in a full/partial plan can EVER leave the device blank. There is no
-# erase op for a blank-check to sit behind, and a supported blank-check here
-# would report chip state rather than tool health.
-_AUTO_ERASE_ON_WRITE_PROTOCOLS = frozenset({_PROTOCOL_FLASH4, _PROTOCOL_EEPROM_28C})
-
 # SRAM/FRAM electrical types and protocol ids: blank-check has no meaningful
 # concept for volatile/byte-rewritable memory. derive_plan owns this NA
 # decision up front (RESEARCH nuance recommendation (a)) rather than relying
 # on check_eprom_blank's own short-circuit. Both use the one protocol-id set,
-# write_blank_guard.SRAM_PROTOCOL_IDS.
+# protocols.SRAM_PROTOCOL_IDS.
 _SRAM_FRAM_ETYPES = frozenset({"SRAM", "FRAM"})
 
 # Ordered op vocabulary (id-check FIRST). Seven strings:
@@ -430,8 +427,8 @@ def derive_plan(name: str, db: Any, *, write_scope: str) -> Plan:
     """Derive the ordered op list for `name` strictly from frozen DB fields.
 
     Reads `db.get_eprom` then `db.convert_to_programmer`, NEVER
-    `chip_resolver.resolve_chip` -- so it works even for chips whose
-    `support_status` would make `resolve_chip` refuse them. `write_scope`
+    `chip_resolver.resolve_chip` -- so it works even for chips that
+    `resolve_chip` refuses. `write_scope`
     comes only from this call's keyword argument, never from config or
     environment, and carries NO DEFAULT -- a bare two-argument call raises
     `TypeError` rather than silently selecting a scope.
@@ -484,7 +481,12 @@ def derive_plan(name: str, db: Any, *, write_scope: str) -> Plan:
     prog = db.convert_to_programmer(full)
     protocol = prog.get("algorithm", full.get("protocol-id", 0))
     etype = full.get("electrical-type", "")
-    can_erase = bool(prog.get("flags", 0) & FLAG_CAN_ERASE)
+    # The `erase` command sets FLAG_CAN_ERASE for a flash4 part itself
+    # (flash4_erase_gate.with_erase_flag), so its software chip erase is an
+    # erase step here too.
+    can_erase = (
+        bool(prog.get("flags", 0) & FLAG_CAN_ERASE) or protocol == _PROTOCOL_FLASH4
+    )
     chip_id = prog.get("chip-id", 0)
     is_uv = is_uv_eprom(full)
 
@@ -577,10 +579,8 @@ def derive_plan(name: str, db: Any, *, write_scope: str) -> Plan:
     # erase_is_executable: the SINGLE boolean deciding
     # whether the supported OP_ERASE Step below actually gets appended --
     # consumed a second time, read-only, by the blank-check placement logic
-    # immediately below, so the two decisions can never drift apart. Mirrors
-    # the erase arm's own supported condition (can_erase and protocol !=
-    # _PROTOCOL_FLASH4) exactly.
-    erase_is_executable = can_erase and protocol != _PROTOCOL_FLASH4
+    # immediately below, so the two decisions can never drift apart.
+    erase_is_executable = can_erase
 
     # A blank-check verdict is only meaningful once SOMETHING in this plan can
     # actually leave the device blank. Built here and appended at ONE of two
@@ -591,10 +591,7 @@ def derive_plan(name: str, db: Any, *, write_scope: str) -> Plan:
     #   2. erase is executable -- supported, but appended AFTER the erase step:
     #      only once erase has run does "not blank" become a tool-health finding
     #      rather than a report of the chip's prior state.
-    #   3. write executes on an auto-erase-on-write protocol -- NA here: no step
-    #      can ever leave the device blank, so a supported blank-check would
-    #      report chip state, not tool health.
-    #   4. Everything else, including UV-EPROM -- supported, at this position. UV
+    #   3. Everything else, including UV-EPROM -- supported, at this position. UV
     #      keeps it here deliberately: the write is irrecoverable and only UV
     #      light erases, so "not blank" is a real pre-write finding.
     if etype in _SRAM_FRAM_ETYPES or protocol in SRAM_PROTOCOL_IDS:
@@ -606,25 +603,13 @@ def derive_plan(name: str, db: Any, *, write_scope: str) -> Plan:
                 "(volatile/byte-rewritable, no factory-blank state)"
             ),
         )
-    elif protocol in _AUTO_ERASE_ON_WRITE_PROTOCOLS:
-        family = (
-            "0x0D (28C family)" if protocol == _PROTOCOL_EEPROM_28C else "0x05 (flash4)"
-        )
-        blank_check_step = Step(
-            op=OP_BLANK_CHECK,
-            supported=False,
-            reason=(
-                f"protocol {family} auto-erases per page during write; no "
-                "step in this plan can ever leave the device blank"
-            ),
-        )
     else:
         blank_check_step = Step(
             op=OP_BLANK_CHECK, supported=True, reason="", uv_prewrite=is_uv
         )
 
     if not erase_is_executable:
-        # Cases 1/3/4 above: no erase step will run, so blank-check keeps
+        # Cases 1/3 above: no erase step will run, so blank-check keeps
         # its historic position (right after read, before write).
         steps.append(blank_check_step)
 
@@ -667,15 +652,10 @@ def derive_plan(name: str, db: Any, *, write_scope: str) -> Plan:
         )
     )
 
-    # erase: supported only if FLAG_CAN_ERASE is set AND protocol != 0x05
-    # (flash4 auto-erases per page; the flag is deliberately clear for it --
-    # Pitfall 6). UV-EPROM never has the flag set (electrical-type is not in
-    # {EEPROM, Flash/EEPROM}) so it is NA here for the same condition.
-    # `erase_is_executable` (computed once, above, and reused verbatim here)
-    # is exactly `can_erase and protocol != _PROTOCOL_FLASH4` -- never
-    # re-derived, so this arm and the blank-check placement decision can
-    # never drift apart.
-    if can_erase and protocol != _PROTOCOL_FLASH4:
+    # erase: supported when the chip can be erased electrically (`can_erase`,
+    # above). UV-EPROM never has the flag set (electrical-type is not in
+    # {EEPROM, Flash/EEPROM}) so it is NA here.
+    if can_erase:
         if erase_is_executable:
             steps.append(Step(op=OP_ERASE, supported=True, reason="", destructive=True))
             # Case 2 (above): blank-check now follows the erase step it
@@ -683,9 +663,7 @@ def derive_plan(name: str, db: Any, *, write_scope: str) -> Plan:
             # appended below -- the leg stays a contiguous terminal block.
             steps.append(blank_check_step)
     else:
-        if protocol == _PROTOCOL_FLASH4:
-            reason = "flash4 (0x05) auto-erases per page; no separate erase op"
-        elif etype == "UV-EPROM":
+        if etype == "UV-EPROM":
             reason = "UV-EPROM has no electrical erase (UV light only)"
         elif dip24_2816_erase_gate.is_affected(full.get("pin-map")):
             reason = (
@@ -818,10 +796,7 @@ VERDICT_MARGINAL = "marginal"
 `TestStatus` field name and enum -- adopted by NAME ONLY: no `ocptv`
 package is installed and no new runtime dependency of any kind is added
 (D-03). `STATUS_*` is a run-validity axis, held separately from the
-`VERDICT_*` chip-verdict axis immediately above, and is disambiguated from
-the database's own `support_status` field (the one colliding read site is
-`diagnostic_report.py:378`) in the carrying field's docstring, never in
-its own name (D-02). These are report VALUES, not op strings -- they
+`VERDICT_*` chip-verdict axis immediately above (D-02). These are report VALUES, not op strings -- they
 carry no `OP_` prefix and must never join `_ALL_OPS`/`_MULTIWORD_OP_VALUES`
 in tests/test_op_registration_parity.py; a later reader must not
 "helpfully" register them there."""
@@ -972,9 +947,7 @@ class StepResult:
     whose runs all produced empty bytes. A metric only, never a
     verdict flip and never `marginal` (marginal is destructive/verify-only).
     `status` is one of COMPLETE/ERROR/SKIP -- the run-validity axis, held
-    separately from the `verdict` chip-verdict axis above, and distinct
-    from the database's own `support_status` field (the one colliding read
-    site is `diagnostic_report.py:378`). Deliberately NOT part of
+    separately from the `verdict` chip-verdict axis above. Deliberately NOT part of
     `dedup_fingerprint`, which excludes every volatile field so two runs of
     the same chip still dedup.
 
@@ -2386,10 +2359,8 @@ class WriteTarget:
     (a probe read, or the blank-check for D-C) -- provenance for the report,
 
     `current_is_probe_read` is `True` only when `current` was read off the
-    DEVICE for the EXACT region being written; it is the monotonicity
-    witness the blank-check-skip signal is derived from (FWBLANK-04,
-    Phase 205: an explicit `blank_check_requested=False` keyword now,
-    rather than the retired skip-blank-check wire bit, `0x08`). It exists
+    DEVICE for the EXACT region being written: the masked pattern can then
+    only clear bits (1 -> 0). It exists
     as a boolean rather than a `current_source` compare because the staged
     tranche targets that actually reach `write_eprom` carry
     `"probe read (tranche 1/2)"`, so a string equality against `"probe
@@ -3225,33 +3196,6 @@ def _firmware_error(operator: Any) -> tuple[int | None, str]:
     return code, message
 
 
-def _is_monotonic_masked_target(target: WriteTarget | None) -> bool:
-    """`True` only when it is SAFE to skip the firmware's write-init
-    blank-check for this target.
-
-    The safety argument is monotonicity: `mask_write_pattern` computes
-    `current & desired` per byte, which can only clear `1 -> 0`, and that
-    property holds ONLY because `current` is a real probe read of the exact
-    target region. `region_policy == "uv-slot"` and "the mask came from a
-    probe read" are currently coextensive but are NOT the same predicate,
-    and were provably not coextensive one design iteration ago (the retired
-    D-C branch whose removal is recorded at `chip_test.py:2905-2917`) --
-    that branch took a chip-reported-blank result, assumed the mask was
-    all-`0xFF`, and never read the device again. This predicate structurally
-    refuses that shape: it requires all three of `target is not None`,
-    `target.masked`, and `target.current_is_probe_read` with a non-empty
-    `target.current`. Every empty/absent case -- `None`, `current == b""`,
-    `masked=False` -- returns `False`, so the firmware pre-flight runs
-    exactly as it does today.
-    """
-    return (
-        target is not None
-        and target.masked
-        and bool(target.current)
-        and target.current_is_probe_read
-    )
-
-
 def _dispatch_multi_run(
     op: str,
     name: str,
@@ -3443,12 +3387,6 @@ def _dispatch_multi_run(
             tmp_fh.close()
         tmp_source_path = tmp_fh.name
 
-    # FWBLANK-04 (Phase 205): the retired skip-blank-check wire bit (0x08)
-    # no longer exists on either ladder. This is the one non-CLI producer
-    # of what used to be that bit; it now reaches write_eprom's own
-    # blank_check_requested keyword directly instead of composing a wire
-    # flag -- the same explicit route `write -b` uses.
-    blank_check_requested = not _is_monotonic_masked_target(resolved_target)
     try:
         for _ in range(runs):
             if op in (OP_WRITE, OP_WRITE_PARTIAL):
@@ -3460,7 +3398,6 @@ def _dispatch_multi_run(
                         tmp_source_path,
                         0,
                         address_str=_address_arg(region_start),
-                        blank_check_requested=blank_check_requested,
                     )
                 )
                 _sample(sampler, "after")
@@ -3494,7 +3431,10 @@ def _dispatch_multi_run(
                     # step early, rather than exhausting `runs`.
                     break
             elif op == OP_ERASE:
-                outcomes.append(operator.erase_eprom(name, eprom_data))
+                erase_data = (
+                    with_erase_flag(eprom_data) if is_flash4(eprom_data) else eprom_data
+                )
+                outcomes.append(operator.erase_eprom(name, erase_data))
             else:
                 # Unreachable in practice: the fail-closed `_MULTI_RUN_OPS`
                 # guard at the top of this function already refused any op
