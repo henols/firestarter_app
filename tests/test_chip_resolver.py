@@ -172,11 +172,13 @@ def test_the_27011_rows_are_not_supported(db):
     """The 27011 is page-addressed: 128 KB through 14 address lines. Reading it
     would repeat the first 16 KB eight times (henols/firestarter#136). The
     generator gives the rows a status that says so, and resolve_chip refuses
-    them on it."""
+    them on it. The refusal names the status only."""
     for name in ("AT27C011", "D27011", "D27C011"):
         raw, _ = db.get_eprom_config(name)
         assert raw["support_status"] == "protocol-not-implemented"
-        with pytest.raises(ChipNotImplementedError, match="14 address lines"):
+        with pytest.raises(
+            ChipNotImplementedError, match=f"^{name}: protocol-not-implemented$"
+        ):
             resolve_chip(name, db)
 
 
@@ -216,11 +218,14 @@ def test_resolve_chip_refuses_an_address_line_on_a_ce_or_oe_pin(db, name):
 def test_the_sst28_rows_are_not_supported(db, name, status, match):
     """Algorithm 0x10 puts 12V on socket pin 1, which is A18 on these parts
     (henols/firestarter#154). The 5V row is read-only; the 3V rows are refused.
-    resolve_chip refuses each of them unless the caller opens a read."""
+    resolve_chip refuses each of them unless the caller opens a read. The `match`
+    text is in the row's reason, which the refusal does not show."""
     raw, _ = db.get_eprom_config(name)
     assert raw["support_status"] == status
-    with pytest.raises(ChipNotImplementedError, match=match):
+    assert match in raw["unsupported_reason"]
+    with pytest.raises(ChipNotImplementedError) as exc:
         resolve_chip(name, db)
+    assert str(exc.value) == f"{name}: {status}"
 
 
 def test_a_supported_override_of_a_read_only_row_is_still_refused_on_pin_1(db):
@@ -289,11 +294,13 @@ def test_the_0x10_guard_refuses_exactly_the_rows_the_generator_refuses(db):
 )
 def test_a_3v_part_is_refused(db, name, vcc):
     """The shield supplies 5V. A part whose VPP byte names a lower VCC is
-    refused, with the voltage in the reason."""
+    refused. The voltage is in the row's reason; the refusal names the status only."""
     raw, _ = db.get_eprom_config(name)
     assert raw["support_status"] == "protocol-not-implemented"
-    with pytest.raises(ChipNotImplementedError, match=f"VCC is {vcc}, but the shield"):
+    assert f"VCC is {vcc}, but the shield" in raw["unsupported_reason"]
+    with pytest.raises(ChipNotImplementedError) as exc:
         resolve_chip(name, db)
+    assert str(exc.value) == f"{name}: protocol-not-implemented"
 
 
 def test_a_5v_class_vpp_byte_vcc_keeps_the_row_supported(db):

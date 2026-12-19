@@ -119,25 +119,13 @@ class EpromSpecBuilder:
             "NC",
             "NC",
             "NC",
-            "R/W(WE)",
+            "WE",
             "VCC",
         ],
     }
 
     def __init__(self, db_instance: EpromDatabase):
         self.db = db_instance
-
-    @staticmethod
-    def _first_pin(pin_field: list | int) -> int:
-        """Extract a scalar pin number from a single-element list pin field.
-
-        Pin map fields like vpp-pin, oe-pin, and rw-pin are stored as
-        single-element lists in pinouts.json (e.g. [22]).  This helper
-        returns the first element so the caller can use it as an integer
-        index or in arithmetic comparisons. A local pin-map override may
-        give a bare int, as get_bus_config accepts; that is returned as is.
-        """
-        return pin_field[0] if isinstance(pin_field, list) else pin_field
 
     def get_chip_type_string(self, protocol_id: int | None = None) -> str:
         """Return a user-facing chip-type label.
@@ -300,61 +288,19 @@ class EpromSpecBuilder:
         # Start with a copy of the generic names
         pin_names = list(self._generic_pin_names_map[pin_count])
 
-        # Default OE pin position (example for 24-pin, adjust if needed for others)
-        # This logic was a bit specific in the original, might need generalization
-        # For 24-pin, OE is pin 20 (index 19). For 28-pin, OE/VPP is pin 22 (index 21). For 32-pin, OE is pin 24 (index 23).
-        # Let's assume a generic OE position if not overridden by pin map.
-        # This part of the original logic was a bit hardcoded and might need review for all chip types.
-        # For simplicity, we'll rely on the pin_map to override.
-
+        # Every name comes from the pin map (database.get_pin_signals), the same
+        # source as `info --adapter`. The generic names are only the fallback for a
+        # chip with no known pin map.
         pin_map_id = eprom_data.get("pin-map")
-        pin_map_details = (
-            self.db.get_pin_map(pin_count, pin_map_id)
+        signals = (
+            self.db.get_pin_signals(
+                pin_count, pin_map_id, eprom_data.get("nc-pins") or []
+            )
             if pin_map_id is not None
             else None
         )
-
-        if pin_map_details:
-            # Single-pin fields in pinouts.json are stored as single-element
-            # lists (e.g. "vpp-pin": [22]).  Extract scalars before comparison.
-            rw_pin = (
-                self._first_pin(pin_map_details["rw-pin"])
-                if "rw-pin" in pin_map_details
-                else None
-            )
-            vpp_pin = (
-                self._first_pin(pin_map_details["vpp-pin"])
-                if "vpp-pin" in pin_map_details
-                else None
-            )
-            oe_pin = (
-                self._first_pin(pin_map_details["oe-pin"])
-                if "oe-pin" in pin_map_details
-                else None
-            )
-            pgm_pin = (
-                self._first_pin(pin_map_details["pgm-pin"])
-                if "pgm-pin" in pin_map_details
-                else None
-            )
-            # Label PGM first, so a map that also names a real WE keeps R/W(WE).
-            if pgm_pin is not None and pgm_pin <= pin_count:
-                pin_names[pgm_pin - 1] = "PGM"
-            if rw_pin is not None and rw_pin <= pin_count:
-                pin_names[rw_pin - 1] = "R/W(WE)"
-            if vpp_pin is not None and vpp_pin <= pin_count:
-                pin_names[vpp_pin - 1] = "VPP"
-                # If VPP is defined, and there's an OE pin, ensure OE is also labeled if it's different
-                if oe_pin is not None and oe_pin != vpp_pin and oe_pin <= pin_count:
-                    pin_names[oe_pin - 1] = "OE"
-            elif oe_pin is not None and oe_pin <= pin_count:  # Only OE, no separate VPP
-                pin_names[oe_pin - 1] = "OE"
-
-            if "address-bus-pins" in pin_map_details:
-                nc_pins = eprom_data.get("nc-pins", [])
-                for i, pin_num in enumerate(pin_map_details["address-bus-pins"]):
-                    if pin_num <= pin_count:
-                        pin_names[pin_num - 1] = "NC" if pin_num in nc_pins else f"A{i}"
+        if signals is not None:
+            pin_names = signals
         else:
             logger.warning(
                 f"No specific pin map '{pin_map_id}' found for {pin_count}-pin {eprom_data.get('name', 'EPROM')}. Displaying generic layout."

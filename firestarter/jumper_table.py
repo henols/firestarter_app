@@ -33,8 +33,8 @@ Sources:
   Phase 182 (`182-06-bench-readings.md`, 2026-09-10).
   - The JP4 common pad goes to socket pin 1, which carries the pin-1 VPP node through the bridged
     JP5.
-  - Rev 2.2/2.3: the pole toward the ZIF socket goes to socket pin 3 (28-pin pin 1). The pole toward
-    the board edge goes to socket pin 25 (24-pin pin 21). Measured.
+  - Rev 2.2 and later: the pole toward the board edge goes to socket pin 3 (28-pin pin 1). The pole
+    toward the ZIF socket goes to socket pin 25 (24-pin pin 21).
   - Rev 2.0/2.1: two positions. The "Closed" destination is inferred to be socket pin 3, but no one
     has measured it (PROBE-01). The entries that depend on it have `probe_pending=True`.
 """
@@ -47,6 +47,7 @@ from enum import Enum
 from typing import Any
 
 from firestarter.database import ROM_CE, ROM_OE, pin_conversions
+from firestarter.jp5_gate import GATED_ADDRESS_BIT
 
 # ---------------------------------------------------------------------------
 # Where VPP lands, and what the chip's pin 1 carries
@@ -159,23 +160,21 @@ class Jp4Rev20(Enum):
 
 
 class Jp4Rev22(Enum):
-    """Rev 2.2/2.3 JP4, three positions. There is no "does not matter" value (JMP-07).
+    """Rev 2.2 and later JP4, three positions. There is no "does not matter" value (JMP-07).
 
     On these revisions the 24-pin pole connects socket pin 1 to socket pin 25. On a 28-pin or 32-pin
     chip, socket pin 25 is a live pin. So every chip that does not use JP4 gets "no jumper".
     """
 
     NO_JUMPER = "no jumper"
-    POLE_28 = "28-pin pole, toward the ZIF socket"
-    POLE_24 = "24-pin pole, toward the board edge"
+    POLE_28 = "28-pin pole, toward the board edge"
+    POLE_24 = "24-pin pole, toward the ZIF socket"
 
 
 class Note(Enum):
     """A note that a revision block shows under its jumper lines."""
 
     VPP_UNREACHABLE = "vpp_unreachable"
-    PROBE_PENDING = "probe_pending"
-    NO_PROGRAMMING_MODE = "no_programming_mode"
     JP5_A19 = "jp5_a19"
 
 
@@ -185,25 +184,14 @@ class Note(Enum):
 
 REV01_KEY = "0 & 1"
 REV20_KEY = "2.0 & 2.1"
-REV22_KEY = "2.2 & 2.3"
+REV22_KEY = "2.2 and later"
 
 JP4_SILKSCREEN_RULE = '"Only for ROMs with VPP on P1"'
-JP5_SILKSCREEN_RULE = '"Cut for ROMs with A19 on P1"'
+# Rev 2.2 and later have no JP4 silkscreen rule. The choices are the three header positions.
+JP4_REV22_CHOICES = "board edge, ZIF socket or no jumper"
 
-VPP_UNREACHABLE_TEXT = (
-    "This shield revision cannot connect VPP to pin 21 of this chip. "
-    "To program this chip, use a Rev 2.2 or later shield."
-)
-PROBE_PENDING_TEXT = (
-    "This JP4 setting is not measured on a Rev 2.0 board. It comes from the schematic."
-)
-NO_PROGRAMMING_MODE_TEXT = (
-    "Firestarter has no programming mode for this chip. "
-    "The jumper setting is for reference only."
-)
-JP5_A19_TEXT = (
-    f"Pin 1 of this chip is A19. Refer to the JP5 silkscreen: {JP5_SILKSCREEN_RULE}."
-)
+VPP_UNREACHABLE_TEXT = "Adapter required."
+JP5_A19_TEXT = "Cut JP5."
 NO_ENTRY_FORMAT = (
     "No jumper data for pin map {pin_map}. "
     "Do not use the jumper settings of a different chip."
@@ -211,8 +199,6 @@ NO_ENTRY_FORMAT = (
 
 NOTE_TEXT = {
     Note.VPP_UNREACHABLE: VPP_UNREACHABLE_TEXT,
-    Note.PROBE_PENDING: PROBE_PENDING_TEXT,
-    Note.NO_PROGRAMMING_MODE: NO_PROGRAMMING_MODE_TEXT,
     Note.JP5_A19: JP5_A19_TEXT,
 }
 
@@ -233,12 +219,42 @@ class JumperEntry:
     rev20_jp4: Jp4Rev20
     rev22_jp4: Jp4Rev22
     probe_pending: bool = False
-    rev01_notes: tuple[Note, ...] = ()
-    rev20_notes: tuple[Note, ...] = ()
-    rev22_notes: tuple[Note, ...] = ()
 
 
-_24PIN_UNREACHABLE = (Note.VPP_UNREACHABLE,)
+# ---------------------------------------------------------------------------
+# Notes: calculated from the pin-map facts, never written for a pin-map key
+# ---------------------------------------------------------------------------
+
+
+def _pin1_address_bit(pin1_signal: str) -> int | None:
+    """Return n when pin 1 carries address line An, else None."""
+    if pin1_signal.startswith("A") and pin1_signal[1:].isdigit():
+        return int(pin1_signal[1:])
+    return None
+
+
+def notes_for(entry: JumperEntry) -> dict[str, tuple[Note, ...]]:
+    """Return the notes of each revision family, from `vpp_lands` and `pin1_signal` only.
+
+    - VPP on socket pin 25 (24-pin chip pin 21): only the Rev 2.2 and later JP4 reaches that pin.
+      Rev 0/1 and Rev 2.0/2.1 need an adapter that moves VPP to a pin they can switch.
+    - An address line at or above A19 on pin 1 (`jp5_gate.GATED_ADDRESS_BIT`, the rule of the JP5
+      write gate): on Rev 2.x, that bus line is the pin-1 VPP switch, which reaches socket pin 1
+      through the bridged JP5. Rev 0/1 drives the line as a logic level through D33. Only a 32-pin
+      chip has an address line this high, so chip pin 1 is socket pin 1.
+    """
+    rev01: list[Note] = []
+    rev20: list[Note] = []
+    rev22: list[Note] = []
+    if entry.vpp_lands is VppLanding.SOCKET_25:
+        rev01.append(Note.VPP_UNREACHABLE)
+        rev20.append(Note.VPP_UNREACHABLE)
+    bit = _pin1_address_bit(entry.pin1_signal)
+    if bit is not None and bit >= GATED_ADDRESS_BIT:
+        rev20.append(Note.JP5_A19)
+        rev22.append(Note.JP5_A19)
+    return {REV01_KEY: tuple(rev01), REV20_KEY: tuple(rev20), REV22_KEY: tuple(rev22)}
+
 
 JUMPER_TABLE: Mapping[str, JumperEntry] = {
     # --- 24-pin. JP1 feeds VCC to socket pin 28 (chip pin 24). Socket pins 1-4 and 29-32 are empty,
@@ -252,8 +268,6 @@ JUMPER_TABLE: Mapping[str, JumperEntry] = {
         rev20_jp4=Jp4Rev20.DOES_NOT_MATTER,
         rev22_jp4=Jp4Rev22.POLE_24,
         probe_pending=True,
-        rev01_notes=_24PIN_UNREACHABLE,
-        rev20_notes=_24PIN_UNREACHABLE,
     ),
     "DIP24_2532": JumperEntry(
         vpp_lands=VppLanding.SOCKET_25,
@@ -264,11 +278,8 @@ JUMPER_TABLE: Mapping[str, JumperEntry] = {
         rev20_jp4=Jp4Rev20.DOES_NOT_MATTER,
         rev22_jp4=Jp4Rev22.POLE_24,
         probe_pending=True,
-        rev01_notes=_24PIN_UNREACHABLE,
-        rev20_notes=_24PIN_UNREACHABLE,
-        rev22_notes=(Note.NO_PROGRAMMING_MODE,),
     ),
-    # VPP shares OE (chip pin 20, Q6). On Rev 2.2/2.3 the 24-pin pole joins socket pin 1 to A11.
+    # VPP shares OE (chip pin 20, Q6). On Rev 2.2 and later the 24-pin pole joins socket pin 1 to A11.
     "DIP24_2732": JumperEntry(
         vpp_lands=VppLanding.OE,
         pin1_signal="A7",
@@ -279,7 +290,7 @@ JUMPER_TABLE: Mapping[str, JumperEntry] = {
         rev22_jp4=Jp4Rev22.NO_JUMPER,
         probe_pending=True,
     ),
-    # No VPP. WE is chip pin 21 (socket pin 25), so the Rev 2.2/2.3 24-pin pole would join it to
+    # No VPP. WE is chip pin 21 (socket pin 25), so the Rev 2.2 and later 24-pin pole would join it to
     # socket pin 1.
     "DIP24_2816": JumperEntry(
         vpp_lands=VppLanding.NONE,
@@ -431,8 +442,6 @@ JUMPER_TABLE: Mapping[str, JumperEntry] = {
         jp3=Jp3.NO_JUMPER,
         rev20_jp4=Jp4Rev20.OPEN,
         rev22_jp4=Jp4Rev22.NO_JUMPER,
-        rev20_notes=(Note.JP5_A19,),
-        rev22_notes=(Note.JP5_A19,),
     ),
     "DIP32_SST39SF040": JumperEntry(
         vpp_lands=VppLanding.NONE,
@@ -473,9 +482,10 @@ def lookup(pin_map_key: str | None) -> JumperEntry | None:
 #   in the Phase 182 photo `shield-rev0-modified-jp1-jp2-jp3.jpg`. A is the socket pin 30 net, B is
 #   the socket pin 28 net, C is socket pin 3 and D is socket pin 1.
 # - Rev 2.0/2.1: two pads side by side, the square pad on the right (`shield-rev2-jp4-jp5.jpg`).
-# - Rev 2.2/2.3: the square common pad is at the corner. As seen with the silkscreen text upright,
-#   the pole to its right points toward the board edge (24-pin pole) and the pole below it points
-#   toward the ZIF socket (28-pin pole) (`shield-rev2.2-jp4-jp5-jp6-jp9.jpg` and 182-06).
+# - Rev 2.2 and later: the square common pad is at the top-right corner. As seen with the
+#   silkscreen text upright, the pole to its left points toward the board edge (28-pin pole) and
+#   the pole below it points toward the ZIF socket (24-pin pole)
+#   (`shield-rev2.2-jp4-jp5-jp6-jp9.jpg` and 182-06).
 #
 # A jumper is drawn (═ or ║) only where the chip needs one.
 
@@ -493,10 +503,10 @@ DOES_NOT_MATTER_TEXT = "Does not matter."
 BRIDGE_FORMAT = "Bridge {common} to {pin}."
 REV20_CLOSED_TEXT = "Fit the jumper (Closed)."
 REV20_OPEN_TEXT = "No jumper (Open)."
-POLE_28_TEXT = "Fit the jumper on the 28-pin pole."
-POLE_24_TEXT = "Fit the jumper on the 24-pin pole."
-POLE_24_LABEL = "24-pin pole, toward the board edge"
-POLE_28_LABEL = "28-pin pole, toward the ZIF socket"
+POLE_28_TEXT = "Fit the jumper toward the board edge."
+POLE_24_TEXT = "Fit the jumper toward the ZIF socket."
+POLE_24_LABEL = "toward the ZIF socket"
+POLE_28_LABEL = "toward the board edge"
 
 
 @dataclass(frozen=True)
@@ -578,13 +588,12 @@ def _rev22_instruction(setting: Jp4Rev22) -> str:
 
 
 def _rev22_drawing(setting: Jp4Rev22) -> list[str]:
-    across = _BRIDGE_ACROSS if setting is Jp4Rev22.POLE_24 else "  "
-    down = _BRIDGE_DOWN if setting is Jp4Rev22.POLE_28 else " "
+    across = _BRIDGE_ACROSS if setting is Jp4Rev22.POLE_28 else "  "
+    down = _BRIDGE_DOWN if setting is Jp4Rev22.POLE_24 else " "
     return [
-        _INDENT + JP4_SILKSCREEN_LINE,
-        f"{_INDENT}JP4  {_SQUARE_PAD}{across}{_PIN}  {POLE_24_LABEL}",
-        f"{_INDENT}     {down}".rstrip(),
-        f"{_INDENT}     {_PIN}     {POLE_28_LABEL}",
+        f"{_INDENT}JP4  {_PIN}{across}{_SQUARE_PAD}  {POLE_28_LABEL}",
+        f"{_INDENT}        {down}".rstrip(),
+        f"{_INDENT}        {_PIN}  {POLE_24_LABEL}",
         _INDENT + _rev22_instruction(setting),
     ]
 
@@ -615,14 +624,12 @@ def render_blocks(entry: JumperEntry) -> dict[str, dict[str, Any]]:
         )
         for h, st in sorted(zip(_REV01_HEADERS, rev01), key=lambda pair: pair[0].name)
     }
-    rev20_notes = list(_notes(entry.rev20_notes))
-    if entry.probe_pending:
-        rev20_notes.append(PROBE_PENDING_TEXT)
+    notes = notes_for(entry)
     return {
         REV01_KEY: {
             "jumpers": rev01_jumpers,
             "drawing": _rev01_drawing(rev01),
-            "notes": _notes(entry.rev01_notes),
+            "notes": _notes(notes[REV01_KEY]),
         },
         REV20_KEY: {
             "jumpers": {
@@ -633,17 +640,17 @@ def render_blocks(entry: JumperEntry) -> dict[str, dict[str, Any]]:
                 )
             },
             "drawing": _rev20_drawing(entry.rev20_jp4),
-            "notes": rev20_notes,
+            "notes": _notes(notes[REV20_KEY]),
         },
         REV22_KEY: {
             "jumpers": {
                 "jp4": _jumper(
-                    JP4_SILKSCREEN_RULE,
+                    JP4_REV22_CHOICES,
                     entry.rev22_jp4,
                     _rev22_instruction(entry.rev22_jp4),
                 )
             },
             "drawing": _rev22_drawing(entry.rev22_jp4),
-            "notes": _notes(entry.rev22_notes),
+            "notes": _notes(notes[REV22_KEY]),
         },
     }

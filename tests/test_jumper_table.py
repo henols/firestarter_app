@@ -17,7 +17,6 @@ from firestarter.ic_layout import EpromSpecBuilder
 from firestarter.jumper_table import (
     JUMPER_TABLE,
     NO_ENTRY_FORMAT,
-    PROBE_PENDING_TEXT,
     REV01_KEY,
     REV20_KEY,
     REV22_KEY,
@@ -27,6 +26,7 @@ from firestarter.jumper_table import (
     Jp3,
     Jp4Rev20,
     Jp4Rev22,
+    Note,
     VppLanding,
     derive_pin1_signal,
     derive_vpp_landing,
@@ -208,7 +208,11 @@ def test_no_row_shows_the_two_state_silkscreen_clause_or_jp3_labels_on_jp4(
             for text in jp4.values():
                 assert "28pin" not in text, pin_map
                 assert "32pin" not in text, pin_map
-            assert jp4["choices"] == '"Only for ROMs with VPP on P1"', pin_map
+        rev20 = spec["jumpers"][REV20_KEY]["jumpers"]["jp4"]
+        assert rev20["choices"] == '"Only for ROMs with VPP on P1"', pin_map
+        rev22 = spec["jumpers"][REV22_KEY]
+        assert rev22["jumpers"]["jp4"]["choices"] == jumper_table.JP4_REV22_CHOICES
+        assert _silkscreen_line(rev22) is None, pin_map
 
 
 # --- JMP-05: the known wrong outputs are corrected -------------------------------------------
@@ -293,15 +297,22 @@ def test_rev_2_0_does_not_matter_only_on_24pin_rows(
     assert {p.split("_")[0] for p in rows} == {"DIP24"}
 
 
-def test_probe_pending_rows_are_marked(rendered: list[tuple[str, dict]]) -> None:
-    marked = [
-        p for p, s in rendered if PROBE_PENDING_TEXT in s["jumpers"][REV20_KEY]["notes"]
-    ]
-    assert len(marked) == 57 + 58 + 70
-    assert set(marked) == {k for k, e in JUMPER_TABLE.items() if e.probe_pending}
+def test_probe_pending_rows_show_no_note(rendered: list[tuple[str, dict]]) -> None:
     for pin_map, spec in rendered:
-        assert PROBE_PENDING_TEXT not in spec["jumpers"][REV01_KEY]["notes"], pin_map
-        assert PROBE_PENDING_TEXT not in spec["jumpers"][REV22_KEY]["notes"], pin_map
+        for block in spec["jumpers"].values():
+            for note in block["notes"]:
+                assert "not measured" not in note, pin_map
+
+
+def test_drawings_do_not_name_the_poles(rendered: list[tuple[str, dict]]) -> None:
+    for pin_map, spec in rendered:
+        block = spec["jumpers"][REV22_KEY]
+        shown = (
+            block["drawing"] + block["notes"] + [block["jumpers"]["jp4"]["instruction"]]
+        )
+        for text in shown:
+            assert "24-pin pole" not in text, pin_map
+            assert "28-pin pole" not in text, pin_map
 
 
 # --- JMP-08: Rev 0/1 matches rurp_schematics_rev1.pdf ----------------------------------------
@@ -357,11 +368,34 @@ def test_jp3_selects_a_vpp_position_only_where_vpp_is_on_chip_pin_1() -> None:
 
 
 def test_jp5_note_only_where_pin_1_carries_a19() -> None:
+    notes = {k: jumper_table.notes_for(e) for k, e in JUMPER_TABLE.items()}
     with_note = {
-        k for k, e in JUMPER_TABLE.items() if jumper_table.Note.JP5_A19 in e.rev20_notes
+        k for k, n in notes.items() if jumper_table.Note.JP5_A19 in n[REV20_KEY]
     }
     assert with_note == {k for k, e in JUMPER_TABLE.items() if e.pin1_signal == "A19"}
-    assert with_note == {"DIP32_27C801"}
+    assert with_note == {
+        k for k, n in notes.items() if jumper_table.Note.JP5_A19 in n[REV22_KEY]
+    }
+    for n in notes.values():
+        assert jumper_table.Note.JP5_A19 not in n[REV01_KEY]
+
+
+def test_notes_come_from_the_pin_map_facts_not_the_key() -> None:
+    """Two entries with the same facts get the same notes, whatever their pin-map key."""
+    from dataclasses import replace
+
+    template = JUMPER_TABLE["DIP28_27256"]
+    cases = {
+        (VppLanding.SOCKET_25, "A7"): ((Note.VPP_UNREACHABLE,),) * 2 + ((),),
+        (VppLanding.OE, "A19"): ((), (Note.JP5_A19,), (Note.JP5_A19,)),
+        (VppLanding.OE, "A20"): ((), (Note.JP5_A19,), (Note.JP5_A19,)),
+        (VppLanding.NONE, "A18"): ((), (), ()),
+        (VppLanding.SOCKET_1, "VPP"): ((), (), ()),
+    }
+    for (lands, pin1), expected in cases.items():
+        entry = replace(template, vpp_lands=lands, pin1_signal=pin1)
+        notes = jumper_table.notes_for(entry)
+        assert (notes[REV01_KEY], notes[REV20_KEY], notes[REV22_KEY]) == expected
 
 
 # --- The drawings show the pins, and a jumper only where one is needed ---------------------------
@@ -415,9 +449,9 @@ def test_rev22_drawing_bridges_only_the_selected_pole() -> None:
     for key, entry in JUMPER_TABLE.items():
         drawing = jumper_table.render_blocks(entry)[REV22_KEY]["drawing"]
         assert _count(drawing, BRIDGE_ACROSS) == (
-            entry.rev22_jp4 is Jp4Rev22.POLE_24
+            entry.rev22_jp4 is Jp4Rev22.POLE_28
         ), key
-        assert _count(drawing, BRIDGE_DOWN) == (entry.rev22_jp4 is Jp4Rev22.POLE_28), (
+        assert _count(drawing, BRIDGE_DOWN) == (entry.rev22_jp4 is Jp4Rev22.POLE_24), (
             key
         )
 
