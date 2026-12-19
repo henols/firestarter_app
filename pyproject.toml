@@ -80,6 +80,13 @@ firestarter = "firestarter.main:main"
 [tool.setuptools]
 include-package-data = true
 packages = ["firestarter"]
+# Shell completion scripts. bash-completion loads the bash file from the install
+# prefix for every install type; see firestarter/shell_completion.py.
+[tool.setuptools.data-files]
+"share/bash-completion/completions" = ["completions/firestarter"]
+"share/zsh/site-functions" = ["completions/_firestarter"]
+"share/fish/vendor_completions.d" = ["completions/firestarter.fish"]
+
 [tool.setuptools.package-data]
 "firestarter" = [
     "data/chip_database.json",
