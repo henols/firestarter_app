@@ -82,24 +82,43 @@ def test_identity_error_is_not_native(monkeypatch):
 
 
 def test_native_port_skips_settle_and_shortens_drain(monkeypatch, sleeps):
+    waits: list[float] = []
+    monkeypatch.setattr(
+        serial_comm.SerialCommunicator,
+        "_wait_for_boot_ready",
+        lambda self, t: waits.append(t) or False,
+    )
     _bus(monkeypatch, _firestarter("/dev/ttyACM0"))
     comm = serial_comm.SerialCommunicator("/dev/ttyACM0")
+    assert waits == []
     assert serial_comm.CONNECTION_STABILIZE_DELAY not in sleeps
     assert comm.drain_window_s == serial_comm.NATIVE_USB_DRAIN_WINDOW_S
 
 
 @pytest.mark.parametrize("make", [_uno, _ch340])
-def test_resetting_port_keeps_settle_and_drain(monkeypatch, sleeps, make):
+def test_resetting_port_waits_for_boot_ready(monkeypatch, sleeps, make):
+    waits: list[float] = []
+    monkeypatch.setattr(
+        serial_comm.SerialCommunicator,
+        "_wait_for_boot_ready",
+        lambda self, t: waits.append(t) or False,
+    )
     _bus(monkeypatch, make("/dev/ttyUSB0"))
     comm = serial_comm.SerialCommunicator("/dev/ttyUSB0")
-    assert sleeps.count(serial_comm.CONNECTION_STABILIZE_DELAY) == 1
+    assert waits == [serial_comm.CONNECTION_STABILIZE_DELAY]
     assert comm.drain_window_s == serial_comm.INPUT_DRAIN_WINDOW_S
 
 
-def test_unknown_port_keeps_settle(monkeypatch, sleeps):
+def test_unknown_port_waits_for_boot_ready(monkeypatch, sleeps):
+    waits: list[float] = []
+    monkeypatch.setattr(
+        serial_comm.SerialCommunicator,
+        "_wait_for_boot_ready",
+        lambda self, t: waits.append(t) or False,
+    )
     _bus(monkeypatch)
     comm = serial_comm.SerialCommunicator("/dev/ttyS0")
-    assert sleeps.count(serial_comm.CONNECTION_STABILIZE_DELAY) == 1
+    assert waits == [serial_comm.CONNECTION_STABILIZE_DELAY]
     assert comm.drain_window_s == serial_comm.INPUT_DRAIN_WINDOW_S
 
 
