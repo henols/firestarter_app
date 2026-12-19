@@ -22,7 +22,7 @@ page size, so a user database override that never passed the database
 generator's validator cannot reach the firmware state machine and fail deep
 instead of at this named, pre-serial refusal.
 
-Like `flash4_erase_gate.py` and `jp5_gate.py`, this is a pure predicate over
+Like `flash4_erase_gate.py`, this is a pure predicate over
 its arguments: no transport I/O, no environment reads, no serial access --
 an already-resolved wire dict is the whole input, which is what lets both
 call sites run this before anything touches hardware. The one exception is

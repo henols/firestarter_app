@@ -10,12 +10,10 @@ The firmware runs the test (`CMD_RAM_TEST`, march.cpp) once for each data
 background and stops at the first cell that does not hold the value written to
 it. It reports that cell in `MSG_ERR_RAM_TEST`.
 
-The test overwrites every cell, many times. That is harmless on a volatile
-SRAM, which loses its contents at power-off anyway. It destroys the data on a
-non-volatile part (battery-backed NVRAM, timekeeper RAM or FRAM), so the host
-refuses every `non-volatile` row before it opens the port, unless the operator
-gives `--force`. The firmware cannot tell the two apart: the wire carries no
-volatility field, so this refusal is the only guard.
+The test overwrites every cell, many times. On a non-volatile part
+(battery-backed NVRAM, timekeeper RAM or FRAM) that destroys the stored data,
+so the command says so before it runs. A chip that is not a RAM cannot be
+tested: it is refused.
 
 The failure is read from the decoded `MSG_ERR_RAM_TEST` parameters, never from
 its rendered text.
@@ -30,12 +28,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from firestarter.write_blank_guard import SRAM_PROTOCOL_IDS
+from firestarter.protocols import SRAM_PROTOCOL_IDS
 
-# Every SRAM protocol except 0x0E. infoic.xml gives 0x0E only to non-volatile
-# read/write parts and no RAM test, so no 0x0E row is a RAM, not even with
-# --force.
-RAM_TEST_PROTOCOLS = SRAM_PROTOCOL_IDS - {0x0E}
+# Every SRAM protocol. The firmware runs March C- on all four (configure_sram).
+RAM_TEST_PROTOCOLS = SRAM_PROTOCOL_IDS
 
 # March C-, one entry per element, as the firmware runs it (march.cpp).
 MARCH_C_MINUS_ELEMENTS = (
@@ -66,26 +62,16 @@ class RamTestFailure:
         return self.expected ^ self.actual
 
 
-def refusal_reason(
-    entry: Mapping[str, Any], chip_name: str, force: bool = False
-) -> str | None:
-    """Why `ram-test` must not run on this database record, or None.
+def refusal_reason(entry: Mapping[str, Any], chip_name: str) -> str | None:
+    """Why `ram-test` cannot run on this database record, or None.
 
     `entry` is the full record from `EpromDatabase.get_eprom` (it carries
-    `protocol-id` and `non-volatile`; the wire dict does not). `force`
-    waives the non-volatile refusal only; a part that is not a RAM is
-    always refused.
+    `protocol-id`; the wire dict does not). Only a part that is not a RAM is
+    refused.
     """
     name = chip_name.upper()
     if entry.get("protocol-id") not in RAM_TEST_PROTOCOLS:
         return f"{name} is not a RAM. The RAM test runs only on SRAM parts."
-    if is_non_volatile(entry) and not force:
-        return (
-            f"{name} keeps its data without power (NVRAM, timekeeper RAM or "
-            "FRAM). The RAM test overwrites every cell, so it does not run "
-            "on a non-volatile part. Use --force to test it anyway. All data "
-            "on the part is lost."
-        )
     return None
 
 

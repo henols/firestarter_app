@@ -63,7 +63,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ALLIANCE|AS29F002T|0": {
       "algorithm": 6,
@@ -95,7 +95,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMD|AM27128A|5": {
       "algorithm": 7,
@@ -786,7 +786,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMD|AM28C17A|23": {
       "algorithm": 13,
@@ -811,7 +811,7 @@
       "memory-size": 2048,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMD|AM28C64A,AM28C64AE,AM28C64B,AM28C64BE|24": {
       "algorithm": 13,
@@ -838,7 +838,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMD|AM28F010A|28": {
       "algorithm": 16,
@@ -1061,7 +1061,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMD|AM29F002BT,AM29F002T|32": {
       "algorithm": 6,
@@ -1093,7 +1093,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMD|AM29F002NB,AM29F002NBB|33": {
       "algorithm": 6,
@@ -1125,7 +1125,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMD|AM29F002NBT,AM29F002NT|34": {
       "algorithm": 6,
@@ -1157,7 +1157,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMD|AM29F010,AM29F010B|35": {
       "algorithm": 6,
@@ -1188,7 +1188,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMD|AM29F040,AM29F040B|36": {
       "algorithm": 6,
@@ -1221,7 +1221,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMIC|A27020|0": {
       "algorithm": 8,
@@ -1401,7 +1401,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMIC|A290011U|8": {
       "algorithm": 6,
@@ -1432,7 +1432,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMIC|A29001T|5": {
       "algorithm": 6,
@@ -1463,7 +1463,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMIC|A29001U|6": {
       "algorithm": 6,
@@ -1494,7 +1494,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMIC|A290021T|11": {
       "algorithm": 6,
@@ -1526,7 +1526,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMIC|A290021U|12": {
       "algorithm": 6,
@@ -1558,7 +1558,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMIC|A29002T|9": {
       "algorithm": 6,
@@ -1590,7 +1590,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMIC|A29002U|10": {
       "algorithm": 6,
@@ -1622,7 +1622,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMIC|A29010|15": {
       "algorithm": 6,
@@ -1653,7 +1653,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMIC|A29040,A29040A,A29040B,A29040C|16": {
       "algorithm": 6,
@@ -1686,7 +1686,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMIC|A29512A|14": {
       "algorithm": 6,
@@ -1716,7 +1716,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMIC|A29512|13": {
       "algorithm": 6,
@@ -1746,7 +1746,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "AMIC|A29L040,A29L040A|17": {
       "algorithm": 6,
@@ -1779,7 +1779,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 9000
+      "vpp_mv": 0
     },
     "ANACHIP|27CX010|0": {
       "algorithm": 8,
@@ -1872,7 +1872,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ASD|AE29F2008|1": {
       "algorithm": 5,
@@ -1905,7 +1905,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ASD|AE29F4008|2": {
       "algorithm": 5,
@@ -1939,7 +1939,7 @@
       "page-size": 256,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ASD|AE49F2008|3": {
       "algorithm": 6,
@@ -1971,7 +1971,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ASI Semic|SMJ27C010A|0": {
       "algorithm": 8,
@@ -2728,7 +2728,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28BV64,AT28LV64|19": {
       "algorithm": 13,
@@ -2755,7 +2755,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28BV64B,AT28LV64B|20": {
       "algorithm": 13,
@@ -2782,7 +2782,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28C010,AT28C010E|22": {
       "algorithm": 13,
@@ -2814,7 +2814,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28C04,AT28HC04|23": {
       "algorithm": 13,
@@ -2838,7 +2838,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28C040,AT28C040E|25": {
       "algorithm": 13,
@@ -2872,7 +2872,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28C04E,AT28C04F|24": {
       "algorithm": 13,
@@ -2896,7 +2896,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28C16,AT28HC16,AT28HC16L|26": {
       "algorithm": 13,
@@ -2922,7 +2922,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28C16E,AT28C16F|27": {
       "algorithm": 13,
@@ -2948,7 +2948,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28C17E,AT28C17F|29": {
       "algorithm": 13,
@@ -2973,7 +2973,7 @@
       "memory-size": 2048,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28C17|28": {
       "algorithm": 13,
@@ -2998,7 +2998,7 @@
       "memory-size": 2048,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28C256,AT28C256E,AT28C256F,AT28HC256,AT28HC256E,AT28HC256F,AT28HC256L|30": {
       "algorithm": 13,
@@ -3027,7 +3027,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28C64,AT28C64B(Non-Standard),AT28HC64,AT28HC64L|31": {
       "algorithm": 13,
@@ -3054,7 +3054,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28C64B,AT28HC64B,AT28HC64BF|32": {
       "algorithm": 13,
@@ -3081,7 +3081,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28C64E,AT28C64F|33": {
       "algorithm": 13,
@@ -3108,7 +3108,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28LV010|34": {
       "algorithm": 13,
@@ -3140,7 +3140,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28MC010|35": {
       "algorithm": 13,
@@ -3172,7 +3172,7 @@
       "page-size": 64,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28MC020|36": {
       "algorithm": 13,
@@ -3205,7 +3205,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28MC040|37": {
       "algorithm": 13,
@@ -3239,7 +3239,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT28PC64,AT28PC64E|38": {
       "algorithm": 13,
@@ -3266,7 +3266,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT29BV010A,AT29LV010A|39": {
       "algorithm": 5,
@@ -3298,7 +3298,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT29BV020,AT29LV020|40": {
       "algorithm": 5,
@@ -3331,7 +3331,7 @@
       "page-size": 256,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT29BV040,AT29LV040|41": {
       "algorithm": 5,
@@ -3365,7 +3365,7 @@
       "page-size": 512,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT29BV040A,AT29LV040A|42": {
       "algorithm": 5,
@@ -3399,7 +3399,7 @@
       "page-size": 256,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT29C010A|46": {
       "algorithm": 5,
@@ -3431,7 +3431,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT29C020|47": {
       "algorithm": 5,
@@ -3464,7 +3464,7 @@
       "page-size": 256,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT29C040A|49": {
       "algorithm": 5,
@@ -3498,7 +3498,7 @@
       "page-size": 256,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT29C040|48": {
       "algorithm": 5,
@@ -3532,7 +3532,7 @@
       "page-size": 512,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT29C256|43": {
       "algorithm": 5,
@@ -3562,7 +3562,7 @@
       "page-size": 64,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT29C257|44": {
       "algorithm": 5,
@@ -3592,7 +3592,7 @@
       "page-size": 64,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT29C512|45": {
       "algorithm": 5,
@@ -3623,7 +3623,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT29LV256|50": {
       "algorithm": 5,
@@ -3653,7 +3653,7 @@
       "page-size": 64,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT29LV512|51": {
       "algorithm": 5,
@@ -3684,7 +3684,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49BV001,AT49BV001A,AT49LV001|52": {
       "algorithm": 6,
@@ -3715,7 +3715,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49BV001AN,AT49BV001N,AT49LV001N|53": {
       "algorithm": 6,
@@ -3746,7 +3746,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49BV001ANT,AT49BV001NT,AT49LV001NT|54": {
       "algorithm": 6,
@@ -3777,7 +3777,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49BV001AT,AT49BV001T,AT49LV001T|55": {
       "algorithm": 6,
@@ -3808,7 +3808,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49BV002,AT49BV002A,AT49LV002|56": {
       "algorithm": 6,
@@ -3840,7 +3840,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49BV002AN,AT49BV002N,AT49LV002N|57": {
       "algorithm": 6,
@@ -3872,7 +3872,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49BV002ANT,AT49BV002NT,AT49LV002NT|58": {
       "algorithm": 6,
@@ -3904,7 +3904,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49BV002AT,AT49BV002T,AT49LV002T|59": {
       "algorithm": 6,
@@ -3936,7 +3936,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49BV010,AT49HBV010,AT49HLV010,AT49LV010|60": {
       "algorithm": 6,
@@ -3967,7 +3967,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49BV020,AT49LV020|61": {
       "algorithm": 6,
@@ -3999,7 +3999,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49BV040,AT49BV040A,AT49BV040B,AT49LV040|62": {
       "algorithm": 6,
@@ -4032,7 +4032,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49BV040T,AT49LV040T|63": {
       "algorithm": 6,
@@ -4065,7 +4065,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49BV512,AT49LV512|64": {
       "algorithm": 6,
@@ -4095,7 +4095,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49F001,AT49F001A|65": {
       "algorithm": 6,
@@ -4126,7 +4126,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49F001AN,AT49F001N|66": {
       "algorithm": 6,
@@ -4157,7 +4157,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49F001ANT,AT49F001NT|67": {
       "algorithm": 6,
@@ -4188,7 +4188,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49F001AT,AT49F001T|68": {
       "algorithm": 6,
@@ -4219,7 +4219,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49F002,AT49F002A|69": {
       "algorithm": 6,
@@ -4251,7 +4251,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49F002AN,AT49F002N|70": {
       "algorithm": 6,
@@ -4283,7 +4283,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49F002ANT,AT49F002NT|71": {
       "algorithm": 6,
@@ -4315,7 +4315,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49F002AT,AT49F002T|72": {
       "algorithm": 6,
@@ -4347,7 +4347,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49F010,AT49HF010|73": {
       "algorithm": 6,
@@ -4378,7 +4378,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49F020|74": {
       "algorithm": 6,
@@ -4410,7 +4410,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49F040,AT49F040A|75": {
       "algorithm": 6,
@@ -4443,7 +4443,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49F040T|76": {
       "algorithm": 6,
@@ -4476,7 +4476,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ATMEL|AT49F512|77": {
       "algorithm": 6,
@@ -4506,7 +4506,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CATALYST(CSI)|CAT27010|0": {
       "algorithm": 8,
@@ -4742,7 +4742,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CATALYST(CSI)|CAT28C020|14": {
       "algorithm": 13,
@@ -4775,7 +4775,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CATALYST(CSI)|CAT28C040|15": {
       "algorithm": 13,
@@ -4809,7 +4809,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CATALYST(CSI)|CAT28C16A,CAT28C16AI|7": {
       "algorithm": 13,
@@ -4835,7 +4835,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CATALYST(CSI)|CAT28C17A|8": {
       "algorithm": 13,
@@ -4860,7 +4860,7 @@
       "memory-size": 2048,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CATALYST(CSI)|CAT28C256,CAT28C257|9": {
       "algorithm": 13,
@@ -4889,7 +4889,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CATALYST(CSI)|CAT28C512|12": {
       "algorithm": 13,
@@ -4920,7 +4920,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CATALYST(CSI)|CAT28C64A,CAT28C65|10": {
       "algorithm": 13,
@@ -4947,7 +4947,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CATALYST(CSI)|CAT28C64B|11": {
       "algorithm": 13,
@@ -4975,7 +4975,7 @@
       "page-size": 32,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CATALYST(CSI)|CAT28F001P-B|18": {
       "algorithm": 16,
@@ -5194,7 +5194,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CATALYST(CSI)|CAT28LV64,CAT28LV65|16": {
       "algorithm": 13,
@@ -5221,7 +5221,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CFEON|EN29F002AB,EN29F002B|0": {
       "algorithm": 6,
@@ -5253,7 +5253,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CFEON|EN29F002ANB,EN29F002NB|2": {
       "algorithm": 6,
@@ -5285,7 +5285,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CFEON|EN29F002ANT,EN29F002NT|1": {
       "algorithm": 6,
@@ -5317,7 +5317,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CFEON|EN29F002AT,EN29F002T|3": {
       "algorithm": 6,
@@ -5349,7 +5349,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CFEON|EN29F010|5": {
       "algorithm": 6,
@@ -5380,7 +5380,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CFEON|EN29F040,EN29F040A|6": {
       "algorithm": 6,
@@ -5413,7 +5413,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CFEON|EN29F512|4": {
       "algorithm": 6,
@@ -5443,7 +5443,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CFEON|EN29LV040A|7": {
       "algorithm": 6,
@@ -5476,7 +5476,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CHINGIS|PM29F002B|1": {
       "algorithm": 6,
@@ -5508,7 +5508,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CHINGIS|PM29F002T|0": {
       "algorithm": 6,
@@ -5540,7 +5540,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CHINGIS|PM29F004B|3": {
       "algorithm": 6,
@@ -5573,7 +5573,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CHINGIS|PM29F004T|2": {
       "algorithm": 6,
@@ -5606,7 +5606,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CHINGIS|PM39F010|4": {
       "algorithm": 6,
@@ -5637,7 +5637,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CHINGIS|PM39F020|5": {
       "algorithm": 6,
@@ -5669,7 +5669,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CHINGIS|PM39F040|6": {
       "algorithm": 6,
@@ -5702,7 +5702,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "CYPRESS|CY27C010,CY27H010|0": {
       "algorithm": 8,
@@ -5974,7 +5974,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1220(RW)|0": {
       "algorithm": 40,
@@ -5999,7 +5999,7 @@
       "memory-size": 2048,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1220(TEST)|1": {
       "algorithm": 39,
@@ -6024,7 +6024,7 @@
       "memory-size": 2048,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1225(RW)|2": {
       "algorithm": 40,
@@ -6054,7 +6054,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1225(TEST)|3": {
       "algorithm": 40,
@@ -6084,7 +6084,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1230AB(RW),DS1230Y(RW)|4": {
       "algorithm": 40,
@@ -6113,7 +6113,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1230AB(TEST),DS1230Y(TEST)|5": {
       "algorithm": 40,
@@ -6142,7 +6142,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1230W(RW3.3V)|6": {
       "algorithm": 40,
@@ -6171,7 +6171,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1230W(TEST3.3V)|7": {
       "algorithm": 40,
@@ -6200,7 +6200,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1245AB(RW),DS1245Y(RW)|8": {
       "algorithm": 14,
@@ -6231,7 +6231,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1245AB(TEST),DS1245Y(TEST)|9": {
       "algorithm": 41,
@@ -6262,7 +6262,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1245W(RW3.3V)|10": {
       "algorithm": 14,
@@ -6293,7 +6293,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1245W(TEST3.3V)|11": {
       "algorithm": 41,
@@ -6324,7 +6324,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1249AB(RW),DS1249Y(RW)|12": {
       "algorithm": 14,
@@ -6356,7 +6356,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1249AB(TEST),DS1249Y(TEST)|13": {
       "algorithm": 41,
@@ -6388,7 +6388,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1249W(RW3.3V)|14": {
       "algorithm": 14,
@@ -6420,7 +6420,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1249W(TEST3.3V)|15": {
       "algorithm": 41,
@@ -6452,7 +6452,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1250AB(RW),DS1250Y(RW)|16": {
       "algorithm": 14,
@@ -6485,7 +6485,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1250AB(TEST),DS1250Y(TEST)|17": {
       "algorithm": 41,
@@ -6518,7 +6518,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1250W(RW3.3V)|18": {
       "algorithm": 14,
@@ -6551,7 +6551,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DALLAS|DS1250W(TEST3.3V)|19": {
       "algorithm": 41,
@@ -6584,7 +6584,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "DENSE-PAC|DPV27C101|0": {
       "algorithm": 8,
@@ -6706,7 +6706,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "EON|EN27C010|0": {
       "algorithm": 8,
@@ -6799,7 +6799,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "EON|EN29F002ANT,EN29F002AT,EN29F002NT,EN29F002T|3": {
       "algorithm": 6,
@@ -6831,7 +6831,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "EON|EN29F010|5": {
       "algorithm": 6,
@@ -6862,7 +6862,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "EON|EN29F040,EN29F040A|6": {
       "algorithm": 6,
@@ -6895,7 +6895,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "EON|EN29F512|4": {
       "algorithm": 6,
@@ -6925,7 +6925,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "EON|EN29LV040A|7": {
       "algorithm": 6,
@@ -6958,7 +6958,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "EXEL|XL2804A|0": {
       "algorithm": 13,
@@ -6982,7 +6982,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "EXEL|XL2816A,XLE28C16A,XLS28C16A|1": {
       "algorithm": 13,
@@ -7008,7 +7008,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "EXEL|XLE2865A,XLS2865A|2": {
       "algorithm": 13,
@@ -7035,7 +7035,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "EXEL|XLE28C16B,XLS28C16B|3": {
       "algorithm": 13,
@@ -7061,7 +7061,7 @@
       "page-size": 16,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "EXEL|XLE28C256,XLS28C256|6": {
       "algorithm": 13,
@@ -7090,7 +7090,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "EXEL|XLE28C64A,XLS28C64A|4": {
       "algorithm": 13,
@@ -7117,7 +7117,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "EXEL|XLE28C64B,XLS28C64B|5": {
       "algorithm": 13,
@@ -7144,7 +7144,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "FAIRCHILD|FM27C010|0": {
       "algorithm": 8,
@@ -7619,7 +7619,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "FUJITSU|MBM27128|2": {
       "algorithm": 7,
@@ -8103,7 +8103,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "FUJITSU|MBM29F002T|17": {
       "algorithm": 6,
@@ -8135,7 +8135,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "FUJITSU|MBM29F040|18": {
       "algorithm": 6,
@@ -8168,7 +8168,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "GREENWICH|GR27128|1": {
       "algorithm": 7,
@@ -8731,7 +8731,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "HOLTEK|HT27C010|0": {
       "algorithm": 8,
@@ -9045,7 +9045,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "HYNIX|HY29F040A,HY29F040T|3": {
       "algorithm": 6,
@@ -9078,7 +9078,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "HYNIX|HY29F040|2": {
       "algorithm": 6,
@@ -9111,7 +9111,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "HYUNDAI|HY27C64|0": {
       "algorithm": 7,
@@ -9171,7 +9171,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "HYUNDAI|HY29F040A,HY29F040T|3": {
       "algorithm": 6,
@@ -9204,7 +9204,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "HYUNDAI|HY29F040|2": {
       "algorithm": 6,
@@ -9237,7 +9237,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ICE|ICE27C010,ICE27LC010|0": {
       "algorithm": 8,
@@ -9484,7 +9484,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "IMT|IM29F001T|1": {
       "algorithm": 6,
@@ -9515,7 +9515,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "IMT|IM29F002B|2": {
       "algorithm": 6,
@@ -9547,7 +9547,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "IMT|IM29F002T|3": {
       "algorithm": 6,
@@ -9579,7 +9579,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "IMT|IM29LV004B|4": {
       "algorithm": 6,
@@ -9612,7 +9612,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "IMT|IM29LV004T|5": {
       "algorithm": 6,
@@ -9645,7 +9645,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "INTEL|27128,D27128|5": {
       "algorithm": 7,
@@ -10834,7 +10834,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "LINKSMART|LST28002|1": {
       "algorithm": 6,
@@ -10866,7 +10866,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "LINKSMART|LST28004|2": {
       "algorithm": 6,
@@ -10899,7 +10899,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX26C1000|0": {
       "algorithm": 8,
@@ -11030,7 +11030,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX26LV004T|4": {
       "algorithm": 6,
@@ -11063,7 +11063,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX26LV040|5": {
       "algorithm": 6,
@@ -11096,7 +11096,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX27C1000A|7": {
       "algorithm": 8,
@@ -11701,7 +11701,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29F001T|25": {
       "algorithm": 6,
@@ -11732,7 +11732,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29F002B|26": {
       "algorithm": 6,
@@ -11764,7 +11764,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29F002NB|27": {
       "algorithm": 6,
@@ -11796,7 +11796,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29F002NT|28": {
       "algorithm": 6,
@@ -11828,7 +11828,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29F002T|29": {
       "algorithm": 6,
@@ -11860,7 +11860,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29F004B|30": {
       "algorithm": 6,
@@ -11893,7 +11893,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29F004T|31": {
       "algorithm": 6,
@@ -11926,7 +11926,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29F022B|32": {
       "algorithm": 6,
@@ -11958,7 +11958,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29F022NB|33": {
       "algorithm": 6,
@@ -11990,7 +11990,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29F022NT|34": {
       "algorithm": 6,
@@ -12022,7 +12022,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29F022T|35": {
       "algorithm": 6,
@@ -12054,7 +12054,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29F040,MX29F040C|36": {
       "algorithm": 6,
@@ -12087,7 +12087,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29LV002CB|37": {
       "algorithm": 6,
@@ -12119,7 +12119,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29LV002CT|40": {
       "algorithm": 6,
@@ -12151,7 +12151,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29LV002NCB|38": {
       "algorithm": 6,
@@ -12183,7 +12183,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MACRONIX(MXIC)|MX29LV002NCT|39": {
       "algorithm": 6,
@@ -12215,7 +12215,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MAXWELL|28C010,28C010T,28C011,28C011T|0": {
       "algorithm": 13,
@@ -12247,7 +12247,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MICROCHIP memory|27C128|0": {
       "algorithm": 7,
@@ -12500,7 +12500,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MICROCHIP memory|2816|9": {
       "algorithm": 13,
@@ -12526,7 +12526,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MICROCHIP memory|2817|10": {
       "algorithm": 13,
@@ -12551,7 +12551,7 @@
       "memory-size": 2048,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MICROCHIP memory|28C04AF|12": {
       "algorithm": 13,
@@ -12575,7 +12575,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MICROCHIP memory|28C04A|11": {
       "algorithm": 13,
@@ -12599,7 +12599,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MICROCHIP memory|28C16AF|14": {
       "algorithm": 13,
@@ -12625,7 +12625,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MICROCHIP memory|28C16A|13": {
       "algorithm": 13,
@@ -12651,7 +12651,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MICROCHIP memory|28C17AF|16": {
       "algorithm": 13,
@@ -12676,7 +12676,7 @@
       "memory-size": 2048,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MICROCHIP memory|28C17A|15": {
       "algorithm": 13,
@@ -12701,7 +12701,7 @@
       "memory-size": 2048,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MICROCHIP memory|28C256,28C256F|17": {
       "algorithm": 13,
@@ -12730,7 +12730,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MICROCHIP memory|28C64AF|19": {
       "algorithm": 13,
@@ -12757,7 +12757,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MICROCHIP memory|28C64A|18": {
       "algorithm": 13,
@@ -12784,7 +12784,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MICROCHIP memory|28C64B|20": {
       "algorithm": 13,
@@ -12811,7 +12811,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MICROCHIP memory|28LV64A|21": {
       "algorithm": 13,
@@ -12838,7 +12838,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MITSUBISHI|M5L27256K|0": {
       "algorithm": 7,
@@ -13048,7 +13048,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MOSEL VITELIC|V29C31001T|1": {
       "algorithm": 6,
@@ -13079,7 +13079,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MOSEL VITELIC|V29C31002B|2": {
       "algorithm": 6,
@@ -13111,7 +13111,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MOSEL VITELIC|V29C31002T|3": {
       "algorithm": 6,
@@ -13143,7 +13143,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MOSEL VITELIC|V29C31004B|4": {
       "algorithm": 6,
@@ -13176,7 +13176,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MOSEL VITELIC|V29C31004T|5": {
       "algorithm": 6,
@@ -13209,7 +13209,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MOSEL VITELIC|V29C51001B|6": {
       "algorithm": 6,
@@ -13240,7 +13240,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MOSEL VITELIC|V29C51001T|7": {
       "algorithm": 6,
@@ -13271,7 +13271,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MOSEL VITELIC|V29C51002B|8": {
       "algorithm": 6,
@@ -13303,7 +13303,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MOSEL VITELIC|V29C51002T|9": {
       "algorithm": 6,
@@ -13335,7 +13335,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MOSEL VITELIC|V29C51004B|10": {
       "algorithm": 6,
@@ -13368,7 +13368,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MOSEL VITELIC|V29C51004T|11": {
       "algorithm": 6,
@@ -13401,7 +13401,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MOSEL VITELIC|V29LC51000|12": {
       "algorithm": 6,
@@ -13431,7 +13431,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MOSEL VITELIC|V29LC51001|13": {
       "algorithm": 6,
@@ -13462,7 +13462,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "MOSEL VITELIC|V29LC51002|14": {
       "algorithm": 6,
@@ -13494,7 +13494,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "NEC|UPD27128|0": {
       "algorithm": 7,
@@ -13851,7 +13851,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "NEC|UPD28C256|12": {
       "algorithm": 13,
@@ -13880,7 +13880,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "NEC|UPD28C64|13": {
       "algorithm": 13,
@@ -13907,7 +13907,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "NEXFLASH|NX29F010|0": {
       "algorithm": 6,
@@ -13938,7 +13938,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "NSC|NM27C010|0": {
       "algorithm": 8,
@@ -14859,7 +14859,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "PMC|PM29F002T|0": {
       "algorithm": 6,
@@ -14891,7 +14891,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "PMC|PM29F004B|3": {
       "algorithm": 6,
@@ -14924,7 +14924,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "PMC|PM29F004T|2": {
       "algorithm": 6,
@@ -14957,7 +14957,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "PMC|PM39F010|4": {
       "algorithm": 6,
@@ -14988,7 +14988,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "PMC|PM39F020|5": {
       "algorithm": 6,
@@ -15020,7 +15020,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "PMC|PM39F040|6": {
       "algorithm": 6,
@@ -15053,7 +15053,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "PTC|PT28C010|0": {
       "algorithm": 8,
@@ -15176,7 +15176,7 @@
       "memory-size": 2048,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "RAMTRON|FM1608|1": {
       "algorithm": 40,
@@ -15206,7 +15206,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "RAMTRON|FM16W08|2": {
       "algorithm": 40,
@@ -15236,7 +15236,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "RAMTRON|FM1808,FM1808B,FM18W08|3": {
       "algorithm": 40,
@@ -15265,7 +15265,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "RAMTRON|FM18L08|4": {
       "algorithm": 40,
@@ -15294,7 +15294,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SAMSUNG|KM28C64A,KM28C65A|1": {
       "algorithm": 13,
@@ -15321,7 +15321,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SAMSUNG|KM28C64|0": {
       "algorithm": 13,
@@ -15348,7 +15348,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|ETC2716,M2716|0": {
       "algorithm": 11,
@@ -15926,7 +15926,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M28C64,M28C64A|19": {
       "algorithm": 13,
@@ -15953,7 +15953,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M28C64-xxW|20": {
       "algorithm": 13,
@@ -15980,7 +15980,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M28F101|21": {
       "algorithm": 16,
@@ -16138,7 +16138,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M29F002BNB|28": {
       "algorithm": 6,
@@ -16170,7 +16170,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M29F002BNT,M29F002NT|27": {
       "algorithm": 6,
@@ -16202,7 +16202,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M29F002BT,M29F002T|26": {
       "algorithm": 6,
@@ -16234,7 +16234,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M29F010B|29": {
       "algorithm": 6,
@@ -16265,7 +16265,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M29F040B|30": {
       "algorithm": 6,
@@ -16298,7 +16298,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M29F512B|31": {
       "algorithm": 6,
@@ -16328,7 +16328,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M48T02,M48T12,M48Z02,M48Z12|39": {
       "algorithm": 40,
@@ -16353,7 +16353,7 @@
       "memory-size": 2048,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M48T08,M48T08Y,M48T18,M48T58,M48T58Y,M48Z08,M48Z08Y,M48Z18,M48Z58,M48Z58Y|40": {
       "algorithm": 40,
@@ -16383,7 +16383,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M48T128V,M48T129V,M48Z128V,M48Z129V|46": {
       "algorithm": 14,
@@ -16414,7 +16414,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M48T128Y,M48T129Y,M48Z128Y,M48Z129Y|45": {
       "algorithm": 14,
@@ -16445,7 +16445,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M48T35AV,M48Z35V,M48Z35AV|42": {
       "algorithm": 40,
@@ -16474,7 +16474,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M48T35AY,M48Z35,M48Z35Y,M48Z35AY|41": {
       "algorithm": 40,
@@ -16503,7 +16503,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M48T512V,M48T513V,M48Z512V|48": {
       "algorithm": 14,
@@ -16536,7 +16536,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M48T512Y,M48T513Y,M48Z512Y|47": {
       "algorithm": 14,
@@ -16569,7 +16569,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M48T59,M48T59Y,M48Z59,M48Z59Y|43": {
       "algorithm": 40,
@@ -16599,7 +16599,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M48T59V,M48Z59V|44": {
       "algorithm": 40,
@@ -16629,7 +16629,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SGS-THOMSON|M87C257(8D)|33": {
       "algorithm": 7,
@@ -16862,7 +16862,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SPANSION(1)|AM29F002BT,AM29F002T|1": {
       "algorithm": 6,
@@ -16894,7 +16894,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SPANSION(1)|AM29F002NB,AM29F002NBB|2": {
       "algorithm": 6,
@@ -16926,7 +16926,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SPANSION(1)|AM29F002NBT,AM29F002NT|3": {
       "algorithm": 6,
@@ -16958,7 +16958,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SPANSION(1)|AM29F010,AM29F010B|4": {
       "algorithm": 6,
@@ -16989,7 +16989,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SPANSION(1)|AM29F040,AM29F040B|5": {
       "algorithm": 6,
@@ -17022,7 +17022,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SPANSION(1)|MBM29F002B|6": {
       "algorithm": 6,
@@ -17054,7 +17054,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SPANSION(1)|MBM29F002T|7": {
       "algorithm": 6,
@@ -17086,7 +17086,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SPANSION(1)|MBM29F040|8": {
       "algorithm": 6,
@@ -17119,7 +17119,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST27SF010|0": {
       "algorithm": 8,
@@ -17398,7 +17398,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST28SF040,SST28SF040A|9": {
       "algorithm": 16,
@@ -17431,7 +17431,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST29EE010|10": {
       "algorithm": 5,
@@ -17463,7 +17463,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST29EE020|11": {
       "algorithm": 5,
@@ -17496,7 +17496,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST29EE512|12": {
       "algorithm": 5,
@@ -17527,7 +17527,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST29LE010,SST29VE010|13": {
       "algorithm": 5,
@@ -17559,7 +17559,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST29LE020,SST29VE020|14": {
       "algorithm": 5,
@@ -17592,7 +17592,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST29LE512,SST29VE512|15": {
       "algorithm": 5,
@@ -17623,7 +17623,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST29SF010|16": {
       "algorithm": 6,
@@ -17654,7 +17654,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST29SF020|17": {
       "algorithm": 6,
@@ -17686,7 +17686,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST29SF040|18": {
       "algorithm": 6,
@@ -17719,7 +17719,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST29SF512|19": {
       "algorithm": 6,
@@ -17749,7 +17749,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST29VF010|20": {
       "algorithm": 6,
@@ -17780,7 +17780,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST29VF020|21": {
       "algorithm": 6,
@@ -17812,7 +17812,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST29VF040|22": {
       "algorithm": 6,
@@ -17845,7 +17845,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST29VF512|23": {
       "algorithm": 6,
@@ -17875,7 +17875,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST37VF010|24": {
       "algorithm": 8,
@@ -18035,7 +18035,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST39LH020,SST39VF020|29": {
       "algorithm": 6,
@@ -18067,7 +18067,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST39LH040|30": {
       "algorithm": 6,
@@ -18100,7 +18100,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST39LH512,SST39VF512|31": {
       "algorithm": 6,
@@ -18130,7 +18130,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST39SF010,SST39SF010A|32": {
       "algorithm": 6,
@@ -18161,7 +18161,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST39SF020,SST39SF020A|33": {
       "algorithm": 6,
@@ -18193,7 +18193,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST39SF040|34": {
       "algorithm": 6,
@@ -18226,7 +18226,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST39SF512,SST39SF512A|35": {
       "algorithm": 6,
@@ -18256,7 +18256,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SST|SST39VF040,SST39VF040A|36": {
       "algorithm": 6,
@@ -18289,7 +18289,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|ETC2716,M2716|0": {
       "algorithm": 11,
@@ -18766,7 +18766,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M28256|16": {
       "algorithm": 13,
@@ -18795,7 +18795,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M28C64,M28C64A|17": {
       "algorithm": 13,
@@ -18822,7 +18822,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M28C64-xxW|18": {
       "algorithm": 13,
@@ -18849,7 +18849,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M28F101|19": {
       "algorithm": 16,
@@ -19002,7 +19002,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M29F002B,M29F002BB|24": {
       "algorithm": 6,
@@ -19034,7 +19034,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M29F002BNB|27": {
       "algorithm": 6,
@@ -19066,7 +19066,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M29F002BNT,M29F002NT|26": {
       "algorithm": 6,
@@ -19098,7 +19098,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M29F002BT,M29F002T|25": {
       "algorithm": 6,
@@ -19130,7 +19130,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M29F010B|28": {
       "algorithm": 6,
@@ -19161,7 +19161,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M29F040B|29": {
       "algorithm": 6,
@@ -19194,7 +19194,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M29F512B|30": {
       "algorithm": 6,
@@ -19224,7 +19224,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M48T02,M48T12|39": {
       "algorithm": 40,
@@ -19249,7 +19249,7 @@
       "memory-size": 2048,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M48T08,M48T08Y,M48T18,M48T58,M48T58Y|40": {
       "algorithm": 40,
@@ -19279,7 +19279,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M48T128V,M48T129V|46": {
       "algorithm": 14,
@@ -19310,7 +19310,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M48T128Y,M48T129Y|45": {
       "algorithm": 14,
@@ -19341,7 +19341,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M48T35AV|42": {
       "algorithm": 40,
@@ -19370,7 +19370,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M48T35AY|41": {
       "algorithm": 40,
@@ -19399,7 +19399,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M48T512V,M48T513V|48": {
       "algorithm": 14,
@@ -19432,7 +19432,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M48T512Y,M48T513Y|47": {
       "algorithm": 14,
@@ -19465,7 +19465,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M48T59,M48T59Y|43": {
       "algorithm": 40,
@@ -19495,7 +19495,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M48T59V|44": {
       "algorithm": 40,
@@ -19525,7 +19525,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "ST|M87C257(8D)|32": {
       "algorithm": 7,
@@ -19788,7 +19788,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SYNCMOS|F29C31004T,S29C31004T|1": {
       "algorithm": 6,
@@ -19821,7 +19821,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SYNCMOS|F29C51001B,S29C51001B|2": {
       "algorithm": 6,
@@ -19852,7 +19852,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SYNCMOS|F29C51001T,S29C51001T|3": {
       "algorithm": 6,
@@ -19883,7 +19883,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SYNCMOS|F29C51002B,S29C51002B|4": {
       "algorithm": 6,
@@ -19915,7 +19915,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SYNCMOS|F29C51002T,S29C51002T|5": {
       "algorithm": 6,
@@ -19947,7 +19947,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SYNCMOS|F29C51004B,S29C51004B|6": {
       "algorithm": 6,
@@ -19980,7 +19980,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SYNCMOS|F29C51004T,S29C51004T|7": {
       "algorithm": 6,
@@ -20013,7 +20013,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SYNCMOS|F29LC51000|8": {
       "algorithm": 6,
@@ -20043,7 +20043,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SYNCMOS|F29LC51001|9": {
       "algorithm": 6,
@@ -20074,7 +20074,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SYNCMOS|F29LC51002|10": {
       "algorithm": 6,
@@ -20106,7 +20106,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SYNCMOS|S29C31001B|11": {
       "algorithm": 6,
@@ -20137,7 +20137,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SYNCMOS|S29C31001T|12": {
       "algorithm": 6,
@@ -20168,7 +20168,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SYNCMOS|S29C31002B|13": {
       "algorithm": 6,
@@ -20200,7 +20200,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "SYNCMOS|S29C31002T|14": {
       "algorithm": 6,
@@ -20232,7 +20232,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "Standard SRAM|6116|0": {
       "algorithm": 39,
@@ -20257,7 +20257,7 @@
       "memory-size": 2048,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "Standard SRAM|61256,62256|2": {
       "algorithm": 40,
@@ -20286,7 +20286,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "Standard SRAM|61512,62512|3": {
       "algorithm": 41,
@@ -20316,7 +20316,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "Standard SRAM|6164,6264|1": {
       "algorithm": 40,
@@ -20346,7 +20346,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "Standard SRAM|628128|4": {
       "algorithm": 41,
@@ -20377,7 +20377,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "Standard SRAM|628256|5": {
       "algorithm": 41,
@@ -20409,7 +20409,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "Standard SRAM|628512|6": {
       "algorithm": 41,
@@ -20442,7 +20442,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TEXAS INSTRUMENTS|2516|0": {
       "algorithm": 11,
@@ -20529,7 +20529,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4010YMA(TEST)|15": {
       "algorithm": 40,
@@ -20559,7 +20559,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4011LYMA(RW3.3V)|18": {
       "algorithm": 40,
@@ -20588,7 +20588,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4011LYMA(TEST3.3V)|19": {
       "algorithm": 40,
@@ -20617,7 +20617,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4011YMA(RW)|16": {
       "algorithm": 40,
@@ -20646,7 +20646,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4011YMA(TEST)|17": {
       "algorithm": 40,
@@ -20675,7 +20675,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4013LYMA(RW3.3V)|22": {
       "algorithm": 14,
@@ -20706,7 +20706,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4013LYMA(TEST3.3V)|23": {
       "algorithm": 41,
@@ -20737,7 +20737,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4013YMA(RW)|20": {
       "algorithm": 14,
@@ -20768,7 +20768,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4013YMA(TEST)|21": {
       "algorithm": 41,
@@ -20799,7 +20799,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4014LYMA(RW3.3V)|26": {
       "algorithm": 14,
@@ -20831,7 +20831,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4014LYMA(TEST3.3V)|27": {
       "algorithm": 41,
@@ -20863,7 +20863,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4014YMA(RW)|24": {
       "algorithm": 14,
@@ -20895,7 +20895,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4014YMA(TEST)|25": {
       "algorithm": 41,
@@ -20927,7 +20927,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4015LYMA(RW3.3V)|30": {
       "algorithm": 14,
@@ -20960,7 +20960,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4015LYMA(TEST3.3V)|31": {
       "algorithm": 41,
@@ -20993,7 +20993,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4015YMA(RW)|28": {
       "algorithm": 14,
@@ -21026,7 +21026,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|BQ4015YMA(TEST)|29": {
       "algorithm": 41,
@@ -21059,7 +21059,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "TI|SMJ27C128,TMS27C128,TMS27PC128|0": {
       "algorithm": 7,
@@ -21630,7 +21630,7 @@
       "page-size": 64,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WED|WE256K8|1": {
       "algorithm": 13,
@@ -21663,7 +21663,7 @@
       "page-size": 64,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WED|WE512K8|2": {
       "algorithm": 13,
@@ -21697,7 +21697,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WED|WME128K8|3": {
       "algorithm": 13,
@@ -21729,7 +21729,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WINBOND|W24010|15": {
       "algorithm": 41,
@@ -21760,7 +21760,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WINBOND|W24020|16": {
       "algorithm": 41,
@@ -21792,7 +21792,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WINBOND|W24040|17": {
       "algorithm": 41,
@@ -21825,7 +21825,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WINBOND|W24256,W24257A|18": {
       "algorithm": 40,
@@ -21854,7 +21854,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WINBOND|W24512|19": {
       "algorithm": 41,
@@ -21884,7 +21884,7 @@
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WINBOND|W2464,W2465|20": {
       "algorithm": 40,
@@ -21914,7 +21914,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WINBOND|W27C01,W27C010,W27E01,W27E010,W27L01,W27L010|0": {
       "algorithm": 8,
@@ -22131,7 +22131,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WINBOND|W29C020,W29C020C,W29C022|7": {
       "algorithm": 5,
@@ -22164,7 +22164,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WINBOND|W29C040,W29C042|8": {
       "algorithm": 5,
@@ -22198,7 +22198,7 @@
       "page-size": 256,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WINBOND|W29C512,W29EE512|9": {
       "algorithm": 5,
@@ -22229,7 +22229,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WINBOND|W29EE011|10": {
       "algorithm": 5,
@@ -22261,7 +22261,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WINBOND|W39F010|11": {
       "algorithm": 6,
@@ -22292,7 +22292,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WINBOND|W39L040A|12": {
       "algorithm": 6,
@@ -22325,7 +22325,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WINBOND|W49F002,W49F002A,W49F002B,W49F002U|13": {
       "algorithm": 6,
@@ -22357,7 +22357,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WINBOND|W49F020|14": {
       "algorithm": 6,
@@ -22389,7 +22389,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "WSI|WS27C010F|0": {
       "algorithm": 8,
@@ -22650,7 +22650,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "XICOR|X2816A|1": {
       "algorithm": 13,
@@ -22676,7 +22676,7 @@
       "page-size": 1,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "XICOR|X2816B,X2816C|2": {
       "algorithm": 13,
@@ -22702,7 +22702,7 @@
       "page-size": 16,
       "pin-count": 24,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "XICOR|X28256,X28C256|3": {
       "algorithm": 13,
@@ -22731,7 +22731,7 @@
       "memory-size": 32768,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "XICOR|X2864AP|4": {
       "algorithm": 13,
@@ -22759,7 +22759,7 @@
       "page-size": 16,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "XICOR|X28C010|5": {
       "algorithm": 13,
@@ -22791,7 +22791,7 @@
       "page-size": 128,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "XICOR|X28C64(NonStandard),X28HC64(NonStandard)|7": {
       "algorithm": 13,
@@ -22818,7 +22818,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     },
     "XICOR|X28C64,X28HC64|6": {
       "algorithm": 13,
@@ -22845,7 +22845,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 0
     }
   }
 }

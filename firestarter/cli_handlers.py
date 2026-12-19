@@ -26,16 +26,18 @@ from firestarter import command_frame as cf
 from firestarter import (
     dip24_2816_erase_gate,
     flash4_erase_gate,
-    jp5_gate,
     log_capture,
     page_size_gate,
     ram_test,
     sdp_honesty,  # unreadable_state_caveat(), called not re-authored
     transport_counters,
     usb_boards,
-    write_blank_guard,
 )
-from firestarter.address_parser import parse_address, parse_size
+from firestarter.address_parser import (
+    parse_address,
+    parse_size,
+    require_non_negative_address,
+)
 from firestarter.channel import (
     BETA_ONLY_DEV_COMMANDS,
     PY32_BOARDS,
@@ -99,7 +101,6 @@ from firestarter.exceptions import (
     NegativeStartAddressError,
     PageAlignmentError,
     PageSizeUnavailableError,
-    Pin1HazardRefusedError,
     ProtocolNotImplementedError,
     SerialError,
 )
@@ -115,6 +116,7 @@ from firestarter.logging_utils import SingleLineStatusHandler
 from firestarter.messages import MSG_ERR_UNKNOWN_CMD
 from firestarter.protection_readability import (
     GATE_TOKEN_READ_PERMITTED,
+    GATE_TOKEN_UNDOCUMENTED_ALIAS,
     protection_gate_for_entry,
 )
 from firestarter.sdp_capability import SDP_PROTOCOL_ID, sdp_capability
@@ -221,7 +223,6 @@ def map_typed_errors(f: Callable[..., Any] | None = None, *, exit_code: int = 1)
             PageSizeUnavailableError,
             PageAlignmentError,
             NegativeStartAddressError,
-            Pin1HazardRefusedError,
         ) as e:
             # These messages are already the operator-facing text: the chip
             # status reason, the USB loader instructions, or a host-voiced refusal.
@@ -578,7 +579,10 @@ def search(app: AppContext, text: str) -> None:
 @click.argument("eprom", shell_complete=_complete_eprom)
 @click.argument("output_file", required=False)
 @click.option(
-    "-f", "--force", is_flag=True, help="Force, even if the chip id doesn't match."
+    "-f",
+    "--force",
+    is_flag=True,
+    help="Force, even if the chip id doesn't match or the chip's VCC is below 5V.",
 )
 @click.option("-a", "--address", default=None, help="Read start address in dec/hex")
 @click.option("-s", "--size", default=None, help="Size of the data to read in dec/hex")
@@ -593,7 +597,7 @@ def read(
     size: str | None,
 ) -> None:
     """Reads the content from an EPROM."""
-    eprom_data = resolve_chip(eprom, db=app.db, read_only_ok=True)
+    eprom_data = resolve_chip(eprom, db=app.db, force=force)
     refusal = _address_size_refusal_exit_code(eprom=eprom, address=address, size=size)
     if refusal is not None:
         sys.exit(refusal)
@@ -610,16 +614,14 @@ def read(
 
 # Phase 203 (D-13/D-14, `exit_code_contract_resolved` in 203-03-PLAN.md):
 # the five terminal lines `write --verify` can print -- see the five
-# constants below. Module-level, format-constant style (mirrors
-# `write_blank_guard._REFUSAL_FORMAT`), specifically so a test can assert
+# constants below. Module-level, format-constant style, specifically so a test can assert
 # whole sentences AND assert the forbidden word's absence over the
 # constants themselves, not over one rendered run.
 #
 # The rule that makes the branch below readable: the LINE is chosen by what
 # happened to the chip, the EXIT CODE by why the invocation ended. That is
-# why the three no-write arms (a guard-read transport failure, a
-# transport/connection failure during the write itself, and a host- or
-# firmware-decided write failure) all share one line and differ only in
+# why the two no-write arms (a transport/connection failure during the
+# write itself, and a host- or firmware-decided write failure) all share one line and differ only in
 # exit code -- and why the could-not-verify line is reserved for the single
 # arm where a write genuinely landed and only the read-back failed. No
 # separate constant distinguishes the exit-2-vs-exit-1 split among the
@@ -659,7 +661,7 @@ _WRITE_VERIFY_VERDICT_LANDED_UNACKNOWLEDGED = (
     is_flag=True,
     flag_value=False,
     default=True,
-    help="Skip the blank check before write (erase still runs if the chip supports it).",
+    help="Accepted for compatibility. The write does no blank check before it starts.",
 )
 @click.option(
     "--skip-erase",
@@ -674,7 +676,7 @@ _WRITE_VERIFY_VERDICT_LANDED_UNACKNOWLEDGED = (
     "-f",
     "--force",
     is_flag=True,
-    help="Force, even if the VPP or chip id doesn't match.",
+    help="Force, even if the VPP or chip id doesn't match or the chip's VCC is below 5V.",
 )
 @click.option("-a", "--address", default=None, help="Write start address in dec/hex")
 @click.option("--vpe-as-vpp", "vpe_as_vpp", is_flag=True, help="Use VPE as VPP voltage")
@@ -792,7 +794,7 @@ def write(
             "comparison for it to apply to."
         )
 
-    eprom_data = resolve_chip(eprom, db=app.db)
+    eprom_data = resolve_chip(eprom, db=app.db, force=force)
 
     # A SEPARATE, sibling `if` -- never an
     # `elif` chained onto the SDP auto-set or skip-erase blocks below, so this
@@ -896,14 +898,12 @@ def write(
             "normal write."
         )
 
-    if not jp5_gate.confirm_or_refuse(eprom, eprom_data.get("bus-config"), "write"):
-        sys.exit(1)
     page_size_gate.require_page_size(eprom, eprom_data, "write")
     # Folded todo `2026-09-16-reject-negative-write-start-address.md`, host
     # half: called here, at the CLI tier, so a negative `-a` on `write`
     # refuses before `app.eprom_operator.write_eprom` is ever invoked, on
     # every write family (guarded or not). `write_eprom` also calls this
-    # gate itself (write_blank_guard.require_non_negative_address's own
+    # gate itself (address_parser.require_non_negative_address's own
     # call site), which is what protects `dev test` and `dev write-cycle`
     # -- callers that never go through this CLI handler at all. This call
     # now runs between the page-size gate above and the page-alignment
@@ -913,7 +913,7 @@ def write(
     # D-08). `require_non_negative_address` returns silently on an
     # unparseable address, so the alignment gate below still owns the
     # could-not-parse error.
-    write_blank_guard.require_non_negative_address(eprom, address)
+    require_non_negative_address(eprom, address)
     # An unaligned protocol 0x05 write is no longer refused here: `write_eprom`
     # reads the partial head and tail pages and writes the aligned range. It
     # still applies `require_page_alignment` to every input it cannot plan.
@@ -937,7 +937,6 @@ def write(
         # write_eprom's own integer sentinel (0 means "use the database
         # value" -- see that function's docstring).
         pulse_us=pulse_us or 0,
-        pin1_hazard_acknowledged=True,
         # Phase 203 (D-14): suppress write_eprom's own verdict line exactly
         # when --verify is set, so the plain path (verify=False) is
         # untouched byte-for-byte and the --verify path prints exactly one
@@ -946,7 +945,6 @@ def write(
         # FWBLANK-04 (Phase 205): `-b`/`--no-blank-check` no longer travels
         # as a wire bit at all -- it reaches the host-side write guard
         # directly through this keyword.
-        blank_check_requested=blank_check,
     )
 
     if not verify:
@@ -1006,21 +1004,7 @@ def write(
     # of this branch has to guess (exit_code_contract_resolved's seven-arm
     # table, arms 1-4). The LINE is chosen by what happened to the chip;
     # the EXIT CODE by why the invocation ended.
-    guard_verdict = app.eprom_operator.last_write_guard_verdict
     attempt_verdict = app.eprom_operator.last_write_attempt_verdict
-    if guard_verdict == 1:
-        # Arm 1: the guard refused. It already printed its own one line
-        # (D-11) -- print nothing more, because D-11's one-line property
-        # outranks D-14's verdict line for a refusal that never became a
-        # write.
-        sys.exit(1)
-    if guard_verdict == 2:
-        # Arm 2: the guard read itself failed for a transport or hardware
-        # reason. The write never ran -- the no-write line, not
-        # could-not-verify: nothing landed, and a line that says otherwise
-        # is the class of claim WRITE-05 exists to prevent.
-        click.echo(_WRITE_VERIFY_VERDICT_NO_WRITE.format(eprom=eprom.upper()))
-        sys.exit(2)
     if attempt_verdict == 2:
         # Arm 3: the write was attempted and the transport or the hardware
         # failed under it -- the arm a plan review found missing, and the
@@ -1064,7 +1048,7 @@ def _address_size_refusal_exit_code(
     handling still owns that error.
     """
     try:
-        write_blank_guard.require_non_negative_address(eprom, address)
+        require_non_negative_address(eprom, address)
     except NegativeStartAddressError as e:
         click.echo(str(e))
         return 2
@@ -1261,7 +1245,7 @@ def _erase_sector_blank_refusal_exit_code(
     "-f",
     "--force",
     is_flag=True,
-    help="Force, even if the VPP or chip id doesn't match.",
+    help="Force, even if the VPP or chip id doesn't match or the chip's VCC is below 5V.",
 )
 @click.option(
     "--full",
@@ -1291,7 +1275,7 @@ def verify(
     Without --size, the compared region is the input file's own length;
     with it, --size wins.
     """
-    eprom_data = resolve_chip(eprom, db=app.db)
+    eprom_data = resolve_chip(eprom, db=app.db, force=force)
     refusal = _region_refusal_exit_code(
         eprom=eprom,
         eprom_data=eprom_data,
@@ -1325,7 +1309,7 @@ def verify(
     "-f",
     "--force",
     is_flag=True,
-    help="Force, even if the VPP or chip id doesn't match.",
+    help="Force, even if the VPP or chip id doesn't match or the chip's VCC is below 5V.",
 )
 @click.option(
     "--full",
@@ -1354,7 +1338,7 @@ def blank(
     Without --size, the checked region is the whole chip; with it, --size
     wins.
     """
-    eprom_data = resolve_chip(eprom, db=app.db)
+    eprom_data = resolve_chip(eprom, db=app.db, force=force)
     refusal = _region_refusal_exit_code(
         eprom=eprom, eprom_data=eprom_data, address=address, size=size
     )
@@ -1377,7 +1361,7 @@ def blank(
     "-f",
     "--force",
     is_flag=True,
-    help="Force, even if the VPP or chip id doesn't match.",
+    help="Force, even if the VPP or chip id doesn't match or the chip's VCC is below 5V.",
 )
 @click.option(
     "-b",
@@ -1457,7 +1441,7 @@ def erase(
         )
         sys.exit(2)
 
-    eprom_data = resolve_chip(eprom, db=app.db)
+    eprom_data = resolve_chip(eprom, db=app.db, force=force)
 
     # The database leaves FLAG_CAN_ERASE clear for flash4, so `write` never
     # carries it. The erase sets it for this command only; setup_command
@@ -1470,15 +1454,11 @@ def erase(
         click.echo(dip24_2816_erase_gate.refusal_text(eprom))
         sys.exit(0 if ignore_unsupported else 1)
 
-    if not jp5_gate.confirm_or_refuse(eprom, eprom_data.get("bus-config"), "erase"):
-        sys.exit(1)
-
     ok = app.eprom_operator.erase_eprom(
         eprom,
         eprom_data,
         operation_flags=_build_op_flags(blank_check=blank_check, force=force),
         address_str=sector_address,
-        pin1_hazard_acknowledged=True,
     )
     if not ok:
         # Fork D: the check never runs when the erase itself failed -- a
@@ -1520,13 +1500,13 @@ def erase(
     "-f",
     "--force",
     is_flag=True,
-    help="Force, even if the VPP is not correct.",
+    help="Force, even if the VPP is not correct or the chip's VCC is below 5V.",
 )
 @click.pass_obj
 @map_typed_errors
 def chip_id(app: AppContext, eprom: str, force: bool) -> None:
     """Checks an EPROM, if supported."""
-    eprom_data = resolve_chip(eprom, db=app.db)
+    eprom_data = resolve_chip(eprom, db=app.db, force=force)
     res, detected_id_value = app.eprom_operator.check_eprom_id(
         eprom, eprom_data, operation_flags=_build_op_flags(force=force)
     )
@@ -1562,7 +1542,7 @@ def chip_id(app: AppContext, eprom: str, force: bool) -> None:
 @click.option(
     "--force",
     is_flag=True,
-    help="Also test a non-volatile part. All data on the part is lost.",
+    help="Run even if the chip's VCC is below 5V.",
 )
 @click.pass_obj
 @map_typed_errors(exit_code=2)
@@ -1576,17 +1556,17 @@ def ram_test_cmd(app: AppContext, eprom: str, force: bool) -> None:
     between bits of one cell, and shorted data lines. It does not measure
     access time. No programming voltage reaches the socket.
 
-    The test overwrites every cell. It refuses non-volatile parts (NVRAM,
-    timekeeper RAM and FRAM) unless you give --force.
+    The test overwrites every cell. On a non-volatile part (NVRAM,
+    timekeeper RAM and FRAM) the stored data is lost.
 
     Exits 0 when the RAM passes, 1 when the test finds a bad cell, and 2
     when the test cannot run to the end: a refused part, outdated firmware,
     or a communication or setup failure.
     """
     # Exit code 1 means a bad cell only, so every mapped error exits 2.
-    eprom_data = resolve_chip(eprom, db=app.db)
+    eprom_data = resolve_chip(eprom, db=app.db, force=force)
     entry = app.db.get_eprom(eprom) or {}
-    reason = ram_test.refusal_reason(entry, eprom, force=force)
+    reason = ram_test.refusal_reason(entry, eprom)
     if reason:
         click.echo(reason)
         sys.exit(2)
@@ -2161,7 +2141,7 @@ def dev() -> None:
     "-f",
     "--force",
     is_flag=True,
-    help="Force read, even if the chip id doesn't match.",
+    help="Force read, even if the chip id doesn't match or the chip's VCC is below 5V.",
 )
 @click.pass_obj
 @map_typed_errors
@@ -2173,7 +2153,7 @@ def dev_read(
     force: bool,
 ) -> None:
     """Reads the content from an EPROM and prints data to console."""
-    eprom_data = resolve_chip(eprom, db=app.db, read_only_ok=True)
+    eprom_data = resolve_chip(eprom, db=app.db, force=force)
     refusal = _address_size_refusal_exit_code(eprom=eprom, address=address, size=size)
     if refusal is not None:
         sys.exit(refusal)
@@ -2339,7 +2319,7 @@ if _DEV_TOOLS_ENABLED:
         "-f",
         "--force",
         is_flag=True,
-        help="Force read, even if the chip id doesn't match (e.g. Shield-3 missing-chip case).",
+        help="Force read, even if the chip id doesn't match (e.g. Shield-3 missing-chip case) or the chip's VCC is below 5V.",
     )
     @click.option(
         "--read-settling",
@@ -2380,7 +2360,7 @@ if _DEV_TOOLS_ENABLED:
         Exits 0 on PASS, 1 on FAIL, 2 on hardware error. The three are distinct: a
         hardware error is not reported as a failed comparison.
         """
-        eprom_data = resolve_chip(eprom, db=app.db)
+        eprom_data = resolve_chip(eprom, db=app.db, force=force)
         verdict_int = app.eprom_operator.consistency_check_eprom(
             eprom,
             eprom_data,
@@ -2418,7 +2398,7 @@ if _DEV_TOOLS_ENABLED:
         "-f",
         "--force",
         is_flag=True,
-        help="Force write, even if the chip id doesn't match.",
+        help="Force write, even if the chip id doesn't match or the chip's VCC is below 5V.",
     )
     @click.pass_obj
     @map_typed_errors
@@ -2435,7 +2415,7 @@ if _DEV_TOOLS_ENABLED:
         Exits 0 on PASS, 1 on mismatch, 2 on hardware error. The three are distinct: a
         hardware error is not reported as a mismatch.
         """
-        eprom_data = resolve_chip(eprom, db=app.db)
+        eprom_data = resolve_chip(eprom, db=app.db, force=force)
         verdict_int = app.eprom_operator.write_cycle_eprom(
             eprom,
             eprom_data,
@@ -2621,8 +2601,15 @@ if _DEV_TOOLS_ENABLED:
             raise ChipNotFoundError(f"{eprom}: not found in database")
 
         gate_token, gate_reason = protection_gate_for_entry(entry, eprom)
+        # An alias that the datasheet survey does not cover is not a reason to
+        # stop: the firmware can run the probe. Its answer is reported as an
+        # unadjudicated probe, exactly as a forced read is.
+        probe_only = force or gate_token == GATE_TOKEN_UNDOCUMENTED_ALIAS
 
-        if gate_token != GATE_TOKEN_READ_PERMITTED and not force:
+        if (
+            gate_token not in (GATE_TOKEN_READ_PERMITTED, GATE_TOKEN_UNDOCUMENTED_ALIAS)
+            and not force
+        ):
             # The table already refused, from the database alone -- this
             # needs no hardware. Rendered from the predicate's OWN
             # gate_token/gate_reason directly (never through
@@ -2639,7 +2626,7 @@ if _DEV_TOOLS_ENABLED:
         # refusal. Both dicts are needed from here on: get_eprom()
         # fed the predicate above; resolve_chip() is what the firmware
         # operation itself needs.
-        eprom_data = resolve_chip(eprom, db=app.db)
+        eprom_data = resolve_chip(eprom, db=app.db, force=force)
         try:
             _accepted, payload = app.eprom_operator.read_protection_status(
                 eprom, eprom_data, operation_flags=_build_op_flags()
@@ -2664,7 +2651,7 @@ if _DEV_TOOLS_ENABLED:
         # before the payload is ever consulted, so a forced read on a
         # refused part can never become a state claim here either.
         class_token, reason = classify_protection_response(
-            gate_token, payload, forced=force
+            gate_token, payload, forced=probe_only
         )
         raw_byte = payload[0] if payload else None
         click.echo(render_lock_status(class_token, reason, raw_byte))
@@ -3292,9 +3279,9 @@ def dev_test(app: "AppContext", chip: str, fast: bool, submit: bool) -> None:
     """
     # hard-fail BEFORE any hardware is energized when the chip name
     # is absent from the DB entirely (case A). Keyed strictly off
-    # `get_eprom` emptiness -- NEVER a `resolve_chip` support-status refusal
-    # -- so an in-DB-but-unsupported chip (case B, e.g. adapter-required)
-    # still runs the full community-validation sweep below.
+    # `get_eprom` emptiness -- NEVER a `resolve_chip` refusal -- so an
+    # in-DB chip that resolve_chip refuses (case B, e.g. one that needs an
+    # adapter) still runs the full community-validation sweep below.
     if not app.db.get_eprom(chip):
         raise ChipNotFoundError(f"{chip}: not found in database")
     # A name that selects chips that program differently is refused here,

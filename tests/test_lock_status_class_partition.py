@@ -541,29 +541,21 @@ def test_ti_key_less_rows_resolve_to_no_mechanism_without_raising() -> None:
         )
 
 
-def test_the_non_supported_row_resolves() -> None:
-    """D-12 leg 6(b): every row whose `support_status` is not `"supported"`
-    -- 129 such rows in the committed database: the three 27011
-    rows, the two SST28SF040 / SST28LF040 rows, the adapter-required 2532
-    and five 27C301 / 27C1000 rows, and 118 3V parts whose operating VCC is
-    below the shield's 5V -- still resolves through the walk without
-    raising."""
+def test_every_row_resolves() -> None:
+    """D-12 leg 6(b): every row of the committed database -- including the
+    rows resolve_chip refuses (the 27011 rows, the 27C301-layout and 2532
+    rows, and the parts whose operating VCC is below the shield's 5V) --
+    resolves to a class token through the walk without raising."""
     db = _load_db()
-    non_supported = []
-    for vendor, chips in db.items():
-        for chip in chips:
-            if chip.get("support_status") != "supported":
-                non_supported.append((vendor, chip["part_number"]))
-    assert len(non_supported) == 129, (
-        f"D-12 leg 6(b): expected exactly 129 non-'supported' rows, measured "
-        f"{len(non_supported)}: {non_supported}"
-    )
+    rows = [
+        (vendor, chip["part_number"]) for vendor, chips in db.items() for chip in chips
+    ]
+    assert len(rows) == 748
     resolutions = _resolve_database_or_raise(db)
     resolved_keys = {_key(r.vendor, r.part_number) for r in resolutions}
-    for vendor, part_number in non_supported:
+    for vendor, part_number in rows:
         assert _key(vendor, part_number) in resolved_keys, (
-            f"D-12 leg 6(b): non-supported row {_key(vendor, part_number)} "
-            "did not resolve"
+            f"D-12 leg 6(b): row {_key(vendor, part_number)} did not resolve"
         )
 
 

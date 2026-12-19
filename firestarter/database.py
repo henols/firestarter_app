@@ -442,17 +442,18 @@ class EpromDatabase:
         # field that the info view (build_specifications) uses, via the shared
         # resolve_type_label helper.  Key "electrical-type" consumed by eprom_info.py.
         # Direct indexing, never `.get(key, 0)` — a stale string-schema
-        # `~/.firestarter/database.json` override missing `vcc_mv`/`vpp_mv`/
+        # `~/.firestarter/database.json` override missing `vcc_mv` or
         # `pulse_duration_us` must raise `KeyError` loudly here rather than
         # silently resolving to `0`. `pulse-delay: 0` now means
         # "algorithm-controlled", so a silently-defaulted `0` would program a
-        # 0x07 chip with no pulse at all.
+        # 0x07 chip with no pulse at all. `vpp_mv` is different: a chip with
+        # no VPP has no `vpp_mv`, and 0 is what the wire sends for it.
         data = {
             "name": ic.get("part_number"),
             "manufacturer": manufacturer,
             "memory-size": electrical.get("size_bytes", 0),
             "pin-count": pin_count,
-            "vpp_mv": electrical["vpp_mv"],
+            "vpp_mv": electrical.get("vpp_mv", 0),
             "vcc_mv": electrical["vcc_mv"],
             "pulse-delay": programming["pulse_duration_us"],
             "info-flags": info_flags,
@@ -461,6 +462,9 @@ class EpromDatabase:
             "pin-map": pinout_key,
             "nc-pins": ic.get("nc_pins", []),
             "electrical-type": electrical.get("type", ""),
+            # infoic flags bit 15 (MP_PROTECT_AFTER): the chip has software
+            # data protection, so the SDP sequences are commands to it.
+            "protect-on-after": bool(programming.get("protect_on_after")),
         }
 
         # SRAM-class rows only. info shows it on the Type line.
@@ -502,9 +506,6 @@ class EpromDatabase:
             )
             if bus_config:
                 data["bus-config"] = bus_config
-        # Only the list view reads this; convert_to_programmer copies named keys.
-        if ic.get("support_status") == "read-only":
-            data["support_status"] = "read-only"
         return data
 
     def get_eproms(self) -> list:
@@ -714,10 +715,9 @@ class EpromDatabase:
         if not full_eprom_data:
             return {}
 
-        # vpp_mv is the sole VPP source (integer millivolts from build_db.py) —
-        # the legacy string-schema volts-key fallback is gone; `_map_data`
-        # always sets `vpp_mv` via direct indexing.
-        vpp_mv = full_eprom_data["vpp_mv"]
+        # vpp_mv is the sole VPP source (integer millivolts from build_db.py).
+        # 0 means the chip has no VPP.
+        vpp_mv = full_eprom_data.get("vpp_mv", 0)
 
         # Keys to keep from the full data
         programmer_data = {

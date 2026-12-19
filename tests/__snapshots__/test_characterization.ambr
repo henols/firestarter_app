@@ -95,7 +95,8 @@
   Options:
     -a, --address TEXT  Blank check start address in dec/hex
     -s, --size TEXT     Size of the data to blank check in dec/hex
-    -f, --force         Force, even if the VPP or chip id doesn't match.
+    -f, --force         Force, even if the VPP or chip id doesn't match or the
+                        chip's VCC is below 5V.
     --full              Report every non-blank range, not just the first.
     --help              Show this message and exit.
   
@@ -184,7 +185,7 @@
   
   Options:
     -f, --force                   Force, even if the VPP or chip id doesn't
-                                  match.
+                                  match or the chip's VCC is below 5V.
     -b, --blank-check             Do a blank check after erase.
     -s, --sector-address ADDRESS  Sector address for sector erase (hex e.g.
                                   0x10000). Omit for chip erase.
@@ -262,7 +263,8 @@
     Checks an EPROM, if supported.
   
   Options:
-    -f, --force  Force, even if the VPP is not correct.
+    -f, --force  Force, even if the VPP is not correct or the chip's VCC is
+                 below 5V.
     --help       Show this message and exit.
   
   '''
@@ -298,7 +300,8 @@
     Reads the content from an EPROM.
   
   Options:
-    -f, --force         Force, even if the chip id doesn't match.
+    -f, --force         Force, even if the chip id doesn't match or the chip's
+                        VCC is below 5V.
     -a, --address TEXT  Read start address in dec/hex
     -s, --size TEXT     Size of the data to read in dec/hex
     --help              Show this message and exit.
@@ -334,7 +337,8 @@
   Options:
     -a, --address TEXT  Verify start address in dec/hex
     -s, --size TEXT     Size of the data to verify in dec/hex
-    -f, --force         Force, even if the VPP or chip id doesn't match.
+    -f, --force         Force, even if the VPP or chip id doesn't match or the
+                        chip's VCC is below 5V.
     --full              Report every mismatching range, not just the first.
     --help              Show this message and exit.
   
@@ -376,14 +380,15 @@
     without the flag, keeps its existing 0/1 contract unchanged.
   
   Options:
-    -b, --no-blank-check      Skip the blank check before write (erase still
-                              runs if the chip supports it).
+    -b, --no-blank-check      Accepted for compatibility. The write does no
+                              blank check before it starts.
     --skip-erase              Also skip the pre-write erase (for already-blank
                               or non-erasable/pre-erased parts). WARNING:
                               skipping erase on a non-blank electrically-
                               erasable chip leaves un-erased bits that cannot be
                               reprogrammed.
-    -f, --force               Force, even if the VPP or chip id doesn't match.
+    -f, --force               Force, even if the VPP or chip id doesn't match or
+                              the chip's VCC is below 5V.
     -a, --address TEXT        Write start address in dec/hex
     --vpe-as-vpp              Use VPE as VPP voltage
     --pulse-us INTEGER RANGE  Override the database program-pulse width for this
@@ -549,7 +554,7 @@
   Eprom Info          
   Name:               MBM27C1000P,MBM27C1000
   Manufacturer:       FUJITSU
-  Support status:      adapter-required
+  Cannot program:     MBM27C1000: its pin map needs CE or OE on chip pins [2], but the shield drives CE and OE on other pins. The chip needs an adapter.
   Number of pins:     32
   Memory size         0x20000
   Type:               UV-EPROM
@@ -1258,7 +1263,7 @@
   | SST27VF256          | SST              |   28 | 0xBFA7     | EEPROM      | 12.0v|
   | SST27VF512          | SST              |   28 | 0xBFA8     | EEPROM      | 12.0v|
   | SST28LF040,SST28LF0…| SST              |   32 | 0xBF04     | Flash/EEPROM| -    |
-  | SST28SF040,SST2…[RO]| SST              |   32 | 0xBF04     | Flash/EEPROM| -    |
+  | SST28SF040,SST28SF0…| SST              |   32 | 0xBF04     | Flash/EEPROM| -    |
   | SST29EE010          | SST              |   32 | 0xBF07     | Flash/EEPROM| -    |
   | SST29EE020          | SST              |   32 | 0xBF10     | Flash/EEPROM| -    |
   | SST29EE512          | SST              |   32 | 0xBF5D     | Flash/EEPROM| -    |
@@ -1477,14 +1482,15 @@
     without the flag, keeps its existing 0/1 contract unchanged.
   
   Options:
-    -b, --no-blank-check      Skip the blank check before write (erase still
-                              runs if the chip supports it).
+    -b, --no-blank-check      Accepted for compatibility. The write does no
+                              blank check before it starts.
     --skip-erase              Also skip the pre-write erase (for already-blank
                               or non-erasable/pre-erased parts). WARNING:
                               skipping erase on a non-blank electrically-
                               erasable chip leaves un-erased bits that cannot be
                               reprogrammed.
-    -f, --force               Force, even if the VPP or chip id doesn't match.
+    -f, --force               Force, even if the VPP or chip id doesn't match or
+                              the chip's VCC is below 5V.
     -a, --address TEXT        Write start address in dec/hex
     --vpe-as-vpp              Use VPE as VPP voltage
     --pulse-us INTEGER RANGE  Override the database program-pulse width for this

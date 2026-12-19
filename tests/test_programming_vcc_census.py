@@ -11,10 +11,11 @@ Coverage:
      `_EXPECTED_DATABASE_ROWS` rows, of which the shipped predicate
      `programming_vcc_over_rail_mv` selects exactly `_EXPECTED_TOTAL_ROWS`,
      with a `vdd_mv` histogram of exactly `_EXPECTED_VDD_HISTOGRAM`.
-  2. ALL SUPPORTED, ALL UV-EPROM -- every row in the census carries
-     `support_status == "supported"` and `electrical.type == "UV-EPROM"`,
-     with zero exceptions. Nothing in this phase moves a `support_status` or
-     a `type`; this is the assertion that would catch it if something did.
+  2. ALL UV-EPROM, EXACT REFUSALS -- every row in the census carries
+     `electrical.type == "UV-EPROM"`, and resolve_chip refuses an exact
+     count, with and without --force. Nothing in this phase moves a fact
+     that resolve_chip reads or a `type`; this is the assertion that would
+     catch it if something did.
   3. ALGORITHM SPLIT AND VENDOR COUNT -- the census rows split across
      algorithms exactly `_EXPECTED_ALGORITHM_HISTOGRAM` and span exactly
      `_EXPECTED_VENDOR_COUNT` distinct manufacturers.
@@ -89,7 +90,10 @@ _EXPECTED_VENDOR_COUNT = 34
 # of theirs as OE or CE. The 27011 rows: their pin map reaches 16 KB of 128 KB.
 # The 17 3V EPROMs (AM27LV, MX27L, NM27LV, HT27LC, SST27VF, SST37VF): their VPP
 # byte names a 3.3V VCC, and the shield supplies 5V (DECODE-NOTES.md §9.6).
-_EXPECTED_NOT_SUPPORTED = {"adapter-required": 6, "protocol-not-implemented": 3 + 17}
+# resolve_chip refuses the first two groups always, and the 3V group only
+# without --force.
+_EXPECTED_REFUSED_WITH_FORCE = 6 + 3
+_EXPECTED_REFUSED = _EXPECTED_REFUSED_WITH_FORCE + 17
 _VOLT03_VCC_MV = 5500
 # 28LV64A, M28LV64 and the two M28C64-xxW rows left the group: they are 3V parts.
 _EXPECTED_VOLT03_ROWS = 24
@@ -111,10 +115,6 @@ _EXPECTED_SUPPLEMENT_KEYS = (
 
 _EXPECTED_TOTAL_ROWS = sum(_EXPECTED_VDD_HISTOGRAM.values())
 _EXPECTED_TYPE_HISTOGRAM = {"UV-EPROM": _EXPECTED_TOTAL_ROWS}
-_EXPECTED_STATUS_HISTOGRAM = {
-    "supported": _EXPECTED_TOTAL_ROWS - sum(_EXPECTED_NOT_SUPPORTED.values()),
-    **_EXPECTED_NOT_SUPPORTED,
-}
 _EXPECTED_PURE_DECODE_ROWS = (
     _EXPECTED_TOTAL_ROWS
     - len(_EXPECTED_DATASHEET_CITED_KEYS)
@@ -162,10 +162,7 @@ def _census(db: dict):
     type_histogram = dict(
         collections.Counter(chip["electrical"]["type"] for _, chip in rows)
     )
-    status_histogram = dict(
-        collections.Counter(chip.get("support_status") for _, chip in rows)
-    )
-    return rows, vdd_histogram, algorithm_histogram, type_histogram, status_histogram
+    return rows, vdd_histogram, algorithm_histogram, type_histogram, None
 
 
 def test_row_total_and_vdd_histogram_match_the_live_database() -> None:
@@ -194,20 +191,33 @@ def test_row_total_and_vdd_histogram_match_the_live_database() -> None:
     )
 
 
-def test_every_elevated_row_is_a_supported_uv_eprom() -> None:
-    """D-01: every census row is `electrical.type: UV-EPROM`, and every row is
-    `support_status: supported` except the `_EXPECTED_NOT_SUPPORTED` rows.
-    This is the assertion that catches a moved `support_status` or `type`.
-    """
-    _, _, _, type_histogram, status_histogram = _census(_load_db())
+def test_every_elevated_row_is_a_uv_eprom_and_the_refusals_are_exact() -> None:
+    """D-01: every census row is `electrical.type: UV-EPROM`. resolve_chip
+    refuses exactly the `_EXPECTED_REFUSED` rows without --force, and
+    exactly the `_EXPECTED_REFUSED_WITH_FORCE` rows with it. This is the
+    assertion that catches a moved fact that resolve_chip reads."""
+    from firestarter.chip_resolver import resolve_chip
+    from firestarter.database import EpromDatabase
+    from firestarter.exceptions import ChipNotImplementedError
+
+    rows, _, _, type_histogram, _ = _census(_load_db())
 
     assert type_histogram == _EXPECTED_TYPE_HISTOGRAM, (
         f"expected every elevated row 'UV-EPROM', measured {type_histogram}"
     )
-    assert status_histogram == _EXPECTED_STATUS_HISTOGRAM, (
-        f"expected the status histogram {_EXPECTED_STATUS_HISTOGRAM}, "
-        f"measured {status_histogram}"
-    )
+    db = EpromDatabase(skip_local_override=True)
+    for force, expected in (
+        (False, _EXPECTED_REFUSED),
+        (True, _EXPECTED_REFUSED_WITH_FORCE),
+    ):
+        refused = 0
+        for mfg, chip in rows:
+            name = db.qualified_chip_name(chip["part_number"].split(",")[0], chip, mfg)
+            try:
+                resolve_chip(name, db, force=force)
+            except ChipNotImplementedError:
+                refused += 1
+        assert refused == expected, (force, refused)
 
 
 def test_algorithm_split_and_vendor_count_are_exact() -> None:
@@ -301,10 +311,22 @@ def test_datasheet_cited_vdd_overrides_are_exactly_the_expected_keys() -> None:
         f"expected the matched key set to equal "
         f"{set(_EXPECTED_DATASHEET_CITED_KEYS)}, measured {matched}"
     )
+    # The generated DB holds facts only; the source marker is in the
+    # supplement source file.
+    extra = json.loads(
+        (_FA_DIR / "tools" / "extra_chips.json").read_text(encoding="utf-8")
+    )
+    supplement_rows = {
+        (mfg, record["part_number"])
+        for mfg, records in extra.items()
+        if isinstance(records, list)
+        for record in records
+        if record.get("source") == _SUPPLEMENT_SOURCE
+    }
     supplement = {
         f"{mfg}/{chip['part_number'].split(',')[0].strip()}"
         for mfg, chip in rows
-        if chip.get("source") == _SUPPLEMENT_SOURCE
+        if (mfg, chip["part_number"]) in supplement_rows
     }
     assert supplement == set(_EXPECTED_SUPPLEMENT_KEYS), (
         f"expected the elevated supplement rows to equal "
@@ -328,7 +350,6 @@ def test_predicate_is_strictly_above_the_rail_not_at_or_above() -> None:
         "SYNTH": [
             {
                 "part_number": "SYNTH-AT-RAIL",
-                "support_status": "supported",
                 "electrical": {
                     "vdd_mv": _SHIELD_FIXED_VCC_MV,
                     "vcc_mv": _SHIELD_FIXED_VCC_MV,
@@ -343,7 +364,6 @@ def test_predicate_is_strictly_above_the_rail_not_at_or_above() -> None:
         "SYNTH": [
             {
                 "part_number": "SYNTH-ABOVE-RAIL",
-                "support_status": "supported",
                 "electrical": {
                     "vdd_mv": _SHIELD_FIXED_VCC_MV + 1,
                     "vcc_mv": _SHIELD_FIXED_VCC_MV,
@@ -404,7 +424,6 @@ def test_injecting_a_synthetic_row_adds_one_to_the_total() -> None:
     mutated[manufacturer].append(
         {
             "part_number": "SYNTHETIC-INJECTED-ROW",
-            "support_status": "supported",
             "electrical": {
                 "vdd_mv": _SHIELD_FIXED_VCC_MV + 1,
                 "vcc_mv": _SHIELD_FIXED_VCC_MV,

@@ -48,12 +48,12 @@ These are the `variant_lo` values that `resolve_pinout_key` switches on:
 | 23 (24-pin) | else (`0x00`) | `DIP24_2716` | 2KB UV-EPROM |
 | 22 (28-pin) | `0x10` | `DIP28_27512` | **VPP on pin 22** (OE/VPP shared) |
 | 22 (28-pin) | `0x11` | `DIP28_27256` | **VPP on pin 1** |
-| 22 (28-pin) | else, `pin_map` `0x90000c16` | `DIP28_27011` | 27011 page-addressed EPROM. Only the 27011 rows carry this `pin_map` in the cluster. Paging is not implemented (henols/firestarter#136), so the generator marks these rows `protocol-not-implemented`: the map has fewer address lines than the size needs. |
+| 22 (28-pin) | else, `pin_map` `0x90000c16` | `DIP28_27011` | 27011 page-addressed EPROM. Only the 27011 rows carry this `pin_map` in the cluster. Paging is not implemented (henols/firestarter#136). The map has fewer address lines than the size needs, so `resolve_chip` refuses these rows (§14). |
 | 22 (28-pin) | else | `DIP28_27128` | 27128 / 27C128 layout. `<maps>` index 22 bonds pin 26 as A13. |
 | 21 (28-pin) | any | `DIP28_2764` | 2764 / 27C64 layout. `<maps>` index 21 leaves pin 26 unbonded. |
 | 12 (32-pin) | `0x03` | `DIP32_27C801` | 1 MB 27C080 / M27C801 class. **A19 on pin 1**, VPP on pin 24 shared with /OE. |
 | 12 (32-pin) | `0x02` | `DIP32_STD` | 512 KB 27C040 class. Pin 1 = VPP, pin 31 = A18. |
-| 12 (32-pin) | `0x00` | `DIP32_27C301` | Mask-ROM-compatible 27C301 / 27C1000 class: MBM27C1000, MBM27C2000, HN27C301G, HN27C301AG, M27C1000. **OE on pin 2, A16 on pin 24**, the JEDEC pins swapped. The shield drives pin 24 as OE, so the generator marks these rows `adapter-required` (henols/firestarter#70). |
+| 12 (32-pin) | `0x00` | `DIP32_27C301` | Mask-ROM-compatible 27C301 / 27C1000 class: MBM27C1000, MBM27C2000, HN27C301G, HN27C301AG, M27C1000. **OE on pin 2, A16 on pin 24**, the JEDEC pins swapped. The shield drives pin 24 as OE, so `resolve_chip` refuses these rows: they need an adapter (henols/firestarter#70, §14). |
 | 12 (32-pin) | else | `DIP32_27C020` through the residual `_PGM_ON_PIN31_MAX_SIZE` size arm | The `0x01` class, and the `0x00` and `0x04` classes of the other maps. The size threshold still separates them (see below). |
 
 **The 32-pin `proto_id == 0x08` cluster.** An earlier rule ignored `variant_lo` in this cluster and
@@ -170,10 +170,9 @@ as FM1608 and AT28C64 (shared `0x4126`) need a different `electrical.type`. Use
 
 ## 3. The catalog URL in `build_db.py`
 
-- `CHIP_CATALOG_URL` in `build_db.py` uses `/-/raw/master/`. The download is therefore not
-  deterministic.
-- The reference commit `a8efaedc236c1d9718bd28299dfbb99536b010ff` (§0) is the revision that the
-  decode logic was last verified against. It is not the provenance of each regeneration.
+- `CHIP_CATALOG_URL` in `build_db.py` is pinned to the reference commit `a8efaedc` (§0), the
+  revision that the decode logic was last verified against. Each regeneration is therefore
+  reproducible. Upstream `master` no longer parses as XML (December 2026).
 
 ---
 
@@ -238,13 +237,12 @@ Old notes sometimes say "FM1608 0x40". That mixes decimal 40 and hex 0x28. The t
   list at all. This is a different problem from a field that the generator cannot decode.
 - `tools/extra_chips.json` supplies them. The file uses the manufacturer as its key. It has one
   record each for 2516 and 2532. Each record has a `source: "non-upstream-supplement"` marker and a datasheet
-  citation.
+  citation. These notes stay in `extra_chips.json`: the merge writes only the fact keys (§14).
 - `build_db.py` merges `EXTRA_CHIPS_FILE` into `complete_db` in `main()`, **after** the
   `infoic.xml` decode loop and **before** the JSON write. The supplement records do not go through
   `classify()` or `resolve_pinout_key`. They arrive fully specified.
-- 2516 is `verification_status: "UNVERIFIED"`. Its wire values do not change, and it is
-  `support_status: supported`, so `read` and `info` can resolve it. The host guards stay the same.
-  No write on real hardware proves it.
+- No write on real hardware proves the 2516 (`verification_note` in `extra_chips.json`). Its wire
+  values do not change.
 - 2532 uses the non-JEDEC `DIP24_2532` pinout (VPP = pin 21). This is different from `DIP24_2732`.
 
 ---
@@ -514,11 +512,9 @@ override can still correct it. A 5V-class value leaves `vcc_mv` as decoded. The 
 rewrite (`vcc_mv = vdd_mv`) does not run on a row whose nibble names a low VCC, so DS1230W keeps
 3300.
 
-**The refusal.** The shield supplies a fixed 5 V. A row whose final `vcc_mv` is below 4500 is
-`protocol-not-implemented`, and the reason names the voltage. `resolve_chip` makes the same check,
-so a user override that marks such a row `supported` is still refused. In the shipped database
-118 rows that were `supported` are refused. 18 of them already decoded 3300 from the vcc nibble
-(HT27LC, NM27LV, MX27L, SST37VF, MB85R256H) and were supported anyway.
+**The refusal.** The shield supplies a fixed 5 V. `resolve_chip` refuses a chip whose `vcc_mv` is
+below 4500, and the message names the voltage. `--force` runs it anyway and prints a warning:
+5 V is above the chip's rating. In the shipped database 119 rows have such a VCC.
 
 **Limits.**
 
@@ -539,14 +535,10 @@ value is a routing ceiling in the firmware, not in the generator.
 
 ### 10.1 The generator ceiling
 
-`RURP_VPP_CEILING_MV = 25000` is in `tools/build_db.py`. The generator compares each decoded
-`vpp_mv` against it with strict greater-than. The six rows at exactly 25000 therefore stay
-`supported`.
-
-A measured maximum near 16–18 V would change all thirty-four rows in §10.5 to `vpp-exceeds-max`.
-`chip_resolver.py` turns any row that is not `supported` into a `ChipNotImplementedError`, which is a
-silent refusal. The generator therefore keeps 25000 and has no second constant. The routing ceiling
-is in the firmware (§10.3).
+The ceiling is `VPP_MAX_MV = 25000` in the command frame (`command_frame.toml`). The generator
+writes the decoded VPP as it is. `resolve_chip` refuses a chip whose `vpp_mv` is above the ceiling,
+with strict greater-than, so the six rows at exactly 25000 resolve. The routing ceiling is in the
+firmware (§10.3).
 
 ### 10.2 What was measured
 
@@ -638,7 +630,7 @@ The filter is every row with `electrical.vpp_mv` at 18000 mV or more. The map is
 `programming.algorithm` to path, with the table in `eprom_params.cpp`. The result agrees with
 `tests/test_vpp_rail_classification.py`:
 
-- **34 rows**: **21 at 18000 mV, 7 at 21000 mV, 6 at 25000 mV**. All are `support_status: supported`.
+- **34 rows**: **21 at 18000 mV, 7 at 21000 mV, 6 at 25000 mV**. All resolve.
 - Fourteen rows are on the drop-resistor path: algorithm `0x07`, pinout `DIP28_2764`,
   `DIP28_27128` or `DIP28_27256`, `vpp-pin: [1]`.
 - Twenty rows are on the direct-VPE path: algorithm `0x0B`, pinout
@@ -671,7 +663,7 @@ The filter is every row with `electrical.vpp_mv` at 18000 mV or more. The map is
 | direct-vpe | 25000 mV | SGS-THOMSON | ETC2716,M2716 | 0x0B | DIP24_2716 | An `UNSOURCED` override entry holds it. No datasheet citation. |
 | direct-vpe | 25000 mV | ST | ETC2716,M2716 | 0x0B | DIP24_2716 | An `UNSOURCED` override entry holds it. No datasheet citation. |
 | direct-vpe | 25000 mV | TEXAS INSTRUMENTS | 2516 | 0x0B | DIP24_2716 | Hardcoded in the supplement (`tools/extra_chips.json`), `UNVERIFIED`, no write proof. Not from the decode or the override file. |
-| direct-vpe | 25000 mV | TEXAS INSTRUMENTS | 2532 | 0x0B | DIP24_2532 | Hardcoded in the supplement (`tools/extra_chips.json`), `UNVERIFIED`, no write proof. Not from the decode or the override file. `adapter-required`: the shield drives its pin 18 (A11) as CE. |
+| direct-vpe | 25000 mV | TEXAS INSTRUMENTS | 2532 | 0x0B | DIP24_2532 | Hardcoded in the supplement (`tools/extra_chips.json`), `UNVERIFIED`, no write proof. Not from the decode or the override file. `resolve_chip` refuses it: the shield drives its pin 18 (A11) as CE. |
 | direct-vpe | 21000 mV | SGS-THOMSON | M2732A | 0x0B | DIP24_2732 | An `UNSOURCED` override entry holds it. No datasheet citation. |
 | direct-vpe | 21000 mV | ST | M2732A | 0x0B | DIP24_2732 | An `UNSOURCED` override entry holds it. No datasheet citation. |
 | direct-vpe | 18000 mV | AMD | AM2716 | 0x0B | DIP24_2716 | Upstream decode, `0xF0` saturation, as above. |
@@ -763,10 +755,11 @@ The generator uses the mask in three ways:
 - **The 0x10 VPP-pin rule.** The `0x10` handler of the firmware routes VPP to socket pin 1
   (`CTRL_VPP_P1_ENABLE`). A smaller part sits bottom-aligned in the socket, so socket pin 1 is chip
   pin 1 only on a 32-pin part. If a `0x10` row uses chip pin 1 of a 32-pin part as an address line
-  inside its address width, the generator makes the row `protocol-not-implemented`
-  (`intel28f_vpp_conflict_pins()`). `resolve_chip` does the same check on the bus: it refuses a
-  `0x10` chip whose bus holds the line of socket pin 1. Today the rule matches only the SST28SF040
-  and SST28LF040/VF040 rows (henols/firestarter#154). Map 13 under `0x10` holds only these rows.
+  inside its address width, it would take 12 V there. Only the SST28SF040 and SST28LF040/VF040
+  rows match (henols/firestarter#154). Their pin map has no VPP pin, so the rows have no `vpp_mv`
+  (§14), and the firmware refuses the `0x10` write and erase of a chip with no VPP. A read
+  resolves. Whether 12 V reaches pin 1 depends on JP5, which the software cannot see, so no
+  host rule refuses these rows. Map 13 under `0x10` holds only these rows.
   They are SuperFlash parts with A18 on pin 1 and WE# on pin 31, so the generator gives them
   `DIP32_SST39SF040`, the same key as the `0x06` rows on map 13.
 - **The 0x10 WE# pin.** Every other `0x10` row (maps 5, 7, 9, 10, 11 and 12: the 28F256 to
@@ -872,3 +865,36 @@ an override for one only when its datasheet is vendored (henols/firestarter#157)
   a different erased value, verify the required behavior before enabling blank check.
 - `chip_info` is not used by the generator to select a programming algorithm.
 - A high bit of `0x80000000` in `protocol_id` does not identify a supported Firestarter algorithm.
+
+---
+
+## 14. A row holds facts only
+
+A database row holds only facts of the chip: `part_number`, `electrical`, `programming`,
+`pinout` and `nc_pins` (`FACT_KEYS` in `build_db.py`). The generator writes no status, no
+reason and no verification note, and it never changes a fact to express a policy (no
+`algorithm` of 0). A supplement row in `extra_chips.json` can carry its citation and notes; the
+merge drops every key that is not a fact key.
+
+**The refusals come from the facts.** `resolve_chip` refuses a chip only when the shield cannot do
+the operation, and calculates each refusal from the row:
+
+| Fact | Refusal |
+|---|---|
+| `algorithm` missing or 0 | no handler to dispatch to |
+| `vpp_mv` above `VPP_MAX_MV` (25000) | the shield cannot make the voltage |
+| CE or OE of `pinout` on another pin than the shield's CE/OE driver | the chip needs an adapter (27C301, TI 2532) |
+| an address line inside the chip's width on the shield's CE/OE pin | the chip needs an adapter |
+| fewer address lines in `pinout` than the size needs | the rest of the chip cannot be reached (27011) |
+| `vcc_mv` below 4500 | refused unless `--force`; with it, a warning (§9.6) |
+
+`info` shows the same reason on a `Cannot program:` line.
+
+**`vpp_mv` is a fact only where the chip has a VPP.** A row has `vpp_mv` only when its protocol
+drives a programming voltage (`PROGRAMMING_VPP_PROTOCOL_IDS`: `0x07`, `0x08`, `0x0B`, `0x10`) and
+its pin map has a `vpp-pin`. Every other row decodes VPP index `0x00` (12000 mV), the same value
+on every 5 V row. That is not a voltage of the chip, so the generator omits it. The host sends
+`vpp_mv` 0 for such a chip, and the frame accepts it. Each firmware high-voltage step refuses a
+`vpp_mv` of 0 (`mem_util_refuse_missing_vpp`). The `0x0D` chip-ID step measures its rail against
+the datasheet A9 identification voltage, 12 V, a firmware constant.
+

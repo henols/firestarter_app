@@ -284,10 +284,9 @@ def test_at28c256_full_plan_shape_is_pinned() -> None:
     assert erase_step.destructive is True, "AT28C256 erase must be destructive"
 
     blank_check_step = plan.steps[ops.index(OP_BLANK_CHECK)]
-    assert blank_check_step.supported is False, (
-        "AT28C256 blank-check must remain unsupported (NA) -- D-153-04: "
-        "each page write auto-erases internally, so no step can ever leave "
-        "the device blank"
+    assert blank_check_step.supported is True, (
+        "AT28C256 blank-check runs: it is the oracle of the software erase "
+        "that precedes it"
     )
 
     erase_index = ops.index(OP_ERASE)

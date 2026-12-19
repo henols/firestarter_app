@@ -126,9 +126,8 @@ FLAG_SKIP_ERASE = 0x04
 # reassigning the bit would make that stale host silently turn on whatever
 # new behaviour took the number. While it existed, the flag selected
 # whether write-init's blank check ran; that check itself left the
-# firmware in the same phase (FWBLANK-01..03). `-b` now reaches the
-# host-side write guard (write_blank_guard.py) as an explicit keyword-only
-# signal instead of a wire bit.
+# firmware in the same phase (FWBLANK-01..03). `write -b` is now accepted
+# and has no effect: the write does no blank check before it starts.
 
 FLAG_VPE_AS_VPP = 0x10
 

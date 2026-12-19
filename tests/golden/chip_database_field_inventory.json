@@ -30,17 +30,10 @@
   "levels": {
     "top": {
       "electrical": 748,
+      "nc_pins": 221,
       "part_number": 748,
       "pinout": 748,
-      "programming": 748,
-      "support_status": 748,
-      "unsupported_reason": 129,
-      "datasheet": 5,
-      "provenance": 5,
-      "source": 5,
-      "verification_note": 5,
-      "verification_status": 5,
-      "nc_pins": 221
+      "programming": 748
     },
     "programming": {
       "algorithm": 748,
@@ -53,13 +46,13 @@
       "page_size": 66
     },
     "electrical": {
+      "non_volatile": 76,
       "pin_count": 748,
       "size_bytes": 748,
       "type": 748,
       "vcc_mv": 748,
       "vdd_mv": 748,
-      "vpp_mv": 748,
-      "non_volatile": 76
+      "vpp_mv": 369
     }
   },
   "protocol_chip_counts": {

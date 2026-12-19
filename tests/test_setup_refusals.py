@@ -201,7 +201,7 @@ def test_read_with_a_valid_region_still_reaches_the_operator() -> None:
     operator.read_eprom.assert_called_once()
 
 
-@pytest.mark.parametrize("field", ["memory-size", "pin-count", "vpp_mv"])
+@pytest.mark.parametrize("field", ["memory-size", "pin-count"])
 def test_resolve_chip_refuses_a_zero_wire_field(monkeypatch, field: str) -> None:
     db = EpromDatabase(skip_local_override=True)
     real_get_eprom = db.get_eprom
@@ -223,6 +223,13 @@ def test_no_shipped_chip_has_a_zero_wire_field() -> None:
     for rows in db.proms.values():
         for row in rows:
             data = db.convert_to_programmer(db.map_chip_record(row, "x"))
-            assert data["memory-size"] and data["pin-count"] and data["vpp_mv"], row[
-                "part_number"
-            ]
+            assert data["memory-size"] and data["pin-count"], row["part_number"]
+
+
+def test_a_chip_without_vpp_resolves_with_vpp_mv_0() -> None:
+    """vpp_mv 0 is valid: a chip whose protocol drives no programming
+    voltage has no vpp_mv fact, and the host sends 0. The firmware refuses
+    only a high-voltage step that has no vpp_mv."""
+    db = EpromDatabase(skip_local_override=True)
+    for name in ("AT28C256", "6264", "AS29F002T", "W29C040"):
+        assert resolve_chip(name, db=db)["vpp_mv"] == 0, name

@@ -60,8 +60,8 @@ selection has no effect.
 ### Key Files
 
 - `firestarter/data/chip_database.json` — the generated chip database. **Do not edit it.**
-- `firestarter/compare.py` — the one host-side comparison engine. `verify_eprom`, `chip_test` and
-  the write guard all use it.
+- `firestarter/compare.py` — the one host-side comparison engine. `verify_eprom` and `chip_test`
+  use it.
 - `firestarter/py32_hid_isp.py` — the USB-HID ISP firmware-install backend for the
   `micropetal` board (MicroPetal Uno, PY32F071 ROM loader, `ffff:0448`). It needs hidapi, a
   default dependency. It keeps the config region at 0x0801E000 and the option bytes, and saves the
@@ -151,11 +151,13 @@ Two files add to the generated data. Do not change a generated row in any other 
 Key fields per chip entry:
 
 - `algorithm` — the upstream `protocol_id` integer. The firmware dispatches on it.
-- `vpp_mv` — the VPP voltage in millivolts, decoded from the `voltages` field.
+- `vpp_mv` — the VPP voltage in millivolts, decoded from the `voltages` field. Only a row whose
+  protocol drives a programming voltage (`0x07`, `0x08`, `0x0B`, `0x10`) and whose pin map has a
+  `vpp-pin` has it. A chip without it sends `vpp_mv` 0. See `tools/DECODE-NOTES.md` §14.
 - `pinout` — the DIP pinout key. The key set is in `chip_database.json`.
-- `vcc_mv` — the operating VCC. A 3 V part names it in the low nibble of the VPP byte. A row below
-  4.5 V is `protocol-not-implemented`, because the shield supplies 5 V. See
-  `tools/DECODE-NOTES.md` §9.6.
+- `vcc_mv` — the operating VCC. A 3 V part names it in the low nibble of the VPP byte. The shield
+  supplies 5 V, so `resolve_chip` refuses a chip below 4.5 V unless the operator gives `--force`.
+  See `tools/DECODE-NOTES.md` §9.6.
 - `non_volatile` — SRAM-class rows only (`electrical`). `true` when the part keeps its data
   without power: battery-backed NVRAM, timekeeper RAM or FRAM. The infoic protocol of the row
   decides it, not a flag. See `tools/DECODE-NOTES.md` §12.
@@ -179,8 +181,16 @@ row and names the others. `list`, `search` and completion mark or offer the qual
 (`EpromDatabase.names_needing_qualifier`).
 
 The pipeline skips a chip that has an unknown `protocol_id`, and shows a warning. `KNOWN_PROTOCOLS`
-in `build_db.py` holds `0x05`, `0x06`, `0x07`, `0x08`, `0x0B`, `0x0D`, `0x0E`, `0x10`, `0x27`,
-`0x28`, `0x29` and `0x34`. The pipeline writes the `0x34` chip as protocol-not-implemented.
+(from the generated `firestarter/protocols.py`) holds `0x05`, `0x06`, `0x07`, `0x08`, `0x0B`,
+`0x0D`, `0x0E`, `0x10`, `0x27`, `0x28` and `0x29`.
+
+**A row holds facts only.** The keys are `part_number`, `electrical`, `programming`, `pinout` and
+`nc_pins` (`FACT_KEYS` in `build_db.py`). No row has a support status, a reason or a verification
+note, and the generator never changes a fact to express a policy. `resolve_chip` refuses a chip
+only when the shield cannot do the operation, and calculates each refusal from the facts: no
+algorithm, VPP above 25 V, CE/OE or an address line on a pin the shield cannot drive, too few
+address lines, or (unless `--force`) a VCC below 4.5 V. `info` shows the same reason. See
+`tools/DECODE-NOTES.md` §14.
 
 ### 5V-EEPROM promotion to `0x0D`
 

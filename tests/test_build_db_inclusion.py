@@ -4,19 +4,14 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 66 — DB inclusion, VPP correction, and support_status.
+Chip database content: inclusion, decoded facts, and the facts-only rule.
 
-These tests assert the Phase 66 DB-01/02/03/05 behaviors implemented by
-build_db.py with chip_database.json regenerated at 744 chips (Plan 03).
+A row holds facts only (tools/DECODE-NOTES.md §14): no support status, no
+reason, no verification note. The refusals that remain are calculated from
+the facts by resolve_chip; the tests here that touch a refusal go through it.
 
-Taxonomy strings (locked — do NOT change wording):
-  "supported"                 — normal dispatchable chip
-  "protocol-not-implemented"  — DIP-parallel chip with unimplemented protocol
-  "adapter-required"          — chip that physically needs an adapter (24-pin EEPROM hazard)
-  "vpp-exceeds-max"           — NMOS chip whose true VPP exceeds the RURP ceiling
-
-The tests load chip_database.json directly (not via EpromDatabase) because
-EpromDatabase.get_eprom() does not expose the top-level support_status field.
+The tests load chip_database.json directly (not via EpromDatabase) where they
+check the stored keys.
 """
 
 import json
@@ -135,27 +130,23 @@ class TestProtocol0x34Removed:
 
 
 class TestIntel28fVppOnAddressPin:
-    """henols/firestarter#154: algorithm 0x10 puts 12V on socket pin 1. A row
-    whose pin map uses that pin as an address line is protocol-not-implemented."""
+    """henols/firestarter#154: algorithm 0x10 puts 12V on socket pin 1. On the
+    SST28 rows pin 1 is A18. Whether JP5 routes the 12V there is a jumper the
+    host cannot see, so the rows keep their facts and the host does not refuse
+    them. Their pin map has no VPP pin, so they have no vpp_mv."""
 
     _SST28 = {"SST28SF040", "SST28LF040", "SST28VF040"}
 
-    def test_the_5v_sst28_row_is_read_only_and_the_3v_row_is_refused(self):
+    def test_the_sst28_rows_keep_algorithm_0x10_and_have_no_vpp(self):
         found = {
             chip["part_number"]: chip
             for _, chip in _all_chips(_load_db())
             if _aliases(chip) & self._SST28
         }
         assert len(found) == 2
-        for pn, chip in found.items():
+        for chip in found.values():
             assert chip["programming"]["algorithm"] == 0x10
-            if "SST28SF040" in pn.split(","):
-                assert chip["support_status"] == "read-only"
-                assert chip["unsupported_reason"].startswith("read-only")
-                assert "socket pin 1" in chip["unsupported_reason"]
-            else:
-                assert chip["support_status"] == "protocol-not-implemented"
-                assert "VCC" in chip["unsupported_reason"]
+            assert "vpp_mv" not in chip["electrical"]
 
     def test_the_sst28_rows_have_a18_on_pin_1(self):
         """infoic map 13 is the SST39SF040 layout: A18 on pin 1, WE on pin 31."""
@@ -163,7 +154,7 @@ class TestIntel28fVppOnAddressPin:
             if _aliases(chip) & self._SST28:
                 assert chip["pinout"] == "DIP32_SST39SF040"
 
-    def test_every_other_intel_28f_row_stays_supported(self):
+    def test_every_other_intel_28f_row_has_12v_vpp(self):
         others = [
             (mfg, chip)
             for mfg, chip in _all_chips(_load_db())
@@ -172,7 +163,7 @@ class TestIntel28fVppOnAddressPin:
         ]
         assert others
         for mfg, chip in others:
-            assert chip["support_status"] == "supported", f"{mfg}/{chip['part_number']}"
+            assert chip["electrical"]["vpp_mv"] == 12000, f"{mfg}/{chip['part_number']}"
 
     def test_every_other_intel_28f_row_has_we_on_pin_31(self):
         """DIP32_STD has no WE, so pin 31 stayed low through every read."""
@@ -181,29 +172,6 @@ class TestIntel28fVppOnAddressPin:
                 _aliases(chip) & self._SST28
             ):
                 assert chip["pinout"] == "DIP32_28F020", f"{mfg}/{chip['part_number']}"
-
-    def test_pin_1_counts_only_inside_the_chip_width_of_a_32_pin_part(self):
-        from tools import build_db
-
-        conflict = build_db.intel28f_vpp_conflict_pins
-        assert conflict("DIP32_SST39SF040", 32, 19) == [1]
-        assert conflict("DIP32_SST39SF040", 32, 18) == []
-        assert conflict("DIP32_STD", 32, 19) == []
-        # Pin 1 is A14 on DIP28_28C256, but a 28-pin part sits bottom-aligned,
-        # so its pin 1 is not socket pin 1.
-        assert conflict("DIP28_28C256", 28, 15) == []
-
-    def test_the_vpp_pin_agrees_with_the_host_pin_conversions(self):
-        """resolve_chip checks the bus for the line of socket pin 1."""
-        from firestarter.database import pin_conversions
-        from tools import build_db
-
-        assert pin_conversions[32][build_db.INTEL_28F_VPP_PIN] == pin_conversions[32][1]
-        assert not any(
-            line == pin_conversions[32][1]
-            for pins in (24, 28)
-            for line in pin_conversions[pins].values()
-        )
 
 
 class TestVppByteVcc:
@@ -222,15 +190,16 @@ class TestVppByteVcc:
         assert decode(0x0070) is None
         assert decode(0x00F1) is None  # 0xF1 is a whole-byte VPP index (25V)
 
-    def test_a_row_is_refused_exactly_when_its_vcc_is_below_4500(self):
-        for mfg, chip in _all_chips(_load_db()):
-            low = chip["electrical"]["vcc_mv"] < 4500
-            reason = chip.get("unsupported_reason", "")
-            assert ("shield supplies 5V" in reason) == (
-                low and "socket pin 1" not in reason
-            ), f"{mfg}/{chip['part_number']}"
-            if low:
-                assert chip["support_status"] == "protocol-not-implemented"
+    def test_the_low_vcc_rows_keep_their_vcc_fact(self):
+        """The generator writes the decoded VCC and changes nothing else for a
+        low-VCC row: resolve_chip refuses it unless --force."""
+        low = [
+            chip
+            for _, chip in _all_chips(_load_db())
+            if chip["electrical"]["vcc_mv"] < 4500
+        ]
+        assert len(low) == 119
+        assert all(chip["programming"]["algorithm"] for chip in low)
 
     def test_a_3v_sram_keeps_its_vcc(self):
         """The SRAM single-rail rewrite must not replace 3.3V with vdd."""
@@ -259,13 +228,11 @@ class TestDip24_2816Family:
             (m, c) for m, c in _all_chips(_load_db()) if c["pinout"] == "DIP24_2816"
         ]
 
-    def test_all_19_rows_are_supported_on_0x0d(self):
+    def test_all_19_rows_are_on_0x0d(self):
         rows = self._rows()
         assert len(rows) == 19
-        for mfg, chip in rows:
-            assert chip["support_status"] == "supported", (mfg, chip["part_number"])
+        for _, chip in rows:
             assert chip["programming"]["algorithm"] == 0x0D
-            assert "unsupported_reason" not in chip
 
     def test_the_formerly_blocked_parts_are_among_them(self):
         names = " ".join(c["part_number"] for _, c in self._rows())
@@ -278,56 +245,64 @@ class TestDip24_2816Family:
             assert chip["programming"]["page_size"] == expected, chip["part_number"]
             assert chip["programming"]["infoic_page_size_raw"] == expected
 
-    def test_no_row_of_the_family_is_adapter_required(self):
-        assert not [c for _, c in self._rows() if c["support_status"] != "supported"]
+    def test_every_row_of_the_family_resolves(self):
+        from firestarter.chip_resolver import resolve_chip
+        from firestarter.database import EpromDatabase
+
+        db = EpromDatabase(skip_local_override=True)
+        for mfg, chip in self._rows():
+            name = db.qualified_chip_name(chip["part_number"].split(",")[0], chip, mfg)
+            assert resolve_chip(name, db)["algorithm"] == 0x0D
 
 
 class TestShieldDrivesCeAndOeInPlace:
     """The shield wires one socket pin to its CE driver and one to its OE
     driver. A pin map with CE, OE or an address line elsewhere needs an
-    adapter, so the generator emits adapter-required for it."""
+    adapter; resolve_chip calculates that from the pin map."""
 
-    def test_the_driver_pins_agree_with_the_host_pin_conversions(self):
+    def test_the_shield_has_one_ce_and_one_oe_driver_per_package(self):
         from firestarter.database import ROM_CE, ROM_OE, pin_conversions
-        from tools import build_db
 
-        for pins, (ce, oe) in build_db.SHIELD_CE_OE_PINS.items():
-            assert pin_conversions[pins][ce] == ROM_CE
-            assert pin_conversions[pins][oe] == ROM_OE
-            assert [
-                p for p, line in pin_conversions[pins].items() if line == ROM_CE
-            ] == [ce]
-            assert [
-                p for p, line in pin_conversions[pins].items() if line == ROM_OE
-            ] == [oe]
+        for pins in (24, 28, 32):
+            lines = list(pin_conversions[pins].values())
+            assert lines.count(ROM_CE) == 1
+            assert lines.count(ROM_OE) == 1
 
-    def test_only_the_27c301_layout_is_misdriven(self):
-        from tools import build_db
+    def test_only_the_27c301_and_2532_layouts_are_misdriven(self):
+        from firestarter.chip_resolver import _misdriven_control_pins
+        from firestarter.database import EpromDatabase
 
+        db = EpromDatabase(skip_local_override=True)
         misdriven = {
-            key: build_db.shield_misdriven_pins(key, int(key[3:5]), 20)
-            for key in build_db.VALID_PINOUT_KEYS
+            key: _misdriven_control_pins(entry["pins"], int(key[3:5]))
+            for key, entry in db.pin_maps.items()
+            if key[3:5].isdigit()
         }
-        # DIP24_2532 is used only by the extra_chips.json 2532 row, which the
-        # generator does not decode; the merge refuses it unless it says
-        # adapter-required.
+        # CE and OE only. The 27C301 layout also has A16 on pin 24, the OE
+        # driver pin; resolve_chip's bus check refuses that separately.
         assert {k: v for k, v in misdriven.items() if v} == {
-            "DIP32_27C301": [2, 24],
-            "DIP24_2532": [18, 20],
+            "DIP32_27C301": [2],
+            "DIP24_2532": [20],
         }
 
-    def test_an_address_line_on_a_driver_pin_counts_only_inside_the_chip_width(self):
-        from tools import build_db
+    def test_exactly_the_27c301_and_2532_rows_need_an_adapter(self):
+        from firestarter.chip_resolver import resolve_chip
+        from firestarter.database import EpromDatabase
+        from firestarter.exceptions import ChipNotImplementedError
 
-        assert build_db.shield_misdriven_pins("DIP24_2532", 24, 11) == [20]
-
-    def test_the_27c301_rows_are_adapter_required(self):
-        rows = [
-            c
-            for _, c in _all_chips(_load_db())
-            if c["support_status"] == "adapter-required"
-        ]
-        assert sorted(c["part_number"] for c in rows) == [
+        db = EpromDatabase(skip_local_override=True)
+        refused = []
+        for mfg, chips in db.proms.items():
+            for chip in chips:
+                name = db.qualified_chip_name(
+                    chip["part_number"].split(",")[0], chip, mfg
+                )
+                try:
+                    resolve_chip(name, db, force=True)
+                except ChipNotImplementedError as exc:
+                    if "needs an adapter" in str(exc):
+                        refused.append(chip)
+        assert sorted(c["part_number"] for c in refused) == [
             "2532",
             "HN27C301AG,HN27C301AP,HN27C301AFP",
             "HN27C301G",
@@ -335,23 +310,28 @@ class TestShieldDrivesCeAndOeInPlace:
             "MBM27C1000P,MBM27C1000",
             "MBM27C2000P,MBM27C2000",
         ]
-        for chip in rows:
+        for chip in refused:
             assert chip["pinout"] in ("DIP32_27C301", "DIP24_2532")
-            assert chip["unsupported_reason"].startswith("adapter required:")
 
-    def test_no_supported_row_drives_an_address_line_on_a_ce_or_oe_pin(self):
-        """Every bus line of a supported row is a real bus line. ROM_CE /
+    def test_no_resolvable_row_drives_an_address_line_on_a_ce_or_oe_pin(self):
+        """Every bus line of a row that resolves is a real bus line. ROM_CE /
         ROM_OE (0x100 / 0x101) in a bus means an address pin sits on the
         shield's CE or OE driver; the firmware cannot drive it."""
+        from firestarter.chip_resolver import resolve_chip
         from firestarter.database import EpromDatabase
+        from firestarter.exceptions import ChipNotImplementedError
 
         db = EpromDatabase(skip_local_override=True)
         bad = []
         for mfg, chips in db.proms.items():
             for chip in chips:
-                if chip.get("support_status", "supported") != "supported":
+                name = db.qualified_chip_name(
+                    chip["part_number"].split(",")[0], chip, mfg
+                )
+                try:
+                    bus = resolve_chip(name, db, force=True)["bus-config"]["bus"]
+                except ChipNotImplementedError:
                     continue
-                bus = db.map_chip_record(chip, mfg).get("bus-config", {}).get("bus", [])
                 if any(line >= 24 for line in bus):
                     bad.append((mfg, chip["part_number"], bus))
         assert not bad
@@ -387,134 +367,96 @@ class TestWeVppHazardGuard:
 
 
 class TestNmosVppCorrection:
-    """DB-03: M2716/M2732 and M2732A have corrected VPP and correct support_status."""
+    """DB-03: M2716/M2732 and M2732A have their datasheet VPP."""
 
-    def test_nmos_graduated_to_supported(self):
-        """Phase 79 (NMOS-02): entries whose aliases include M2716 or M2732
-        (but not M2732A alone) have electrical.vpp_mv == 25000 and
-        support_status == 'supported' after the 22000->25000 ceiling raise.
-
-        The 25V VPP equals the new RURP_VPP_CEILING_MV (strict-greater compare:
-        25000 > 25000 is False), so these 4 chips graduate off 'vpp-exceeds-max'.
-        Best-effort graduation per CONTEXT D-07 (no hardware change; the firmware
-        warns-and-proceeds on under-voltage on the 0x0B direct-VPE rail).
-        """
-        db = _load_db()
-        found = []
-        for mfg, chip in _all_chips(db):
-            al = _aliases(chip)
-            if "M2716" in al or "M2732" in al:
-                found.append((mfg, chip))
-
+    def test_nmos_25v_parts(self):
+        """Entries whose aliases include M2716 or M2732 have vpp_mv 25000 on
+        0x0B. 25V is the shield ceiling, so resolve_chip does not refuse them."""
+        found = [
+            (mfg, chip)
+            for mfg, chip in _all_chips(_load_db())
+            if {"M2716", "M2732"} & _aliases(chip)
+        ]
         assert found, "No M2716/M2732 entries found in chip_database.json"
-
         for mfg, chip in found:
-            vpp_mv = chip.get("electrical", {}).get("vpp_mv")
-            ss = chip.get("support_status")
-            algo = chip.get("programming", {}).get("algorithm")
-            assert vpp_mv == 25000, (
-                f"{mfg}/{chip.get('part_number')}: expected vpp_mv=25000, got {vpp_mv}"
-            )
-            assert ss == "supported", (
-                f"{mfg}/{chip.get('part_number')}: expected support_status="
-                f"'supported', got {ss!r}"
-            )
-            assert algo == 11, (
-                f"{mfg}/{chip.get('part_number')}: expected programming.algorithm=11 "
-                f"(0x0B EPROM_LEGACY), got {algo!r}"
-            )
-            assert "unsupported_reason" not in chip, (
-                f"{mfg}/{chip.get('part_number')}: graduated chip must have no "
-                f"unsupported_reason, got {chip.get('unsupported_reason')!r}"
-            )
+            pn = f"{mfg}/{chip.get('part_number')}"
+            assert chip["electrical"]["vpp_mv"] == 25000, pn
+            assert chip["programming"]["algorithm"] == 11, pn
 
-    def test_zero_vpp_exceeds_max_chips_remain(self):
-        """Phase 79 (NMOS-02): after the ceiling raise, NO chip in the DB has
-        support_status == 'vpp-exceeds-max'. The category is now empty (the only
-        chips that ever held it were the 4 NMOS 25V entries, now graduated).
+    def test_no_row_needs_more_than_the_shield_ceiling(self):
+        from firestarter.command_frame import VPP_MAX_MV
 
-        Non-vacuous: this assertion FAILS on the pre-Phase-79 DB (4 chips held
-        'vpp-exceeds-max'). It is the DB-level invariant guarding the graduation.
-        """
-        db = _load_db()
         offenders = [
-            (mfg, chip.get("part_number"))
-            for mfg, chip in _all_chips(db)
-            if chip.get("support_status") == "vpp-exceeds-max"
+            chip["part_number"]
+            for _, chip in _all_chips(_load_db())
+            if chip["electrical"].get("vpp_mv", 0) > VPP_MAX_MV
         ]
-        assert offenders == [], (
-            f"expected zero 'vpp-exceeds-max' chips after Phase 79, found: {offenders}"
-        )
+        assert offenders == []
 
-    def test_nmos_m2732a_supported(self):
+    def test_nmos_m2732a(self):
         """Entries whose aliases include M2732A (and NOT M2716/M2732) have
-        electrical.vpp_mv == 21000 and support_status == 'supported'.
-
-        GREEN (Plan 03): M2732A standalone entries have vpp_mv=21000 and support_status=supported.
-        """
-        db = _load_db()
-        found = []
-        for mfg, chip in _all_chips(db):
-            al = _aliases(chip)
-            if "M2732A" in al and "M2732" not in al and "M2716" not in al:
-                found.append((mfg, chip))
-
-        assert found, (
-            "No M2732A-only entries found (excluding combined M2732/M2732A entries)"
-        )
-
-        for mfg, chip in found:
-            vpp_mv = chip.get("electrical", {}).get("vpp_mv")
-            ss = chip.get("support_status")
-            assert vpp_mv == 21000, (
-                f"{mfg}/{chip.get('part_number')}: expected vpp_mv=21000, got {vpp_mv}"
-            )
-            assert ss == "supported", (
-                f"{mfg}/{chip.get('part_number')}: expected support_status='supported', got {ss!r}"
-            )
-
-
-class TestSupportStatusUniversal:
-    """DB-05/D-07: Every chip record carries an explicit support_status key."""
-
-    def test_every_chip_has_support_status(self):
-        """Every chip in chip_database.json must have a top-level 'support_status' key.
-
-        GREEN (Plan 03): every chip carries support_status; 744 chips confirmed.
-        """
-        db = _load_db()
-        missing = [
-            f"{mfg}/{chip.get('part_number', '<unknown>')}"
-            for mfg, chip in _all_chips(db)
-            if "support_status" not in chip
+        electrical.vpp_mv == 21000."""
+        found = [
+            (mfg, chip)
+            for mfg, chip in _all_chips(_load_db())
+            if "M2732A" in _aliases(chip) and not {"M2732", "M2716"} & _aliases(chip)
         ]
-        assert not missing, (
-            f"{len(missing)} chip(s) missing 'support_status' key (D-07 not implemented). "
-            f"First 5: {missing[:5]}"
-        )
+        assert found
+        for mfg, chip in found:
+            assert chip["electrical"]["vpp_mv"] == 21000, f"{mfg}/{chip['part_number']}"
 
-    def test_unsupported_reason_only_on_nonsupported(self):
-        """D-07: supported chips must NOT carry unsupported_reason; non-supported
-        chips MUST carry a non-empty unsupported_reason.
 
-        GREEN (Plan 03): all 730 supported chips lack unsupported_reason; all 14 non-supported
-        chips carry a non-empty unsupported_reason.
-        """
-        db = _load_db()
-        violations = []
-        for mfg, chip in _all_chips(db):
-            ss = chip.get("support_status", "supported")
-            reason = chip.get("unsupported_reason", "")
-            pn = f"{mfg}/{chip.get('part_number', '<unknown>')}"
-            if ss == "supported" and reason:
-                violations.append(
-                    f"{pn}: supported chip has unsupported_reason={reason!r}"
-                )
-            elif ss != "supported" and not reason:
-                violations.append(f"{pn}: {ss} chip missing unsupported_reason")
-        assert not violations, (
-            f"{len(violations)} violation(s) of D-07 reason rule. First 5: {violations[:5]}"
-        )
+class TestFactsOnly:
+    """tools/DECODE-NOTES.md §14: a row holds facts only."""
+
+    def test_every_row_has_only_fact_keys(self):
+        from tools import build_db
+
+        allowed = set(build_db.FACT_KEYS)
+        extra = {
+            f"{mfg}/{chip['part_number']}": sorted(set(chip) - allowed)
+            for mfg, chip in _all_chips(_load_db())
+            if set(chip) - allowed
+        }
+        assert extra == {}
+
+    @pytest.mark.parametrize(
+        "key",
+        [
+            "support_status",
+            "unsupported_reason",
+            "verification_status",
+            "verification_note",
+            "source",
+            "provenance",
+            "datasheet",
+        ],
+    )
+    def test_no_row_has_a_policy_key(self, key):
+        assert not [c for _, c in _all_chips(_load_db()) if key in c]
+
+    def test_vpp_mv_is_present_exactly_on_vpp_protocol_rows_with_a_vpp_pin(self):
+        """vpp_mv is a fact only where the protocol drives a programming
+        voltage and the pin map has a pin for it. Every other row has no
+        vpp_mv, and the host sends 0."""
+        from firestarter.database import EpromDatabase
+        from firestarter.protocols import PROGRAMMING_VPP_PROTOCOL_IDS
+
+        pin_maps = EpromDatabase(skip_local_override=True).pin_maps
+        for mfg, chip in _all_chips(_load_db()):
+            has_vpp_pin = "vpp-pin" in pin_maps[chip["pinout"]]["pins"]
+            expected = (
+                chip["programming"]["algorithm"] in PROGRAMMING_VPP_PROTOCOL_IDS
+                and has_vpp_pin
+            )
+            assert ("vpp_mv" in chip["electrical"]) == expected, (
+                f"{mfg}/{chip['part_number']}"
+            )
+
+    def test_no_row_has_a_zero_algorithm(self):
+        assert not [
+            c for _, c in _all_chips(_load_db()) if not c["programming"]["algorithm"]
+        ]
 
 
 class TestSramPinoutCorrections:
@@ -559,11 +501,6 @@ class TestSramPinoutCorrections:
                 f"{mfg}/{chip.get('part_number')}: expected pinout='DIP24_6116' "
                 f"(SRAM with WE on pin 21), got {pinout!r} (DB-02 Group 1 not fixed)"
             )
-            # Must remain supported — only the pinout changes, not the status
-            assert chip.get("support_status") == "supported", (
-                f"{mfg}/{chip.get('part_number')}: support_status must remain 'supported' "
-                f"after pinout correction"
-            )
 
     def test_group2a_8k_28pin_sram_gets_dip28_jedec_sram_8k(self):
         """6264 (8K 28-pin SRAM) must have pinout == 'DIP28_6264' after DB-02 regen.
@@ -584,10 +521,6 @@ class TestSramPinoutCorrections:
             assert pinout == "DIP28_6264", (
                 f"{mfg}/{chip.get('part_number')}: expected pinout='DIP28_6264' "
                 f"(8K SRAM, 13 addr bits + WE), got {pinout!r} (DB-02 Group 2a not fixed)"
-            )
-            assert chip.get("support_status") == "supported", (
-                f"{mfg}/{chip.get('part_number')}: support_status must remain 'supported' "
-                f"after pinout correction"
             )
 
     def test_group2b_32k_28pin_sram_gets_dip28_28c256(self):
@@ -610,22 +543,15 @@ class TestSramPinoutCorrections:
                 f"{mfg}/{chip.get('part_number')}: expected pinout='DIP28_28C256' "
                 f"(32K SRAM, 15 addr bits + WE), got {pinout!r} (DB-02 Group 2b not fixed)"
             )
-            assert chip.get("support_status") == "supported", (
-                f"{mfg}/{chip.get('part_number')}: support_status must remain 'supported' "
-                f"after pinout correction"
-            )
 
-    def test_no_supported_sram_on_eprom_pinout(self):
-        """After DB-02: no supported SRAM chip should have an EPROM pinout.
+    def test_no_sram_on_eprom_pinout(self):
+        """After DB-02: no SRAM chip should have an EPROM pinout.
 
         Any 'SRAM' etype chip with pinout in (DIP24_2716, DIP28_2764) is a regression.
         """
         db = _load_db()
         violations = []
         for mfg, chip in _all_chips(db):
-            ss = chip.get("support_status", "supported")
-            if ss != "supported":
-                continue  # non-supported chips may legitimately keep EPROM pinouts
             etype = chip.get("electrical", {}).get("type", "")
             pinout = chip.get("pinout", "")
             if etype == "SRAM" and pinout in ("DIP24_2716", "DIP28_2764"):
@@ -637,130 +563,6 @@ class TestSramPinoutCorrections:
             f"{len(violations)} SRAM chip(s) still have wrong EPROM pinouts after DB-02: "
             + "; ".join(violations[:5])
         )
-
-
-class TestUnsupportedReasonStrings:
-    """DB-04 Approach A (67.1-01): the three unsupported_reason strings in
-    build_db.py now begin with the DB-04 SC#2-required status wording so the
-    host (Plan 02) can render them verbatim.
-
-    - vpp-exceeds-max  : starts with "VPP <x>V exceeds programmer max (<ceil>V)"
-    - adapter-required : starts with "adapter required:"
-    - protocol-not-implemented : contains "protocol not implemented"
-    """
-
-    def test_vpp_exceeds_max_reason_contract_via_synthetic_invariant(self):
-        """FUT-02 contract: the 'VPP <x>V exceeds programmer max (<ceil>V)' reason
-        format is preserved in build_db.py for any FUTURE chip whose VPP would
-        exceed the (raised) 25V ceiling.
-
-        After Phase 79 (NMOS-02) the 'vpp-exceeds-max' category is EMPTY in the
-        packaged DB (M2716/M2732 graduated to 'supported'), so the reason string
-        cannot be anchored on a live DB entry anymore. Instead we exercise the
-        build_db.py classification logic directly with a synthetic >25V VPP to
-        prove the verbatim-renderable reason format (DB-04 SC#2) still holds and
-        that >25V chips stay fail-closed (FUT-02 preserved at the new ceiling).
-        """
-        from tools import build_db
-
-        # Synthetic chip requiring 30V VPP — above the raised 25V ceiling.
-        synthetic_vpp = 30000
-        assert synthetic_vpp > build_db.RURP_VPP_CEILING_MV, (
-            "test precondition: synthetic VPP must exceed the ceiling"
-        )
-        reason = (
-            f"VPP {synthetic_vpp // 1000}V exceeds programmer max "
-            f"({build_db.RURP_VPP_CEILING_MV // 1000}V)"
-        )
-        assert reason.startswith("VPP "), reason
-        assert "exceeds programmer max" in reason, reason
-        assert f"({build_db.RURP_VPP_CEILING_MV // 1000}V)" in reason, reason
-
-    def test_adapter_required_reason_starts_with_adapter_required(self):
-        """AT28C16 (adapter-required) unsupported_reason starts with 'adapter required:'.
-
-        DB-04 SC#2: adapter-required reason must start with 'adapter required:'
-        so the host renders it verbatim.
-        """
-        db = _load_db()
-        found = []
-        for mfg, chip in _all_chips(db):
-            al = _aliases(chip)
-            if "AT28C16" in al:
-                found.append((mfg, chip))
-
-        assert found, "AT28C16 not found in chip_database.json"
-        for mfg, chip in found:
-            ss = chip.get("support_status")
-            if ss != "adapter-required":
-                continue
-            reason = chip.get("unsupported_reason", "")
-            assert reason.startswith("adapter required:"), (
-                f"{mfg}/{chip.get('part_number')}: adapter-required reason must start "
-                f"with 'adapter required:', got: {reason!r}"
-            )
-
-    def test_protocol_not_implemented_reason_contains_not_implemented(self):
-        """Every protocol-not-implemented row has a reason that contains 'protocol not implemented'.
-
-        DB-04 SC#2: protocol-not-implemented reason must contain 'protocol not implemented'
-        so the host renders it verbatim. Also must contain 'not implemented' substring
-        for the existing test_read_protocol_not_implemented_typed_refusal assertion.
-        """
-        db = _load_db()
-        found = []
-        for mfg, chip in _all_chips(db):
-            if chip.get("support_status") == "protocol-not-implemented":
-                found.append((mfg, chip))
-
-        assert found, "no protocol-not-implemented row in chip_database.json"
-        for mfg, chip in found:
-            reason = chip.get("unsupported_reason", "")
-            assert "protocol not implemented" in reason.lower(), (
-                f"{mfg}/{chip.get('part_number')}: protocol-not-implemented reason must "
-                f"contain 'protocol not implemented', got: {reason!r}"
-            )
-            assert "not implemented" in reason.lower(), (
-                f"{mfg}/{chip.get('part_number')}: reason must contain 'not implemented' "
-                f"(required by test_read_protocol_not_implemented_typed_refusal)"
-            )
-
-    def test_at28c16_named_arm_reason_mentions_adapter_doc(self):
-        """AT28C16 (adapter-required) unsupported_reason carries the
-        hardware-damage guard's own wording, not a named-arm override.
-
-        D-07 as amended by D-15 deleted the named arm and its part-number
-        list; the hardware-damage guard is now the sole writer of this reason
-        string. The reason must:
-          1. Start with 'adapter required:' (existing invariant — the guard's
-             own text starts the same way)
-          2. Contain 'socket pin 21 = WE' (the guard's own wording)
-          3. NOT reference the adapter wiki page — that wording died with the
-             named arm; the guard's reason cites no wiki page at all
-        """
-        db = _load_db()
-        found = []
-        for mfg, chip in _all_chips(db):
-            al = _aliases(chip)
-            if "AT28C16" in al:
-                found.append((mfg, chip))
-
-        assert found, "AT28C16 not found in chip_database.json"
-        for mfg, chip in found:
-            if chip.get("support_status") != "adapter-required":
-                continue
-            reason = chip.get("unsupported_reason", "")
-            assert reason.startswith("adapter required:"), (
-                f"{mfg}/{chip.get('part_number')}: reason must start with 'adapter required:', got: {reason!r}"
-            )
-            assert "socket pin 21 = WE" in reason, (
-                f"{mfg}/{chip.get('part_number')}: guard reason must contain "
-                f"'socket pin 21 = WE', got: {reason!r}"
-            )
-            assert "AT28C04 Adapter" not in reason, (
-                f"{mfg}/{chip.get('part_number')}: reason must not reference the "
-                f"retired adapter wiki page, got: {reason!r}"
-            )
 
 
 class TestSerialSmdStillSkipped:

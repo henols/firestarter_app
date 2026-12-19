@@ -473,32 +473,28 @@ def make_app_context(
     )
 
 
-# The shipped database has no adapter-required row since the DIP24_2816 family
-# was promoted to 0x0D. The status and its host code path still exist: the
-# generator guard can still emit one for a 24-pin erasable EPROM-proto row on
-# another pin map. Tests of that path use this synthetic row.
-ADAPTER_REQUIRED_TEST_CHIP = "ADAPTERTEST24"
-ADAPTER_REQUIRED_TEST_REASON = (
-    "adapter required: synthetic test row for the adapter-required host path"
-)
+# A chip that needs an adapter is one whose pin map puts CE or OE on a pin the
+# shield does not drive with that function (the 27C301 layout). resolve_chip
+# calculates that from the pin map. Tests of that refusal use this synthetic
+# row, so a change to the real rows does not move them.
+ADAPTER_REQUIRED_TEST_CHIP = "ADAPTERTEST32"
+ADAPTER_REQUIRED_TEST_REASON = "The chip needs an adapter."
 
 
 def adapter_required_db() -> EpromDatabase:
-    """A hardware-free database plus one synthetic adapter-required row.
+    """A hardware-free database plus one synthetic row that needs an adapter.
 
-    The row is a copy of the AT28C16 row with its own part number, so every
-    field that the host reads is realistic. Only the name, the status and the
-    reason differ.
+    The row is a copy of the MBM27C1000 row (27C301 layout: CE on pin 2) with
+    its own part number. Only the name differs, so the refusal comes from the
+    pin-map facts alone.
     """
     import copy
 
     from firestarter.database import EpromDatabase
 
     db = EpromDatabase(skip_local_override=True)
-    raw, manufacturer = db.get_eprom_config("AT28C16")
+    raw, manufacturer = db.get_eprom_config("MBM27C1000")
     row = copy.deepcopy(raw)
     row["part_number"] = ADAPTER_REQUIRED_TEST_CHIP
-    row["support_status"] = "adapter-required"
-    row["unsupported_reason"] = ADAPTER_REQUIRED_TEST_REASON
     db.proms[manufacturer].append(row)
     return db

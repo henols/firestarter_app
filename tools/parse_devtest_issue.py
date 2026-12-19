@@ -35,9 +35,7 @@ issue bodies by their ALREADY-EMBEDDED `dedup_fingerprint`
 (`diagnostic_report.py:dedup_fingerprint`, never re-hashed here). This is
 the cross-report N>=2 human-decision signal -- explicitly distinct from
 an internal per-run N>=2 (a single sweep's own repeat-run
-agreement). Nothing in this module writes `support_status`; it is a
-a scan target and is read-only by construction, matching
-`diagnostic_report.py`'s own `db.get_eprom_config` read-only discipline.
+agreement). This module never writes the chip database.
 """
 
 from __future__ import annotations
@@ -116,35 +114,16 @@ def extract_db_diff(report_obj: dict[str, Any]) -> dict[str, Any]:
 
     Tolerant of a missing `db_diff` (`None`, an older/degenerate report)
     and of a missing `ladder_state` key (schema 1.0) --
-    both default to `""`/`"supported"` rather than raising `KeyError`.
+    both default to `""` rather than raising `KeyError`. An older report's
+    `current_support_status` key is ignored: the chip database holds facts
+    only.
     """
     db_diff = report_obj.get("db_diff") or {}
     return {
-        "current_support_status": db_diff.get("current_support_status", "supported"),
         "proposed_disposition": db_diff.get("proposed_disposition", ""),
         "ladder_state": db_diff.get("ladder_state", ""),
         "dedup_fingerprint": report_obj.get("dedup_fingerprint", ""),
     }
-
-
-def _read_live_support_status(chip: str | None) -> str | None:
-    """OPTIONAL read-only live re-check via `EpromDatabase.get_eprom_config`
-    (`--live-db`) -- never a write, mirrors `diagnostic_report.build_db_diff`'s
-    own read site exactly.
-
-    Lazily imported so the stdlib-only detection/DB-diff path never
-    requires the `firestarter` package to be importable; a missing chip
-    name or import failure returns `None` (fails soft, never raises).
-    """
-    if not chip:
-        return None
-    try:
-        from firestarter.database import EpromDatabase
-    except ImportError:
-        return None
-    db = EpromDatabase(skip_local_override=True)
-    raw_config, _manufacturer = db.get_eprom_config(chip)
-    return (raw_config or {}).get("support_status", "supported")
 
 
 # Cross-report N-agreeing -- dedup_fingerprint grouping ONLY
@@ -182,9 +161,7 @@ def count_agreeing(bodies: list[str]) -> dict[str, int]:
 # `__future__`, `argparse`, `json`, `re`, `sys`, `pathlib`, `typing` -- a
 # module-level import naming that package would make the default
 # triage path depend on the app package, and `tools/` is outside both ruff
-# and mypy scope, so nothing else would catch that drift. The one existing
-# `firestarter` import in this file (`_read_live_support_status`, above) is
-# function-local and pre-existing -- it stays exactly as it is. The
+# and mypy scope, so nothing else would catch that drift. The
 # substitute for an import-time guarantee is a value-parity assert in
 # `tests/test_parse_devtest_issue.py::test_unknown_marker_string_matches_the_report_model`,
 # the only module in this repo that legitimately imports both worlds.
@@ -288,7 +265,6 @@ def render_diff(
         f"  host_version:            {host_version_cell}",
         f"  fw_board_identity:       {fw_identity_cell}",
         f"  dedup_fingerprint:       {diff.get('dedup_fingerprint', '')}",
-        f"  current_support_status: {diff.get('current_support_status', '')}",
         f"  proposed_disposition:   {diff.get('proposed_disposition', '')}",
         f"  ladder_state:           {diff.get('ladder_state') or '(none)'}",
         f"  steps total:            {_steps_total_cell(report_obj)}",
@@ -304,7 +280,7 @@ def render_diff(
 # CLI (argparse, stdlib-only)
 
 
-def _run_single_mode(title: str, body_file: Path | None, *, live_db: bool) -> int:
+def _run_single_mode(title: str, body_file: Path | None) -> int:
     if body_file is not None:
         try:
             body = body_file.read_text(encoding="utf-8", errors="replace")
@@ -325,11 +301,6 @@ def _run_single_mode(title: str, body_file: Path | None, *, live_db: bool) -> in
         return 1
 
     diff = extract_db_diff(report_obj)
-    if live_db:
-        chip = (report_obj.get("auto_capture") or {}).get("chip")
-        live_status = _read_live_support_status(chip)
-        if live_status is not None:
-            diff["current_support_status"] = live_status
 
     print(render_diff(report_obj, diff))
     return 0
@@ -409,21 +380,12 @@ def main(argv: list[str] | None = None) -> int:
         default="*.txt",
         help="Glob pattern within --dir (default: *.txt).",
     )
-    parser.add_argument(
-        "--live-db",
-        action="store_true",
-        help=(
-            "Re-read current_support_status live via "
-            "EpromDatabase.get_eprom_config (read-only) instead of trusting "
-            "the report's own embedded db_diff snapshot."
-        ),
-    )
     args = parser.parse_args(argv)
 
     if args.dir is not None:
         return _run_agreeing_mode(args.dir, args.glob)
 
-    return _run_single_mode(args.title, args.body_file, live_db=args.live_db)
+    return _run_single_mode(args.title, args.body_file)
 
 
 if __name__ == "__main__":

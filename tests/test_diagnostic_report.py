@@ -567,7 +567,6 @@ def test_report_module_is_orchestrator_only():
             results=results,
         )
         db = Mock(spec=["get_eprom", "get_eprom_config", "convert_to_programmer"])
-        db.get_eprom_config.return_value = ({"support_status": "supported"}, "MFR")
         report.db_diff = build_db_diff("M8720", db, results)
         console = Console(record=True, width=200, file=io.StringIO())
         console.print(report.render())
@@ -601,26 +600,27 @@ def test_is_submittable_derived_from_auto_capture():
     assert d_incomplete["is_submittable"] is False
 
 
-def _mock_db(support_status: str = "adapter-required"):
+def _mock_db():
     """Write-method-less Mock DB (RPT-05, D-07): the spec exposes ONLY the
     three read methods `resolve_chip`/`derive_plan` are allowed to touch. It
     has NO write/set method at all, so any accidental write attempt inside
     build_db_diff raises AttributeError -- read-only proven by construction."""
     db = Mock(spec=["get_eprom", "get_eprom_config", "convert_to_programmer"])
-    db.get_eprom_config.return_value = ({"support_status": support_status}, "MFR")
+    db.get_eprom_config.return_value = ({"part_number": "SOME-CHIP"}, "MFR")
     return db
 
 
 def test_db_diff_readonly():
     from firestarter.diagnostic_report import build_db_diff
 
-    db = _mock_db(support_status="adapter-required")
+    db = _mock_db()
     results = [StepResult(op="id", verdict=VERDICT_OK)]
 
-    diff = build_db_diff("SOME-CHIP", db, results)
+    build_db_diff("SOME-CHIP", db, results)
 
-    db.get_eprom_config.assert_called_once_with("SOME-CHIP")
-    assert diff.current_support_status == "adapter-required"
+    # The diff is computed from the verdicts alone: the database holds no
+    # support status to read.
+    db.get_eprom_config.assert_not_called()
     # The mock has no write/set method -- nothing but the three spec'd read
     # methods can even be called on it. Confirm no unexpected call was made.
     db.get_eprom.assert_not_called()
@@ -883,30 +883,14 @@ def test_ladder_state_single_source_in_to_dict():
     from firestarter.diagnostic_report import build_db_diff
 
     report = _build_report()
-    db = _mock_db(support_status="adapter-required")
+    db = _mock_db()
     report.db_diff = build_db_diff("SOME-CHIP", db, report.results)
 
     d = report.to_dict()
     assert d["db_diff"]["ladder_state"] == report.db_diff.ladder_state
 
 
-def test_db_diff_real_db_read():
-    from firestarter.diagnostic_report import build_db_diff
-
-    name = "AM27LV010"
-    raw_config, _manufacturer = REAL_DB.get_eprom_config(name)
-    expected = raw_config.get("support_status", "supported")
-    assert (
-        expected == "protocol-not-implemented"
-    )  # sanity: a 3.3V non-supported row of the shipped database
-
-    results = [StepResult(op="id", verdict=VERDICT_OK)]
-    diff = build_db_diff(name, REAL_DB, results)
-
-    assert diff.current_support_status == expected
-
-
-def test_module_never_writes_support_status(tmp_path, monkeypatch):
+def test_module_never_writes_to_the_database(tmp_path, monkeypatch):
     """Building and serialising a report reads the database and never
     writes to it, to the row it was handed, or to the file system."""
     import copy
@@ -914,7 +898,7 @@ def test_module_never_writes_support_status(tmp_path, monkeypatch):
     from firestarter.diagnostic_report import build_db_diff
 
     monkeypatch.chdir(tmp_path)
-    row = {"support_status": "adapter-required", "part_number": "SOME-CHIP"}
+    row = {"part_number": "SOME-CHIP"}
     before = copy.deepcopy(row)
     db = Mock(spec=["get_eprom", "get_eprom_config", "convert_to_programmer"])
     db.get_eprom_config.return_value = (row, "MFR")
@@ -942,12 +926,12 @@ def test_report_composes_db_diff_from_single_source():
     from firestarter.diagnostic_report import build_db_diff
 
     report = _build_report()
-    db = _mock_db(support_status="adapter-required")
+    db = _mock_db()
     report.db_diff = build_db_diff("SOME-CHIP", db, report.results)
 
     d = report.to_dict()
     assert d["db_diff"] is not None
-    assert d["db_diff"]["current_support_status"] == "adapter-required"
+    assert "current_support_status" not in d["db_diff"]
     assert d["db_diff"]["proposed_disposition"] == report.db_diff.proposed_disposition
     block = report.to_json_block()
     assert block.startswith("```json\n") and block.endswith("\n```")
@@ -972,7 +956,7 @@ def test_full_report_all_sub_objects_single_source():
     from firestarter.diagnostic_report import SCHEMA_VERSION, build_db_diff
 
     report = _build_report()
-    db = _mock_db(support_status="supported")
+    db = _mock_db()
     report.db_diff = build_db_diff("M8720", db, report.results)
 
     d = report.to_dict()
@@ -985,7 +969,7 @@ def test_full_report_all_sub_objects_single_source():
     block = report.to_json_block()
     inner = block.strip()[len("```json\n") :].rsplit("```", 1)[0]
     parsed = json.loads(inner)
-    assert parsed["db_diff"]["current_support_status"] == "supported"
+    assert set(parsed["db_diff"]) == {"proposed_disposition", "ladder_state"}
 
     report.render()  # must not raise
 
@@ -1498,8 +1482,8 @@ def test_dedup_fingerprint_slot_run_hash_is_unchanged_by_coverage_tag():
     assert dedup_fingerprint(fixed_report) == "a0a50436ae3d"
 
 
-def test_schema_version_is_two_two():
-    """PROV-04: the imported constant equals `"2.2"`, and a freshly built
+def test_schema_version_is_two_three():
+    """PROV-04: the imported constant equals `"2.3"`, and a freshly built
     report's `to_dict()["schema_version"]` equals the IMPORTED constant --
     never a restated literal in the second assertion. This is the only
     place in the suite that pins WHICH version this phase shipped; every
@@ -1509,12 +1493,13 @@ def test_schema_version_is_two_two():
     `Plan.is_uv`. 2.1 (quick task 260916-nb9) added the per-step
     `error_name` key, the catalog-resolved name beside `error_code`. 2.2
     (quick task 260916-nbb) added the top-level `log_capture` key, the
-    captured-warning/error-line block. Every consumer accepts
-    `schema_version` by presence only and the dedup hash never reads it, so
-    the bump is mechanically free."""
+    captured-warning/error-line block. 2.3 removed `db_diff`'s
+    `current_support_status` key: the chip database holds facts only. Every
+    consumer accepts `schema_version` by presence only and the dedup hash
+    never reads it, so the bump is mechanically free."""
     from firestarter.diagnostic_report import SCHEMA_VERSION
 
-    assert SCHEMA_VERSION == "2.2"
+    assert SCHEMA_VERSION == "2.3"
 
     report = _minimal_report()
     assert report.to_dict()["schema_version"] == SCHEMA_VERSION
@@ -1595,7 +1580,7 @@ def test_render_has_no_noise_rows_when_db_diff_is_populated():
     from firestarter.diagnostic_report import build_db_diff
 
     report = _minimal_report()
-    db = _mock_db(support_status="adapter-required")
+    db = _mock_db()
     report.db_diff = build_db_diff("SOME-CHIP", db, report.results)
 
     table = report.render()
@@ -1691,7 +1676,7 @@ def test_to_dict_payload_unchanged_by_the_render_trim():
         step_specs=[("write", VERDICT_BAD, FP_ADDRESS_LINE, "some reason")]
     )
     report.results[0].error_code = 42
-    db = _mock_db(support_status="adapter-required")
+    db = _mock_db()
     report.db_diff = build_db_diff("SOME-CHIP", db, report.results)
 
     d = report.to_dict()

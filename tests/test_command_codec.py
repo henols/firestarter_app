@@ -122,7 +122,8 @@ def test_every_frame_field_has_one_key_constant():
 
 def test_every_database_chip_encodes_for_every_memory_command():
     """Every chip the database ships must survive the encoder's checks, and
-    carry the four fields the firmware requires of a memory command.
+    carry the three fields the firmware requires of a memory command.
+    vpp_mv may be 0: a chip with no programming voltage sends none.
 
     The exceptions are the rows whose pin map puts an address line on a
     socket pin that the shield drives as CE (0x100) or OE (0x101): the TI 2532
@@ -137,7 +138,7 @@ def test_every_database_chip_encodes_for_every_memory_command():
             # Map the row itself: a by-name lookup returns an earlier row for
             # every part number that another row shares.
             wire = db.convert_to_programmer(db.map_chip_record(chip, mfg))
-            for key in ("memory-size", "algorithm", "pin-count", "vpp_mv"):
+            for key in ("memory-size", "algorithm", "pin-count"):
                 assert wire.get(key), f"{chip.get('part_number')}: '{key}' is zero"
             try:
                 for cmd in (COMMAND_READ, COMMAND_WRITE):

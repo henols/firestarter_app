@@ -95,21 +95,11 @@ def test_am27512_uv_blank_check_position_is_unchanged():
     assert blank_check_step.supported is True
 
 
-def test_at28c256_blank_check_moves_after_erase_but_stays_na():
-    """Case 3, Phase 153 revision: protocol 0x0D auto-erases per page
-    during write, so no step in this plan can ever leave the device
-    blank -- blank-check stays NA, and its reason is still the family
-    fact, never the internal flag name FLAG_CAN_ERASE. What changed
-    (Phase 153, ERASE-03/ERASE-04): restoring FLAG_CAN_ERASE gave this
-    family a real, supported, destructive erase step that now precedes
-    blank-check, so the step blank-check sits behind actually exists --
-    which is why blank-check MOVED from its old position (index 2) to
-    its new one (index 5), immediately after erase (index 4) and before
-    the SDP leg's six-op contiguous terminal block. AT28C256 now SHARES
-    case 1's placement (blank-check after erase, before the SDP leg)
-    while KEEPING case 3's verdict (unsupported/NA) -- this combination
-    is exactly why this case still earns its own function rather than
-    being folded into case 1."""
+def test_at28c256_blank_check_runs_after_the_software_erase():
+    """Case 3: protocol 0x0D has a software chip erase. The erase step
+    (index 4) precedes blank-check (index 5), so blank-check is the erase's
+    oracle and runs, as in case 1. The SDP leg's six ops stay a contiguous
+    terminal block after it."""
     plan = derive_plan(_CHIP_AUTO_ERASE_28C, REAL_DB, write_scope="full")
     ops = [s.op for s in plan.steps]
 
@@ -129,11 +119,7 @@ def test_at28c256_blank_check_moves_after_erase_but_stays_na():
     )
 
     blank_check_step = next(s for s in plan.steps if s.op == OP_BLANK_CHECK)
-    assert blank_check_step.supported is False
-    assert "FLAG_CAN_ERASE" not in blank_check_step.reason
-    assert "0x0d" in blank_check_step.reason.lower() or "28c" in (
-        blank_check_step.reason.lower()
-    )
+    assert blank_check_step.supported is True
 
     for sdp_op in _SDP_LEG_STEP_ORDER:
         assert sdp_op in ops, f"fixture setup error: SDP leg op {sdp_op!r} missing"

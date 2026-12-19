@@ -123,9 +123,7 @@ NO_MECHANISM_PROTOCOL_IDS: frozenset[int] = EPROM_PROTOCOL_IDS | SRAM_PROTOCOL_I
 NOT_IMPLEMENTED_PROTOCOL_IDS: frozenset[int] = _protocol_ids_of_family("flash_intel")
 # 39 rows — 0x10 (16: Intel/AMD/Catalyst/ST) — documented-readable per
 # `lockable-proms.md`, but this release deliberately does not implement
-# the read. The class carries `support_status: "protocol-not-implemented"`
-# rows, which have no code in this project that reads their protection
-# state.
+# the read: the firmware has no lock-status command for it.
 
 NOT_READABLE_PROTOCOL_IDS: frozenset[int] = _protocol_ids_of_family("eeprom_28c")
 # 84 rows — the 0x0D EEPROM_PARALLEL family. No curated
@@ -215,16 +213,10 @@ def protection_gate_for_entry(
         )
 
     if protocol_id in NOT_IMPLEMENTED_PROTOCOL_IDS:
-        if protocol_id == 0x10:
-            detail = (
-                "documented readable per lockable-proms.md, but this "
-                "release implements no read for protocol 0x10"
-            )
-        else:
-            detail = (
-                "no protocol handler exists for this part at all "
-                "(support_status: protocol-not-implemented)"
-            )
+        detail = (
+            "documented readable per lockable-proms.md, but the firmware has "
+            "no lock-status command for protocol 0x10"
+        )
         return GATE_TOKEN_NOT_IMPLEMENTED, (
             f"{display_name.upper()}: {REASON_NOT_IMPLEMENTED} ({detail})"
         )

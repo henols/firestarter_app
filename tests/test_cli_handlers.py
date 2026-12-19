@@ -289,17 +289,9 @@ def test_read_operator_returns_false(runner: CliRunner) -> None:
     assert result.exit_code == 1
 
 
-def test_read_non_supported_typed_refusal(runner: CliRunner) -> None:
-    """`firestarter read` of an adapter-required chip exits 1 with a typed refusal.
-
-    SC#3 non-supported chip. The Phase 66 ChipNotImplementedError guard in
-    resolve_chip refuses before any wire dict is built. The @map_typed_errors
-    decorator converts ChipNotImplementedError -> exit 1 + "Chip not usable:"
-    message. No Traceback in output.
-
-    The chip is the synthetic adapter-required row from conftest: the shipped
-    database has no adapter-required row.
-    """
+def test_read_adapter_required_typed_refusal(runner: CliRunner) -> None:
+    """`firestarter read` of a chip that needs an adapter exits 1 with a typed
+    refusal, before any wire dict is built. No Traceback in output."""
     app = make_app_context(db=adapter_required_db())
     result = runner.invoke(
         cli, ["read", ADAPTER_REQUIRED_TEST_CHIP, "out.bin"], obj=app
@@ -309,19 +301,32 @@ def test_read_non_supported_typed_refusal(runner: CliRunner) -> None:
     assert ADAPTER_REQUIRED_TEST_CHIP in result.output
 
 
-def test_read_protocol_not_implemented_typed_refusal(runner: CliRunner) -> None:
-    """`firestarter read AM27LV010 out.bin` exits 1 with typed support_status refusal.
-
-    SC#3 protocol-not-implemented (AM27LV010, a 3.3V part the shield cannot supply).
-    The Phase 66 ChipNotImplementedError guard in resolve_chip refuses before
-    any wire dict is built; @map_typed_errors converts to exit 1 with "Chip not
-    usable:" and the status. No Traceback in output.
-    """
-    app = make_app_context()
+def test_read_low_vcc_typed_refusal(runner: CliRunner) -> None:
+    """`firestarter read AM27LV010 out.bin` exits 1: the chip is a 3.3V part and
+    the shield supplies 5V. The refusal names --force."""
+    operator = Mock(spec=EpromOperator)
+    app = make_app_context(eprom_operator=operator)
     result = runner.invoke(cli, ["read", "AM27LV010", "out.bin"], obj=app)
     assert result.exit_code == 1
-    assert "AM27LV010: protocol-not-implemented" in result.output
+    assert "operating VCC is 3.3V" in result.output
+    assert "--force" in result.output
     assert "Traceback (most recent call last)" not in result.output
+    operator.read_eprom.assert_not_called()
+
+
+def test_read_low_vcc_with_force_runs_and_warns(runner: CliRunner, caplog) -> None:
+    import logging
+
+    operator = Mock(spec=EpromOperator)
+    operator.read_eprom.return_value = True
+    app = make_app_context(eprom_operator=operator)
+    with caplog.at_level(logging.WARNING, logger="Firestarter"):
+        result = runner.invoke(
+            cli, ["read", "AM27LV010", "out.bin", "--force"], obj=app
+        )
+    assert result.exit_code == 0, result.output
+    operator.read_eprom.assert_called_once()
+    assert "above the chip's rating" in caplog.text
 
 
 def test_write_happy_path(runner: CliRunner) -> None:
@@ -343,61 +348,40 @@ def test_write_operator_returns_false(runner: CliRunner) -> None:
     assert result.exit_code == 1
 
 
-def test_write_no_blank_check_polarity(runner: CliRunner) -> None:
-    """TRAP #3 / D-13.3: ``-b/--no-blank-check`` flips ``blank_check`` to False.
-
-    Default (no flag): blank_check=True. With -b present: blank_check=False.
-    FWBLANK-04 (Phase 205) retired the wire bit this used to travel as;
-    verified now by inspecting write_eprom's own `blank_check_requested`
-    keyword argument directly.
-    """
+def test_write_no_blank_check_is_accepted(runner: CliRunner) -> None:
+    """``-b/--no-blank-check`` is accepted for compatibility and has no effect:
+    the write does no blank check before it starts."""
     operator = Mock(spec=EpromOperator)
     operator.write_eprom.return_value = True
 
-    # Default (no -b): blank_check should be True.
     app = make_app_context(eprom_operator=operator)
     result = runner.invoke(cli, ["write", "W27C512", "in.bin"], obj=app)
     assert result.exit_code == 0
-    _, kwargs = operator.write_eprom.call_args
-    assert kwargs["blank_check_requested"] is True
+    plain = operator.write_eprom.call_args
 
-    # With -b: blank_check should be False.
     operator.write_eprom.reset_mock()
     app2 = make_app_context(eprom_operator=operator)
     result2 = runner.invoke(
         cli, ["write", "W27C512", "in.bin", "--no-blank-check"], obj=app2
     )
     assert result2.exit_code == 0
-    _, kwargs2 = operator.write_eprom.call_args
-    assert kwargs2["blank_check_requested"] is False
+    assert operator.write_eprom.call_args == plain
 
 
-def test_write_b_decouples_skip_erase_phase92(runner: CliRunner) -> None:
-    """Phase 92 decouple: ``write -b`` skips ONLY the blank check, NOT the erase.
-
-    Regression guard for the Phase-90/91 footgun: ``-b`` used to imply
-    ``skip_erase=not blank_check``, so ``write -b`` on a non-blank
-    electrically-erasable chip silently skipped the required erase (leaving
-    un-erasable 0->1 bits while the firmware reported "successful"). After the
-    decouple, ``-b`` no longer sets FLAG_SKIP_ERASE; ``--skip-erase`` is the
-    explicit opt-in. FWBLANK-04 (Phase 205) retired the wire bit ``-b`` used
-    to set; it now travels as write_eprom's `blank_check_requested` keyword
-    instead of an operation_flags bit.
-    """
+def test_write_b_does_not_skip_erase(runner: CliRunner) -> None:
+    """``write -b`` never sets FLAG_SKIP_ERASE; ``--skip-erase`` is the
+    explicit opt-in."""
     from firestarter.constants import FLAG_SKIP_ERASE
 
     operator = Mock(spec=EpromOperator)
     operator.write_eprom.return_value = True
 
-    # `write -b`: blank-check skipped, erase NOT skipped (the decouple).
     app = make_app_context(eprom_operator=operator)
     r = runner.invoke(cli, ["write", "W27C512", "in.bin", "-b"], obj=app)
     assert r.exit_code == 0
     kwargs = operator.write_eprom.call_args.kwargs
-    assert kwargs["blank_check_requested"] is False
     assert not (kwargs["operation_flags"] & FLAG_SKIP_ERASE)
 
-    # `write -b --skip-erase`: both skipped (explicit opt-in).
     operator.write_eprom.reset_mock()
     app2 = make_app_context(eprom_operator=operator)
     r2 = runner.invoke(
@@ -405,43 +389,7 @@ def test_write_b_decouples_skip_erase_phase92(runner: CliRunner) -> None:
     )
     assert r2.exit_code == 0
     kwargs2 = operator.write_eprom.call_args.kwargs
-    assert kwargs2["blank_check_requested"] is False
     assert kwargs2["operation_flags"] & FLAG_SKIP_ERASE
-
-    # plain `write`: neither skipped (erase runs, blank check runs).
-    operator.write_eprom.reset_mock()
-    app3 = make_app_context(eprom_operator=operator)
-    r3 = runner.invoke(cli, ["write", "W27C512", "in.bin"], obj=app3)
-    assert r3.exit_code == 0
-    kwargs3 = operator.write_eprom.call_args.kwargs
-    assert kwargs3["blank_check_requested"] is True
-    assert not (kwargs3["operation_flags"] & FLAG_SKIP_ERASE)
-
-
-# 202-01 / 202-05 D-10: verify_eprom and check_eprom_blank return an int
-# (0 match or blank / 1 mismatch or not blank / 2 transport, hardware or a
-# pre-wire region refusal); the handler `sys.exit`s directly on that int.
-@pytest.mark.parametrize(
-    ("argv", "method", "code"),
-    [
-        (["verify", "W27C512", "in.bin"], "verify_eprom", 0),
-        (["verify", "W27C512", "in.bin"], "verify_eprom", 1),
-        (["verify", "W27C512", "in.bin"], "verify_eprom", 2),
-        (["blank", "W27C512"], "check_eprom_blank", 0),
-        (["blank", "W27C512"], "check_eprom_blank", 1),
-        (["blank", "W27C512"], "check_eprom_blank", 2),
-    ],
-    ids=["verify-0", "verify-1", "verify-2", "blank-0", "blank-1", "blank-2"],
-)
-def test_verify_and_blank_exit_with_the_operator_result(
-    runner: CliRunner, argv: list[str], method: str, code: int
-) -> None:
-    """`verify` and `blank` exit with the int the operator returns."""
-    operator = Mock(spec=EpromOperator)
-    getattr(operator, method).return_value = code
-    app = make_app_context(eprom_operator=operator)
-    result = runner.invoke(cli, argv, obj=app)
-    assert result.exit_code == code
 
 
 def test_verify_cli_prints_range_line_and_bucket_summary_line(
@@ -479,7 +427,7 @@ def test_verify_cli_prints_range_line_and_bucket_summary_line(
     monkeypatch.setattr(
         cli_handlers_mod,
         "resolve_chip",
-        lambda name, db=None: {"memory-size": 300, "flags": 0, "cmd": 1},
+        lambda name, db=None, force=False: {"memory-size": 300, "flags": 0, "cmd": 1},
     )
 
     length = 300  # > 256 so the bucket line's clustering path is exercised
@@ -676,7 +624,7 @@ def test_region_scoped_verify_composes_a_command_dict_bounding_exact_region(
     monkeypatch.setattr(
         cli_handlers_mod,
         "resolve_chip",
-        lambda name, db=None: {"memory-size": 4096, "flags": 0, "cmd": 1},
+        lambda name, db=None, force=False: {"memory-size": 4096, "flags": 0, "cmd": 1},
     )
 
     payload = b"\xaa\xbb\xcc\xdd"
@@ -1464,13 +1412,9 @@ def test_dev_fault_inject_fail(runner: CliRunner) -> None:
 # since the AppContext short-circuit skips _setup_logging in the CLI group.
 
 
-def test_info_non_supported_shows_status(runner: CliRunner, caplog) -> None:
-    """`firestarter info` shows "Support status" and "adapter" for an adapter-required chip.
-
-    DB-04 SC#1: non-supported chips render a status-specific line in info. The
-    chip is the synthetic adapter-required row from conftest. Exit must be 0 --
-    info displays, never refuses. Log captured via caplog (WARNING level).
-    """
+def test_info_adapter_required_shows_why(runner: CliRunner, caplog) -> None:
+    """`firestarter info` shows "Cannot program" and the reason for a chip that
+    needs an adapter. Exit 0: info displays, never refuses."""
     import logging
 
     db = adapter_required_db()
@@ -1479,79 +1423,26 @@ def test_info_non_supported_shows_status(runner: CliRunner, caplog) -> None:
         result = runner.invoke(cli, ["info", ADAPTER_REQUIRED_TEST_CHIP], obj=app)
     assert result.exit_code == 0
     log_text = " ".join(r.getMessage() for r in caplog.records)
-    assert "Support status" in log_text
-    assert "adapter" in log_text.lower()
+    assert "Cannot program" in log_text
+    assert ADAPTER_REQUIRED_TEST_REASON in log_text
+    assert "Support status" not in log_text
 
 
-def test_info_protocol_not_impl_shows_status(runner: CliRunner, caplog) -> None:
-    """`firestarter info AM27LV010` shows "Support status" and "not implemented" in log output.
-
-    DB-04 SC#1: protocol-not-implemented status must be surfaced in info display.
-    AM27LV010 is a 3.3V part and is not implemented.
-    Exit must be 0 — info does not refuse protocol-not-implemented chips.
-    """
+def test_info_low_vcc_chip_has_no_cannot_program_line(
+    runner: CliRunner, caplog
+) -> None:
+    """A 3.3V chip can be programmed with --force, so info shows no
+    "Cannot program" line for it, and no support status."""
     import logging
 
     db = EpromDatabase(skip_local_override=True)
     app = make_app_context(db=db, eprom_presenter=EpromConsolePresenter(db))
-    with caplog.at_level(logging.WARNING, logger="EpromConsolePresenter"):
+    with caplog.at_level(logging.INFO, logger="EpromConsolePresenter"):
         result = runner.invoke(cli, ["info", "AM27LV010"], obj=app)
     assert result.exit_code == 0
     log_text = " ".join(r.getMessage() for r in caplog.records)
-    assert "Support status" in log_text
-    assert "protocol-not-implemented" in log_text
-    assert "Reason" not in log_text
-
-
-# Each test asserts: exit 1, status-specific text in output, no traceback,
-# no generic "Chip not usable:" prefix (Approach A — reason string verbatim).
-# Guard fires before resolve_chip/convert_to_programmer → no serial I/O.
-
-
-def test_read_non_supported_status_refusal(runner: CliRunner) -> None:
-    """`firestarter read` of an adapter-required chip exits 1 with the reason verbatim.
-
-    DB-04 SC#2/#4: the reason string is rendered directly (no "Chip not usable:"
-    prefix). The guard fires in resolve_chip before any serial byte.
-    """
-    app = make_app_context(db=adapter_required_db())
-    result = runner.invoke(
-        cli, ["read", ADAPTER_REQUIRED_TEST_CHIP, "out.bin"], obj=app
-    )
-    assert result.exit_code == 1
-    assert "adapter" in result.output.lower()
-    assert "Chip not usable:" not in result.output
-    assert "Traceback (most recent call last)" not in result.output
-
-
-def test_read_adapter_required_status_refusal(runner: CliRunner) -> None:
-    """The adapter-required refusal prints the status, never the row's reason text.
-
-    Guard fires in resolve_chip before any serial byte.
-    """
-    app = make_app_context(db=adapter_required_db())
-    result = runner.invoke(
-        cli, ["read", ADAPTER_REQUIRED_TEST_CHIP, "out.bin"], obj=app
-    )
-    assert result.exit_code == 1
-    assert f"{ADAPTER_REQUIRED_TEST_CHIP}: adapter-required" in result.output
-    assert ADAPTER_REQUIRED_TEST_REASON not in result.output
-    assert "Chip not usable:" not in result.output
-    assert "Traceback (most recent call last)" not in result.output
-
-
-def test_read_protocol_not_implemented_status_refusal(runner: CliRunner) -> None:
-    """`firestarter read AM27LV010 out.bin` exits 1 with protocol-not-implemented reason verbatim.
-
-    DB-04 SC#2/#4 protocol-not-implemented: AM27LV010 is a 3.3V part. Reason string rendered directly (no "Chip not usable:" prefix).
-    Guard fires in resolve_chip before any serial byte.
-    """
-    app = make_app_context()
-    result = runner.invoke(cli, ["read", "AM27LV010", "out.bin"], obj=app)
-    assert result.exit_code == 1
-    assert "AM27LV010: protocol-not-implemented" in result.output
-    assert "Chip not usable:" not in result.output
-    assert "Traceback (most recent call last)" not in result.output
+    assert "Cannot program" not in log_text
+    assert "Support status" not in log_text
 
 
 def test_info_config_verbose_keeps_stdout_json_only_through_real_startup():

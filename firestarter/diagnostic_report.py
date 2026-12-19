@@ -50,7 +50,7 @@ from firestarter.timestamps import iso_cet
 # Module constants -- single sources of truth
 # ---------------------------------------------------------------------------
 
-SCHEMA_VERSION = "2.2"  # baked into to_dict() output
+SCHEMA_VERSION = "2.3"  # baked into to_dict() output
 NOT_MEASURED = "not measured"  # honest fallback, never a false 0
 # Distinct from NOT_MEASURED: this field was never ASKED, rather than asked and
 # empty. Reusing NOT_MEASURED would conflate the two.
@@ -380,36 +380,28 @@ _LADDER_NONE = ""
 
 @dataclass
 class DbDiff:
-    """Current DB `support_status` beside an ADVISORY proposed-disposition plus
-    a derived report-side `ladder_state` tag.
+    """An ADVISORY proposed-disposition plus a derived report-side
+    `ladder_state` tag.
 
     `proposed_disposition` is always plainly-labeled descriptive triage
-    text -- it is NEVER a concrete `support_status` value and this module
-    NEVER writes it back to the database. `ladder_state` is likewise a
+    text, and this module NEVER writes it back to the database. Schema 2.3
+    dropped `current_support_status`: the database holds no status.
+    `ladder_state` is likewise a
     report-side-only label (one of `_LADDER_COMMUNITY_REPORTED` /
     `_LADDER_COMMUNITY_FAIL` / `_LADDER_NONE`) -- `_LADDER_COMMUNITY_CONFIRMED`
     is the human-gated target and is NEVER auto-assigned here. It exists to
-    inform a human maintainer; the N>=2 promotion rule and the actual
-    `support_status` write remain a manual `build_db.py` edit, entirely out
-    of scope for this module.
+    inform a human maintainer.
     """
 
-    current_support_status: str = "supported"
     proposed_disposition: str = ""
     ladder_state: str = ""
 
 
 def build_db_diff(name: str, db: Any, results: list[StepResult]) -> DbDiff:
-    """Read-only transform: current `support_status` + an advisory
-    proposed-disposition string + a derived `ladder_state` tag, both computed
-    purely from sweep verdicts.
+    """Read-only transform: an advisory proposed-disposition string + a
+    derived `ladder_state` tag, both computed purely from sweep verdicts.
 
-    Reads `support_status` via `db.get_eprom_config(name)` -- mirroring the
-    exact `chip_resolver.py:54` read site -- and NEVER calls any write/set
-    method on `db`. `get_eprom_config` returns a `(config_dict, manufacturer)`
-    tuple; only the config dict is used, defensively handling a `None`/absent
-    config. Neither the disposition text nor `ladder_state` ever yields a
-    concrete `support_status` value, and `ladder_state` never becomes
+    NEVER calls any write/set method on `db`. `ladder_state` never becomes
     `_LADDER_COMMUNITY_CONFIRMED` -- that state is human-gated only.
 
     D-21's fourth-arm precondition: a run in which the write step was
@@ -421,9 +413,6 @@ def build_db_diff(name: str, db: Any, results: list[StepResult]) -> DbDiff:
     was never going to run in the first place), so an unsupported-write
     part's disposition is unaffected.
     """
-    raw_config, _manufacturer = db.get_eprom_config(name)
-    current = (raw_config or {}).get("support_status", "supported")
-
     verdicts = {r.verdict for r in results}
     has_indeterminate_fingerprint = any(
         r.fingerprint is not None and r.fingerprint.classification == "indeterminate"
@@ -456,7 +445,7 @@ def build_db_diff(name: str, db: Any, results: list[StepResult]) -> DbDiff:
         proposed = _DISPOSITION_NO_CHANGE
         ladder_state = _LADDER_NONE
 
-    return DbDiff(current, proposed, ladder_state)
+    return DbDiff(proposed, ladder_state)
 
 
 # ---------------------------------------------------------------------------
@@ -705,9 +694,8 @@ class DiagnosticReport:
     slots that shape used to also carry -- no code path had ever assigned
     them (RPT-B1).
 
-    `db_diff` (plan 03) is the advisory, read-only DB-diff -- current
-    `support_status` beside a proposed-disposition string derived purely from
-    the sweep verdicts. It is `None` when no `build_db_diff` call has been
+    `db_diff` (plan 03) is the advisory, read-only DB-diff -- a
+    proposed-disposition string derived purely from the sweep verdicts. It is `None` when no `build_db_diff` call has been
     composed in yet.
     """
 
@@ -1018,7 +1006,6 @@ class DiagnosticReport:
         if dd is None:
             return None
         return {
-            "current_support_status": dd.current_support_status,
             "proposed_disposition": dd.proposed_disposition,
             "ladder_state": dd.ladder_state,
         }

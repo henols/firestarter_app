@@ -113,7 +113,14 @@ _MATRIX_CASES = {
     "no_mechanism": (_NO_MECHANISM_CHIP, False, None, 2),
     "not_implemented": (_NOT_IMPLEMENTED_CHIP, False, None, 2),
     "not_readable": (_NOT_READABLE_CHIP, False, None, 2),
-    "undocumented_alias": (_UNDOCUMENTED_ALIAS_CHIP, False, None, 2),
+    # The table predicate still classifies the entry as undocumented_alias,
+    # but the CLI runs the probe for it and reports an unadjudicated probe.
+    "undocumented_alias": (
+        _UNDOCUMENTED_ALIAS_CHIP,
+        False,
+        ("value", True, bytes([0x11, 0x00])),
+        4,
+    ),
     "protected": (
         _READ_PERMITTED_CHIP,
         False,
@@ -175,7 +182,10 @@ def test_matrix_class_token_and_exit_code(runner: CliRunner, class_token: str) -
 
     result = _invoke(runner, app, chip, force=force)
 
-    assert _first_token(result.output) == class_token, result.output
+    printed = (
+        "unadjudicated_probe" if class_token == "undocumented_alias" else class_token
+    )
+    assert _first_token(result.output) == printed, result.output
     assert result.exit_code == expected_exit, (class_token, result.output)
 
     if mock_config is None:
@@ -203,47 +213,24 @@ def test_exit_zero_reachable_only_from_silicon_only_tokens() -> None:
         )
 
 
-def test_w29c020_refuses_by_default_naming_w29c022(runner: CliRunner) -> None:
-    """No `0x05` row answers by default -- not even the operator's own
-    `W29C020` -- because `W29C022` is undocumented in `lockable-proms.md`
-    and D-06's unanimity rule refuses the whole entry regardless of how the
-    bare-`W29C020` C-17 tiebreak resolves. Opens no serial port: the gate
-    refuses before `read_protection_status` (the port-opening seam) is ever
-    called.
-    """
-    mock_operator = MagicMock(spec=EpromOperator)
-    app = make_app_context(eprom_operator=mock_operator)
-
-    result = _invoke(runner, app, _UNDOCUMENTED_ALIAS_CHIP, force=False)
-
-    assert _first_token(result.output) == "undocumented_alias", result.output
-    assert "W29C022" in result.output, result.output
-    assert result.exit_code == 2, result.output
-    mock_operator.read_protection_status.assert_not_called()
-
-
-# Leg 4: the W29C040 refusal handles a SET, with differing annotations
-
-
-def test_w29c040_refusal_names_both_aliases_with_differing_states(
-    runner: CliRunner,
+@pytest.mark.parametrize("chip", [_UNDOCUMENTED_ALIAS_CHIP, _TWO_STATE_ALIAS_CHIP])
+def test_an_undocumented_alias_runs_the_probe_without_force(
+    runner: CliRunner, chip: str
 ) -> None:
-    """The `W29C040,W29C042` DB entry refuses naming BOTH aliases, and the
-    two carry two different readability annotations
-    (`documented-not-readable` for `W29C040`, `undocumented` for `W29C042`)
-    -- D-06's unanimity rule refuses on the worst of a set, not a single
-    verdict.
-    """
+    """`W29C020` (alias `W29C022` undocumented) and `W29C040` (alias
+    `W29C042` undocumented) have a lock mechanism the firmware can probe. An
+    alias the datasheet survey does not cover is no reason to stop, so the
+    probe runs without --force. Its answer is never a state claim: the CLI
+    prints `unadjudicated_probe` and exits 4."""
     mock_operator = MagicMock(spec=EpromOperator)
+    mock_operator.read_protection_status.return_value = (True, bytes([0x11, 0x00]))
     app = make_app_context(eprom_operator=mock_operator)
 
-    result = _invoke(runner, app, _TWO_STATE_ALIAS_CHIP, force=False)
+    result = _invoke(runner, app, chip, force=False)
 
-    assert _first_token(result.output) == "undocumented_alias", result.output
-    assert "W29C040 (documented-not-readable)" in result.output, result.output
-    assert "W29C042 (undocumented)" in result.output, result.output
-    assert result.exit_code == 2, result.output
-    mock_operator.read_protection_status.assert_not_called()
+    assert _first_token(result.output) == "unadjudicated_probe", result.output
+    assert result.exit_code == 4, result.output
+    mock_operator.read_protection_status.assert_called_once()
 
 
 # Leg 5: the --force probe never becomes a state claim, for any fed decode

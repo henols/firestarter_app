@@ -10,17 +10,17 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from firestarter.protocols import (  # noqa: E402
     EPROM_PROTOCOL_IDS,
     KNOWN_PROTOCOLS,
-    PIN1_VPP_PROTOCOL_IDS,
+    PROGRAMMING_VPP_PROTOCOL_IDS,
     SRAM_PROTOCOL_IDS,
 )
 
 # 1. CONFIGURATION
 # ==========================================
-# The catalog follows upstream master. The [VERIFIED: ... @ a8efaedc] markers
-# record the revision against which the decode was last checked (see
-# tools/DECODE-NOTES.md §0).
+# The catalog is pinned to upstream revision a8efaedc, so the build is
+# reproducible. The [VERIFIED: ... @ a8efaedc] markers record the revision
+# against which the decode was last checked (see tools/DECODE-NOTES.md §0).
 CHIP_CATALOG_URL = (
-    "https://gitlab.com/DavidGriffith/minipro/-/raw/master/infoic.xml"
+    "https://gitlab.com/DavidGriffith/minipro/-/raw/a8efaedc/infoic.xml"
 )
 _DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "firestarter", "data")
 OUTPUT_FILE = os.path.join(_DATA_DIR, "chip_database.json")
@@ -84,19 +84,6 @@ VPP_MV = {
 
 _VPP_EXACT_LOW_BYTES = frozenset(k for k in VPP_MV if k & 0x0F)
 
-# RURP boost regulator theoretical ceiling (build_db.py comment + hw evidence).
-# Chips requiring VPP above this cannot be programmed on any RURP revision.
-RURP_VPP_CEILING_MV = 25000
-
-# Algorithm sentinel for non-supported chips.
-# dispatch(0x00, None) falls into the mem_type fallback chain (protocol==0 path):
-#   _ALGO_MEM_TYPE.get(0x00) → None → {1:..., 4:..., 3:..., 5:...}.get(None, "ERROR")
-#   → "ERROR"
-# No real handler (configure_eprom / configure_eeprom28c / configure_flash* /
-# configure_sram) is ever reached for a non-supported chip. HARD: do NOT
-# route any flagged chip to a working handler.
-NON_DISPATCHABLE_ALGO = 0x00
-
 # [VERIFIED: canonical IC2_ALG_* constants from database.h#L24-L77 @ a8efaedc]
 # 0x35 (IC2_ALG_ITE) and 0x39 (phantom — no IC2_ALG constant) removed:
 # neither produces chips in the INFOIC2PLUS 24-to-32-pin DIP filter.
@@ -125,10 +112,15 @@ VCC_VOLTAGES = {
 # rather than a literal so it cannot drift from the table.
 _VCC_MARGIN_RAIL_MV = VCC_VOLTAGES[0x02]
 
-# The shield supplies a fixed 5V VCC. A chip whose operating VCC is below this
-# runs out of its rating on every operation. Must agree with the VCC guard in
-# firestarter/chip_resolver.py.
-SHIELD_MIN_VCC_MV = 4500
+# A VCC that the low nibble of the VPP byte names below this value is the
+# chip's operating VCC (a 3V part); a 5V-class value there is ignored. See
+# DECODE-NOTES.md §9.6.
+LOW_VCC_DECODE_MV = 4500
+
+# The keys a database row holds. Each is a fact of the chip. A supplement row
+# in EXTRA_CHIPS_FILE can carry more (its citation and notes); only these reach
+# the database.
+FACT_KEYS = ("part_number", "electrical", "programming", "pinout", "nc_pins")
 
 # DIP28_VARIANT_MAP, PIN_MAP_TO_PINOUT, and PIN_MAP_PROTO_TO_PINOUT
 # have been DELETED. The principled resolve_pinout_key
@@ -142,23 +134,13 @@ VALID_PINOUT_KEYS = set(_PINOUTS)
 # exempt: maps 5/7/9/11 omit pin 1, which 28F256-28F020 use for VPP.
 _BONDED_PIN_FIELDS = ("ce-pin", "oe-pin", "rw-pin", "pgm-pin", "data-bus-pins")
 
-# Chip pins {pin_count: (CE, OE)} that the shield wires to its CE and OE
-# drivers. Must agree with ROM_CE / ROM_OE in firestarter/database.py
-# pin_conversions.
-SHIELD_CE_OE_PINS = {24: (18, 20), 28: (20, 22), 32: (22, 24)}
-
-# The 0x10 (Intel 28F) handler routes VPP to socket pin 1 (CTRL_VPP_P1_ENABLE).
-# A smaller part sits bottom-aligned in the socket, so only on a 32-pin part is
-# that chip pin 1. Must agree with the 0x10 guard in firestarter/chip_resolver.py.
-INTEL_28F_VPP_PIN = 1
-
 # 4. PROCESSING FUNCTIONS
 
 
 def is_24pin_we_vpp_hazard(
     pin_count: int, proto_id: int, flags: int, pm_idx: int, variant: int
 ) -> bool:
-    """True when a row must be demoted to adapter-required by the damage guard.
+    """True when a row has the 24-pin WE hazard: the build stops with a decode error.
 
     A 24-pin erasable part filed under an EPROM algorithm (0x07/0x08/0x0B)
     would get 12V VPP on pin 21, which is WE on a 5V EEPROM. Rows on the
@@ -266,38 +248,6 @@ def unbonded_function_pins(pinout_key, bonded):
             if p not in bonded
         }
     )
-
-
-def shield_misdriven_pins(pinout_key, pin_count, address_lines):
-    """Chip pins of pinout_key that the shield cannot drive with their function.
-
-    The shield wires one socket position per package to its CE driver and one
-    to its OE driver, not to an address latch (ROM_CE / ROM_OE in
-    firestarter/database.py pin_conversions). A layout whose CE or OE is on
-    another pin, or that uses one of those two pins for one of its first
-    address_lines address lines, needs an adapter.
-    """
-    ce, oe = SHIELD_CE_OE_PINS[pin_count]
-    pins = _PINOUTS[pinout_key]["pins"]
-    bad = {p for p in pins.get("address-bus-pins", [])[:address_lines] if p in (ce, oe)}
-    for field, driver in (("ce-pin", ce), ("oe-pin", oe)):
-        bad.update(p for p in _pin_list(pins.get(field, [])) if p != driver)
-    return sorted(bad)
-
-
-def intel28f_vpp_conflict_pins(pinout_key, pin_count, address_lines):
-    """Chip pins of pinout_key that the 0x10 handler would put 12V on.
-
-    The 0x10 handler routes VPP to socket pin 1, which is chip pin 1 of a
-    32-pin part. A layout that uses that pin for one of its first
-    address_lines address lines would take 12V on an address line.
-    """
-    if pin_count != 32:
-        return []
-    pins = _PINOUTS[pinout_key]["pins"]
-    if INTEL_28F_VPP_PIN in pins.get("address-bus-pins", [])[:address_lines]:
-        return [INTEL_28F_VPP_PIN]
-    return []
 
 
 def decode_vpp_mv(voltages):
@@ -763,6 +713,7 @@ def main():
     infoic_maps = parse_maps(root)
     read_write_sram_parts = collect_read_write_sram_parts(root)
     _unbonded_failures = []
+    _decode_failures = []
     _datasheet_overrides = load_datasheet_overrides(DATASHEET_OVERRIDES_FILE)
     _consumed_override_keys = set()
 
@@ -809,11 +760,6 @@ def main():
                 pin_map_raw = int(ic.get("pin_map", "0"), 16)
                 pm_idx = pin_map_raw & 0xFF
 
-                # Initialize support classification fields.
-                # These defaults are overridden at the two inclusion gates below
-                _support_status = "supported"
-                _unsupported_reason = None
-
                 # Site A: Unknown-protocol gate.
                 # Unknown-protocol chips (DataFlash 0x04, FWH 0x11, PLCC 0x0A,
                 # XICOR 0x34) are WARN-skipped: serial/SMD, adapter-class or
@@ -824,42 +770,21 @@ def main():
                         file=sys.stderr,
                     )
                     continue
-                # HARDWARE-DAMAGE GUARD. A 24-pin erasable part filed upstream under
-                # an EPROM algorithm (0x07/0x08/0x0B) would dispatch to
-                # configure_eprom, which engages the 12V VPP regulator. On a
-                # 24-pin 5V EEPROM, pin 21 is WE, so that is 12V onto a 5V pin.
-                #
-                # Rows on the 28C-family layout (pm_idx 23, variant_lo 0x10) are
-                # exempt. resolve_pinout_key gives them DIP24_2816 whatever the
-                # proto, and classify() sends every DIP24_2816 row to 0x0D, which
-                # never energises VPP on WE. AT28C04/16, 28C04A/16A and UPD28C04
-                # differ from their supported siblings (X2816A, CAT28C16A...) only
-                # in flags & 0x10, which is not a reliable discriminator here.
-                #
-                # The guard stays as a fail-closed tripwire for any other 24-pin
-                # erasable EPROM-proto row: proto_id is demoted to
-                # NON_DISPATCHABLE_ALGO and the row stays in the catalog as
-                # adapter-required. ORDERING: this runs BEFORE resolve_pinout_key.
+                # DECODE CHECK. A 24-pin erasable part filed upstream under an
+                # EPROM algorithm (0x07/0x08/0x0B) would dispatch to
+                # configure_eprom, which puts 12V on pin 21, the WE pin of a
+                # 24-pin 5V EEPROM. Rows on the 28C-family layout (pm_idx 23,
+                # variant_lo 0x10) are exempt: resolve_pinout_key gives them
+                # DIP24_2816 and classify() sends them to 0x0D. No other row
+                # matches at the pinned revision. A row that matches is a
+                # decode error: the build stops, and the database never holds
+                # a changed algorithm.
                 if is_24pin_we_vpp_hazard(pin_count, proto_id, flags, pm_idx, variant):
-                    _support_status = "adapter-required"
-                    # Reason string begins with
-                    # "adapter required:" so the host can render it verbatim.
-                    # Non-empty adapter note required.
-                    _unsupported_reason = (
-                        "adapter required: this 24-pin erasable part is filed under "
-                        "an EPROM algorithm that puts 12V on pin 21, which is WE on a "
-                        "5V EEPROM (hardware-damage path)"
+                    _decode_failures.append(
+                        f"{mfg_name}/{name}: 24-pin erasable part under EPROM "
+                        f"algorithm 0x{proto_id:02X} (12V would reach WE on pin 21)"
                     )
-                    print(
-                        f"INFO: including {mfg_name}/{name} as adapter-required — "
-                        f"24-pin 5V EEPROM with EPROM-family algo 0x{proto_id:02X} "
-                        f"(damage hazard: 12V VPP to socket pin 21 = WE of 28C-family "
-                        f"chips; tracked in follow_up 24pin-eeprom-no-handler).",
-                        file=sys.stderr,
-                    )
-                    # Demote to NON_DISPATCHABLE_ALGO so dispatch()
-                    # returns ERROR instead of configure_eprom (HARD invariant).
-                    proto_id = NON_DISPATCHABLE_ALGO
+                    continue
 
                 _chip_aliases = {
                     a.split("@")[0].strip() for a in name.split(",") if a.strip()
@@ -906,7 +831,7 @@ def main():
                 # nibble. A 5V-class value there (4.75, 5.25, 5.5) is ignored.
                 _byte_vcc_mv = vpp_byte_vcc_mv(voltages)
                 _low_vcc = (
-                    _byte_vcc_mv is not None and _byte_vcc_mv < SHIELD_MIN_VCC_MV
+                    _byte_vcc_mv is not None and _byte_vcc_mv < LOW_VCC_DECODE_MV
                 )
                 _d_vcc_mv = (
                     _byte_vcc_mv
@@ -947,61 +872,18 @@ def main():
                 _d_pulse = _decoded_view["programming.pulse_duration_us"]
                 _d_page_size = _decoded_view["programming.page_size"]
 
-                if _d_vpp_mv > RURP_VPP_CEILING_MV:
-                    _support_status = "vpp-exceeds-max"
-                    _unsupported_reason = (
-                        f"VPP {_d_vpp_mv // 1000}V exceeds programmer max "
-                        f"({RURP_VPP_CEILING_MV // 1000}V)"
-                    )
-                    proto_id = NON_DISPATCHABLE_ALGO
-                    _d_pulse = interpret_timing(ic.get("pulse_delay"), proto_id)
-
                 _address_pins = _PINOUTS[pinout_key]["pins"].get("address-bus-pins", [])
                 _width = address_width(mem_size)
 
-                # A layout whose CE, OE or address lines sit on the wrong
-                # socket pins for the shield's CE/OE drivers cannot be driven
-                # in place: resolve_chip refuses it, and the info output says why.
-                _misdriven = shield_misdriven_pins(pinout_key, pin_count, _width)
-                if _support_status == "supported" and _misdriven:
-                    _ce_pin, _oe_pin = SHIELD_CE_OE_PINS[pin_count]
-                    _support_status = "adapter-required"
-                    _unsupported_reason = (
-                        f"adapter required: the shield drives chip pin {_ce_pin} "
-                        f"as CE and pin {_oe_pin} as OE, but pin map {pinout_key} "
-                        f"needs other functions on pins {_misdriven}. An adapter "
-                        f"must move those pins."
-                    )
-
-                # A pin map with fewer address lines than the chip's size needs
-                # reaches only part of the chip (the 27011 pages the rest in).
-                # resolve_chip refuses the row; the status says so too.
-                _map_lines = len(_address_pins)
-                if _support_status == "supported" and _width > _map_lines:
-                    _support_status = "protocol-not-implemented"
-                    _unsupported_reason = (
-                        f"protocol not implemented: pin map {pinout_key} gives "
-                        f"{_map_lines} address lines, which reach {1 << _map_lines} "
-                        f"of the chip's {mem_size} bytes. The programmer implements "
-                        f"no way to reach the rest."
-                    )
-
-                # The 0x10 handler puts 12V on socket pin 1. A 0x10 row whose pin
-                # map uses that pin as an address line (A18 on the SST28SF040
-                # family) would take 12V on it. resolve_chip refuses the row.
-                if (
-                    _support_status == "supported"
-                    and proto_id in PIN1_VPP_PROTOCOL_IDS
-                    and intel28f_vpp_conflict_pins(pinout_key, pin_count, _width)
-                ):
-                    _support_status = "read-only"
-                    _unsupported_reason = (
-                        f"read-only: algorithm 0x10 puts 12V on socket pin 1 "
-                        f"during write and erase, but pin map {pinout_key} uses "
-                        f"chip pin {INTEL_28F_VPP_PIN} as an address line. The "
-                        f"programmer refuses write and erase on this chip. Read "
-                        f"is allowed."
-                    )
+                # VPP is a fact of a chip only when its protocol drives a
+                # programming voltage and its pin map has a VPP pin. Every
+                # other row decodes VPP index 0x00 (12000), the same value on
+                # every 5V row: it is not a voltage of the chip, so the row
+                # has no vpp_mv. See DECODE-NOTES.md §14.
+                _has_vpp = (
+                    proto_id in PROGRAMMING_VPP_PROTOCOL_IDS
+                    and "vpp-pin" in _PINOUTS[pinout_key]["pins"]
+                )
 
                 chip_entry = {
                     # Upstream `name` is a comma-separated alias list where each
@@ -1020,12 +902,11 @@ def main():
                             if a.split("@")[0].strip()
                         )
                     ),
-                    "support_status": _support_status,
                     "electrical": {
                         "type": _etype,
                         "size_bytes": mem_size,
                         "pin_count": pin_count,
-                        "vpp_mv": _d_vpp_mv,
+                        **({"vpp_mv": _d_vpp_mv} if _has_vpp else {}),
                         "vcc_mv": _d_vcc_mv,
                         "vdd_mv": _d_vdd_mv,
                     },
@@ -1079,9 +960,6 @@ def main():
                         f"{pinout_key} gives {len(_address_pins)}",
                         file=sys.stderr,
                     )
-                if _unsupported_reason:
-                    chip_entry["unsupported_reason"] = _unsupported_reason
-
                 # Static-memory parts have ONE supply rail, so the upstream implementation's
                 # vcc (read) vs vdd (program) split is meaningless for them and
                 # upstream's lower test-rail vcc misreports the real supply. The
@@ -1115,19 +993,6 @@ def main():
                         "vdd_mv"
                     ]
 
-                # The shield supplies 5V. resolve_chip refuses the row too.
-                _vcc_mv = chip_entry["electrical"]["vcc_mv"]
-                if (
-                    chip_entry["support_status"] in ("supported", "read-only")
-                    and _vcc_mv < SHIELD_MIN_VCC_MV
-                ):
-                    chip_entry["support_status"] = "protocol-not-implemented"
-                    chip_entry["unsupported_reason"] = (
-                        f"protocol not implemented: the chip's operating VCC is "
-                        f"{_vcc_mv / 1000:g}V, but the shield supplies 5V. The "
-                        f"programmer refuses every operation on this chip."
-                    )
-
                 chips.append(chip_entry)
                 total_chips += 1
 
@@ -1150,24 +1015,13 @@ def main():
         for mfg_name, extra_chips in extra_db.items():
             if not isinstance(extra_chips, list):
                 continue
-            # A supplement row arrives fully specified, so the generator does
-            # not set its status. It refuses one that says supported on a
-            # pin map the shield cannot drive.
-            for extra in extra_chips:
-                _extra_pins = extra["electrical"]["pin_count"]
-                _misdriven = shield_misdriven_pins(
-                    extra["pinout"],
-                    _extra_pins,
-                    address_width(extra["electrical"]["size_bytes"]),
-                )
-                if _misdriven and extra.get("support_status") == "supported":
-                    raise ValueError(
-                        f"{mfg_name}/{extra['part_number']}: supported in "
-                        f"{EXTRA_CHIPS_FILE}, but pin map {extra['pinout']} needs "
-                        f"other functions on pins {_misdriven}, which the shield "
-                        f"drives as CE/OE {SHIELD_CE_OE_PINS[_extra_pins]} -- "
-                        f"refusing to write {OUTPUT_FILE}"
-                    )
+            # A supplement row arrives fully specified. Only its fact keys
+            # reach the database: the citation and the notes stay in
+            # EXTRA_CHIPS_FILE.
+            extra_chips = [
+                {key: extra[key] for key in FACT_KEYS if key in extra}
+                for extra in extra_chips
+            ]
             complete_db.setdefault(mfg_name, []).extend(extra_chips)
             supplement_count += len(extra_chips)
         print(
@@ -1190,6 +1044,12 @@ def main():
                     f"page_size {emitted_page_size!r}, which is not a power "
                     f"of two in [1, 512] — refusing to write {OUTPUT_FILE}"
                 )
+
+    if _decode_failures:
+        print("ERROR: rows that a decode rule rejects:", file=sys.stderr)
+        for failure in _decode_failures:
+            print(f"  {failure}", file=sys.stderr)
+        sys.exit(1)
 
     if _unbonded_failures:
         print("ERROR: pin maps that use unbonded pins:", file=sys.stderr)

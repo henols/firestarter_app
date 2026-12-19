@@ -480,9 +480,6 @@ def test_a_region_skewed_verify_flags_every_write_bearing_plan():
     )
 
 
-_28C_CARVE_OUT_REASON = "protocol 0x0D (28C family) auto-erases per page during write; no step in this plan can ever leave the device blank"
-
-
 def erase_blank_check_violations(plan):
     """Phase 175 Plan 02 (D-05): every executable erase step in
     `plan.steps` with no `OP_BLANK_CHECK` step at a higher index inside the
@@ -502,28 +499,9 @@ def erase_blank_check_violations(plan):
     `erase_is_executable` (`chip_test.py:639`) is gated by the same
     `write_execute` conjunct that gates the write step's own emission.
 
-    **This function asserts PRESENCE at a higher index, never
-    supportedness, and that is deliberate.** Read literally as "an
-    executable erase has a *working* blank-check behind it", the leg is
-    RED on 81 chips -- 81 plans, each at its single reachable scope -- on
-    the shipped, unmodified database: Phase 153 restored `FLAG_CAN_ERASE`
-    on all 84
-    algorithm-13 rows, so `erase_is_executable` is True for protocol
-    `0x0D`, while `blank_check_step`'s case 3 (`chip_test.py:665-676`)
-    marks the blank-check NA because that protocol auto-erases per page
-    during write -- the exact reason string is pinned as
-    `_28C_CARVE_OUT_REASON` above. Requiring `supported=True` is not an
-    available option -- this phase cannot change product code -- so the
-    leg is worded as presence, and the NA population is carved out,
-    counted and reason-matched instead, by
-    `test_the_28c_family_na_blank_check_carve_out_is_pinned` below.
-
-    `tests/test_chip_test_blank_check_order.py`'s
-    `test_at28c256_blank_check_moves_after_erase_but_stays_na` already
-    pins this exact case for ONE chip with absolute index assertions (index
-    5 and index 4). This module generalizes the pairing to the whole
-    database, scoped to the production cycle block, and does not restate
-    those index assertions.
+    The blank-check behind the erase must be supported: it is the erase's
+    oracle. Each family with a supported erase (0x0D and 0x05 included,
+    which have a software chip erase) runs it.
     """
     bounds = chip_test.cycle_block_bounds(plan.steps)
     violations = []
@@ -535,7 +513,7 @@ def erase_blank_check_violations(plan):
             continue
         _start, stop = bounds
         behind = any(
-            later_step.op == chip_test.OP_BLANK_CHECK
+            later_step.op == chip_test.OP_BLANK_CHECK and later_step.supported
             for later_step in plan.steps[index + 1 : stop]
         )
         if not behind:
@@ -545,8 +523,8 @@ def erase_blank_check_violations(plan):
 
 def test_every_executable_erase_has_a_blank_check_behind_it_in_the_block():
     """Roadmap-adjacent D-05 leg. Generalizes
-    `tests/test_chip_test_blank_check_order.py:130`
-    (`test_at28c256_blank_check_moves_after_erase_but_stays_na`) from one
+    `tests/test_chip_test_blank_check_order.py`
+    (`test_at28c256_blank_check_runs_after_the_software_erase`) from one
     hand-pinned chip's absolute Plan.steps indexes to all 677 chips at
     their single reachable scope, scoped to the production cycle block
     rather than to raw positions. Does not restate that module's
@@ -607,54 +585,6 @@ def test_removing_the_blank_check_flags_every_live_erase_plan():
         f"flagged after their blank-check step was removed; first ten: "
         f"{unflagged[:10]}"
     )
-
-
-def test_the_28c_family_na_blank_check_carve_out_is_pinned():
-    """Phase 153's `FLAG_CAN_ERASE` restoration on all 84 algorithm-13 rows
-    is the cause -- named here so an executor who re-derives the "obvious"
-    stronger supportedness reading meets this docstring before meeting an
-    81-plan RED they cannot fix. This is a pinned fact about the shipped
-    database, not a defect. Pinned by absolute count AND reason string
-    together, per D-05: the reason match says the population is the one we
-    understand, and the absolute count is what catches a silent
-    widening -- asserted as three separate assertions, not folded into
-    one, so each can name its own drift."""
-    corpus = plan_corpus()
-    carveout_plans = []
-    reasons = set()
-    for key, plan in corpus.items():
-        bounds = chip_test.cycle_block_bounds(plan.steps)
-        if bounds is None:
-            continue
-        start, stop = bounds
-        for index, candidate_step in enumerate(plan.steps):
-            if (
-                candidate_step.op != chip_test.OP_ERASE
-                or not candidate_step.supported
-                or not (start <= index < stop)
-            ):
-                continue
-            behind = [
-                s
-                for s in plan.steps[index + 1 : stop]
-                if s.op == chip_test.OP_BLANK_CHECK
-            ]
-            if behind and not any(s.supported for s in behind):
-                carveout_plans.append(key)
-                reasons.add(behind[0].reason)
-
-    # 81 before the 19 DIP24_2816 plans lost their erase step, and with it
-    # the blank-check that sat behind it.
-    assert len(carveout_plans) == 62, (
-        f"28C-family NA blank-check carve-out plan count drifted to "
-        f"{len(carveout_plans)}, expected 62"
-    )
-    carveout_chips = set(carveout_plans)
-    assert len(carveout_chips) == 62, (
-        f"28C-family NA blank-check carve-out chip count drifted to "
-        f"{len(carveout_chips)}, expected 62"
-    )
-    assert reasons == {_28C_CARVE_OUT_REASON}, reasons
 
 
 def uv_policy_violations(plan):

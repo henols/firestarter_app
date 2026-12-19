@@ -10,9 +10,10 @@ This is the one definition. `database.convert_to_programmer` uses it to set `FLA
 the firmware refuses an erase when that flag is clear. `info` uses it for its "Can be erased" line.
 So the `info` line and the `erase` result cannot disagree.
 
-Algorithm 5 (flash4) is excluded for hardware safety. The flash4 page write erases each page
-internally, and the flag would send the firmware into an erase that turns on the VPP regulator on a
-5 V-only chip.
+Algorithm 5 (flash4) is excluded from the database flag, so a `write` never carries it: the flash4
+page write erases each page internally. The `erase` command sets the flag for that one command
+(`flash4_erase_gate.with_erase_flag`), and refuses firmware older than 3.2.2, which turned on the VPP
+regulator for that erase.
 
 The DIP24_2816 pin map is excluded because those parts have no command decoder. The software erase
 would store bytes as data and report success. Refer to `dip24_2816_erase_gate`.

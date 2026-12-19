@@ -26,7 +26,6 @@ Two properties this double gets right that a plain `Mock` cannot:
 
 from __future__ import annotations
 
-import os
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -119,14 +118,7 @@ class FakeChip:
         operation_flags: int = 0,
         address_str: str | None = None,
         pulse_us: int = 0,
-        *,
-        blank_check_requested: bool = True,
     ) -> bool:
-        # FWBLANK-04 (Phase 205): accepted for signature compatibility with
-        # the real EpromOperator.write_eprom (chip_test.py's dispatch now
-        # always passes it) -- this base double models no blank-check
-        # pre-flight at all, so the value is accepted and otherwise unused.
-        del blank_check_requested
         self.calls.append(("write_eprom", {"address_str": address_str}))
         start = _parse_addr_or_size(address_str) or 0
         incoming = Path(input_file_path).read_bytes()
@@ -270,51 +262,27 @@ class FakeChip:
 
 
 class WriteInitPreflightChip(FakeChip):
-    """A `FakeChip` subclass modelling PRE-3.1.0 FIRMWARE's write-init
-    blank-check pre-flight, with the REAL host contract:
+    """A `FakeChip` subclass with the REAL host error contract:
     `EpromOperator.write_eprom` does NOT raise on a firmware refusal --
     `eprom_operations._run_state_machine` catches the
     `EpromOperationError` and returns `(False, str(e))`, stamping
     `last_firmware_error_code`/`last_firmware_error_message` on itself, and
-    `chip_test._firmware_error` is what reads them back. A double that
-    raises is NOT firmware-faithful and would exercise a code path real
-    hardware never reaches.
+    `chip_test._firmware_error` is what reads them back.
 
-    FWBLANK-01/02/03 (Phase 205) deleted this pre-flight from the firmware
-    entirely -- `write-init` on every family now performs no blank check at
-    all, regardless of any signal. Retiring this model along with the real
-    code would lose the only bench-free harness for the pre-205-firmware
-    skew (D-04/D-07/D-08 of the 205 phase record: a post-205 host talking
-    to firmware still running pre-3.1.0 sees the SAME refusal this double
-    has always produced). So the model stays, renamed in spirit rather than
-    in identifier (see the class docstring above) to say plainly that it
-    models firmware as it behaved BEFORE that removal, keyed on an
-    explicit keyword rather than on the retired wire bit.
+    The firmware does no blank check before a write, and the host has no
+    pre-write guard, so a write on a part that holds data is accepted. The
+    name is kept from when this double also modelled the write-init blank
+    check of firmware older than 3.1.0, which a 3.3 host cannot talk to.
 
-    `blank_check_requested_seen` records every `blank_check_requested`
-    keyword value this instance is handed -- the explicit signal that
-    replaced the retired wire bit (0x08). `operation_flags` is not
-    recorded: no production caller sets a non-zero value in it now.
-
-    Phase 203 (WRITE-01/WRITE-06): this double models the FIRMWARE
-    write-init pre-flight only -- it is a duck-typed replacement for the
-    whole `EpromOperator.write_eprom` method, not a subclass of
-    `EpromOperator` (`FakeChip` itself does not subclass it), so every test
-    driving a chip through this double exercises zero lines of
-    `firestarter/`. The HOST-side pre-write blank guard added in Phase 203
-    has its own coverage in `tests/test_write_blank_guard.py`, which drives
-    the genuine `EpromOperator.write_eprom` through a fake serial port
-    instead. A test asserting a host-path property (e.g. "the write is
-    refused before any COMMAND_WRITE reaches the wire") against THIS double
-    would pass regardless of what the real guard does, because this class
-    never calls it.
+    This double replaces the whole `EpromOperator.write_eprom` method: a
+    test that drives a chip through it exercises no write path of
+    `firestarter/`.
     """
 
     def __init__(self, memory_size: int, *, uv: bool = False):
         super().__init__(memory_size, uv=uv)
         self.last_firmware_error_code: int | None = None
         self.last_firmware_error_message: str | None = None
-        self.blank_check_requested_seen: list[bool] = []
         setattr(self, "check_eprom_id", Mock(return_value=(True, self.id_value)))
 
     def _is_blank(self, start: int = 0, end: int | None = None) -> bool:
@@ -332,32 +300,9 @@ class WriteInitPreflightChip(FakeChip):
         operation_flags: int = 0,
         address_str: str | None = None,
         pulse_us: int = 0,
-        *,
-        blank_check_requested: bool = True,
     ) -> bool:
         self.last_firmware_error_code = None
         self.last_firmware_error_message = None
-        self.blank_check_requested_seen.append(blank_check_requested)
-        # BLANK-01 / BLANK-03 / D-16.2: scope the pre-flight check to the
-        # region this write actually touches -- the same start/end
-        # arithmetic FakeChip.write_eprom already does above (start from the
-        # address argument, end from the payload size) -- rather than the
-        # whole buffer. Before this, a non-blank byte anywhere outside the
-        # target region would refuse a write that real firmware now accepts.
-        #
-        # FWBLANK-04 (Phase 205): the decision keys on the explicit
-        # `blank_check_requested` keyword now, not on a wire bit -- the
-        # retired skip-blank-check flag (0x08) no longer exists on either
-        # ladder, so `operation_flags` carries no such signal for this
-        # class to read.
-        start = _parse_addr_or_size(address_str) or 0
-        end = start + os.path.getsize(input_file_path)
-        if blank_check_requested and not self._is_blank(start, end):
-            self.last_firmware_error_code = MSG_ERR_NOT_BLANK
-            self.last_firmware_error_message = (
-                "Error: EPROM not blank at address 0x000000, value 0xAB"
-            )
-            return False
         return super().write_eprom(
             name,
             eprom_data,

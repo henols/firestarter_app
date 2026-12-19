@@ -103,20 +103,15 @@ class ProtocolNotImplementedError(EpromOperationError):
 
 
 class ChipNotImplementedError(EpromOperationError):
-    """Raised when the host refuses a program-capable operation on a non-supported chip.
+    """Raised when the shield cannot do the operation on this chip.
 
-    Fired by chip_resolver.resolve_chip when the chip's support_status is not
-    "supported" (covers every non-supported status: protocol-not-implemented,
-    adapter-required, vpp-exceeds-max, read-only). A ``read-only`` row resolves
-    for the commands that pass ``read_only_ok=True`` (``read``) and is refused
-    for every other command.  The guard fires BEFORE any wire dict is
-    built or serial byte emitted — the host will not drive hardware for a
-    non-supported chip.
+    Fired by chip_resolver.resolve_chip from the chip's facts: no algorithm,
+    a VPP above the shield's maximum, CE/OE or an address line on a pin the
+    shield cannot drive, too few address lines, or (without --force) a VCC
+    below 5V. It fires BEFORE any wire dict is built or serial byte emitted.
 
     This is distinct from ProtocolNotImplementedError, which is the firmware-side
     0xBB response ("protocol recognized but not yet implemented in firmware").
-    ChipNotImplementedError is a HOST-SIDE refusal covering all support_status
-    non-supported cases, not a firmware response.
     """
 
     pass
@@ -151,7 +146,7 @@ class PageAlignmentError(EpromOperationError):
 class NegativeStartAddressError(EpromOperationError):
     """Raised when a write's start address parses as negative.
 
-    Fired by write_blank_guard.require_non_negative_address, on every write
+    Fired by address_parser.require_non_negative_address, on every write
     family -- guarded or not -- before any wire dict reaches the transport
     and before any serial byte is emitted. Both the blank-guard's own region
     and --verify's region are derived from this same address, so a signed
@@ -168,28 +163,6 @@ class NegativeStartAddressError(EpromOperationError):
 
 class HardwareOperationError(Exception):
     """Custom exception for hardware operation failures."""
-
-    pass
-
-
-class Pin1HazardRefusedError(HardwareOperationError):
-    """Raised when a damage-capable operation on an affected part is refused.
-
-    A part whose pin map places an address line at or above A19 on socket
-    pin 1 shares that pin with the RURP shield's JP5-switched 12.75V
-    programming rail. Every RURP Rev 2.x board reaches socket pin 1 through
-    JP5 the same way, so this is not a shield-revision problem --
-    `HardwareRevisionUnsupportedError` would be the wrong (and dishonest)
-    base to reuse here. It subclasses `HardwareOperationError` instead.
-
-    Raised either because the part is affected and no acknowledgement was
-    given in this invocation, or because the bus configuration carries no
-    evidence at all that socket pin 1 is safe -- fail-closed either way.
-    `cli_handlers.map_typed_errors` renders this verbatim, ahead of the
-    generic `HardwareOperationError` arm, so a caller reaching this refusal
-    by any path -- CLI, `dev test`, or a future entry point -- sees the
-    hazard text rather than a degraded generic hardware-error message.
-    """
 
     pass
 

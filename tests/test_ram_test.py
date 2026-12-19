@@ -1,4 +1,4 @@
-"""RAM test (March C-): policy, result decoding and the operator seam.
+"""RAM test (March C-): refusal, result decoding and the operator seam.
 
 The refusal cases use real rows of the committed `chip_database.json`. The
 decode cases feed a real `MSG_ERR_RAM_TEST` frame through the host's own
@@ -56,36 +56,27 @@ def test_volatile_sram_runs(chip: str) -> None:
 
 
 @pytest.mark.parametrize("chip", ["FM1608", "DS1225(RW)", "DS1225(TEST)"])
-def test_non_volatile_part_is_refused(chip: str) -> None:
-    reason = ram_test.refusal_reason(_DB.get_eprom(chip), chip)
-    assert reason is not None
-    assert "without power" in reason
-    assert "--force" in reason
-
-
-@pytest.mark.parametrize("chip", ["FM1608", "DS1225(RW)", "DS1225(TEST)"])
-def test_force_runs_a_non_volatile_part(chip: str) -> None:
+def test_a_non_volatile_part_runs(chip: str) -> None:
+    """An NVRAM is a RAM: the test can run on it. The CLI warns that the
+    stored data is lost, and runs."""
     entry = _DB.get_eprom(chip)
-    assert ram_test.refusal_reason(entry, chip, force=True) is None
+    assert ram_test.refusal_reason(entry, chip) is None
     assert ram_test.is_non_volatile(entry)
 
 
 @pytest.mark.parametrize("chip", ["27C256", "AT28C256", "W27C512"])
-@pytest.mark.parametrize("force", [False, True])
-def test_non_ram_part_is_refused(chip: str, force: bool) -> None:
-    reason = ram_test.refusal_reason(_DB.get_eprom(chip), chip, force=force)
+def test_non_ram_part_is_refused(chip: str) -> None:
+    reason = ram_test.refusal_reason(_DB.get_eprom(chip), chip)
     assert reason is not None
     assert "not a RAM" in reason
 
 
-def test_0x0e_rows_are_refused() -> None:
-    """Every 0x0E row is an NVRAM read/write row, and the RAM-test rows for
-    those parts are on 0x28/0x29. The firmware runs the test on 0x0E too, so
-    the host is the only guard, and --force does not waive it."""
-    assert 0x0E not in ram_test.RAM_TEST_PROTOCOLS
-    entry = {"protocol-id": 0x0E, "non-volatile": False}
-    assert ram_test.refusal_reason(entry, "x") is not None
-    assert ram_test.refusal_reason(entry, "x", force=True) is not None
+def test_0x0e_rows_run() -> None:
+    """0x0E rows are NVRAM rows. The firmware runs the test on 0x0E, so the
+    host does too."""
+    assert 0x0E in ram_test.RAM_TEST_PROTOCOLS
+    entry = {"protocol-id": 0x0E, "non-volatile": True}
+    assert ram_test.refusal_reason(entry, "x") is None
 
 
 # --- decoding the firmware's first failure ---

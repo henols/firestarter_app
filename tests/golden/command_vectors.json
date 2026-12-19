@@ -149,12 +149,41 @@
         },
         "memory-size": 32768,
         "page-size": 64,
-        "pin-count": 28,
-        "vpp_mv": 5000
+        "pin-count": 28
       },
       "flags": 258,
-      "frame": "f501020102003a0000800000000000000000000d1c138800000000000000400000000000000000000102030405060708090a0b0c0d0fffffffffff0eff00000000",
+      "frame": "f501020102003a0000800000000000000000000d1c000000000000000000400000000000000000000102030405060708090a0b0c0d0fffffffffff0eff00000000",
       "name": "write_at28c256_sdp"
+    },
+    {
+      "cmd": 1,
+      "fields": {
+        "algorithm": 40,
+        "bus-config": {
+          "bus": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14
+          ]
+        },
+        "memory-size": 32768,
+        "pin-count": 28
+      },
+      "flags": 0,
+      "frame": "f501010000003a000080000000000000000000281c000000000000000000000000000000000000000102030405060708090a0b0c0d0effffffffffffff00000000",
+      "name": "read_sram_no_vpp"
     },
     {
       "cmd": 1,
@@ -394,11 +423,6 @@
     {
       "frame": "f501020000003a0000000000000000000000000000000000000000000000000000000000000000ffffffffffffffffffffffffffffffffffffffffffff00000000",
       "name": "memory_all_zero",
-      "refusal": 10
-    },
-    {
-      "frame": "f501010000003a000008000000000000000000071c000000000000000000000000000000000000ffffffffffffffffffffffffffffffffffffffffffff00000000",
-      "name": "memory_no_vpp",
       "refusal": 10
     },
     {

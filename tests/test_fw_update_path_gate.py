@@ -114,13 +114,15 @@ class TestOutdatedFirmwareWaiverScope:
     def test_waiver_does_not_touch_the_shield_revision_gate(self):
         """The waiver is scoped to VERSION refusals only.
 
-        A command that routes VPP to bus line 11 on firmware that reports no
-        revision must still be refused, waiver or not — that refusal is a
-        chip-damage guard, not a version policy.
+        A command that routes VPP to bus line 11 on a Rev 1 shield, which
+        has no 3-position JP4, must still be refused, waiver or not -- that
+        refusal is a can't-be-done check, not a version policy.
         """
+        from firestarter.constants import REVISION_1
         from firestarter.exceptions import HardwareRevisionUnsupportedError
 
-        with _probe_with_identity(None):
+        ack = ready_ack_frame(revision=REVISION_1, identity="3.2.0:leonardo")
+        with port_opens(AnsweringSerial(ack)):
             with pytest.raises(HardwareRevisionUnsupportedError):
                 SerialCommunicator._probe_port(
                     port_name="/dev/null",

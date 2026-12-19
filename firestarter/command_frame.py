@@ -77,7 +77,7 @@ REFUSALS = {
     7: "a static-high line is outside the bus",
     8: "a read timing exceeds 1000 us",
     9: "the config frame names an unknown or unsupported value",
-    10: "a memory command lacks memory-size, algorithm, pin-count or vpp_mv",
+    10: "a memory command lacks memory-size, algorithm or pin-count, or a high-voltage step has no vpp_mv",
     11: "the start address is past the end of the device or the write region",
     12: "vpp_mv is above 25000 mV, the highest VPP in the chip database",
     13: "the calibration supply voltage is above 10000 mV (no longer sent)",

@@ -23,13 +23,10 @@ Coverage:
      see the constant's comment) independently-derived leg.
   6. Partition completeness: ALLOW and REFUSE are both non-empty and sum
      back to the whole 0x0D bucket, so `_partition_0x0d` dropped no entry.
-  7. Non-vacuous proof for the narrowing gate: a synthetic chip moved out of
-     ALLOW (renamed to a token `SDP_CAPABLE_TOKENS` does not recognise) MUST
-     make `_assert_partition_matches_committed` raise, and the raised message
-     MUST name the moved chip -- proves the narrowing gate is capable of
-     catching P-10's hole, not a vacuous always-pass check.
+  7. (retired: the token-rename proof; test 9 proves the gate with a field
+     flip.)
   8. GATE-08 leg 1 (Phase 136.1 Plan 02, PROV-02/03): the production
-     transcription (`_partition_0x0d`, `SDP_CAPABLE_TOKENS`-based) is now
+     transcription (`_partition_0x0d`, through `sdp_capability_for_entry`) is now
      ALSO compared, element-wise, against a genuinely infoic.xml-derived
      source -- chip_database.json's own `programming.protect_on_after`
      field, shipped by Plan 136.1-01 -- via
@@ -129,6 +126,7 @@ def _partition_0x0d(db: dict) -> tuple[list[str], list[str]]:
         part_number = chip["part_number"]
         entry = {
             "protocol-id": chip["programming"]["algorithm"],
+            "protect-on-after": chip["programming"].get("protect_on_after"),
             "name": part_number,
         }
         allowed, _reason = sdp_capability_for_entry(entry, part_number)
@@ -300,86 +298,6 @@ def test_sdp_partition_covers_the_whole_0x0d_bucket() -> None:
     )
 
 
-def test_partition_flags_a_moved_chip_non_vacuous() -> None:
-    """Non-vacuity proof: a synthetic chip moved out of ALLOW MUST make
-    `_assert_partition_matches_committed` raise, and the message MUST name
-    the moved chip.
-
-    Builds a synthetic in-memory DB dict -- never a mutation of the shipped
-    file -- with two algorithm==13 chips: one whose part number
-    (`AT28C256`, a real ALLOW token) the real partition places in ALLOW, and
-    one whose part number (the AT28C16 REFUSE anchor) stays in REFUSE
-    throughout, as a control. The ALLOW chip is then "moved" by renaming its
-    part number to a token `SDP_CAPABLE_TOKENS` does not recognise, so it
-    falls into REFUSE -- exactly P-10's narrowing-for-convenience shape.
-
-    Drives the SAME `_partition_0x0d` / `_assert_partition_matches_committed`
-    helpers the real legs (tests 5/6 above) call, with a committed-list
-    argument scoped to this synthetic fixture (a snapshot of the partition
-    taken BEFORE the move) -- never a parallel reimplementation. Asserting
-    only that this raised is not enough (an assertion firing for the wrong
-    reason is a defect class this project has already recorded twice); the
-    raised message must also name the moved chip specifically, and must NOT
-    name the untouched control chip.
-    """
-    synthetic_db_before_move = {
-        "SYNTHETIC_MFR": [
-            {"part_number": "AT28C256", "programming": {"algorithm": 13}},
-            {
-                "part_number": "AT28C16,AT28HC16,AT28HC16L",
-                "programming": {"algorithm": 13},
-            },
-        ]
-    }
-    allow_before, refuse_before = _partition_0x0d(synthetic_db_before_move)
-    assert allow_before == ["SYNTHETIC_MFR/AT28C256"], (
-        "Fixture setup error: expected exactly the AT28C256 synthetic chip "
-        f"in ALLOW before the move, measured {allow_before!r}"
-    )
-    assert refuse_before == ["SYNTHETIC_MFR/AT28C16,AT28HC16,AT28HC16L"], (
-        "Fixture setup error: expected the control chip in REFUSE before "
-        f"the move, measured {refuse_before!r}"
-    )
-    committed_snapshot = tuple(allow_before)
-
-    synthetic_db_after_move = {
-        "SYNTHETIC_MFR": [
-            {
-                "part_number": "AT28C256_MOVED_TOKEN_NOT_RECOGNISED",
-                "programming": {"algorithm": 13},
-            },
-            {
-                "part_number": "AT28C16,AT28HC16,AT28HC16L",
-                "programming": {"algorithm": 13},
-            },
-        ]
-    }
-    allow_after, _refuse_after = _partition_0x0d(synthetic_db_after_move)
-    assert "SYNTHETIC_MFR/AT28C256" not in allow_after, (
-        "Fixture setup error: the renamed chip must no longer be recognised "
-        "as an ALLOW-token by SDP_CAPABLE_TOKENS"
-    )
-
-    try:
-        _assert_partition_matches_committed(allow_after, committed_snapshot)
-    except AssertionError as exc:
-        message = str(exc)
-        assert "SYNTHETIC_MFR/AT28C256" in message, (
-            "Non-vacuity failure: the raised message does not name the "
-            f"moved chip. Message was: {message!r}"
-        )
-        assert "AT28C16" not in message, (
-            "Non-vacuity failure: the raised message names the untouched "
-            f"control chip, which never moved. Message was: {message!r}"
-        )
-    else:
-        raise AssertionError(
-            "Non-vacuity failure: moving a synthetic chip out of ALLOW did "
-            "not make _assert_partition_matches_committed raise -- the "
-            "GATE-08 narrowing gate is vacuous."
-        )
-
-
 def _partition_from_protect_on_after_field(db: dict) -> tuple[list[str], list[str]]:
     """Partition every algorithm==13 (0x0D) chip into ALLOW/REFUSE lists of
     `"MFR/PART_NUMBER"` keys, reading `chip["programming"]["protect_on_after"]`
@@ -434,7 +352,7 @@ def _assert_two_partitions_match(
 
 def test_sdp_partition_matches_infoic_derived_field_element_wise() -> None:
     """GATE-08 leg 1 (Phase 136.1 Plan 02, PROV-02/03): the production
-    transcription (`_partition_0x0d`, `SDP_CAPABLE_TOKENS`-based) must equal,
+    transcription (`_partition_0x0d`, through `sdp_capability_for_entry`) must equal,
     element-wise, the partition derived directly from chip_database.json's
     own `protect_on_after` field (Plan 136.1-01) -- a genuinely
     infoic.xml-derived source, not a hand-curated snapshot.
@@ -451,13 +369,17 @@ def test_sdp_partition_matches_infoic_derived_field_element_wise() -> None:
     _assert_two_partitions_match(
         allow_transcription,
         allow_field,
-        "SDP_CAPABLE_TOKENS transcription",
+        "sdp_capability_for_entry predicate",
         "protect_on_after field",
     )
 
     bucket = len(_select_0x0d_chips(db))
     for label, allow, refuse in (
-        ("SDP_CAPABLE_TOKENS transcription", allow_transcription, refuse_transcription),
+        (
+            "sdp_capability_for_entry predicate",
+            allow_transcription,
+            refuse_transcription,
+        ),
         ("protect_on_after field", allow_field, refuse_field),
     ):
         assert len(allow) + len(refuse) == bucket, (

@@ -59,16 +59,14 @@ _BASELINE_FILE = Path(
 # importing a gate tool (diff_db.py) into a test.
 _VCC_MARGIN_RAIL_MV = 4000
 
-# Below this the generator refuses the row: the shield supplies 5V.
+# Below this resolve_chip refuses the row without --force: the shield
+# supplies 5V.
 _SHIELD_MIN_VCC_MV = 4500
 
 
 def _refused_low_vcc(chip: dict) -> bool:
-    """True for a 3V row that the generator decoded from the VPP byte and refused."""
-    return (
-        _mv(chip["electrical"]["vcc_mv"]) < _SHIELD_MIN_VCC_MV
-        and chip.get("support_status", "supported") != "supported"
-    )
+    """True for a 3V row whose VCC the generator decoded from the VPP byte."""
+    return _mv(chip["electrical"]["vcc_mv"]) < _SHIELD_MIN_VCC_MV
 
 
 # Shared helpers for the real-DB tests.

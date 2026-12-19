@@ -174,13 +174,13 @@ _TRANSPORT_HEALTH_KEYS = [
     "transport_suspect",
 ]
 
-"""D-07's sixth pin: `_db_diff_dict()` (`:740-748`) emits three keys today,
+"""D-07's sixth pin: `_db_diff_dict()` emits two keys today (schema 2.3
+removed `current_support_status`: the chip database holds facts only),
 populated only after `build_db_diff` is composed onto a report -- `None`
 on a bare `build_shape()` result. The paired test below composes it, so there is
 exactly one place that composition happens, not two independently
 maintained copies."""
 _DB_DIFF_KEYS = [
-    "current_support_status",
     "ladder_state",
     "proposed_disposition",
 ]
@@ -758,14 +758,16 @@ def test_schema_version_is_pinned() -> None:
     the `run_status` export). Phase 181 plan 01 moved this to `2.0`
     (D-3/RPT-E1). Quick task 260916-nb9 moved this to `2.1` for the
     additive per-step `error_name` key. Quick task 260916-nbb moved this to
-    `2.2` for the additive top-level `log_capture` key."""
+    `2.2` for the additive top-level `log_capture` key. The facts-only
+    database change moved it to `2.3` (db_diff lost
+    `current_support_status`)."""
     from firestarter.diagnostic_report import SCHEMA_VERSION
 
     report = build_shape(_TRACER_SHAPE_ID)
     baked = report.to_dict()["schema_version"]
-    assert SCHEMA_VERSION == "2.2" == baked, (
+    assert SCHEMA_VERSION == "2.3" == baked, (
         f"SCHEMA_VERSION drifted: constant={SCHEMA_VERSION!r}, baked="
-        f"{baked!r}, expected '2.2' (260916-nbb took it there; the bump "
+        f"{baked!r}, expected '2.3' (the facts-only DB change took it there; the bump "
         "was mechanically free because both parsers accept schema_version "
         "by presence only and the dedup hash never reads it)"
     )
