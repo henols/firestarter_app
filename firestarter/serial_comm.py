@@ -70,7 +70,12 @@ from firestarter.messages import (
     MSG_ERR_PROTOCOL_NOT_IMPLEMENTED,
     MSG_OK_READY,
 )
-from firestarter.usb_boards import is_candidate
+from firestarter.usb_boards import (
+    KIND_FIRESTARTER,
+    KIND_LEONARDO,
+    is_candidate,
+    port_kind,
+)
 
 logger = logging.getLogger("SerialComm")
 rurp_logger = logging.getLogger("RURP")
@@ -79,6 +84,29 @@ rurp_logger = logging.getLogger("RURP")
 DEFAULT_SERIAL_TIMEOUT = 1.0  # seconds for read operations
 DEFAULT_RESPONSE_TIMEOUT = 10  # seconds for waiting for a specific response
 CONNECTION_STABILIZE_DELAY = 2.0  # seconds after opening port
+# The drain window after opening the port and at disconnect: the host reads
+# until no byte arrives for this long.
+INPUT_DRAIN_WINDOW_S = 0.5
+# A board whose MCU has the USB interface does not reset when the port opens,
+# and its queued bytes arrive within milliseconds. It gets no settle delay and
+# a short drain window. An Uno (USB-serial MCU), a USB-serial bridge and an
+# unknown port keep CONNECTION_STABILIZE_DELAY: opening the port resets them.
+NATIVE_USB_KINDS = frozenset({KIND_FIRESTARTER, KIND_LEONARDO})
+NATIVE_USB_DRAIN_WINDOW_S = 0.1
+
+
+def is_native_usb_port(port: str) -> bool:
+    """True when the USB identity of `port` says that opening it does not
+    reset the board. A symlink such as /dev/serial/by-id/... is resolved
+    first. A port that is not listed is not native."""
+    try:
+        kind = port_kind(os.path.realpath(port))
+    except Exception as e:  # the identity only saves time; never fail on it
+        logger.debug(f"Could not read the USB identity of {port}: {e}")
+        return False
+    return kind in NATIVE_USB_KINDS
+
+
 GENERIC_FRAME_DECODE_ERROR_TEXT = CATALOG[MSG_ERR_EMPTY_INPUT].format
 SETUP_ACK_RECOVERY_TIMEOUT_S = 2.0
 
@@ -133,6 +161,9 @@ class SerialCommunicator:
     # timeout is then the expected end of that read, not a fault. Declared
     # at class level for the same reason as the identity fields above.
     expected_error_id: int | None = None
+    # The drain window of this connection (see INPUT_DRAIN_WINDOW_S). Declared
+    # at class level for the same reason as the identity fields above.
+    drain_window_s: float = INPUT_DRAIN_WINDOW_S
 
     def __init__(
         self,
@@ -193,7 +224,12 @@ class SerialCommunicator:
                 baudrate=self.baud_rate,
                 timeout=self.timeout,
             )
-            time.sleep(CONNECTION_STABILIZE_DELAY)  # Allow port to stabilize
+            if is_native_usb_port(self.port_name):
+                # Opening the port does not reset the board: nothing to wait for.
+                self.drain_window_s = NATIVE_USB_DRAIN_WINDOW_S
+                logger.debug(f"{self.port_name} is native USB: no settle delay.")
+            else:
+                time.sleep(CONNECTION_STABILIZE_DELAY)  # Allow port to stabilize
             logger.debug(f"Successfully connected to {self.port_name}.")
         except (
             OSError,
@@ -581,10 +617,16 @@ class SerialCommunicator:
         """Send the 'DONE' completion string to the programmer."""
         self.send_string("DONE")
 
-    def consume_remaining_input(self, timeout: float = 0.5) -> None:
-        """Consumes and logs any pending input from the serial buffer."""
+    def consume_remaining_input(self, timeout: float | None = None) -> None:
+        """Consumes and logs any pending input from the serial buffer.
+
+        Reads until no byte arrives for `timeout` seconds. The default is the
+        drain window of this connection (`drain_window_s`).
+        """
         if not self.is_connected():
             return
+        if timeout is None:
+            timeout = self.drain_window_s
         assert self.connection is not None  # narrow for mypy strict
 
         # Temporarily set a short timeout for the underlying serial read
