@@ -98,12 +98,19 @@ desktop UI (`firestarter_ui`).
 - `Session(port)` keeps its own port (`api/_config.py`) and writes `config.json` only with
   `persist_port=True`. The CLI builds its session with `Session.from_parts(...)` from its
   `AppContext`, so its tests can inject operator doubles.
-- Through `Session`: `read`, `verify`, `blank`, `erase`, `id`, `write`, `ram-test` and `cal`, and
-  in the API also `identify`, `set_hardware_config` and `read_voltage`. `hw`, `config`, `vpp` and
-  `vpe` call the hardware manager directly; they have no checks of their own. Messages that the
-  host has for the operator but that are not the result go to `on_notice(Notice)`; the CLI prints
+- Through `Session`: `read`, `verify`, `blank`, `erase`, `id`, `write`, `ram-test`, `cal` and `fw`.
+  The API also has `identify`, `firmware_status`, `releases`, `set_hardware_config` and
+  `read_voltage`. `hw`, `config`, `vpp` and `vpe` call the hardware manager directly; they have no
+  checks of their own. The `dev` commands are not in the API.
+- Messages for the operator that are not the result go to `on_notice(Notice)`. The CLI prints
   them on stdout.
-- `firestarter.api` is in the strict mypy list. It must not import click, rich or tqdm.
+- **Nothing in the API may read stdin.** Each question goes to a callback. `FirmwareManager.confirm`
+  and `.choose` take the place of the rich prompts. `update_firmware` answers no by default, and
+  the CLI passes `confirm=None`, which asks on the console. `manage_firmware_update` records what
+  it did in `last_update` (`FirmwareUpdate`). On a new failure path, call `_fail(message)` there,
+  not `logger.error` and `return False`.
+- `firestarter.api` is in the strict mypy list. It must not import click or tqdm, and it must not
+  print. It loads rich only because `firmware.py` has the console prompts for `confirm=None`.
 
 ### Release-Channel Gate
 

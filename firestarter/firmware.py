@@ -12,8 +12,9 @@ import os
 import re
 import sys
 import time
-from collections.abc import Sequence
-from typing import Literal, TypedDict
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Any, Literal, TypedDict
 
 import requests
 from packaging.version import InvalidVersion, Version
@@ -75,6 +76,30 @@ class ReleaseInfo(TypedDict):
     published: str  # published_at as ISO 8601 in CET
     boards: list[str]  # the asked-for boards this release has a build for
     assets: dict[str, str]  # board -> browser_download_url of its build
+
+
+@dataclass
+class FirmwareUpdate:
+    """What the last `manage_firmware_update` did.
+
+    `outcome` is one of:
+
+    - "installed": a firmware was installed.
+    - "up-to-date": the board already runs the release; nothing installed.
+    - "declined": an install was offered and the answer was no.
+    - "available": a newer release exists, but this board must be put in
+      its loader by hand first (`message` says how).
+    - "checked": the versions were compared; nothing to do.
+    - "failed": the update did not run; `message` says why when known (the
+      log has the detail of an avrdude or HID failure).
+    """
+
+    outcome: str = "failed"
+    current_version: str | None = None
+    latest_version: str | None = None
+    board: str | None = None
+    port: str | None = None
+    message: str | None = None
 
 
 HOME_PATH = os.path.join(os.path.expanduser("~"), ".firestarter")
@@ -309,6 +334,40 @@ class FirmwareManager:
 
     def __init__(self, config_manager: ConfigManager):
         self.config_manager = config_manager
+        # firestarter.api: answer the questions with these in place of the
+        # console. `confirm(question) -> bool`; `choose(question, targets,
+        # default_index) -> Target | None`. None asks on the console (the CLI).
+        self.confirm: Callable[[str], bool] | None = None
+        self.choose: (
+            Callable[
+                [str, list[usb_boards.Target], int | None], usb_boards.Target | None
+            ]
+            | None
+        ) = None
+        self.last_update = FirmwareUpdate()
+
+    def _can_ask(self) -> bool:
+        """Whether a question can be answered: a callback, or a terminal."""
+        return self.confirm is not None or sys.stdin.isatty()
+
+    def _ask(self, question: str) -> bool:
+        """A yes/no question, to the callback or the console (default no)."""
+        if self.confirm is not None:
+            return bool(self.confirm(question))
+        return bool(Confirm.ask(question, default=False))
+
+    def _fail(self, message: str) -> bool:
+        """Log `message` as the reason the update failed, and return False."""
+        logger.error(message)
+        self.last_update.outcome = "failed"
+        self.last_update.message = message
+        return False
+
+    def _done(self, outcome: str, message: str | None = None) -> bool:
+        """Record how the update ended without a failure, and return True."""
+        self.last_update.outcome = outcome
+        self.last_update.message = message
+        return True
 
     def check_current_firmware(
         self,
@@ -1054,13 +1113,19 @@ class FirmwareManager:
         chosen = self._ask_target(targets, remembered)
         return chosen is not None, chosen
 
-    @staticmethod
     def _ask_target(
-        targets: list[usb_boards.Target], remembered: str | None
+        self, targets: list[usb_boards.Target], remembered: str | None
     ) -> usb_boards.Target | None:
         """Ask which board to install on. None when there is no terminal."""
         lines = [f"  {i}) {t.describe()}" for i, t in enumerate(targets, 1)]
         listing = "\n".join(lines)
+        default = next(
+            (i for i, t in enumerate(targets, 1) if t.port == remembered), None
+        )
+        if self.choose is not None:
+            return self.choose(
+                "Install the firmware on which board?", list(targets), default
+            )
         if not sys.stdin.isatty():
             logger.error(
                 "More than one board is attached:\n"
@@ -1069,9 +1134,6 @@ class FirmwareManager:
                 "disconnect the others."
             )
             return None
-        default = next(
-            (i for i, t in enumerate(targets, 1) if t.port == remembered), None
-        )
         logger.info(f"More than one board is attached:\n{listing}")
         question = "Install the firmware on which board?"
         choices = [str(i) for i in range(1, len(targets) + 1)]
@@ -1106,7 +1168,7 @@ class FirmwareManager:
             return found
 
         asset = avrdude_fetch.asset_for_platform()
-        if asset is None or not sys.stdin.isatty():
+        if asset is None or not self._can_ask():
             logger.error(
                 "avrdude was not found. The firmware of an Arduino board is "
                 f"installed with avrdude. {avrdude_fetch.install_hint()}"
@@ -1120,7 +1182,7 @@ class FirmwareManager:
             f"Download {avrdude_fetch.describe_download(asset)} to "
             f"{avrdude_fetch.tools_dir()}?"
         )
-        if not Confirm.ask(prompt, default=False):
+        if not self._ask(prompt):
             logger.error(f"avrdude is needed. {avrdude_fetch.install_hint()}")
             return None
         try:
@@ -1163,7 +1225,19 @@ class FirmwareManager:
             force=force,
         )
 
-    def manage_firmware_update(
+    def manage_firmware_update(self, *args: Any, **kwargs: Any) -> bool:
+        """Check the firmware and install a release when asked; see
+        `_manage_firmware_update` for the arguments. Returns False on a
+        failure. `last_update` says what happened."""
+        self.last_update = FirmwareUpdate()
+        ok = self._manage_firmware_update(*args, **kwargs)
+        if not ok:
+            self.last_update.outcome = "failed"
+        elif self.last_update.outcome == "failed":
+            self.last_update.outcome = "checked"
+        return ok
+
+    def _manage_firmware_update(
         self,
         install_flag: bool = False,
         avrdude_path_override: str | None = None,
@@ -1199,10 +1273,9 @@ class FirmwareManager:
                 port_override, board_override, board_explicit
             )
             if not ok:
-                return False
+                return self._fail("No board was chosen to install on.")
             if target is None:
-                logger.error(self._nothing_found_message())
-                return False
+                return self._fail(self._nothing_found_message())
             target_kind = target.kind
             if target.is_loader:
                 loader_target = True
@@ -1224,6 +1297,8 @@ class FirmwareManager:
         if current_board and current_board.lower() == _LEGACY_MICROPETAL_BOARD:
             # Older MicroPetal images report the former board name.
             current_board = "micropetal"
+        self.last_update.current_version = current_version
+        self.last_update.port = connected_port or port_override
 
         # Use board detected from firmware if available, else use CLI override or default
         # Resolved BEFORE the port check: a USB-HID board sitting in its loader
@@ -1254,14 +1329,14 @@ class FirmwareManager:
             and board_override
             and current_board.lower() != board_override.lower()
         ):
-            logger.error(
+            return self._fail(
                 f"--board {board_override} was requested but the programmer on "
                 f"{connected_port} identifies as {current_board}. Refusing to "
                 f"install: unplug the {current_board} board, or drop --board to "
                 f"target it."
             )
-            return False
 
+        self.last_update.board = board_to_use
         method = flash_method(board_to_use)
         force_install = flags & FLAG_FORCE
 
@@ -1273,7 +1348,7 @@ class FirmwareManager:
             and not install_flag
             and not force_install
             and (loader_target or port_override)
-            and sys.stdin.isatty()
+            and self._can_ask()
         ):
             question = (
                 "The MicroPetal is in its bootloader. Install the firmware now?"
@@ -1281,9 +1356,9 @@ class FirmwareManager:
                 else f"No Firestarter firmware answered on {port_override}. "
                 "Install the firmware now?"
             )
-            if not Confirm.ask(question, default=False):
+            if not self._ask(question):
                 logger.info("Firmware installation cancelled by user.")
-                return True
+                return self._done("declined")
             install_flag = True
 
         # The ROM touch (a 1200-baud DTR close) restarts a running MicroPetal
@@ -1308,7 +1383,9 @@ class FirmwareManager:
             and (install_flag or force_install)
             and not self._hid_isp_loader_ready(touch=bool(touch_port))
         ):
-            return False
+            return self._fail(
+                f"The {board_to_use} is not in its loader. {hid_isp_install_hint()}"
+            )
 
         # Flash the port the identity CAME FROM; fall back to the override only
         # when nothing was identified (the blind-install path below).
@@ -1329,11 +1406,10 @@ class FirmwareManager:
         # nothing to mismatch, and the operator's named port is used.
         port_to_use = connected_port or port_override
         if not port_to_use and method not in _PORTLESS_FLASH_METHODS:
-            logger.error(
+            self._hint_usb_loader_board()
+            return self._fail(
                 "Cannot determine port for programmer. Please specify with --port."
             )
-            self._hint_usb_loader_board()
-            return False
 
         # MCU detection. Only when no firmware identified itself, an install was
         # asked for, and the board is flashed by avrdude. The signature picks
@@ -1349,7 +1425,9 @@ class FirmwareManager:
             if auto_target:
                 avrdude_path_override = self._ensure_avrdude(avrdude_path_override)
                 if not avrdude_path_override:
-                    return False
+                    return self._fail(
+                        f"avrdude is needed. {avrdude_fetch.install_hint()}"
+                    )
                 avrdude_ready = True
             detected = detect_avr_board(
                 port_to_use,
@@ -1381,8 +1459,7 @@ class FirmwareManager:
                         "damage the firmware."
                     )
                     if not force_install:
-                        logger.error(message + " Use --force to install anyway.")
-                        return False
+                        return self._fail(message + " Use --force to install anyway.")
                     logger.warning(message + " Continuing because of --force.")
 
         if app_version is None:
@@ -1397,6 +1474,9 @@ class FirmwareManager:
             board=board_to_use,
             app_version=app_version,
         )
+        self.last_update.latest_version = latest_version
+        self.last_update.board = board_to_use
+        self.last_update.port = port_to_use
 
         # Guard the release tag where it is BORN, not on each branch that
         # flashes it. --force, --install, the interactive Confirm.ask and the
@@ -1419,10 +1499,10 @@ class FirmwareManager:
         require_installable_release(app_version, latest_version)
 
         if not current_version and not install_flag and not force_install:
-            logger.error(
+            # Failed to get current version and no intent to install.
+            return self._fail(
                 "Could not determine current firmware version. Use --install or --force to proceed with installation."
             )
-            return False  # Failed to get current version and no intent to install
 
         # Blind install. When the running firmware could not be identified, an
         # install is still possible and is in fact the ONLY way off firmware too
@@ -1439,7 +1519,7 @@ class FirmwareManager:
         identity_optional = method in _PORTLESS_FLASH_METHODS
         if not current_version and (install_flag or force_install):
             if not board_explicit and not identity_optional:
-                logger.error(
+                return self._fail(
                     "Could not identify the programmer, so the firmware image "
                     "cannot be chosen automatically. Re-run naming the board "
                     "explicitly to install without identification, e.g. "
@@ -1447,7 +1527,6 @@ class FirmwareManager:
                     f"this build supports). Guessing '{board_to_use}' could "
                     "write the wrong image to the attached board."
                 )
-                return False
             if not identity_optional and not signature_checked:
                 logger.warning(
                     f"Programmer not identified; installing the {board_to_use} "
@@ -1478,7 +1557,7 @@ class FirmwareManager:
             logger.info(
                 f"Firmware is already up to date (version {current_version} for {board_to_use}). Use --force to reinstall."
             )
-            return True  # Successfully checked, no update needed
+            return self._done("up-to-date")  # Successfully checked, no update needed
 
         # Determine if installation should proceed
         should_install_now = False
@@ -1495,6 +1574,7 @@ class FirmwareManager:
                 logger.info(
                     f"Firmware for {board_to_use} is already version {latest_version}. Use --force to reinstall."
                 )
+                self._done("up-to-date")
                 # No installation needed unless forced
         elif (
             not is_up_to_date and current_version and latest_version
@@ -1506,16 +1586,17 @@ class FirmwareManager:
                     f"New firmware {latest_version} available for {board_to_use} "
                     f"(current: {current_version}). {hid_isp_install_hint()}"
                 )
-                return True
+                return self._done("available", hid_isp_install_hint())
             prompt = (
                 f"Install firmware {latest_version} for {board_to_use} (current: {current_version})?"
                 if mismatched
                 else f"New firmware {latest_version} available for {board_to_use} (current: {current_version}). Update now?"
             )
-            if Confirm.ask(prompt, default=False):
+            if self._ask(prompt):
                 should_install_now = True
             else:
                 logger.info("Firmware update cancelled by user.")
+                self._done("declined")
         elif not current_version and (
             install_flag or force_install
         ):  # No current version, but user wants to install
@@ -1526,28 +1607,30 @@ class FirmwareManager:
 
         if should_install_now:
             if not download_url or not latest_version:
-                logger.error(
+                return self._fail(
                     f"Cannot install: latest firmware URL or version for {board_to_use} is not available."
                 )
-                return False
 
             # The prompt path reaches here without the check above.
             if method == FLASH_METHOD_HID_ISP and not self._hid_isp_loader_ready(
                 touch=bool(touch_port)
             ):
-                return False
+                return self._fail(
+                    f"The {board_to_use} is not in its loader. {hid_isp_install_hint()}"
+                )
             if auto_target and method == FLASH_METHOD_AVRDUDE and not avrdude_ready:
                 avrdude_path_override = self._ensure_avrdude(avrdude_path_override)
                 if not avrdude_path_override:
-                    return False
+                    return self._fail(
+                        f"avrdude is needed. {avrdude_fetch.install_hint()}"
+                    )
 
             hex_file = self._download_firmware_file(download_url)
             if not hex_file:
-                logger.error("Firmware download failed. Installation aborted.")
-                return False
+                return self._fail("Firmware download failed. Installation aborted.")
 
             try:
-                return self._install_firmware(
+                installed = self._install_firmware(
                     hex_file_path=hex_file,
                     board=board_to_use,
                     avrdude_path_override=avrdude_path_override,
@@ -1556,6 +1639,12 @@ class FirmwareManager:
                     force=bool(force_install),
                     touch_port=touch_port,
                 )
+                if not installed:
+                    return self._fail(
+                        f"The firmware install on the {board_to_use} failed. "
+                        "The log has the detail."
+                    )
+                return self._done("installed")
             finally:
                 if os.path.exists(hex_file):
                     try:
@@ -1568,11 +1657,10 @@ class FirmwareManager:
 
         if not latest_version or not download_url:
             endpoint = _endpoint_for_channel(channel, pinned_version)
-            logger.error(
+            return self._fail(
                 f"Could not resolve a firmware release for {board_to_use} from "
                 f"{endpoint}. The installed firmware version was not compared "
                 "against any release."
             )
-            return False
 
         return True  # No installation performed, but process completed as expected

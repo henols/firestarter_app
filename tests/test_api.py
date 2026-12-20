@@ -600,3 +600,135 @@ def test_cli_write_with_a_negative_address_exits_2(tmp_path):
     assert result.exit_code == 2
     assert "is negative" in result.output
     operator.write_eprom.assert_not_called()
+
+
+# --- firmware ---------------------------------------------------------------
+
+
+def _release_newer_than(current: str) -> str:
+    """A release of this host's feature version, newer than `current`."""
+    import firestarter
+
+    major, minor = firestarter.__version__.split(".")[:2]
+    return f"{major}.{minor}.99"
+
+
+@pytest.fixture
+def fw_board(monkeypatch):
+    """A Uno with firmware X.Y.0 on /dev/ttyACM9 and a newer release; the
+    console must never be asked."""
+    import firestarter
+    from firestarter import firmware
+
+    major, minor = firestarter.__version__.split(".")[:2]
+    current = f"{major}.{minor}.0"
+    monkeypatch.setattr(
+        firmware.FirmwareManager,
+        "check_current_firmware",
+        lambda self, **kw: ("/dev/ttyACM9", current, "uno"),
+    )
+    latest = _release_newer_than(current)
+    monkeypatch.setattr(
+        firmware.FirmwareManager,
+        "fetch_release_info",
+        lambda self, **kw: (latest, "https://example.invalid/fw.hex"),
+    )
+    installs = []
+    monkeypatch.setattr(
+        firmware.FirmwareManager,
+        "_download_firmware_file",
+        lambda self, url: None,
+    )
+    monkeypatch.setattr(
+        firmware.FirmwareManager,
+        "_install_firmware",
+        lambda self, **kw: installs.append(kw) or True,
+    )
+
+    def no_console(*args, **kwargs):
+        raise AssertionError("the console was asked")
+
+    monkeypatch.setattr(firmware.Confirm, "ask", no_console)
+    monkeypatch.setattr(firmware.IntPrompt, "ask", no_console)
+    return current, latest, installs
+
+
+def test_update_firmware_declines_by_default(fw_board):
+    current, latest, installs = fw_board
+    result = Session("/dev/ttyACM9", db=Mock()).update_firmware()
+    assert result.outcome == "declined"
+    assert (result.current_version, result.latest_version) == (current, latest)
+    assert result.board == "uno"
+    assert installs == []
+
+
+def test_update_firmware_asks_the_confirm_callback(fw_board):
+    asked = []
+    Session("/dev/ttyACM9", db=Mock()).update_firmware(
+        confirm=lambda q: asked.append(q) or False
+    )
+    assert len(asked) == 1 and "Update now?" in asked[0]
+
+
+def test_a_failed_download_raises_with_the_reason(fw_board):
+    with pytest.raises(OperationFailedError, match="download failed") as err:
+        Session("/dev/ttyACM9", db=Mock()).update_firmware(install=True)
+    assert err.value.operation == "firmware update"
+
+
+def test_a_bad_firmware_version_is_refused():
+    fm = Mock()
+    session = _session()
+    session.firmware = fm
+    with pytest.raises(RefusedError):
+        session.update_firmware(version="latest")
+    fm.manage_firmware_update.assert_not_called()
+
+
+def test_an_unknown_board_is_refused():
+    session = _session()
+    session.firmware = Mock()
+    with pytest.raises(RefusedError):
+        session.update_firmware(board="nano")
+
+
+def test_a_release_of_a_newer_feature_version_is_refused_first():
+    from firestarter.exceptions import FirmwareReleaseRefusedError
+
+    session = _session()
+    session.firmware = Mock()
+    with pytest.raises(FirmwareReleaseRefusedError):
+        session.update_firmware(version="9.9.0")
+    session.firmware.manage_firmware_update.assert_not_called()
+
+
+def test_choose_picks_the_board_when_several_are_attached(monkeypatch):
+    from firestarter import firmware, usb_boards
+
+    targets = [
+        usb_boards.Target("/dev/ttyACM0", usb_boards.KIND_FIRESTARTER, "a"),
+        usb_boards.Target("/dev/ttyACM1", usb_boards.KIND_FIRESTARTER, "b"),
+    ]
+    monkeypatch.setattr(usb_boards, "list_targets", lambda **kw: list(targets))
+    monkeypatch.setattr(
+        firmware.FirmwareManager,
+        "check_current_firmware",
+        lambda self, **kw: (None, None, None),
+    )
+    asked = []
+
+    def choose(question, offered, default):
+        asked.append([t.port for t in offered])
+        return None  # no answer
+
+    with pytest.raises(OperationFailedError, match="No board was chosen"):
+        Session(db=Mock()).update_firmware(choose=choose)
+    assert asked == [["/dev/ttyACM0", "/dev/ttyACM1"]]
+
+
+def test_releases_raise_when_the_list_cannot_be_read():
+    session = _session()
+    session.firmware = Mock()
+    session.firmware.list_releases.return_value = None
+    with pytest.raises(OperationFailedError):
+        session.releases()
