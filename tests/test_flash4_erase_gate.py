@@ -27,7 +27,7 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 from click.testing import CliRunner
 
-from firestarter import cli_handlers
+from firestarter.api import session as api_session
 from firestarter.chip_resolver import resolve_chip
 from firestarter.cli_handlers import cli
 from firestarter.constants import COMMAND_ERASE, COMMAND_WRITE, FLAG_CAN_ERASE
@@ -57,7 +57,7 @@ def test_cli_erase_on_flash4_part_sends_can_erase():
     eprom_operator.erase_eprom.return_value = True
     app = make_app_context(db=Mock(), eprom_operator=eprom_operator)
     with patch.object(
-        cli_handlers,
+        api_session,
         "resolve_chip",
         return_value={"algorithm": 5, "flags": 0, "bus-config": NO_PIN1_BUS_CONFIG},
     ):
@@ -221,7 +221,7 @@ def test_cli_erase_on_non_flash4_part_still_reaches_operator():
     eprom_operator.erase_eprom.return_value = True
     app = make_app_context(db=Mock(), eprom_operator=eprom_operator)
     with patch.object(
-        cli_handlers,
+        api_session,
         "resolve_chip",
         return_value={"algorithm": 13, "bus-config": NO_PIN1_BUS_CONFIG},
     ):

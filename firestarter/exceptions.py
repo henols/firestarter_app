@@ -210,3 +210,57 @@ class AmbiguousChipNameError(ChipNotFoundError):
     """Raised when a chip name selects database rows that program differently
     (VPP, algorithm, chip ID or pulse width), so no one chip is named. The
     message lists a qualified name for each of them."""
+
+
+class RefusedError(Exception):
+    """The host refused the request before it opened the serial port.
+
+    Raised by `firestarter.api.checks` for a request that cannot be done as
+    asked: a negative address, a region past the end of the chip, a file
+    shorter than the size, an option that cannot be combined with another.
+    No byte reached the programmer. The message is the operator-facing text.
+    The CLI shows it and exits with 2.
+    """
+
+
+class OperationCancelled(Exception):
+    """The caller cancelled the operation through `firestarter.api`.
+
+    The serial link is closed before this reaches the caller. A cancelled
+    write or erase can leave the chip partly written or partly erased.
+    """
+
+
+class EraseUnsupportedError(RefusedError):
+    """The shield cannot erase this chip. Refused before the port opens.
+
+    The CLI exits 1 for it, or 0 with `--ignore-unsupported`.
+    """
+
+
+class OperationFailedError(Exception):
+    """A chip operation started and failed. `firestarter.api` raises it.
+
+    `cause` is the exception that ended the operation, when there is one: a
+    `SerialError` (no programmer, a transport failure), an
+    `EpromOperationError` (the firmware sent an error; `cause.error_code`
+    names it), a `ValueError` (an address or size that does not parse) or an
+    `OSError`. It is None when the programmer refused the setup without an
+    error. The firmware's own error, if any, is also in `firmware_error_code`
+    and `firmware_error_params`.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        cause: BaseException | None = None,
+        firmware_error_code: int | None = None,
+        firmware_error_params: tuple[Any, ...] = (),
+        operation: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.operation = operation
+        self.cause = cause
+        self.firmware_error_code = firmware_error_code
+        self.firmware_error_params = firmware_error_params

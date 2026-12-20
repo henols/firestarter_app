@@ -8,7 +8,6 @@ import functools
 import hashlib
 import json
 import logging
-import os
 import platform
 import sys
 import time
@@ -24,8 +23,6 @@ from rich.console import Console
 from firestarter import __version__ as version
 from firestarter import command_frame as cf
 from firestarter import (
-    dip24_2816_erase_gate,
-    flash4_erase_gate,
     log_capture,
     page_size_gate,
     ram_test,
@@ -34,10 +31,10 @@ from firestarter import (
     usb_boards,
 )
 from firestarter.address_parser import (
-    parse_address,
-    parse_size,
     require_non_negative_address,
 )
+from firestarter.api import checks
+from firestarter.api.session import Session
 from firestarter.channel import (
     BETA_ONLY_DEV_COMMANDS,
     PY32_BOARDS,
@@ -94,14 +91,17 @@ from firestarter.exceptions import (
     ChipNotFoundError,
     ChipNotImplementedError,
     EpromOperationError,
+    EraseUnsupportedError,
     FirmwareFrameVersionError,
     FirmwareOperationError,
     FirmwareOutdatedError,
     HardwareOperationError,
     NegativeStartAddressError,
+    OperationFailedError,
     PageAlignmentError,
     PageSizeUnavailableError,
     ProtocolNotImplementedError,
+    RefusedError,
     SerialError,
 )
 from firestarter.firmware import FIRMWARE_VERSION_RE, FirmwareManager
@@ -171,6 +171,17 @@ class AppContext:
     eprom_presenter: EpromConsolePresenter
 
 
+def _session(app: AppContext) -> Session:
+    """The `firestarter.api` session over the CLI's parts, with a tqdm bar."""
+    return Session.from_parts(
+        config=app.config_manager,
+        db=app.db,
+        operator=app.eprom_operator,
+        hardware=app.hardware_manager,
+        progress_bar=True,
+    )
+
+
 def _complete_eprom(
     ctx: click.Context, param: click.Parameter, incomplete: str
 ) -> list[click.shell_completion.CompletionItem]:
@@ -216,6 +227,10 @@ def map_typed_errors(f: Callable[..., Any] | None = None, *, exit_code: int = 1)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         try:
             return f(*args, **kwargs)
+        except RefusedError as e:
+            # Refused before the port opened: the text on stdout, exit 2.
+            click.echo(str(e))
+            sys.exit(2)
         except (
             ChipNotFoundError,
             ChipNotImplementedError,
@@ -597,19 +612,13 @@ def read(
     size: str | None,
 ) -> None:
     """Reads the content from an EPROM."""
-    eprom_data = resolve_chip(eprom, db=app.db, force=force)
-    refusal = _address_size_refusal_exit_code(eprom=eprom, address=address, size=size)
-    if refusal is not None:
-        sys.exit(refusal)
-    ok = app.eprom_operator.read_eprom(
-        eprom,
-        eprom_data,
-        output_file,
-        operation_flags=_build_op_flags(force=force),
-        address_str=address,
-        size_str=size,
-    )
-    sys.exit(0 if ok else 1)
+    try:
+        _session(app).read_to_file(
+            eprom, output_file, address=address, size=size, force=force
+        )
+    except OperationFailedError:
+        sys.exit(1)  # The operator logged the reason.
+    sys.exit(0)
 
 
 # Phase 203 (D-13/D-14, `exit_code_contract_resolved` in 203-03-PLAN.md):
@@ -1029,209 +1038,12 @@ def write(
     sys.exit(1)
 
 
-_SIZE_TOO_SMALL_REFUSAL = "{eprom}: refused -- the size {size!r} is less than 1 byte."
-_EMPTY_INPUT_FILE_REFUSAL = "{eprom}: refused -- the input file is empty."
-_NEGATIVE_SECTOR_ADDRESS_REFUSAL = (
-    "{eprom}: refused -- the sector address {address!r} is negative."
-)
-
-
-def _address_size_refusal_exit_code(
-    *, eprom: str, address: str | None, size: str | None
-) -> int | None:
-    """Refuse a negative start address or a size below 1 byte before the
-    serial port opens.
-
-    The firmware refuses both at setup, so without this check the operator
-    sees only "no programmer found". Returns 2 to refuse with, or `None`.
-    A malformed string is not refused here: `_setup_operation`'s own parse
-    handling still owns that error.
-    """
-    try:
-        require_non_negative_address(eprom, address)
-    except NegativeStartAddressError as e:
-        click.echo(str(e))
-        return 2
-    if size is not None:
-        try:
-            parsed_size = parse_size(size)
-        except ValueError:
-            return None
-        if parsed_size is not None and parsed_size < 1:
-            click.echo(_SIZE_TOO_SMALL_REFUSAL.format(eprom=eprom.upper(), size=size))
-            return 2
-    return None
-
-
-def _region_refusal_exit_code(
-    *,
-    eprom: str,
-    eprom_data: dict,
-    address: str | None,
-    size: str | None,
-    input_file: str | None = None,
-) -> int | None:
-    """D-17 region resolution and its two pre-wire refusals, shared by
-    `verify` and `blank`.
-
-    An explicit `--size` wins when given. Without one, the declared region
-    length is `input_file`'s own length (`verify`) or the rest of the chip
-    from `--address` onward (`input_file=None`, `blank`'s default) -- the
-    whole chip only when `--address` is also absent. `blank -a <addr>` with
-    no `--size` still declares a real, boundable region ("from `addr` to
-    the chip's end"), not "nothing to bound" -- CR-01 (202-05 code review):
-    an earlier version of this function left `length` as `None` whenever
-    both `--size` and `input_file` were absent, which skipped the
-    past-chip-end check entirely for exactly this case and let a malformed
-    `--address` reach the wire.
-
-    Both refusals are decided HERE, in the CLI tier, before either command
-    ever calls into `EpromOperator` -- `_operation_context` is what opens
-    the serial port, and D-17 requires both refusals to fire before that
-    happens. Returns an exit code (always 2) to refuse with, or `None` when
-    the region is acceptable and the caller should proceed to the real
-    operation.
-
-    Boundary, stated explicitly (CR-01): a start address exactly equal to
-    `memory-size` is past the last addressable byte (valid addresses are
-    `[0, memory-size)`) and is refused, with no region left to declare from
-    it; `start == memory-size - 1` with no `--size` is the last valid byte
-    and declares a 1-byte region, which is accepted.
-
-    A malformed `--address`/`--size` string is deliberately NOT this
-    function's job: `_setup_operation`'s own `parse_address`/`parse_size`
-    `ValueError` handling already refuses that -- also before the wire,
-    also exit 2, via the existing setup-failure path. Returning `None` here
-    lets that path run rather than parsing the string a second time with
-    different error handling.
-
-    A negative start address, a size below 1 byte and an empty input file
-    are refused here too: the firmware refuses a zero-length region at
-    setup.
-    """
-    refusal = _address_size_refusal_exit_code(eprom=eprom, address=address, size=size)
-    if refusal is not None:
-        return refusal
-    try:
-        start = parse_address(address) if address is not None else 0
-    except ValueError:
-        return None
-    start = start or 0
-
-    explicit_size: int | None = None
-    if size is not None:
-        try:
-            explicit_size = parse_size(size)
-        except ValueError:
-            return None
-
-    if explicit_size is not None and input_file is not None:
-        try:
-            file_length: int | None = os.path.getsize(input_file)
-        except OSError:
-            file_length = None
-        if file_length is not None and file_length < explicit_size:
-            click.echo(
-                f"{eprom.upper()}: refused -- the input file is {file_length} "
-                f"bytes, shorter than the requested --size of {explicit_size} "
-                "bytes. Comparing only the overlap would silently under-check "
-                "the file."
-            )
-            return 2
-
-    mem_size = eprom_data.get("memory-size")
-
-    # CR-01: a start address at or past the chip's declared size is refused
-    # unconditionally, before any length is even resolved -- there is no
-    # addressable byte left to declare a region from, regardless of whether
-    # --size was given. Checked first so the length-based check below never
-    # has to reason about a negative or zero "rest of chip" length.
-    if mem_size is not None and start >= mem_size:
-        click.echo(
-            f"{eprom.upper()}: refused -- the start address 0x{start:X} is "
-            f"at or past this chip's declared size (0x{mem_size:X})."
-        )
-        return 2
-
-    if explicit_size is not None:
-        length: int | None = explicit_size
-    elif input_file is not None:
-        try:
-            length = os.path.getsize(input_file)
-        except OSError:
-            length = None
-    elif mem_size is not None:
-        # blank's default (no --size): the declared region is the rest of
-        # the chip from `start` onward, not "nothing to bound" -- the
-        # `start >= mem_size` guard above already ruled out a non-positive
-        # length here, so this is always a real, positive length.
-        length = mem_size - start
-    else:
-        length = None
-
-    if explicit_size is None and input_file is not None and length == 0:
-        click.echo(_EMPTY_INPUT_FILE_REFUSAL.format(eprom=eprom.upper()))
-        return 2
-
-    if length is not None and mem_size is not None and start + length > mem_size:
-        click.echo(
-            f"{eprom.upper()}: refused -- the region 0x{start:X}-"
-            f"0x{start + length:X} runs past this chip's declared size "
-            f"(0x{mem_size:X})."
-        )
-        return 2
-
-    return None
-
-
-_ERASE_SECTOR_BLANK_REFUSAL = (
-    "{eprom}: refused -- ``-s``/``--sector-address`` cannot be combined "
-    "with ``-b``/``--blank-check``: the post-erase check is whole-device "
-    "and cannot follow a sector erase, and the host has no sector-size "
-    "knowledge to scope it with."
-)
-
-
-def _erase_sector_blank_refusal_exit_code(
-    *, eprom: str, sector_address: str | None, blank_check: bool
-) -> int | None:
-    """OQ-1's pre-wire refusal, sibling to `_region_refusal_exit_code` above
-    -- both decide before `EpromOperator` is reached and both return an
-    exit code rather than raising, because `_operation_context` is what
-    opens the serial port.
-
-    Measured hazard (205-RESEARCH.md § "Hazard: erase -s <sector> -b on
-    protocol 0x06"): on protocol ``0x06``, a non-zero ``handle->address``
-    selects a SECTOR erase in ``flash_nor_unlock_erase_execute``
-    (``flash_nor_unlock.cpp:118-126``), not the whole-device erase D-01's
-    post-erase check assumes. D-01's `erase -b` check is whole-device, and
-    the host is not told the sector size -- ``-s`` takes only an address,
-    with no sector-size field threaded to the CLI -- so an unconditional
-    whole-device check after a sector erase would report the untouched
-    remainder as non-blank and exit 1: a reliable false negative where
-    today the combination is a silent no-op (``0x06``'s erase-end
-    assignment was commented-out dead code for its whole life, then
-    deleted outright by ``205-03``'s blank-check sweep).
-
-    Two rejected alternatives, for the record: scoping the check to the
-    erased sector is blocked in practice, because the sector size is not
-    threaded to the CLI; silently skipping the check when ``-s`` is given
-    was rejected because it reproduces exactly the silently-passing defect
-    class Phase 201 exists to fix.
-
-    Decided before `resolve_chip` reaches any operator call -- it is a
-    pure argument-combination refusal over two CLI options, reading no
-    wire dict at all, so it is the cheapest correct place to stop and it
-    guarantees the erase does not run. Returns 2 -- the same class
-    `_region_refusal_exit_code` returns for both of its refusals, a usage
-    refusal decided before the wire; 1 stays reserved for "erased but not
-    blank" so D-02's three outcomes remain distinct -- or `None` when the
-    combination is acceptable and the caller should proceed to the erase.
-    """
-    if sector_address is not None and blank_check:
-        click.echo(_ERASE_SECTOR_BLANK_REFUSAL.format(eprom=eprom.upper()))
-        return 2
-    return None
+# The pre-port refusals live in firestarter.api.checks; these names stay for
+# the tests that format the texts.
+_SIZE_TOO_SMALL_REFUSAL = checks.SIZE_TOO_SMALL_REFUSAL
+_EMPTY_INPUT_FILE_REFUSAL = checks.EMPTY_INPUT_FILE_REFUSAL
+_NEGATIVE_SECTOR_ADDRESS_REFUSAL = checks.NEGATIVE_SECTOR_ADDRESS_REFUSAL
+_ERASE_SECTOR_BLANK_REFUSAL = checks.ERASE_SECTOR_BLANK_REFUSAL
 
 
 @cli.command(name="verify")
@@ -1275,26 +1087,13 @@ def verify(
     Without --size, the compared region is the input file's own length;
     with it, --size wins.
     """
-    eprom_data = resolve_chip(eprom, db=app.db, force=force)
-    refusal = _region_refusal_exit_code(
-        eprom=eprom,
-        eprom_data=eprom_data,
-        address=address,
-        size=size,
-        input_file=input_file,
-    )
-    if refusal is not None:
-        sys.exit(refusal)
-    verdict = app.eprom_operator.verify_eprom(
-        eprom,
-        eprom_data,
-        input_file,
-        address_str=address,
-        size_str=size,
-        operation_flags=_build_op_flags(force=force),
-        full=full,
-    )
-    sys.exit(verdict)
+    try:
+        outcome = _session(app).verify_file(
+            eprom, input_file, address=address, size=size, full=full, force=force
+        )
+    except OperationFailedError:
+        sys.exit(2)  # The operator logged the reason.
+    sys.exit(0 if outcome.match else 1)
 
 
 @cli.command(name="blank")
@@ -1338,21 +1137,13 @@ def blank(
     Without --size, the checked region is the whole chip; with it, --size
     wins.
     """
-    eprom_data = resolve_chip(eprom, db=app.db, force=force)
-    refusal = _region_refusal_exit_code(
-        eprom=eprom, eprom_data=eprom_data, address=address, size=size
-    )
-    if refusal is not None:
-        sys.exit(refusal)
-    verdict = app.eprom_operator.check_eprom_blank(
-        eprom,
-        eprom_data,
-        operation_flags=_build_op_flags(force=force),
-        address_str=address,
-        size_str=size,
-        full=full,
-    )
-    sys.exit(verdict)
+    try:
+        outcome = _session(app).blank_check(
+            eprom, address=address, size=size, full=full, force=force
+        )
+    except OperationFailedError:
+        sys.exit(2)  # The operator logged the reason.
+    sys.exit(0 if outcome.match else 1)
 
 
 @cli.command(name="erase")
@@ -1423,75 +1214,23 @@ def erase(
     An unsupported erase exits 1 by default; ``--ignore-unsupported`` makes it
     exit 0 instead, for scripting, while still printing the same line.
     """
-    sector_blank_refusal = _erase_sector_blank_refusal_exit_code(
-        eprom=eprom, sector_address=sector_address, blank_check=blank_check
-    )
-    if sector_blank_refusal is not None:
-        sys.exit(sector_blank_refusal)
-
     try:
-        negative_sector = (parse_address(sector_address) or 0) < 0
-    except ValueError:
-        negative_sector = False
-    if negative_sector:
-        click.echo(
-            _NEGATIVE_SECTOR_ADDRESS_REFUSAL.format(
-                eprom=eprom.upper(), address=sector_address
-            )
+        result = _session(app).erase(
+            eprom,
+            sector=sector_address,
+            blank_check=blank_check,
+            force=force,
         )
-        sys.exit(2)
-
-    eprom_data = resolve_chip(eprom, db=app.db, force=force)
-
-    # The database leaves FLAG_CAN_ERASE clear for flash4, so `write` never
-    # carries it. The erase sets it for this command only; setup_command
-    # refuses it on firmware without the 5 V software chip erase.
-    if flash4_erase_gate.is_flash4(eprom_data):
-        eprom_data = flash4_erase_gate.with_erase_flag(eprom_data)
-
-    full_record = app.db.get_eprom(eprom) or {}
-    if dip24_2816_erase_gate.is_affected(full_record.get("pin-map")):
-        click.echo(dip24_2816_erase_gate.refusal_text(eprom))
+    except EraseUnsupportedError as e:
+        click.echo(str(e))
         sys.exit(0 if ignore_unsupported else 1)
-
-    ok = app.eprom_operator.erase_eprom(
-        eprom,
-        eprom_data,
-        operation_flags=_build_op_flags(blank_check=blank_check, force=force),
-        address_str=sector_address,
-    )
-    if not ok:
-        # Fork D: the check never runs when the erase itself failed -- a
-        # not-blank verdict for a part that was never erased would be a
-        # fabricated claim about silicon, the same shape D-02 exists to
-        # refuse for a transport failure. No second port is opened.
-        sys.exit(1)
-    if not blank_check:
+    except OperationFailedError as e:
+        # The operator logged the reason. A failed erase exits 1 and runs no
+        # blank check; a blank check that could not run exits 2.
+        sys.exit(2 if e.operation == "blank check" else 1)
+    if result.blank is None:
         sys.exit(0)
-
-    # D-01: the firmware's own post-erase check ran inside the erase's own
-    # port session, as `firestarter_operation_end`. FWBLANK-02 deletes that
-    # assignment, so this is the host re-implementing the same meaning one
-    # tier up, through Phase 202's `check_eprom_blank` -- the same engine
-    # `blank` uses. That makes this a SECOND port open, which resets an
-    # Uno-class board between the erase and the check; an electrically
-    # erased part stays blank across that reset, so the added cost is
-    # wall-clock only, not correctness. Collapsing the two opens into one
-    # session is Phase 206's SESS-01. `address_str`/`size_str` are passed
-    # explicitly as `None` -- the whole-device scope is D-01's decision,
-    # not an omission -- and `full=False` is D-03's terse, first-mismatch
-    # mode. `check_eprom_blank` already returns the 0/1/2 verdict this
-    # docstring promises, so there is no mapping layer: `sys.exit` on it
-    # directly, exactly as `blank` does.
-    verdict = app.eprom_operator.check_eprom_blank(
-        eprom,
-        eprom_data,
-        operation_flags=_build_op_flags(force=force),
-        address_str=None,
-        size_str=None,
-        full=False,
-    )
-    sys.exit(verdict)
+    sys.exit(0 if result.blank.match else 1)
 
 
 @cli.command(name="id")
@@ -1506,35 +1245,30 @@ def erase(
 @map_typed_errors
 def chip_id(app: AppContext, eprom: str, force: bool) -> None:
     """Checks an EPROM, if supported."""
-    eprom_data = resolve_chip(eprom, db=app.db, force=force)
-    res, detected_id_value = app.eprom_operator.check_eprom_id(
-        eprom, eprom_data, operation_flags=_build_op_flags(force=force)
-    )
+    try:
+        result = _session(app).chip_id(eprom, force=force)
+    except OperationFailedError:
+        sys.exit(1)  # The operator logged the reason.
+    if result.match:
+        sys.exit(0)
 
-    if not res and detected_id_value:
-        logger.info(
-            f"Looking up detected Chip ID 0x{detected_id_value:X} in the database..."
-        )
-        found_eproms_for_detected_id = app.db.search_chip_id(detected_id_value)
-        if found_eproms_for_detected_id:
+    detected = result.detected
+    if detected:
+        logger.info(f"Looking up detected Chip ID 0x{detected:X} in the database...")
+        if result.candidates:
             logger.info(
-                f"The detected Chip ID 0x{detected_id_value:X} matches the following EPROMs in the database:"
+                f"The detected Chip ID 0x{detected:X} matches the following EPROMs in the database:"
             )
-            mapped_found_eproms = [
-                app.db.map_chip_record(ic, ic.get("manufacturer", "Unknown"))
-                for ic in found_eproms_for_detected_id
-            ]
             print_eprom_list_table(
-                mapped_found_eproms,
+                [dict(c) for c in result.candidates],
                 app.eprom_presenter.spec_builder,
                 app.db.names_needing_qualifier(),
             )
         else:
             logger.warning(
-                f"Detected Chip ID 0x{detected_id_value:X} not found in the database."
+                f"Detected Chip ID 0x{detected:X} not found in the database."
             )
-
-    sys.exit(0 if res else 1)
+    sys.exit(1)
 
 
 @cli.command(name="ram-test")
@@ -2154,9 +1888,7 @@ def dev_read(
 ) -> None:
     """Reads the content from an EPROM and prints data to console."""
     eprom_data = resolve_chip(eprom, db=app.db, force=force)
-    refusal = _address_size_refusal_exit_code(eprom=eprom, address=address, size=size)
-    if refusal is not None:
-        sys.exit(refusal)
+    checks.check_address_size(eprom, address, size)
     ok = app.eprom_operator.dev_read_eprom(
         eprom,
         eprom_data,

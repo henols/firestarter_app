@@ -1,0 +1,78 @@
+"""The Firestarter features as a Python library.
+
+    from firestarter.api import Session
+
+    session = Session("/dev/ttyACM0")
+    info = session.identify()
+    chip = session.chip("W27C512")
+    data = session.read(chip, on_progress=print)
+    outcome = session.verify(chip, data)
+
+The CLI is a wrapper around this package; a desktop UI can be one too. Every
+call returns a value or raises a typed exception (see `Session`). Nothing
+reads stdin, and nothing is printed: the package logs what it does, and a
+caller may show that log.
+"""
+
+from firestarter.api import checks
+from firestarter.api.session import Session
+from firestarter.api.types import (
+    Chip,
+    ChipIdResult,
+    CompareOutcome,
+    EraseResult,
+    Notice,
+    ProgrammerInfo,
+    Progress,
+)
+from firestarter.compare import CompareResult, MismatchRange
+from firestarter.exceptions import (
+    AmbiguousChipNameError,
+    ChipNotFoundError,
+    ChipNotImplementedError,
+    EpromOperationError,
+    EraseUnsupportedError,
+    FirmwareFrameVersionError,
+    FirmwareOutdatedError,
+    HardwareRevisionUnsupportedError,
+    OperationCancelled,
+    OperationFailedError,
+    ProgrammerNotFoundError,
+    RefusedError,
+    SerialError,
+)
+from firestarter.usb_boards import Target, list_targets
+
+__all__ = [
+    "AmbiguousChipNameError",
+    "Chip",
+    "ChipIdResult",
+    "ChipNotFoundError",
+    "ChipNotImplementedError",
+    "CompareOutcome",
+    "CompareResult",
+    "EpromOperationError",
+    "EraseResult",
+    "EraseUnsupportedError",
+    "FirmwareFrameVersionError",
+    "FirmwareOutdatedError",
+    "HardwareRevisionUnsupportedError",
+    "MismatchRange",
+    "Notice",
+    "OperationCancelled",
+    "OperationFailedError",
+    "ProgrammerInfo",
+    "ProgrammerNotFoundError",
+    "Progress",
+    "RefusedError",
+    "SerialError",
+    "Session",
+    "Target",
+    "checks",
+    "list_boards",
+]
+
+
+def list_boards(include_loader: bool = False) -> list[Target]:
+    """The boards on the USB bus that can be a programmer. Opens no port."""
+    return list_targets(include_ports=True, include_loader=include_loader)
