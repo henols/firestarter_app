@@ -8,6 +8,7 @@ Hardware Management Module
 
 import logging
 import time
+from collections.abc import Callable
 from typing import NamedTuple, TypedDict
 
 from firestarter.channel import PY32_BOARDS
@@ -192,6 +193,9 @@ class HardwareManager:
 
     def __init__(self, config_manager: ConfigManager):
         self.config = config_manager
+        # The error that ended the last command that returned False, or
+        # None. `firestarter.api` raises it instead of reading the log.
+        self.last_error: Exception | None = None
 
     def _execute_simple_command(
         self, command_dict: dict, operation_name: str
@@ -201,6 +205,7 @@ class HardwareManager:
         Returns (success_status, message_from_programmer).
         """
         comm = None
+        self.last_error = None
         try:
             comm = SerialCommunicator.find_and_connect(command_dict, self.config)
             # find_and_connect sends command_dict and expects an OK; the
@@ -211,9 +216,13 @@ class HardwareManager:
             else:
                 # This case should ideally be caught by find_and_connect if expect_ack fails.
                 logger.error(f"Failed to {operation_name.lower()}. No valid response.")
+                self.last_error = HardwareOperationError(
+                    f"{operation_name}: no valid response"
+                )
                 return False, None
         except SerialError as e:
             logger.error(f"{operation_name} failed: {e}")
+            self.last_error = e
             return False, None
         finally:
             if comm:
@@ -234,6 +243,7 @@ class HardwareManager:
         the data. Logs "<Label>: <msg>" or "Failed to read <label>: <msg>".
         """
         comm = None
+        self.last_error = None
         try:
             comm = SerialCommunicator.find_and_connect(command, self.config)
             is_ok, msg = comm.expect_ack()
@@ -241,9 +251,11 @@ class HardwareManager:
                 logger.info(f"{label}: {msg}")
                 return True
             logger.error(f"Failed to read {label.lower()}: {msg}")
+            self.last_error = HardwareOperationError(f"{label}: {msg}")
             return False
         except SerialError as e:
             logger.error(f"Failed to read {label.lower()}: {e}")
+            self.last_error = e
             return False
         finally:
             if comm:
@@ -334,6 +346,9 @@ class HardwareManager:
         refusal = _config_value_refusal(rev, r1_val, r2_val)
         if refusal:
             logger.error(f"Hardware configuration refused: {refusal}")
+            self.last_error = HardwareOperationError(
+                f"Hardware configuration refused: {refusal}"
+            )
             return False
         command = _command(COMMAND_CONFIG, flags)
         log_parts = []
@@ -373,10 +388,14 @@ class HardwareManager:
         """
         command = _command(COMMAND_CONFIG, flags)
         comm = None
+        self.last_error = None
         try:
             comm = SerialCommunicator.find_and_connect(command, self.config)
             response = comm.expect_ack_response()
             if response.type != "OK" or response.id != MSG_OK_CFG:
+                self.last_error = HardwareOperationError(
+                    f"The programmer did not report its calibration: {response.message}"
+                )
                 return None
             r1, r2, _override, bandgap_mv, bandgap_adc = response.params
             return {
@@ -387,6 +406,7 @@ class HardwareManager:
             }
         except SerialError as e:
             logger.debug(f"Failed to read calibration: {e}")
+            self.last_error = e
             return None
         finally:
             if comm:
@@ -400,10 +420,12 @@ class HardwareManager:
         the port opens: the firmware refuses it too.
         """
         if not CONFIG_BANDGAP_MIN_MV <= bandgap_mv <= CONFIG_BANDGAP_MAX_MV:
-            logger.error(
+            text = (
                 f"Calibration refused: the bandgap {bandgap_mv} mV is "
                 f"outside {CONFIG_BANDGAP_MIN_MV}-{CONFIG_BANDGAP_MAX_MV} mV."
             )
+            logger.error(text)
+            self.last_error = HardwareOperationError(text)
             return False
         command = _command(COMMAND_CONFIG, flags, bg=bandgap_mv)
         success, _ = self._execute_simple_command(command, "Calibration")
@@ -413,16 +435,31 @@ class HardwareManager:
         self,
         state_to_set: int,
         voltage_type_str: str,
-        timeout_seconds: int | None = None,
+        timeout_seconds: float | None = None,
         flags: int = 0,
+        on_sample: Callable[[int, int], None] | None = None,
+        cancel: Callable[[], bool] | None = None,
     ) -> bool:
         """
         Continuously reads and prints voltage from the programmer.
+
+        `on_sample(rail_mv, vcc_mv)` (firestarter.api) gets each reading in
+        place of the printed line; nothing is printed then. `cancel()` is
+        asked after each reading; when it returns True the reading stops
+        as at a timeout. A failure is kept in `last_error`.
         """
+        self.last_error = None
+        if on_sample is None:
+            show: Callable[..., None] = print
+        else:
+
+            def show(*_args: object, **_kwargs: object) -> None:
+                pass
+
         logger.info(f"Reading {voltage_type_str} voltage...")
         if timeout_seconds:
             logger.info(f"Reading will stop after {timeout_seconds} seconds.")
-        else:
+        elif on_sample is None:
             logger.info("Reading continuously. Press Ctrl+C to stop.")
 
         command_for_connect = _command(state_to_set, flags)
@@ -470,6 +507,9 @@ class HardwareManager:
                 logger.error(
                     f"Firmware did not signal ready for voltage reading: {msg}"
                 )
+                self.last_error = HardwareOperationError(
+                    f"Firmware did not signal ready for voltage reading: {msg}"
+                )
                 return False
             logger.debug(f"Firmware ready for voltage reading: {msg}")
 
@@ -497,20 +537,26 @@ class HardwareManager:
                             f"{voltage_type_str}: {volts(rail_mv)}, "
                             f"Internal VCC: {volts(vcc_mv)}"
                         )
-                    print(f"\r{message}    ", end="", flush=True)
+                        if on_sample is not None:
+                            on_sample(rail_mv, vcc_mv)
+                    show(f"\r{message}    ", end="", flush=True)
 
                     if timeout_seconds and (time.time() - start_time > timeout_seconds):
-                        print()  # Newline after continuous printing
+                        show()  # Newline after continuous printing
                         stopped = stop_monitor()
                         logger.info(
                             f"{voltage_type_str} reading timed out after {timeout_seconds}s."
                         )
                         return stopped
+                    if cancel is not None and cancel():
+                        stopped = stop_monitor()
+                        logger.info(f"{voltage_type_str} reading stopped.")
+                        return stopped
 
                     comm.send_ack()  # Acknowledge data and request next reading
                 elif response_type == "OK":
                     monitor_active = False
-                    print()
+                    show()
                     logger.info(
                         f"{voltage_type_str} reading finished by programmer: {message or 'OK'}"
                     )
@@ -520,24 +566,32 @@ class HardwareManager:
                     # do NOT ack here -- the reading it precedes is still
                     # coming. No log call: _log_response in serial_comm
                     # already surfaces every WARN frame at logging.WARNING.
-                    print()
+                    show()
                 elif response_type == "ERROR":
                     monitor_active = False
-                    print()
+                    show()
                     logger.error(f"Error reading {voltage_type_str}: {message}")
+                    self.last_error = HardwareOperationError(
+                        f"Error reading {voltage_type_str}: {message}"
+                    )
                     return False
                 else:  # Timeout or unexpected
-                    print()
+                    show()
                     logger.error(
                         f"Unexpected response or timeout reading {voltage_type_str}: {response_type} - {message}"
                     )
+                    self.last_error = HardwareOperationError(
+                        f"Unexpected response or timeout reading "
+                        f"{voltage_type_str}: {response_type} - {message}"
+                    )
                     return False
         except (SerialError, HardwareOperationError) as e:
-            print()
+            show()
             logger.error(f"Failed to read {voltage_type_str} voltage: {e}")
+            self.last_error = e
             return False
         except KeyboardInterrupt:
-            print()  # Newline after Ctrl+C
+            show()  # Newline after Ctrl+C
             if monitor_active and not stop_monitor():
                 return False
             logger.info(f"\n{voltage_type_str} reading stopped by user.")
@@ -567,6 +621,23 @@ class HardwareManager:
     ) -> bool:
         """Reads the VPE voltage from the programmer."""
         return self._read_voltage_loop(COMMAND_READ_VPE, "VPE", timeout_seconds, flags)
+
+    def monitor_voltage(
+        self,
+        rail: str,
+        on_sample: Callable[[int, int], None],
+        cancel: Callable[[], bool] | None = None,
+        timeout_seconds: float | None = None,
+        flags: int = 0,
+    ) -> bool:
+        """Read the "VPP" or "VPE" rail until `cancel()` returns True, the
+        timeout ends, or the firmware ends the reading. Each reading goes to
+        `on_sample(rail_mv, vcc_mv)`; nothing is printed. Returns False on a
+        failure, with the error in `last_error`."""
+        state = {"VPP": COMMAND_READ_VPP, "VPE": COMMAND_READ_VPE}[rail]
+        return self._read_voltage_loop(
+            state, rail, timeout_seconds, flags, on_sample=on_sample, cancel=cancel
+        )
 
     def _parse_voltage_frame(self, response: Response) -> tuple[int, int] | None:
         """

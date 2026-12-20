@@ -321,3 +321,282 @@ def test_chip_resolves_from_the_database():
     assert chip.pins == 28
     assert chip.protocol
     assert session.search("27C512")
+
+
+# --- write ------------------------------------------------------------------
+
+
+def _connects(*serials):
+    """A connect factory that gives each connect the next fake port."""
+    from .conftest import comm_on
+
+    queue = list(serials)
+    return lambda: comm_on(queue.pop(0))
+
+
+def _fake_port(frames):
+    from .conftest import _FakeSerial
+
+    port = _FakeSerial()
+    for frame in frames:
+        port.feed(frame)
+    return port
+
+
+def test_write_bytes_then_verify(capsys):
+    from .conftest import write_success_frames
+
+    payload = b"\xaa" * 8
+    write_port = _fake_port(write_success_frames())
+    read_port = _fake_port(read_phase_frames(payload))
+    notices = []
+
+    with connect_via(_connects(write_port, read_port)) as sent:
+        result = _session().write(
+            "AT28C256", payload, verify=True, on_notice=notices.append
+        )
+
+    assert result.verify is not None and result.verify.match
+    assert result.timing and result.verify_timing
+    from firestarter.constants import COMMAND_READ, COMMAND_WRITE
+
+    assert [d["cmd"] for d in sent] == [COMMAND_WRITE, COMMAND_READ]
+    assert capsys.readouterr().out == ""
+
+
+def test_write_gives_the_pulse_notice():
+    operator = Mock(spec=EpromOperator)
+    operator.write_eprom.return_value = True
+    notices = []
+    _session(operator).write_file(
+        "M27C512", "x.bin", pulse_us=500, on_notice=notices.append
+    )
+    assert [n.code for n in notices] == ["pulse-override"]
+    assert operator.write_eprom.call_args.kwargs["pulse_us"] == 500
+
+
+def test_write_skip_sdp_unlock_on_another_protocol_gives_a_notice():
+    operator = Mock(spec=EpromOperator)
+    operator.write_eprom.return_value = True
+    notices = []
+    result = _session(operator).write_file(
+        "M27C512", "x.bin", skip_sdp_unlock=True, on_notice=notices.append
+    )
+    assert [n.code for n in notices] == ["skip-sdp-unlock-no-effect"]
+    assert result.sdp_unlock_skipped
+
+
+def test_write_with_a_negative_address_is_refused():
+    operator = Mock(spec=EpromOperator)
+    with pytest.raises(RefusedError):
+        _session(operator).write_file("M27C512", "x.bin", address=-16)
+    operator.write_eprom.assert_not_called()
+
+
+def test_full_without_verify_is_refused():
+    with pytest.raises(RefusedError):
+        _session(Mock(spec=EpromOperator)).write_file("M27C512", "x.bin", full=True)
+
+
+def test_a_pulse_out_of_range_is_refused():
+    with pytest.raises(RefusedError):
+        _session(Mock(spec=EpromOperator)).write_file("M27C512", "x", pulse_us=0)
+
+
+def test_a_write_that_landed_without_the_sdp_ack_says_so():
+    operator = Mock(spec=EpromOperator)
+    operator.write_eprom.return_value = False
+    operator.last_write_attempt_verdict = 0
+    with pytest.raises(OperationFailedError) as err:
+        _session(operator).write_file("M27C512", "x.bin")
+    assert err.value.landed and not err.value.transport
+
+
+def test_a_write_with_no_programmer_is_a_transport_failure():
+    operator = Mock(spec=EpromOperator)
+    operator.write_eprom.return_value = False
+    operator.last_write_attempt_verdict = 2
+    with pytest.raises(OperationFailedError) as err:
+        _session(operator).write_file("M27C512", "x.bin")
+    assert err.value.transport and not err.value.landed
+
+
+def test_a_failed_read_back_is_a_verify_failure():
+    operator = Mock(spec=EpromOperator)
+    operator.write_eprom.return_value = True
+    operator.verify_eprom.return_value = 2
+    with pytest.raises(OperationFailedError) as err:
+        _session(operator).write_file("M27C512", "x.bin", verify=True)
+    assert err.value.operation == "verify" and err.value.landed
+
+
+# --- RAM test ---------------------------------------------------------------
+
+
+def _sram_name(db: EpromDatabase, non_volatile: bool) -> str:
+    from firestarter import ram_test
+
+    for row in db.get_eproms():
+        name = row["name"]
+        record = db.get_eprom(name) or {}
+        if (
+            ram_test.refusal_reason(record, name) is None
+            and ram_test.is_non_volatile(record) == non_volatile
+        ):
+            try:
+                Session.from_parts(
+                    config=ConfigManager(),
+                    db=db,
+                    operator=Mock(spec=EpromOperator),
+                    hardware=Mock(spec=HardwareManager),
+                ).chip(name)
+            except Exception:
+                continue
+            return name
+    pytest.skip("no such RAM in the database")
+
+
+def test_ram_test_refuses_an_eprom():
+    operator = Mock(spec=EpromOperator)
+    with pytest.raises(RefusedError):
+        _session(operator).ram_test("M27C512")
+    operator.ram_test.assert_not_called()
+
+
+def test_ram_test_pass_and_the_non_volatile_notice():
+    db = EpromDatabase(skip_local_override=True)
+    operator = Mock(spec=EpromOperator)
+    operator.ram_test.return_value = (True, None, None)
+    notices = []
+    result = _session(operator, db).ram_test(
+        _sram_name(db, non_volatile=True), on_notice=notices.append
+    )
+    assert result.passed and result.size
+    assert [n.code for n in notices] == ["ram-test-overwrites"]
+
+
+def test_ram_test_that_cannot_finish_raises():
+    db = EpromDatabase(skip_local_override=True)
+    operator = Mock(spec=EpromOperator)
+    operator.ram_test.return_value = (False, None, "no response")
+    with pytest.raises(OperationFailedError, match="did not complete"):
+        _session(operator, db).ram_test(_sram_name(db, non_volatile=False))
+
+
+# --- hardware ---------------------------------------------------------------
+
+
+def _hw_session(hardware: Mock) -> Session:
+    return Session.from_parts(
+        config=ConfigManager(),
+        db=Mock(),
+        operator=Mock(spec=EpromOperator),
+        hardware=hardware,
+    )
+
+
+def test_calibrate_stores_and_reads_back():
+    from firestarter.api import Calibration
+
+    hardware = Mock(spec=HardwareManager)
+    hardware.read_calibration.side_effect = [
+        {"r1": 1, "r2": 2, "bandgap_mv": 1100, "bandgap_adc": 225},
+        {"r1": 1, "r2": 2, "bandgap_mv": 1118, "bandgap_adc": 225},
+    ]
+    hardware.set_bandgap_mv.return_value = True
+    change = _hw_session(hardware).calibrate(5.09)
+    assert change.bandgap_mv == 1118  # 5090 mV * 225 / 1024
+    assert change.after == Calibration(1, 2, 1118, 225)
+    hardware.set_bandgap_mv.assert_called_once_with(1118)
+
+
+def test_calibrate_refuses_a_board_without_bandgap_calibration():
+    hardware = Mock(spec=HardwareManager)
+    hardware.read_calibration.return_value = {
+        "r1": 1,
+        "r2": 2,
+        "bandgap_mv": 1100,
+        "bandgap_adc": 0,
+    }
+    with pytest.raises(RefusedError, match="no bandgap calibration"):
+        _hw_session(hardware).calibrate(5.0)
+    hardware.set_bandgap_mv.assert_not_called()
+
+
+def test_calibrate_refuses_a_reading_that_does_not_fit():
+    hardware = Mock(spec=HardwareManager)
+    hardware.read_calibration.return_value = {
+        "r1": 1,
+        "r2": 2,
+        "bandgap_mv": 1100,
+        "bandgap_adc": 225,
+    }
+    with pytest.raises(RefusedError, match="refused"):
+        _hw_session(hardware).calibrate(9.9)
+
+
+def test_a_calibration_that_was_not_stored_raises():
+    hardware = Mock(spec=HardwareManager)
+    hardware.read_calibration.side_effect = [
+        {"r1": 1, "r2": 2, "bandgap_mv": 1100, "bandgap_adc": 225},
+        {"r1": 1, "r2": 2, "bandgap_mv": 1100, "bandgap_adc": 225},
+    ]
+    hardware.set_bandgap_mv.return_value = True
+    with pytest.raises(OperationFailedError, match="not stored"):
+        _hw_session(hardware).calibrate(5.09)
+
+
+def test_set_hardware_config_refuses_a_bad_revision():
+    hardware = Mock(spec=HardwareManager)
+    with pytest.raises(RefusedError):
+        _hw_session(hardware).set_hardware_config(revision=9)
+    hardware.set_hardware_config.assert_not_called()
+
+
+def test_read_voltage_gives_samples_and_passes_cancel():
+    from firestarter.api import VoltageSample
+
+    hardware = Mock(spec=HardwareManager)
+    cancel = threading.Event()
+
+    def monitor(rail, on_sample, cancel=None, timeout_seconds=None):
+        on_sample(12500, 5010)
+        assert cancel is not None and not cancel()
+        return True
+
+    hardware.monitor_voltage.side_effect = monitor
+    samples = []
+    _hw_session(hardware).read_voltage("VPP", samples.append, cancel=cancel)
+    assert samples == [VoltageSample("VPP", 12500, 5010)]
+
+
+def test_a_failed_voltage_read_raises_with_the_cause():
+    from firestarter.exceptions import HardwareOperationError
+
+    hardware = Mock(spec=HardwareManager)
+    hardware.monitor_voltage.return_value = False
+    hardware.last_error = HardwareOperationError("no ready")
+    with pytest.raises(OperationFailedError) as err:
+        _hw_session(hardware).read_voltage("VPE", print)
+    assert isinstance(err.value.cause, HardwareOperationError)
+
+
+def test_cli_write_with_a_negative_address_exits_2(tmp_path):
+    """The write refusal is the same as read, verify and blank: exit 2 with
+    the text on stdout, before the port opens. (It exited 1 before the API.)"""
+    from click.testing import CliRunner
+
+    from firestarter.cli_handlers import cli
+
+    from .conftest import make_app_context
+
+    image = tmp_path / "in.bin"
+    image.write_bytes(b"\x00" * 16)
+    operator = Mock(spec=EpromOperator)
+    app = make_app_context(eprom_operator=operator)
+    result = CliRunner().invoke(
+        cli, ["write", "M27C512", str(image), "-a", "-0x10"], obj=app
+    )
+    assert result.exit_code == 2
+    assert "is negative" in result.output
+    operator.write_eprom.assert_not_called()

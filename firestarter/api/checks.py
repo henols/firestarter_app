@@ -11,24 +11,44 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from firestarter import dip24_2816_erase_gate, flash4_erase_gate
+from firestarter import dip24_2816_erase_gate, flash4_erase_gate, ram_test
 from firestarter.address_parser import (
     parse_address,
     parse_size,
     require_non_negative_address,
 )
+from firestarter.api.types import Notice
+from firestarter.constants import FIXED_VREFINT_MV
+from firestarter.database import EpromDatabase
 from firestarter.exceptions import (
     EraseUnsupportedError,
     NegativeStartAddressError,
     RefusedError,
 )
+from firestarter.sdp_capability import SDP_PROTOCOL_ID, sdp_capability
 
 __all__ = [
+    "PULSE_US_MAX",
+    "PULSE_US_MIN",
+    "CAL_READ_FAILED_TEXT",
+    "CAL_OUT_OF_RANGE_TEXT",
+    "CAL_VCC_MAX_V",
+    "NO_BANDGAP_CAL_TEXT",
     "check_address_size",
     "check_erase_options",
+    "check_pulse",
+    "check_ram_test",
     "check_region",
+    "check_vcc_reading",
+    "check_write_options",
     "erase_chip_data",
+    "pulse_notice",
+    "sdp_decision",
+    "skip_erase_notice",
 ]
+
+PULSE_US_MIN = 1
+PULSE_US_MAX = 65535
 
 SIZE_TOO_SMALL_REFUSAL = "{eprom}: refused -- the size {size!r} is less than 1 byte."
 EMPTY_INPUT_FILE_REFUSAL = "{eprom}: refused -- the input file is empty."
@@ -178,3 +198,157 @@ def erase_chip_data(
     if flash4_erase_gate.is_flash4(chip_data):
         return flash4_erase_gate.with_erase_flag(chip_data)
     return dict(chip_data)
+
+
+# --- write ------------------------------------------------------------------
+
+
+def check_write_options(verify: bool, full: bool) -> None:
+    """`full` applies to the read-back of a verify only."""
+    if full and not verify:
+        raise RefusedError(
+            "full has no meaning without verify: there is no read-back "
+            "comparison for it to apply to."
+        )
+
+
+def check_pulse(pulse_us: int | None) -> None:
+    """A pulse-width override is 1 to 65535 us. This is the CLI's range, not
+    a wire limit; the firmware refuses a pulse too wide for the chip."""
+    if pulse_us is not None and not PULSE_US_MIN <= pulse_us <= PULSE_US_MAX:
+        raise RefusedError(
+            f"The pulse width {pulse_us} us is outside "
+            f"{PULSE_US_MIN}-{PULSE_US_MAX} us."
+        )
+
+
+def pulse_notice(
+    eprom: str, chip_data: Mapping[str, Any], pulse_us: int | None
+) -> Notice | None:
+    """The notice that the run does not use the database pulse width.
+
+    Always given with an override, so a log kept without the command line
+    still says which pulse was used.
+    """
+    if pulse_us is None:
+        return None
+    db_pulse = chip_data.get("pulse-delay", 0)
+    db_shown = (
+        f"{db_pulse} us" if db_pulse else "firmware default (database supplied none)"
+    )
+    return Notice(
+        "warning",
+        "pulse-override",
+        f"{eprom.upper()}: --pulse-us {pulse_us} overrides the database "
+        f"program pulse for this run ({db_shown} -> {pulse_us} us). "
+        "This run's timing is NOT the database's.",
+    )
+
+
+def sdp_decision(
+    eprom: str, db: EpromDatabase, skip_sdp_unlock: bool
+) -> tuple[bool, Notice | None]:
+    """Whether a write skips the firmware's SDP unlock, and why.
+
+    On protocol 0x0D the firmware unlocks software data protection at the
+    start of every write. On a part with no SDP decoder that unlock stores
+    its command bytes as data, so the host skips it for every 0x0D part that
+    `sdp_capability` refuses. The automatic unlock stays on for every other
+    0x0D part: it is why no manual unlock command is needed. On another
+    protocol the opt-out has no effect; the write goes on.
+    """
+    entry = db.get_eprom(eprom)
+    is_0x0d = bool(entry) and entry.get("protocol-id") == SDP_PROTOCOL_ID
+    allowed, reason = sdp_capability(eprom, db)
+    if is_0x0d and not allowed and not skip_sdp_unlock:
+        return True, Notice(
+            "warning",
+            "sdp-unlock-auto-skipped",
+            f"{eprom.upper()}: auto-setting --skip-sdp-unlock on your behalf "
+            f"({reason}). Firmware's automatic SDP unlock is keyed on "
+            "protocol, not on this specific part, so without this the unlock "
+            "sequence's command bytes would be stored as data at the "
+            "bus-truncated magic addresses on a part with no SDP command "
+            "decoder.",
+        )
+    if skip_sdp_unlock and not is_0x0d:
+        observed = entry.get("protocol-id") if entry else None
+        return True, Notice(
+            "warning",
+            "skip-sdp-unlock-no-effect",
+            f"{eprom.upper()}: --skip-sdp-unlock has no effect on this chip's "
+            f"protocol (observed protocol {observed!r}) — firmware "
+            "only reads this bit on protocol 0x0D writes. Proceeding with a "
+            "normal write.",
+        )
+    return skip_sdp_unlock, None
+
+
+def skip_erase_notice(
+    eprom: str, record: Mapping[str, Any] | None, skip_erase: bool
+) -> Notice | None:
+    """The notice that skip-erase does nothing on a protocol 0x0D write.
+
+    The 28C write path does no erase. The flag is still sent, so a script
+    that sets it for a mixed batch sends the same frames.
+    """
+    if skip_erase and record and record.get("protocol-id") == SDP_PROTOCOL_ID:
+        return Notice(
+            "warning",
+            "skip-erase-no-effect",
+            f"{eprom.upper()}: --skip-erase has nothing to skip on this "
+            "chip's protocol — the 28C family's write path (protocol 0x0D) "
+            "performs no erase step, so there is nothing here for this "
+            "flag to skip; each page write applies directly. The family "
+            "does have a standalone erase, reachable as `firestarter "
+            "erase`, which this flag does not affect. Proceeding with a "
+            "normal write.",
+        )
+    return None
+
+
+# --- RAM test ---------------------------------------------------------------
+
+
+def check_ram_test(eprom: str, record: Mapping[str, Any]) -> Notice | None:
+    """Refuse a part the RAM test cannot run on. For a non-volatile part,
+    return the notice that its data will be overwritten."""
+    reason = ram_test.refusal_reason(record, eprom)
+    if reason:
+        raise RefusedError(reason)
+    if ram_test.is_non_volatile(record):
+        return Notice(
+            "warning",
+            "ram-test-overwrites",
+            f"{eprom.upper()} is non-volatile: all data on this part will "
+            "be overwritten.",
+        )
+    return None
+
+
+# --- calibration ------------------------------------------------------------
+
+CAL_VCC_MAX_V = 10.0
+"""A plausibility bound for a 5 V supply pin, not a wire limit: the host
+sends the bandgap, not the reading. A reading above it is a typo."""
+
+NO_BANDGAP_CAL_TEXT = (
+    "This board has no bandgap calibration. It reads the voltages against "
+    f"its fixed internal reference ({FIXED_VREFINT_MV} mV)."
+)
+CAL_READ_FAILED_TEXT = (
+    "Could not read the calibration. The firmware may be older than this CLI."
+)
+CAL_OUT_OF_RANGE_TEXT = (
+    "Calibration refused. The result was outside 1000-1200 mV, which "
+    "means the reading does not match this board. Check that the "
+    "multimeter is on the 5V pin and that the value is in volts."
+)
+
+
+def check_vcc_reading(vcc_v: float) -> None:
+    """A multimeter reading of the 5 V pin is above 0 and at most 10 V."""
+    if not 0 < vcc_v <= CAL_VCC_MAX_V:
+        raise RefusedError(
+            f"The VCC reading {vcc_v:g} V is outside 0-{CAL_VCC_MAX_V:g} V."
+        )

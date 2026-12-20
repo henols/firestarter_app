@@ -7,8 +7,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from firestarter.compare import CompareResult
+from firestarter.constants import FIXED_VREFINT_MV
+from firestarter.ram_test import RamTestFailure
 
 __all__ = [
+    "BANDGAP_NOMINAL_MV",
+    "Calibration",
+    "CalibrationChange",
     "Chip",
     "ChipIdResult",
     "CompareOutcome",
@@ -16,7 +21,13 @@ __all__ = [
     "Notice",
     "Progress",
     "ProgrammerInfo",
+    "RamTestResult",
+    "VoltageSample",
+    "WriteResult",
 ]
+
+BANDGAP_NOMINAL_MV = 1100
+"""The nominal bandgap reference of an AVR board, in mV."""
 
 
 @dataclass(frozen=True)
@@ -155,3 +166,90 @@ class EraseResult:
     when one was asked for."""
 
     blank: CompareOutcome | None = None
+
+
+@dataclass(frozen=True)
+class WriteResult:
+    """The result of a write that landed.
+
+    `verify` is the read-back of the written region, when a verify was asked
+    for. `sdp_unlock_skipped` is true when the write told the firmware to
+    skip its SDP unlock, by request or by the host's own decision (a notice
+    says why). The timings are display text, for example "1.2s, 53.3 KB/s".
+    """
+
+    verify: CompareOutcome | None = None
+    sdp_unlock_skipped: bool = False
+    timing: str | None = None
+    verify_timing: str | None = None
+
+
+@dataclass(frozen=True)
+class RamTestResult:
+    """The result of a RAM test that ran to the end.
+
+    `failure` is the first bad cell when `passed` is false.
+    """
+
+    passed: bool
+    size: int
+    seconds: float
+    failure: RamTestFailure | None = None
+
+
+@dataclass(frozen=True)
+class Calibration:
+    """The stored calibration of the programmer.
+
+    `r1` and `r2` are the VPE divider resistors in ohm. `bandgap_mv` is the
+    stored reference. `bandgap_adc` is the raw bandgap count; it is 0 on a
+    board that takes no calibration (the PY32 boards), which read against a
+    fixed internal reference.
+    """
+
+    r1: int
+    r2: int
+    bandgap_mv: int
+    bandgap_adc: int
+
+    @property
+    def calibratable(self) -> bool:
+        """Whether the board takes a bandgap calibration."""
+        return self.bandgap_adc != 0
+
+    @property
+    def reference_mv(self) -> int:
+        """The reference the board reads its voltages against."""
+        return self.bandgap_mv if self.calibratable else FIXED_VREFINT_MV
+
+    @property
+    def nominal(self) -> bool:
+        """Whether the stored reference is the nominal 1100 mV."""
+        return self.bandgap_mv == BANDGAP_NOMINAL_MV
+
+    @property
+    def uncalibrated_error(self) -> float:
+        """How far the readings were off before this calibration: +0.02 means
+        2 percent high, -0.02 means 2 percent low."""
+        return BANDGAP_NOMINAL_MV / self.bandgap_mv - 1 if self.bandgap_mv else 0.0
+
+
+@dataclass(frozen=True)
+class CalibrationChange:
+    """A calibration that was stored and read back.
+
+    `before` is None when the earlier value could not be read.
+    """
+
+    before: Calibration | None
+    after: Calibration | None
+    bandgap_mv: int
+
+
+@dataclass(frozen=True)
+class VoltageSample:
+    """One reading of the VPP or VPE rail, with the board's internal VCC."""
+
+    rail: str
+    mv: int
+    vcc_mv: int

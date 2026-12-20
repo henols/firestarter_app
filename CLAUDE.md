@@ -98,8 +98,11 @@ desktop UI (`firestarter_ui`).
 - `Session(port)` keeps its own port (`api/_config.py`) and writes `config.json` only with
   `persist_port=True`. The CLI builds its session with `Session.from_parts(...)` from its
   `AppContext`, so its tests can inject operator doubles.
-- Moved so far: `read`, `verify`, `blank`, `erase`, `id`, and `identify`. The other commands still
-  call the operators from the handler.
+- Through `Session`: `read`, `verify`, `blank`, `erase`, `id`, `write`, `ram-test` and `cal`, and
+  in the API also `identify`, `set_hardware_config` and `read_voltage`. `hw`, `config`, `vpp` and
+  `vpe` call the hardware manager directly; they have no checks of their own. Messages that the
+  host has for the operator but that are not the result go to `on_notice(Notice)`; the CLI prints
+  them on stdout.
 - `firestarter.api` is in the strict mypy list. It must not import click, rich or tqdm.
 
 ### Release-Channel Gate
