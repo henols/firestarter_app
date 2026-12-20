@@ -633,6 +633,12 @@ def fw_board(monkeypatch):
         "fetch_release_info",
         lambda self, **kw: (latest, "https://example.invalid/fw.hex"),
     )
+    # the same on every machine: an avrdude is "found", none is looked up or downloaded
+    monkeypatch.setattr(
+        firmware.FirmwareManager,
+        "_ensure_avrdude",
+        lambda self, override: "/usr/bin/avrdude",
+    )
     installs = []
     monkeypatch.setattr(
         firmware.FirmwareManager,
