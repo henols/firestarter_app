@@ -24,17 +24,14 @@ from firestarter import __version__ as version
 from firestarter import command_frame as cf
 from firestarter import (
     log_capture,
-    page_size_gate,
     ram_test,
     sdp_honesty,  # unreadable_state_caveat(), called not re-authored
     transport_counters,
     usb_boards,
 )
-from firestarter.address_parser import (
-    require_non_negative_address,
-)
 from firestarter.api import checks
 from firestarter.api.session import Session
+from firestarter.api.types import BANDGAP_NOMINAL_MV, Notice
 from firestarter.channel import (
     BETA_ONLY_DEV_COMMANDS,
     PY32_BOARDS,
@@ -106,7 +103,7 @@ from firestarter.exceptions import (
 )
 from firestarter.firmware import FIRMWARE_VERSION_RE, FirmwareManager
 from firestarter.fw_release_gate import feature_version, require_installable_release
-from firestarter.hardware import HardwareManager, bandgap_from_measured_vcc
+from firestarter.hardware import HardwareManager
 from firestarter.lock_status import (
     classify_protection_response,
     exit_code_for_class,
@@ -119,7 +116,6 @@ from firestarter.protection_readability import (
     GATE_TOKEN_UNDOCUMENTED_ALIAS,
     protection_gate_for_entry,
 )
-from firestarter.sdp_capability import SDP_PROTOCOL_ID, sdp_capability
 from firestarter.timestamps import iso_cet
 
 logger = logging.getLogger("Firestarter")
@@ -180,6 +176,11 @@ def _session(app: AppContext) -> Session:
         hardware=app.hardware_manager,
         progress_bar=True,
     )
+
+
+def _echo_notice(notice: Notice) -> None:
+    """Show a notice of the session on stdout, at every verbosity."""
+    click.echo(notice.text)
 
 
 def _complete_eprom(
@@ -803,239 +804,71 @@ def write(
             "comparison for it to apply to."
         )
 
-    eprom_data = resolve_chip(eprom, db=app.db, force=force)
-
-    # A SEPARATE, sibling `if` -- never an
-    # `elif` chained onto the SDP auto-set or skip-erase blocks below, so this
-    # can co-fire with either on the same chip. click.echo (never logger.info):
-    # this must be visible at DEFAULT verbosity, with no -v needed. Reason:
-    # a bench artifact or log captured without the command line beside it
-    # cannot otherwise tell you the pulse was not the database's -- and
-    # this evidence will be read by strangers.
-    if pulse_us is not None:
-        db_pulse = eprom_data.get("pulse-delay", 0)
-        db_shown = (
-            f"{db_pulse} us"
-            if db_pulse
-            else "firmware default (database supplied none)"
-        )
-        click.echo(
-            f"{eprom.upper()}: --pulse-us {pulse_us} overrides the database "
-            f"program pulse for this run ({db_shown} -> {pulse_us} us). "
-            "This run's timing is NOT the database's."
-        )
-
-    # SDP auto-set: decided here, in the handler, because
-    # this is the last place with both the chip NAME and app.db — resolve_chip's
-    # programmer dict carries neither `protocol-id` nor `name`.
-    # This is a DELIBERATE DIVERGENCE from 3.0.0b11 for the capability-refused
-    # 0x0D subset, not a no-op: today's `write` already emits the SDP-disable
-    # sequence before the payload on those parts, leaving 0x2AAA<-0x55 /
-    # 0x5555<-0x20 stored as data at the bus-truncated magic addresses (an
-    # address-ranged or short write does not get overwritten by the payload).
-    # The trade-off is dissolved rather than decided on the derived 43/41
-    # partition: a part with no SDP has nothing to unlock, so suppressing its
-    # auto-unlock costs that part nothing and additionally avoids those three
-    # stored bytes. Residual risk is confined to 9 watch-listed entries.
-    sdp_entry = app.db.get_eprom(eprom)
-    is_protocol_0x0d = (
-        bool(sdp_entry) and sdp_entry.get("protocol-id") == SDP_PROTOCOL_ID
-    )
-    allowed, sdp_reason = sdp_capability(eprom, app.db)
-    # SDP auto-unlock tripwire -- THE decision site. This condition IS the
-    # removal-safety argument for deleting the standalone
-    # `firestarter dev sdp` subcommand): that deletion was safe only BECAUSE
-    # this auto-unlock fires by default, unconditionally, for every
-    # capability-refused protocol-0x0D part on every `write` -- no user needs
-    # a manual unlock surface as long as this stays true. Flipping either
-    # default this condition depends on (`skip_sdp_unlock: bool = False` in
-    # `_build_op_flags` above, or the `--skip-sdp-unlock` Click option's
-    # `default=False` above), narrowing this condition, or making the flag
-    # default to SKIPPING the unlock invalidates the removal argument and
-    # requires that removal decision to be revisited alongside the change. The
-    # companion test that pins this dependency and fails if it breaks is
-    # `test_dev_sdp_removal_is_safe_only_because_auto_unlock_is_default_on`
-    # in tests/test_write_skip_sdp_unlock.py; the companion note lives at
-    # FLAG_SKIP_SDP_UNLOCK's definition in constants.py.
-    if is_protocol_0x0d and not allowed and not skip_sdp_unlock:
-        skip_sdp_unlock = True
-        click.echo(
-            f"{eprom.upper()}: auto-setting --skip-sdp-unlock on your behalf "
-            f"({sdp_reason}). Firmware's automatic SDP unlock is keyed on "
-            "protocol, not on this specific part, so without this the unlock "
-            "sequence's command bytes would be stored as data at the "
-            "bus-truncated magic addresses on a part with no SDP command "
-            "decoder."
-        )
-    elif skip_sdp_unlock and not is_protocol_0x0d:
-        # Warn and proceed: the user asked for something vacuous on this
-        # protocol. Do NOT refuse, do NOT abort, do NOT suppress the bit —
-        # firmware never reads FLAG_SKIP_SDP_UNLOCK outside protocol 0x0D, so
-        # nothing unsafe happens either way, and a blanket-flag script across
-        # a mixed batch of chips must still produce identical wire frames.
-        observed_protocol = sdp_entry.get("protocol-id") if sdp_entry else None
-        click.echo(
-            f"{eprom.upper()}: --skip-sdp-unlock has no effect on this chip's "
-            f"protocol (observed protocol {observed_protocol!r}) — firmware "
-            "only reads this bit on protocol 0x0D writes. Proceeding with a "
-            "normal write."
-        )
-
-    # Warn and proceed. A deliberate SIBLING `if`, not an `elif`: this checks
-    # --skip-erase, a different flag from the SDP block above, so both must be free
-    # to fire on the same 0x0D chip.
-    #
-    # Do NOT refuse, abort, or suppress the bit. Nothing on the 0x0D write path
-    # reads an erase-capability bit, so the flag is inert here either way, and the
-    # bit is still emitted so a blanket-flag script across a mixed batch produces
-    # byte-identical wire frames.
-    #
-    # The message must NOT claim the 28C family has no erase operation -- it has a
-    # standalone `erase`. What is true is narrower: the WRITE path performs no
-    # erase, so the flag has nothing to skip there.
-    #
-    # Deliberately not extended to -b/--no-blank-check: warning that it is vacuous
-    # would train users to think the write needs a flag.
-    if skip_erase and is_protocol_0x0d:
-        click.echo(
-            f"{eprom.upper()}: --skip-erase has nothing to skip on this "
-            "chip's protocol — the 28C family's write path (protocol 0x0D) "
-            "performs no erase step, so there is nothing here for this "
-            "flag to skip; each page write applies directly. The family "
-            "does have a standalone erase, reachable as `firestarter "
-            "erase`, which this flag does not affect. Proceeding with a "
-            "normal write."
-        )
-
-    page_size_gate.require_page_size(eprom, eprom_data, "write")
-    # Folded todo `2026-09-16-reject-negative-write-start-address.md`, host
-    # half: called here, at the CLI tier, so a negative `-a` on `write`
-    # refuses before `app.eprom_operator.write_eprom` is ever invoked, on
-    # every write family (guarded or not). `write_eprom` also calls this
-    # gate itself (address_parser.require_non_negative_address's own
-    # call site), which is what protects `dev test` and `dev write-cycle`
-    # -- callers that never go through this CLI handler at all. This call
-    # now runs between the page-size gate above and the page-alignment
-    # gate below, so a negative start address that is also misaligned, or
-    # paired with a misaligned length, gets this clearer refusal instead of
-    # the alignment gate's signed-hex wording (203-REVIEW IN-01, 207.1
-    # D-08). `require_non_negative_address` returns silently on an
-    # unparseable address, so the alignment gate below still owns the
-    # could-not-parse error.
-    require_non_negative_address(eprom, address)
-    # An unaligned protocol 0x05 write is no longer refused here: `write_eprom`
-    # reads the partial head and tail pages and writes the aligned range. It
-    # still applies `require_page_alignment` to every input it cannot plan.
-
-    ok = app.eprom_operator.write_eprom(
-        eprom,
-        eprom_data,
-        input_file,
-        address_str=address,
-        operation_flags=_build_op_flags(
+    # The checks, the notices (pulse override, SDP auto-skip, skip-erase
+    # with no effect) and the SDP decision are in Session.write_file and
+    # firestarter.api.checks. The notices go to stdout, at every verbosity.
+    try:
+        result = _session(app).write_file(
+            eprom,
+            input_file,
+            address=address,
+            verify=verify,
+            full=full,
             blank_check=blank_check,
-            force=force,
-            vpe_as_vpp=vpe_as_vpp,
             skip_erase=skip_erase,
             skip_sdp_unlock=skip_sdp_unlock,
-            # The read-back below compares every byte, so the board's own
-            # final verify pass would only repeat it.
-            skip_final_verify=verify,
-        ),
-        # Translate Click's `None` ("--pulse-us not supplied") into
-        # write_eprom's own integer sentinel (0 means "use the database
-        # value" -- see that function's docstring).
-        pulse_us=pulse_us or 0,
-        # Phase 203 (D-14): suppress write_eprom's own verdict line exactly
-        # when --verify is set, so the plain path (verify=False) is
-        # untouched byte-for-byte and the --verify path prints exactly one
-        # combined line instead of two.
-        suppress_verdict_line=verify,
-        # FWBLANK-04 (Phase 205): `-b`/`--no-blank-check` no longer travels
-        # as a wire bit at all -- it reaches the host-side write guard
-        # directly through this keyword.
-    )
-
-    if not verify:
-        # The plain, unchanged 0/1 contract. Neither verdict attribute is
-        # ever read on this path -- D-13's widened contract applies to the
-        # --verify invocation only.
-        sys.exit(0 if ok else 1)
-
-    if ok:
-        # Phase 203 (D-13/D-16): the write landed -- read the same region
-        # back through Phase 202's engine. size_str=None resolves the
-        # region to the input file's own length, which is exactly the
-        # region this write just touched -- D-16's region for free, without
-        # computing it a second time here.
-        #
-        # 203-CR-01: pin the read-back's own connect to the exact port the
-        # write itself just used. `getattr(..., None)` rather than a plain
-        # attribute read -- an `EpromOperator` double (test or otherwise)
-        # that predates this attribute degrades to "no pin" instead of
-        # raising `AttributeError`. `write_eprom` resets
-        # `last_write_port` to `None` at its own entry and only ever sets it
-        # once its own COMMAND_WRITE connect actually succeeds, so a value
-        # read here can only be `None` (no pin: `verify_eprom` falls back to
-        # its own normal discovery) or the genuine port this write reached.
-        verdict = app.eprom_operator.verify_eprom(
-            eprom,
-            eprom_data,
-            input_file,
-            address_str=address,
-            size_str=None,
-            operation_flags=_build_op_flags(force=force),
-            full=full,
-            suppress_verdict_line=True,
-            preferred_port=getattr(app.eprom_operator, "last_write_port", None),
+            vpe_as_vpp=vpe_as_vpp,
+            pulse_us=pulse_us,
+            force=force,
+            on_notice=_echo_notice,
         )
-        verdict_line = {
-            0: _WRITE_VERIFY_VERDICT_OK,
-            1: _WRITE_VERIFY_VERDICT_MISMATCH,
-            2: _WRITE_VERIFY_VERDICT_UNREADABLE,
-        }[verdict]
-        timing = [
-            f"{label} {value}"
-            for label, value in (
-                ("write", getattr(app.eprom_operator, "last_write_timing", None)),
-                ("verify", getattr(app.eprom_operator, "last_verify_timing", None)),
+    except OperationFailedError as e:
+        if not verify:
+            sys.exit(1)  # The operator logged the reason.
+        # --verify: the LINE says what happened to the chip, the EXIT CODE why
+        # the run ended (2: the transport or the hardware failed).
+        name = eprom.upper()
+        if e.operation == "verify":
+            click.echo(
+                _WRITE_VERIFY_VERDICT_UNREADABLE.format(eprom=name)
+                + _write_verify_timing(app.eprom_operator)
             )
-            if isinstance(value, str)
-        ]
-        click.echo(
-            verdict_line.format(eprom=eprom.upper())
-            + (f" ({'; '.join(timing)})" if timing else "")
-        )
-        sys.exit(verdict)
-
-    # ok is False: the write itself never completed. Read both cause
-    # channels -- every phase of a --verify invocation has one, so no arm
-    # of this branch has to guess (exit_code_contract_resolved's seven-arm
-    # table, arms 1-4). The LINE is chosen by what happened to the chip;
-    # the EXIT CODE by why the invocation ended.
-    attempt_verdict = app.eprom_operator.last_write_attempt_verdict
-    if attempt_verdict == 2:
-        # Arm 3: the write was attempted and the transport or the hardware
-        # failed under it -- the arm a plan review found missing, and the
-        # likeliest transport failure of the three (the write is the
-        # longest, most hardware-stressed leg of the run).
-        click.echo(_WRITE_VERIFY_VERDICT_NO_WRITE.format(eprom=eprom.upper()))
-        sys.exit(2)
-    if attempt_verdict == 0:
-        # Arm 4b: reachable only through the `--skip-sdp-unlock` ack
-        # failure, because every other `False` return leaves the attempt
-        # verdict at `None`, 1, or 2. The write landed on the wire --
-        # `write_eprom` records verdict 0 before the ack block flips
-        # `is_ok` -- so the no-write line above would be false here
-        # (203-REVIEW WR-01, 207.1 D-06).
-        click.echo(
-            _WRITE_VERIFY_VERDICT_LANDED_UNACKNOWLEDGED.format(eprom=eprom.upper())
-        )
+            sys.exit(2)
+        if e.transport:
+            click.echo(_WRITE_VERIFY_VERDICT_NO_WRITE.format(eprom=name))
+            sys.exit(2)
+        if e.landed:
+            # The data reached the chip; only the firmware's acknowledgement
+            # of --skip-sdp-unlock was missing.
+            click.echo(_WRITE_VERIFY_VERDICT_LANDED_UNACKNOWLEDGED.format(eprom=name))
+            sys.exit(1)
+        click.echo(_WRITE_VERIFY_VERDICT_NO_WRITE.format(eprom=name))
         sys.exit(1)
-    # Arm 4: the write failed for a reason the host or the firmware
-    # decided (attempt_verdict == 1, or -- defensively -- any other value).
-    click.echo(_WRITE_VERIFY_VERDICT_NO_WRITE.format(eprom=eprom.upper()))
-    sys.exit(1)
+
+    if result.verify is None:
+        sys.exit(0)
+    line = (
+        _WRITE_VERIFY_VERDICT_OK
+        if result.verify.match
+        else _WRITE_VERIFY_VERDICT_MISMATCH
+    )
+    click.echo(
+        line.format(eprom=eprom.upper()) + _write_verify_timing(app.eprom_operator)
+    )
+    sys.exit(0 if result.verify.match else 1)
+
+
+def _write_verify_timing(operator: object) -> str:
+    """ " (write t; verify t)" from the operator's last timings, or ""."""
+    timing = [
+        f"{label} {value}"
+        for label, value in (
+            ("write", getattr(operator, "last_write_timing", None)),
+            ("verify", getattr(operator, "last_verify_timing", None)),
+        )
+        if isinstance(value, str)
+    ]
+    return f" ({'; '.join(timing)})" if timing else ""
 
 
 # The pre-port refusals live in firestarter.api.checks; these names stay for
@@ -1297,33 +1130,23 @@ def ram_test_cmd(app: AppContext, eprom: str, force: bool) -> None:
     when the test cannot run to the end: a refused part, outdated firmware,
     or a communication or setup failure.
     """
-    # Exit code 1 means a bad cell only, so every mapped error exits 2.
-    eprom_data = resolve_chip(eprom, db=app.db, force=force)
-    entry = app.db.get_eprom(eprom) or {}
-    reason = ram_test.refusal_reason(entry, eprom)
-    if reason:
-        click.echo(reason)
+    # Exit code 1 means a bad cell only, so every mapped error exits 2. A
+    # refusal exits 2 through map_typed_errors' RefusedError arm.
+    try:
+        result = _session(app).ram_test(eprom, force=force, on_notice=_echo_notice)
+    except OperationFailedError as e:
+        click.echo(str(e))
         sys.exit(2)
-    if ram_test.is_non_volatile(entry):
-        click.echo(
-            f"{eprom.upper()} is non-volatile: all data on this part will "
-            "be overwritten."
-        )
-    start_time = time.time()
-    passed, failure, reason = app.eprom_operator.ram_test(eprom, eprom_data)
-    elapsed = time.time() - start_time
 
-    if passed:
+    if result.passed:
         click.echo(
             f"RAM test PASSED: {eprom.upper()} (March C-, "
-            f"{eprom_data['memory-size']} bytes, {elapsed:.2f}s)"
+            f"{result.size} bytes, {result.seconds:.2f}s)"
         )
         sys.exit(0)
-    if failure is not None:
-        click.echo(ram_test.render_failure(eprom, failure))
-        sys.exit(1)
-    click.echo(f"RAM test did not complete: {reason or 'no response'}")
-    sys.exit(2)
+    assert result.failure is not None
+    click.echo(ram_test.render_failure(eprom, result.failure))
+    sys.exit(1)
 
 
 # ---------------------------------------------------------------------------
@@ -1407,16 +1230,10 @@ def hw(app: AppContext) -> None:
     sys.exit(0 if ok else 1)
 
 
-_BANDGAP_NOMINAL_MV = 1100
+_BANDGAP_NOMINAL_MV = BANDGAP_NOMINAL_MV
 # A board with bandgap count 0 (the PY32 boards) has no calibration.
-_NO_BANDGAP_CAL_TEXT = (
-    "This board has no bandgap calibration. It reads the voltages against "
-    f"its fixed internal reference ({FIXED_VREFINT_MV} mV)."
-)
-# A plausibility bound for a 5 V supply pin, not a wire limit: the host sends
-# the bandgap, not the reading. A reading above it is a typo, refused before
-# any port opens.
-_CAL_VCC_MAX_V = 10.0
+_NO_BANDGAP_CAL_TEXT = checks.NO_BANDGAP_CAL_TEXT
+_CAL_VCC_MAX_V = checks.CAL_VCC_MAX_V
 
 
 @cli.command(name="cal")
@@ -1457,74 +1274,40 @@ def cal(app: AppContext, vcc: float | None, reset: bool) -> None:
     if vcc is not None and reset:
         raise click.UsageError("Use either --vcc or --reset, not both.")
 
-    if reset:
-        before = app.hardware_manager.read_calibration()
-        if before is not None and before["bandgap_adc"] == 0:
-            click.echo(_NO_BANDGAP_CAL_TEXT)
-            sys.exit(1)
-        if before is not None:
-            click.echo(f"Reference now: {before['bandgap_mv']} mV")
-        click.echo(f"Restoring the nominal {_BANDGAP_NOMINAL_MV} mV.")
-        ok = app.hardware_manager.set_bandgap_mv(_BANDGAP_NOMINAL_MV)
-        sys.exit(0 if ok else 1)
-
-    if vcc is not None:
-        measured_mv = int(round(vcc * 1000))
-        before = app.hardware_manager.read_calibration()
-        if before is None:
+    session = _session(app)
+    # A refusal or a failure of cal exits 1. A failure the hardware manager
+    # already logged ("calibrate") is not shown again.
+    try:
+        if reset:
+            session.reset_calibration(on_notice=_echo_notice)
+            sys.exit(0)
+        if vcc is not None:
+            change = session.calibrate(vcc)
+            assert change.before is not None and change.after is not None
             click.echo(
-                "Could not read the calibration. The firmware may be older than "
-                "this CLI."
+                f"Reference: {change.before.bandgap_mv} mV -> "
+                f"{change.after.bandgap_mv} mV"
             )
-            sys.exit(1)
-        bandgap_adc = before["bandgap_adc"]
-        if bandgap_adc == 0:
-            click.echo(_NO_BANDGAP_CAL_TEXT)
-            sys.exit(1)
-        bandgap_mv = bandgap_from_measured_vcc(measured_mv, bandgap_adc)
-        if bandgap_mv is None:
-            click.echo(
-                "Calibration refused. The result was outside 1000-1200 mV, which "
-                "means the reading does not match this board. Check that the "
-                "multimeter is on the 5V pin and that the value is in volts."
-            )
-            sys.exit(1)
-        if not app.hardware_manager.set_bandgap_mv(bandgap_mv):
-            sys.exit(1)
-        # Read the value back over a new connection, so the report is what the
-        # board stored, not what this host sent.
-        after = app.hardware_manager.read_calibration()
-        if after is None:
-            click.echo(
-                f"Sent {bandgap_mv} mV, but could not read the calibration back. "
-                "Run 'firestarter cal' to check it."
-            )
-            sys.exit(1)
-        if after["bandgap_mv"] != bandgap_mv:
-            click.echo(
-                f"Calibration not stored: the board reports {after['bandgap_mv']} "
-                f"mV, expected {bandgap_mv} mV."
-            )
-            sys.exit(1)
-        click.echo(f"Reference: {before['bandgap_mv']} mV -> {after['bandgap_mv']} mV")
-        _echo_calibration_effect(after["bandgap_mv"])
-        sys.exit(0)
-
-    current = app.hardware_manager.read_calibration()
-    if current is None:
-        click.echo(
-            "Could not read the calibration. The firmware may be older than this CLI."
-        )
+            _echo_calibration_effect(change.after.bandgap_mv)
+            sys.exit(0)
+        current = session.calibration()
+    except RefusedError as e:
+        click.echo(str(e))
         sys.exit(1)
-    if current["bandgap_adc"] == 0:
+    except OperationFailedError as e:
+        if e.operation != "calibrate":
+            click.echo(str(e))
+        sys.exit(1)
+
+    if not current.calibratable:
         # The board ignores the stored bandgap_mv: show the reference it uses.
         click.echo(f"Reference: fixed internal {FIXED_VREFINT_MV} mV")
-        click.echo(f"Divider: R1 {current['r1']}, R2 {current['r2']}")
+        click.echo(f"Divider: R1 {current.r1}, R2 {current.r2}")
         click.echo(_NO_BANDGAP_CAL_TEXT)
         sys.exit(0)
-    click.echo(f"Reference: {current['bandgap_mv']} mV")
-    click.echo(f"Divider: R1 {current['r1']}, R2 {current['r2']}")
-    _echo_calibration_effect(current["bandgap_mv"])
+    click.echo(f"Reference: {current.bandgap_mv} mV")
+    click.echo(f"Divider: R1 {current.r1}, R2 {current.r2}")
+    _echo_calibration_effect(current.bandgap_mv)
     sys.exit(0)
 
 

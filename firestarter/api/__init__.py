@@ -17,6 +17,8 @@ caller may show that log.
 from firestarter.api import checks
 from firestarter.api.session import Session
 from firestarter.api.types import (
+    Calibration,
+    CalibrationChange,
     Chip,
     ChipIdResult,
     CompareOutcome,
@@ -24,6 +26,9 @@ from firestarter.api.types import (
     Notice,
     ProgrammerInfo,
     Progress,
+    RamTestResult,
+    VoltageSample,
+    WriteResult,
 )
 from firestarter.compare import CompareResult, MismatchRange
 from firestarter.exceptions import (
@@ -45,6 +50,8 @@ from firestarter.usb_boards import Target, list_targets
 
 __all__ = [
     "AmbiguousChipNameError",
+    "Calibration",
+    "CalibrationChange",
     "Chip",
     "ChipIdResult",
     "ChipNotFoundError",
@@ -64,10 +71,13 @@ __all__ = [
     "ProgrammerInfo",
     "ProgrammerNotFoundError",
     "Progress",
+    "RamTestResult",
     "RefusedError",
     "SerialError",
     "Session",
     "Target",
+    "VoltageSample",
+    "WriteResult",
     "checks",
     "list_boards",
 ]

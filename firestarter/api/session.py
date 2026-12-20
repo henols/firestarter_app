@@ -9,7 +9,10 @@ The package still logs what it does (loggers "EpromOperator", "SerialComm",
 from __future__ import annotations
 
 import logging
+import os
+import tempfile
 import threading
+import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from typing import Any
@@ -17,27 +20,45 @@ from typing import Any
 from firestarter.api import checks
 from firestarter.api._config import SessionConfig
 from firestarter.api.types import (
+    BANDGAP_NOMINAL_MV,
+    Calibration,
+    CalibrationChange,
     Chip,
     ChipIdResult,
     CompareOutcome,
     EraseResult,
+    Notice,
     ProgrammerInfo,
     Progress,
+    RamTestResult,
+    VoltageSample,
+    WriteResult,
 )
 from firestarter.chip_resolver import resolve_chip
 from firestarter.compare import CompareResult, render_compare_lines
 from firestarter.config import ConfigManager
 from firestarter.database import EpromDatabase
 from firestarter.eprom_operations import EpromOperator, build_flags
-from firestarter.exceptions import OperationCancelled, OperationFailedError
-from firestarter.hardware import HardwareManager
+from firestarter.exceptions import (
+    OperationCancelled,
+    OperationFailedError,
+    RefusedError,
+)
+from firestarter.hardware import (
+    HardwareManager,
+    _config_value_refusal,
+    bandgap_from_measured_vcc,
+)
+from firestarter.page_size_gate import require_page_size
 
 __all__ = ["Session"]
 
 ProgressCallback = Callable[[Progress], None]
+NoticeCallback = Callable[[Notice], None]
 Address = int | str | None
 
 _compare_log = logging.getLogger("EpromOperator")
+_notice_log = logging.getLogger("Firestarter")
 
 
 # The result when the operator gave a verdict but no compare result (an
@@ -62,6 +83,10 @@ def _quiet(_done: int, _total: int) -> None:
 def _text(value: Address) -> str | None:
     """An address or size as the text the operator parses."""
     return None if value is None else str(value)
+
+
+def _str_or_none(value: object) -> str | None:
+    return value if isinstance(value, str) else None
 
 
 def _flags(*, force: bool = False, blank_check: bool = True) -> int:
@@ -468,6 +493,294 @@ class Session:
             match=False, expected=expected, detected=value, candidates=candidates
         )
 
+    def write(
+        self,
+        chip: Chip | str,
+        data: bytes,
+        **options: Any,
+    ) -> WriteResult:
+        """Write `data` to the chip. The options are those of `write_file`."""
+        with tempfile.TemporaryDirectory(prefix="firestarter-") as folder:
+            path = os.path.join(folder, "data.bin")
+            with open(path, "wb") as f:
+                f.write(data)
+            return self.write_file(chip, path, **options)
+
+    def write_file(
+        self,
+        chip: Chip | str,
+        path: str,
+        *,
+        address: Address = None,
+        verify: bool = False,
+        full: bool = False,
+        blank_check: bool = True,
+        skip_erase: bool = False,
+        skip_sdp_unlock: bool = False,
+        vpe_as_vpp: bool = False,
+        pulse_us: int | None = None,
+        force: bool = False,
+        on_progress: ProgressCallback | None = None,
+        on_notice: NoticeCallback | None = None,
+        cancel: threading.Event | None = None,
+    ) -> WriteResult:
+        """Write the file `path` to the chip from `address`.
+
+        - `verify`: read the written region back and compare it; the result
+          is `WriteResult.verify`. `full` finds every mismatching range.
+        - `skip_erase`: skip the erase before the write (an erasable chip
+          that is not blank then keeps bits that cannot be written).
+        - `skip_sdp_unlock`: on protocol 0x0D, skip the firmware's SDP
+          unlock. The host sets it itself for a 0x0D part with no SDP, and
+          gives a notice.
+        - `pulse_us`: use this program-pulse width (1-65535 us) in place of
+          the database's.
+        - `on_notice(Notice)`: the choices and warnings the host has for the
+          operator (without it they are logged).
+
+        A failed write raises `OperationFailedError` with `operation`
+        "write"; `.landed` is true when the data reached the chip (the
+        firmware did not acknowledge the SDP opt-out). A read-back that
+        could not run raises it with `operation` "verify".
+        """
+        checks.check_write_options(verify, full)
+        chip = self._chip(chip, force)
+        checks.check_pulse(pulse_us)
+        self._notify(on_notice, checks.pulse_notice(chip.name, chip.data, pulse_us))
+        skip_sdp, sdp_notice = checks.sdp_decision(chip.name, self.db, skip_sdp_unlock)
+        self._notify(on_notice, sdp_notice)
+        self._notify(
+            on_notice, checks.skip_erase_notice(chip.name, chip.record, skip_erase)
+        )
+        require_page_size(chip.name, dict(chip.data), "write")
+        checks.check_address_size(chip.name, _text(address), None)
+
+        op = self.operator
+        self._hooks("write", on_progress, cancel)
+        ok = op.write_eprom(
+            chip.name,
+            dict(chip.data),
+            path,
+            address_str=_text(address),
+            operation_flags=int(
+                build_flags(
+                    blank_check,
+                    force,
+                    vpe_as_vpp,
+                    False,
+                    skip_erase=skip_erase,
+                    skip_sdp_unlock=skip_sdp,
+                    # The read-back compares every byte, so the board's own
+                    # final verify pass would only repeat it.
+                    skip_final_verify=verify,
+                )
+            ),
+            pulse_us=pulse_us or 0,
+            suppress_verdict_line=verify,
+        )
+        if not ok:
+            attempt = getattr(op, "last_write_attempt_verdict", None)
+            raise self._failure(
+                "write",
+                f"Write to {chip.name.upper()} failed",
+                landed=attempt == 0,
+                transport=attempt == 2,
+            )
+        timing = _str_or_none(getattr(op, "last_write_timing", None))
+        if not verify:
+            return WriteResult(sdp_unlock_skipped=skip_sdp, timing=timing)
+
+        self._hooks("verify", on_progress, cancel)
+        results: list[CompareResult] = []
+        verdict = op.verify_eprom(
+            chip.name,
+            dict(chip.data),
+            path,
+            address_str=_text(address),
+            size_str=None,
+            operation_flags=_flags(force=force),
+            full=full,
+            suppress_verdict_line=True,
+            # The read-back uses the board the write used.
+            preferred_port=getattr(op, "last_write_port", None),
+            on_result=self._keep(results),
+        )
+        if verdict not in (0, 1):
+            raise self._failure(
+                "verify",
+                f"Write to {chip.name.upper()} landed, but the read-back failed",
+                landed=True,
+            )
+        return WriteResult(
+            verify=CompareOutcome(
+                match=verdict == 0, result=results[-1] if results else _NO_COMPARE
+            ),
+            sdp_unlock_skipped=skip_sdp,
+            timing=timing,
+            verify_timing=_str_or_none(getattr(op, "last_verify_timing", None)),
+        )
+
+    def ram_test(
+        self,
+        chip: Chip | str,
+        *,
+        force: bool = False,
+        on_progress: ProgressCallback | None = None,
+        on_notice: NoticeCallback | None = None,
+        cancel: threading.Event | None = None,
+    ) -> RamTestResult:
+        """Test an SRAM with March C- (four data backgrounds).
+
+        The test overwrites every cell; a non-volatile part gives a notice.
+        A part that is not a RAM raises `RefusedError`. A test that cannot
+        run to the end raises `OperationFailedError`.
+        """
+        chip = self._chip(chip, force)
+        self._notify(on_notice, checks.check_ram_test(chip.name, chip.record))
+        self._hooks("ram test", on_progress, cancel)
+        start = time.time()
+        passed, failure, reason = self.operator.ram_test(chip.name, dict(chip.data))
+        seconds = time.time() - start
+        if passed or failure is not None:
+            return RamTestResult(
+                passed=bool(passed), size=chip.size, seconds=seconds, failure=failure
+            )
+        raise self._failure(
+            "ram test",
+            f"RAM test did not complete: {reason or 'no response'}",
+            append_cause=False,
+        )
+
+    # --- Hardware -------------------------------------------------------
+
+    def set_hardware_config(
+        self,
+        *,
+        revision: int | None = None,
+        r1: int | None = None,
+        r2: int | None = None,
+    ) -> None:
+        """Store a shield revision override and the VPE divider resistors.
+
+        `revision` is the code: 0 = Rev 0, 1 = Rev 1, 2 = Rev 2.0,
+        3 = Rev 2.1, 4 = Rev 2.2, 5 = Rev 2.3, -1 removes the override.
+        `r1` and `r2` are in ohm. A value out of range raises `RefusedError`.
+        """
+        if revision is None and r1 is None and r2 is None:
+            raise RefusedError("Give a revision, r1 or r2 to set.")
+        refusal = _config_value_refusal(revision, r1, r2)
+        if refusal:
+            raise RefusedError(f"Hardware configuration refused: {refusal}")
+        if not self.hardware.set_hardware_config(revision, r1, r2):
+            raise self._failure(
+                "config", "Hardware configuration failed", source=self.hardware
+            )
+
+    def calibration(self) -> Calibration:
+        """The stored calibration: the divider resistors and the reference."""
+        value = self.hardware.read_calibration()
+        if value is None:
+            raise self._failure(
+                "read calibration",
+                checks.CAL_READ_FAILED_TEXT,
+                source=self.hardware,
+                append_cause=False,
+            )
+        return Calibration(**value)
+
+    def calibrate(self, vcc_v: float) -> CalibrationChange:
+        """Calibrate the voltage readings from a multimeter reading of the 5V
+        pin, in volts. The stored value is read back and compared.
+
+        A board with no bandgap calibration, or a reading that does not fit
+        this board, raises `RefusedError`.
+        """
+        checks.check_vcc_reading(vcc_v)
+        before = self.calibration()
+        if not before.calibratable:
+            raise RefusedError(checks.NO_BANDGAP_CAL_TEXT)
+        bandgap_mv = bandgap_from_measured_vcc(
+            int(round(vcc_v * 1000)), before.bandgap_adc
+        )
+        if bandgap_mv is None:
+            raise RefusedError(checks.CAL_OUT_OF_RANGE_TEXT)
+        if not self.hardware.set_bandgap_mv(bandgap_mv):
+            raise self._failure("calibrate", "Calibration failed", source=self.hardware)
+        # Read it back over a new link: report what the board stored.
+        stored = self.hardware.read_calibration()
+        if stored is None:
+            raise self._failure(
+                "verify calibration",
+                f"Sent {bandgap_mv} mV, but could not read the calibration back. "
+                "Run 'firestarter cal' to check it.",
+                source=self.hardware,
+                append_cause=False,
+            )
+        after = Calibration(**stored)
+        if after.bandgap_mv != bandgap_mv:
+            raise OperationFailedError(
+                f"Calibration not stored: the board reports {after.bandgap_mv} "
+                f"mV, expected {bandgap_mv} mV.",
+                operation="verify calibration",
+            )
+        return CalibrationChange(before=before, after=after, bandgap_mv=bandgap_mv)
+
+    def reset_calibration(
+        self, *, on_notice: NoticeCallback | None = None
+    ) -> CalibrationChange:
+        """Restore the nominal 1100 mV reference."""
+        stored = self.hardware.read_calibration()
+        before = Calibration(**stored) if stored is not None else None
+        if before is not None and not before.calibratable:
+            raise RefusedError(checks.NO_BANDGAP_CAL_TEXT)
+        if before is not None:
+            self._notify(
+                on_notice,
+                Notice(
+                    "info",
+                    "calibration-before",
+                    f"Reference now: {before.bandgap_mv} mV",
+                ),
+            )
+        self._notify(
+            on_notice,
+            Notice(
+                "info",
+                "calibration-reset",
+                f"Restoring the nominal {BANDGAP_NOMINAL_MV} mV.",
+            ),
+        )
+        if not self.hardware.set_bandgap_mv(BANDGAP_NOMINAL_MV):
+            raise self._failure("calibrate", "Calibration failed", source=self.hardware)
+        return CalibrationChange(
+            before=before, after=None, bandgap_mv=BANDGAP_NOMINAL_MV
+        )
+
+    def read_voltage(
+        self,
+        rail: str,
+        on_sample: Callable[[VoltageSample], None],
+        *,
+        cancel: threading.Event | None = None,
+        timeout: float | None = None,
+    ) -> None:
+        """Read the "VPP" or "VPE" rail until `cancel` is set, `timeout`
+        seconds pass, or the firmware ends the reading. The rail is on while
+        it is read; adjust the potentiometer with no chip in the socket.
+        """
+        if rail not in ("VPP", "VPE"):
+            raise ValueError(f"rail must be 'VPP' or 'VPE', not {rail!r}")
+        ok = self.hardware.monitor_voltage(
+            rail,
+            lambda mv, vcc_mv: on_sample(VoltageSample(rail, mv, vcc_mv)),
+            cancel=cancel.is_set if cancel is not None else None,
+            timeout_seconds=timeout,
+        )
+        if not ok:
+            raise self._failure(
+                f"read {rail}", f"Reading {rail} failed", source=self.hardware
+            )
+
     # --- Helpers --------------------------------------------------------
 
     def _hooks(
@@ -492,6 +805,17 @@ class Session:
         self.operator.progress_callback = callback
 
     @staticmethod
+    def _notify(on_notice: NoticeCallback | None, notice: Notice | None) -> None:
+        """Give a notice to the caller, or log it when there is no callback."""
+        if notice is None:
+            return
+        if on_notice is not None:
+            on_notice(notice)
+            return
+        level = logging.WARNING if notice.level == "warning" else logging.INFO
+        _notice_log.log(level, notice.text)
+
+    @staticmethod
     def _keep(results: list[CompareResult]) -> Callable[[CompareResult], None]:
         """An `on_result` that keeps the result and logs it as the CLI did."""
 
@@ -510,11 +834,20 @@ class Session:
         result = results[-1] if results else _NO_COMPARE
         return CompareOutcome(match=verdict == 0, result=result)
 
-    def _failure(self, operation: str, message: str) -> OperationFailedError:
-        """The error for a failed operation, from what the operator recorded."""
-        op = self.operator
+    def _failure(
+        self,
+        operation: str,
+        message: str,
+        *,
+        source: object | None = None,
+        append_cause: bool = True,
+        **fields: Any,
+    ) -> OperationFailedError:
+        """The error for a failed operation, from what the operator (or
+        `source`, the hardware manager) recorded."""
+        op = self.operator if source is None else source
         cause = getattr(op, "last_error", None)
-        if isinstance(cause, BaseException):
+        if isinstance(cause, BaseException) and append_cause:
             message = f"{message}: {cause}"
         error = OperationFailedError(
             message,
@@ -524,6 +857,7 @@ class Session:
                 getattr(op, "last_firmware_error_params", ()) or ()
             ),
             operation=operation,
+            **fields,
         )
         if error.cause is not None:
             error.__cause__ = error.cause

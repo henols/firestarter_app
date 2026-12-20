@@ -258,9 +258,15 @@ class OperationFailedError(Exception):
         firmware_error_code: int | None = None,
         firmware_error_params: tuple[Any, ...] = (),
         operation: str | None = None,
+        landed: bool = False,
+        transport: bool | None = None,
     ) -> None:
         super().__init__(message)
         self.operation = operation
+        self.landed = landed
+        self.transport = (
+            isinstance(cause, SerialError) if transport is None else transport
+        )
         self.cause = cause
         self.firmware_error_code = firmware_error_code
         self.firmware_error_params = firmware_error_params
