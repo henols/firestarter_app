@@ -1,0 +1,15 @@
+The folders follow the original table numbers. Family sheets cover multiple part numbers. Suffixes matter. Related documents are included where the exact version could not be located.
+
+05  Xicor mass program / erase instructions unavailable. Included the X2864A datasheet only.
+06  No matching fixed-code read specification found. Included three 28C reference sheets.
+07  Rev 2.2 unverified. The Rev2 commit has a stale title block marked 0. Treat the early PDF as unverified. See the KiCad source.
+09  AT29C040 non-A missing. The archive listing returned AT29C040A.
+10  W29C010M and W29C512A variants only.
+11  ASD AE29F2008 missing.
+16  IMT IM29F002 missing.
+17  Linksmart LST28001 and SyncMOS F29C51002 missing. S29C51002 included.
+25  MX26C1000A, MX26C2000B and MX26C4000B variants.
+30  Atmel AT2732A missing. AMD Am2732B is in folder 29.
+32  X2816A variant. Microchip 28C16A included.
+37  TI TMS28F010A and Mitsubishi M5M28F101AFP variants.
+41–43  AMD supplements 19957, 20819 and 21183 and Eon EN29F002A protection supplement missing.
