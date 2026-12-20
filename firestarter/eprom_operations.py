@@ -8,15 +8,16 @@ EPROM Operations Module (Refactored)
 """
 
 import hashlib
+import io
 import logging
 import os
 import shutil
 import tempfile
 import time
 from collections.abc import Callable
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 from firestarter import command_frame as cf
 from firestarter import transport_counters, write_budget
@@ -440,7 +441,7 @@ class ClassProgressHandler:
             self.progress_callback(self.current_step, self.total_steps)
         if self.pbar:
             self.pbar.update(completed_steps)
-        else:
+        elif not self.progress_callback:
             # If no progress bar, we can't do much with incremental updates without a total.
             logger.info(f"Progress: +{completed_steps} steps")
 
@@ -495,6 +496,11 @@ class EpromOperator:
         self.last_firmware_error_code: int | None = None
         self.last_firmware_error_message: str | None = None
         self.last_firmware_error_params: tuple = ()
+        # The exception that ended the last operation, or None. The methods
+        # still return bool/int (the CLI and chip_test rely on that); a
+        # library caller (`firestarter.api`) raises this one instead of
+        # reading the log. Cleared at the start of each operation.
+        self.last_error: Exception | None = None
         # WRITE-04/WRITE-05 (Phase 203): the write phase's OWN cause channel.
         # The read-back returns its cause as an int (`verify_eprom`), and this
         # is the write phase's. States: `0` the
@@ -649,8 +655,9 @@ class EpromOperator:
             try:
                 addr = parse_address(address) or 0
                 command_dict["address"] = addr
-            except ValueError:
+            except ValueError as e:
                 logger.error(f"Invalid address format: {address}")
+                self.last_error = e
                 return None, 0
 
         # Special handling for read operation size
@@ -660,8 +667,9 @@ class EpromOperator:
                 # 'memory-size' in command_dict will define the end address for read
 
                 command_dict["memory-size"] = addr + read_size
-            except ValueError:
+            except ValueError as e:
                 logger.error(f"Invalid size format: {size}")
+                self.last_error = e
                 return None, 0
 
         # BLANK-01 / D-05: the write-init blank check on the firmware side must
@@ -754,6 +762,7 @@ class EpromOperator:
             raise
         except (ProgrammerNotFoundError, SerialError) as e:
             logger.error(f"Failed to setup operation {operation} for {eprom_name}: {e}")
+            self.last_error = e
             self._disconnect_programmer()  # Ensure comm is None if setup fails
             return None, 0
 
@@ -791,6 +800,7 @@ class EpromOperator:
         self.last_firmware_error_code = None
         self.last_firmware_error_message = None
         self.last_firmware_error_params = ()
+        self.last_error = None
         command_dict, buffer_size = self._setup_operation(
             eprom_name,
             eprom_data_dict,
@@ -895,10 +905,18 @@ class EpromOperator:
         self.last_firmware_error_params = ()
         self._read_abort_stopped_at = None
         self._read_abort_accepted = False
-        from tqdm.contrib.logging import logging_redirect_tqdm
+        self.last_error = None
+        # With a progress callback there is no tqdm bar, so the root handlers
+        # are left alone.
+        if self.progress_callback:
+            redirect: Any = nullcontext()
+        else:
+            from tqdm.contrib.logging import logging_redirect_tqdm
+
+            redirect = logging_redirect_tqdm()
 
         try:
-            with logging_redirect_tqdm():
+            with redirect:
                 # --- INIT Phase ---
                 _ = self._execute_phase("INIT", progress)
 
@@ -921,6 +939,7 @@ class EpromOperator:
                 return True, final_msg
         except (SerialError, SerialTimeoutError) as e:
             logger.error(f"Communication error during {operation_name}: {e}")
+            self.last_error = e
             return False, str(e)
         except EpromOperationError as e:
             self._read_abort_accepted = self._is_own_read_abort(e.error_code)
@@ -931,6 +950,7 @@ class EpromOperator:
                 logger.debug(f"Read stopped by the host during {operation_name}: {e}")
             else:
                 logger.error(f"Programmer error during {operation_name}: {e}")
+                self.last_error = e
             # Debug session w27c512-devtest-all-bad: record the firmware's
             # own id and text before collapsing this to a bool, so the
             # diagnostic report can state WHY a step failed instead of
@@ -1362,6 +1382,50 @@ class EpromOperator:
                         os.remove(actual_output_file)
                     except OSError:
                         pass
+
+    def read_eprom_bytes(
+        self,
+        eprom_name: str,
+        eprom_data_dict: dict,
+        operation_flags: int = 0,
+        address_str: str | None = None,
+        size_str: str | None = None,
+    ) -> bytes | None:
+        """Read the chip into memory. Returns the bytes, or None on failure
+        (the cause is in `last_error`). Writes no file."""
+        with self._operation_context(
+            eprom_name,
+            eprom_data_dict,
+            COMMAND_READ,
+            operation_flags,
+            address_str,
+            size_str,
+        ) as (cmd_data, _, op_name):
+            if not cmd_data:
+                return None
+            start_addr = cmd_data.get("address", 0)
+            end_addr = cmd_data.get("memory-size", 0)
+            buffer = bytearray(b"\xff" * max(end_addr - start_addr, 0))
+
+            def _store(address: int, data_chunk: bytes) -> None:
+                offset = address - start_addr
+                buffer[offset : offset + len(data_chunk)] = data_chunk
+
+            logger.info(f"Reading EPROM {eprom_name.upper()}")
+            start_time = time.time()
+            is_ok, _ = self._run_state_machine(
+                op_name,
+                main_phase_handler=self._main_phase_read_data,
+                start_addr=start_addr,
+                end_addr=end_addr,
+                process_data_chunk_callback=_store,
+            )
+            if not is_ok:
+                return None
+            logger.info(
+                f"Read complete ({format_timing(time.time() - start_time, end_addr - start_addr)})."
+            )
+            return bytes(buffer)
 
     def consistency_check_eprom(
         self,
@@ -2852,7 +2916,7 @@ class EpromOperator:
         self,
         eprom_name: str,
         eprom_data_dict: dict,
-        input_file_path: str,
+        input_file_path: str | None,
         operation_flags: int = 0,
         address_str: str | None = None,
         size_str: str | None = None,
@@ -2861,6 +2925,7 @@ class EpromOperator:
         suppress_verdict_line: bool = False,
         preferred_port: str | None = None,
         on_result: Callable[[CompareResult], None] | None = None,
+        expected_data: bytes | None = None,
     ) -> int:
         """Compare `input_file_path` against a fresh read of the chip.
 
@@ -2945,10 +3010,15 @@ class EpromOperator:
         # passing it there would be silently discarded. It is used locally
         # instead, for the resolved size string (below) and for
         # `result.total` (D-10's incomplete-compare prohibition).
-        try:
-            file_length = os.path.getsize(input_file_path)
-        except OSError:
-            file_length = None
+        # `expected_data` (firestarter.api): compare against these bytes in
+        # place of `input_file_path`.
+        if expected_data is not None:
+            file_length: int | None = len(expected_data)
+        else:
+            try:
+                file_length = os.path.getsize(input_file_path or "")
+            except OSError:
+                file_length = None
 
         # 202-05 D-17: an explicit --size wins when given; without one,
         # verify's region is the input file's length, as before. The
@@ -2996,12 +3066,18 @@ class EpromOperator:
             if not cmd_data:
                 return 2
 
-            logger.info(f"Verifying {input_file_path} against {eprom_name.upper()}")
+            source = input_file_path if expected_data is None else "data"
+            logger.info(f"Verifying {source} against {eprom_name.upper()}")
             start_time = time.time()
             region_start = cmd_data.get("address", 0)
 
             try:
-                with open(input_file_path, "rb") as file_handle:
+                file_handle: BinaryIO
+                if expected_data is not None:
+                    file_handle = io.BytesIO(expected_data)
+                else:
+                    file_handle = open(input_file_path or "", "rb")
+                with file_handle:
 
                     def _expected(offset: int, length: int) -> bytes:
                         file_handle.seek(offset - region_start)
@@ -3017,6 +3093,7 @@ class EpromOperator:
                     )
             except OSError as e:
                 logger.error(f"File I/O error with {input_file_path}: {e}")
+                self.last_error = e
                 return 2
 
             verify_timing = format_timing(

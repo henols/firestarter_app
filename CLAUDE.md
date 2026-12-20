@@ -80,6 +80,28 @@ selection has no effect.
 - `firestarter/py32_image.py` — the PY32F071 flash map and the Intel HEX / binary image loader
   that the HID install uses. The flash map mirrors the firmware linker script.
 
+### Public API (`firestarter/api/`)
+
+`firestarter.api.Session` is the library interface. The CLI is a wrapper around it, and so is the
+desktop UI (`firestarter_ui`).
+- Every `Session` method returns a value (`bytes`, `CompareOutcome`, `ChipIdResult`,
+  `EraseResult`, `ProgrammerInfo`) or raises a typed exception. A method never returns False and
+  logs the reason.
+  - A check that fails before the port opens raises `RefusedError`. The CLI shows the text and
+    exits 2.
+  - An operation that starts and then fails raises `OperationFailedError`. `.cause` is the
+    exception that ended it, and `.operation` is the step that failed.
+- Progress goes to `on_progress(Progress)`. Cancel is a `threading.Event`. Neither prints
+  anything.
+- **Put a new pre-port check in `firestarter/api/checks.py`, not in a CLI handler.** A check in a
+  handler is skipped by a library caller.
+- `Session(port)` keeps its own port (`api/_config.py`) and writes `config.json` only with
+  `persist_port=True`. The CLI builds its session with `Session.from_parts(...)` from its
+  `AppContext`, so its tests can inject operator doubles.
+- Moved so far: `read`, `verify`, `blank`, `erase`, `id`, and `identify`. The other commands still
+  call the operators from the handler.
+- `firestarter.api` is in the strict mypy list. It must not import click, rich or tqdm.
+
 ### Release-Channel Gate
 
 `channel.py` decides what a build shows. `is_prerelease_build()` returns true for a PEP 440

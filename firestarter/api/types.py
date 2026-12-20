@@ -1,0 +1,157 @@
+"""The values `firestarter.api` returns and passes to callbacks."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+from firestarter.compare import CompareResult
+
+__all__ = [
+    "Chip",
+    "ChipIdResult",
+    "CompareOutcome",
+    "EraseResult",
+    "Notice",
+    "Progress",
+    "ProgrammerInfo",
+]
+
+
+@dataclass(frozen=True)
+class Progress:
+    """Progress of one operation. `done` and `total` are in bytes for a read,
+    write, verify or blank check."""
+
+    operation: str
+    done: int
+    total: int
+
+    @property
+    def fraction(self) -> float:
+        """0.0 to 1.0. 0.0 when the total is not known."""
+        return min(self.done / self.total, 1.0) if self.total else 0.0
+
+
+@dataclass(frozen=True)
+class Notice:
+    """A message for the operator that is not the result: a warning, or a
+    choice the host made for the operator. `level` is "info" or "warning".
+    `code` names the message, so a caller can act on it without reading
+    `text`."""
+
+    level: str
+    code: str
+    text: str
+
+
+@dataclass(frozen=True)
+class Chip:
+    """A chip from the database, checked for this shield.
+
+    `data` is what the programmer gets; `record` is the full database row.
+    """
+
+    name: str
+    data: Mapping[str, Any]
+    record: Mapping[str, Any]
+
+    @property
+    def size(self) -> int:
+        """The memory size in bytes."""
+        return int(self.data.get("memory-size", 0))
+
+    @property
+    def pins(self) -> int:
+        """The pin count."""
+        return int(self.data.get("pin-count", 0))
+
+    @property
+    def manufacturer(self) -> str | None:
+        """The manufacturer, if the database names one."""
+        value = self.record.get("manufacturer")
+        return str(value) if value else None
+
+    @property
+    def protocol(self) -> int:
+        """The programming algorithm (protocol) id."""
+        return int(self.data.get("algorithm", 0))
+
+
+@dataclass(frozen=True)
+class ProgrammerInfo:
+    """What a programmer says about itself.
+
+    `hardware` is the revision text as the firmware sends it, for example
+    "Rev 2.1 (override), Detected HW: Rev 2.0-class". `revision` is the
+    revision in use ("Rev 2.1"), `detected` the one the board measured when an
+    override is set, and `override` whether an override is set. Each is None
+    when the firmware did not send it.
+    """
+
+    port: str | None
+    firmware_version: str | None
+    board: str | None
+    hardware: str | None
+    revision: str | None
+    detected: str | None
+    override: bool
+
+    @classmethod
+    def from_identity(
+        cls, port: str | None, identity: str | None, hardware: str | None
+    ) -> ProgrammerInfo:
+        """Build it from the `"<version>:<board>"` identity and the revision text."""
+        version, _, board = (identity or "").partition(":")
+        revision = detected = None
+        override = False
+        if hardware:
+            in_use, sep, measured = hardware.partition(", Detected HW: ")
+            override = bool(sep) or "(override)" in in_use
+            revision = in_use.replace(" (override)", "").strip() or None
+            detected = (measured.strip() or None) if sep else None
+        return cls(
+            port=port,
+            firmware_version=version or None,
+            board=board or None,
+            hardware=hardware,
+            revision=revision,
+            detected=detected,
+            override=override,
+        )
+
+
+@dataclass(frozen=True)
+class CompareOutcome:
+    """The result of a verify or blank check.
+
+    `match` is true only when every byte of the region was compared and all
+    were equal. `result` has the mismatch ranges and the counts.
+    """
+
+    match: bool
+    result: CompareResult
+
+
+@dataclass(frozen=True)
+class ChipIdResult:
+    """The result of a chip ID check.
+
+    `expected` is the ID in the database. `detected` is the ID the chip sent,
+    when the check failed and the firmware named it. `candidates` are the
+    database rows with the detected ID.
+    """
+
+    match: bool
+    expected: int | None
+    detected: int | None
+    candidates: list[Mapping[str, Any]] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class EraseResult:
+    """The result of an erase. `blank` is the blank check after the erase,
+    when one was asked for."""
+
+    blank: CompareOutcome | None = None

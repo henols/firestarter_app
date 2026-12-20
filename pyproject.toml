@@ -183,6 +183,8 @@ module = [
     "firestarter.jumper_table",
     "firestarter.vpp_display",
     "firestarter.erase_support",
+    "firestarter.api",
+    "firestarter.api.*",
 ]
 disallow_untyped_defs = true
 check_untyped_defs = true

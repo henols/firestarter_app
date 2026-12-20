@@ -274,6 +274,24 @@ class HardwareManager:
         built without HARDWARE_REVISION answers MSG_ERR_UNKNOWN_CMD here and
         is exactly the board a triager most needs to identify (F-16).
         """
+        try:
+            return self.identify_programmer(flags)
+        except SerialError as e:
+            logger.error(f"Failed to read hardware revision: {e}")
+            return ProgrammerIdentity(
+                hw_revision=None,
+                fw_board_identity=getattr(e, "fw_board_identity", None),
+            )
+
+    def identify_programmer(self, flags: int = 0) -> ProgrammerIdentity:
+        """`read_programmer_identity` that raises in place of logging.
+
+        A transport failure, no Firestarter firmware on the port
+        (`ProgrammerNotFoundError`), or a firmware version this host cannot
+        drive (`FirmwareOutdatedError`, `FirmwareFrameVersionError`) is raised.
+        A firmware that answers the setup but not the revision query returns
+        `hw_revision=None` with its identity. `firestarter.api` uses this.
+        """
         command = _command(COMMAND_HW_VERSION, flags)
         comm = None
         fw_board_identity = None
@@ -290,10 +308,10 @@ class HardwareManager:
                 hw_revision=None, fw_board_identity=fw_board_identity
             )
         except SerialError as e:
-            logger.error(f"Failed to read hardware revision: {e}")
-            return ProgrammerIdentity(
-                hw_revision=None, fw_board_identity=fw_board_identity
-            )
+            # The identity of a firmware that answered the setup survives a
+            # later failure, for read_programmer_identity.
+            e.fw_board_identity = fw_board_identity  # type: ignore[attr-defined]
+            raise
         finally:
             if comm:
                 comm.disconnect()
