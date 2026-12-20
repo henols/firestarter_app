@@ -102,7 +102,7 @@ from firestarter.exceptions import (
     SerialError,
 )
 from firestarter.firmware import FIRMWARE_VERSION_RE, FirmwareManager
-from firestarter.fw_release_gate import feature_version, require_installable_release
+from firestarter.fw_release_gate import feature_version
 from firestarter.hardware import HardwareManager
 from firestarter.lock_status import (
     classify_protection_response,
@@ -174,6 +174,7 @@ def _session(app: AppContext) -> Session:
         db=app.db,
         operator=app.eprom_operator,
         hardware=app.hardware_manager,
+        firmware=app.firmware_manager,
         progress_bar=True,
     )
 
@@ -1507,13 +1508,10 @@ def fw(
         for_board = f" for board {board_filter}" if board_filter else ""
         # Only the releases on this CLI's feature version (major, minor). A
         # release of another feature version is refused or is not tested.
-        releases = app.firmware_manager.list_releases(
+        try:
             # --list exists on a pre-release build only: list both channels.
-            channel_filter="all",
-            boards=_BOARD_CHOICES,
-            app_version=app_version,
-        )
-        if releases is None:
+            releases = _session(app).releases(board=board_filter, channel="all")
+        except OperationFailedError:
             click.echo(
                 f"Could not list firmware releases{for_board}: the release "
                 f"endpoint {FIRESTARTER_RELEASES_URL} could not be read. No release "
@@ -1521,8 +1519,6 @@ def fw(
                 err=True,
             )
             sys.exit(1)
-        if board_filter:
-            releases = [r for r in releases if board_filter in r["boards"]]
         if json_output:
             import json as _json
 
@@ -1547,45 +1543,26 @@ def fw(
             _print_attached_boards(_attached_boards())
         sys.exit(0)
 
-    # A pinned target is known from the command line, so it can be judged with
-    # no port open and no HTTP request. The authoritative call is in
-    # manage_firmware_update; this one only avoids paying for a refusal.
-    #
-    # Placed after the --list exit on purpose: --list is the operator's
-    # read-only way to discover which releases this CLI can install, and it
-    # must keep working while an install is refused.
-    if firmware_version:
-        import firestarter as _pkg
-
-        require_installable_release(_pkg.__version__, firmware_version)
-
-    channel = _resolve_fw_channel(firmware_version)
-
-    # Pull a fresh port reference from config for the install pathway —
-    # mirrors main.py:840 which passes `port_override=args.port`. The Click
-    # group already applied --port to the in-memory config (see cli()), so
-    # reading it back here is the equivalent operation.
-    port_override = app.config_manager.get_value("port", None)
-
-    # A typed --board that disagrees with the attached programmer is a conflict
-    # the service layer must refuse rather than silently override. With no
-    # --board, the service layer detects the board; "uno" is only its
-    # placeholder.
-    board_explicit = board is not None
-
-    ok = app.firmware_manager.manage_firmware_update(
-        install_flag=install,
-        avrdude_path_override=avrdude_path,
-        avrdude_config_override=avrdude_config_path,
-        port_override=port_override,
-        board_override=board or "uno",
-        flags=_build_op_flags(force=force),
-        channel=channel,
-        pinned_version=firmware_version,
-        board_explicit=board_explicit,
-        auto_target=True,
-    )
-    sys.exit(0 if ok else 1)
+    # Session.update_firmware judges a pinned release before any port opens
+    # or any request is made. That is after the --list exit on purpose: --list
+    # is the read-only way to see which releases this CLI can install, and it
+    # must keep working while an install is refused. The port is the one in
+    # the config (cli() applied --port to it). A typed --board that disagrees
+    # with the attached programmer is refused, not overridden.
+    try:
+        _session(app).update_firmware(
+            install=install,
+            force=force,
+            version=firmware_version,
+            board=board,
+            channel=_resolve_fw_channel(firmware_version),
+            avrdude_path=avrdude_path,
+            avrdude_config=avrdude_config_path,
+            confirm=None,  # ask on the console
+        )
+    except OperationFailedError:
+        sys.exit(1)  # The firmware manager logged the reason.
+    sys.exit(0)
 
 
 # ---------------------------------------------------------------------------

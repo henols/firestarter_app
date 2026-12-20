@@ -34,6 +34,12 @@ from firestarter.api.types import (
     VoltageSample,
     WriteResult,
 )
+from firestarter.channel import (
+    PY32_BOARDS,
+    available_boards,
+    is_board_available,
+    is_prerelease_build,
+)
 from firestarter.chip_resolver import resolve_chip
 from firestarter.compare import CompareResult, render_compare_lines
 from firestarter.config import ConfigManager
@@ -44,12 +50,20 @@ from firestarter.exceptions import (
     OperationFailedError,
     RefusedError,
 )
+from firestarter.firmware import (
+    FIRMWARE_VERSION_RE,
+    FirmwareManager,
+    FirmwareUpdate,
+    ReleaseInfo,
+)
+from firestarter.fw_release_gate import require_installable_release
 from firestarter.hardware import (
     HardwareManager,
     _config_value_refusal,
     bandgap_from_measured_vcc,
 )
 from firestarter.page_size_gate import require_page_size
+from firestarter.usb_boards import Target
 
 __all__ = ["Session"]
 
@@ -58,6 +72,29 @@ NoticeCallback = Callable[[Notice], None]
 Address = int | str | None
 
 _compare_log = logging.getLogger("EpromOperator")
+
+FIRMWARE_BOARDS: tuple[str, ...] = ("uno", "uno328pb", "leonardo") + PY32_BOARDS
+"""Every board a firmware is built for; `firmware_boards()` gives the ones
+this build offers."""
+
+
+def firmware_boards() -> list[str]:
+    """The boards this build installs firmware on (a stable build leaves out
+    the beta-only boards)."""
+    return available_boards(FIRMWARE_BOARDS)
+
+
+def _decline(_question: str) -> bool:
+    """The default answer of a library call: no."""
+    return False
+
+
+def _app_version() -> str:
+    import firestarter
+
+    return str(firestarter.__version__)
+
+
 _notice_log = logging.getLogger("Firestarter")
 
 
@@ -137,6 +174,7 @@ class Session:
             db=db or EpromDatabase(),
             operator=EpromOperator(config),
             hardware=HardwareManager(config),
+            firmware=FirmwareManager(config),
             progress_bar=False,
         )
 
@@ -147,12 +185,14 @@ class Session:
         db: EpromDatabase,
         operator: EpromOperator,
         hardware: HardwareManager,
+        firmware: FirmwareManager | None,
         progress_bar: bool,
     ) -> None:
         self.config = config
         self.db = db
         self.operator = operator
         self.hardware = hardware
+        self.firmware = firmware or FirmwareManager(config)
         self._progress_bar = progress_bar
 
     @classmethod
@@ -163,6 +203,7 @@ class Session:
         db: EpromDatabase,
         operator: EpromOperator,
         hardware: HardwareManager,
+        firmware: FirmwareManager | None = None,
         progress_bar: bool = True,
     ) -> Session:
         """A session over parts the caller made (the CLI uses this).
@@ -176,6 +217,7 @@ class Session:
             db=db,
             operator=operator,
             hardware=hardware,
+            firmware=firmware,
             progress_bar=progress_bar,
         )
         return session
@@ -780,6 +822,137 @@ class Session:
             raise self._failure(
                 f"read {rail}", f"Reading {rail} failed", source=self.hardware
             )
+
+    # --- Firmware -------------------------------------------------------
+
+    def firmware_status(self) -> tuple[str | None, str | None, str | None]:
+        """`(port, version, board)` of the firmware on the programmer.
+
+        Unlike `identify`, this reads a firmware too old for this host too
+        (it is what an update needs). All three are None when no Firestarter
+        firmware answers. Raises `FirmwareFrameVersionError` for a firmware
+        newer than this host.
+        """
+        port = self.config.get_value("port")
+        restrict = True if self.config.is_transient("port") else None
+        return self.firmware.check_current_firmware(
+            preferred_port=port, restrict_to_port=restrict
+        )
+
+    def releases(
+        self, *, board: str | None = None, channel: str | None = None
+    ) -> list[ReleaseInfo]:
+        """The firmware releases this host can install, newest first.
+
+        Only the releases of this host's feature version (major.minor) are
+        listed. `channel` is "stable", "pre" or "all"; the default is
+        "stable" on a stable build and "all" on a pre-release build. `board`
+        keeps the releases with a build for that board. Raises
+        `OperationFailedError` when the release list cannot be read.
+        """
+        if channel is None:
+            channel = "all" if is_prerelease_build() else "stable"
+        if channel not in ("stable", "pre", "all"):
+            raise ValueError(f"channel must be stable, pre or all, not {channel!r}")
+        found = self.firmware.list_releases(
+            channel_filter=channel,  # type: ignore[arg-type]
+            boards=firmware_boards(),
+            app_version=_app_version(),
+        )
+        if found is None:
+            raise OperationFailedError(
+                "Could not list firmware releases: the release endpoint "
+                "could not be read.",
+                operation="list releases",
+            )
+        if board:
+            found = [r for r in found if board in r["boards"]]
+        return found
+
+    def update_firmware(
+        self,
+        *,
+        install: bool = False,
+        force: bool = False,
+        version: str | None = None,
+        board: str | None = None,
+        channel: str | None = None,
+        avrdude_path: str | None = None,
+        avrdude_config: str | None = None,
+        confirm: Callable[[str], bool] | None = _decline,
+        choose: (
+            Callable[[str, list[Target], int | None], Target | None] | None
+        ) = None,
+    ) -> FirmwareUpdate:
+        """Check the programmer's firmware against the releases, and install.
+
+        - `install`: install the release when it is newer (or when no
+          firmware answers). `force`: install it even when it is the same.
+        - `version`: install this release (X.Y.Z, X.Y.ZbN or X.Y.ZrcN).
+        - `board`: the board, when no firmware identifies it.
+        - `confirm(question) -> bool` answers the questions ("Update now?",
+          "Download avrdude?"). The default answers no, so nothing is
+          installed without `install` or a `confirm` that says yes. None asks
+          on the console (the CLI).
+        - `choose(question, targets, default) -> Target | None` picks the
+          board when several are attached and the session has no port.
+
+        Returns what was done (`FirmwareUpdate.outcome`). Raises
+        `FirmwareReleaseRefusedError` for a release this host must not
+        install, `RefusedError` for a bad version or board, and
+        `OperationFailedError` when the update fails. There is no progress
+        and no cancel: an install must not be stopped.
+        """
+        if version is not None and not FIRMWARE_VERSION_RE.match(version):
+            raise RefusedError(
+                f"Invalid firmware version {version!r}. Expected X.Y.Z, "
+                "X.Y.ZbN, or X.Y.ZrcN (e.g. 3.1.0, 3.1.0b2, 3.1.0rc1)."
+            )
+        if board is not None and (
+            board not in FIRMWARE_BOARDS or not is_board_available(board)
+        ):
+            raise RefusedError(
+                f"No firmware for board {board!r}. Boards: "
+                f"{', '.join(firmware_boards())}."
+            )
+        app_version = _app_version()
+        if version:
+            # Judged before any port opens or any request is made.
+            require_installable_release(app_version, version)
+        if channel is None:
+            channel = (
+                "pinned" if version else ("pre" if is_prerelease_build() else "stable")
+            )
+
+        fm = self.firmware
+        fm.confirm = confirm
+        fm.choose = choose
+        try:
+            ok = fm.manage_firmware_update(
+                install_flag=install,
+                avrdude_path_override=avrdude_path,
+                avrdude_config_override=avrdude_config,
+                port_override=self.config.get_value("port"),
+                board_override=board or "uno",
+                flags=_flags(force=force),
+                channel=channel,
+                pinned_version=version,
+                board_explicit=board is not None,
+                app_version=app_version,
+                auto_target=True,
+            )
+        finally:
+            fm.confirm = None
+            fm.choose = None
+        result = getattr(fm, "last_update", None)
+        if not isinstance(result, FirmwareUpdate):
+            result = FirmwareUpdate(outcome="checked" if ok else "failed")
+        if not ok or result.outcome == "failed":
+            raise OperationFailedError(
+                result.message or "The firmware update failed.",
+                operation="firmware update",
+            )
+        return result
 
     # --- Helpers --------------------------------------------------------
 

@@ -7,6 +7,8 @@
     chip = session.chip("W27C512")
     data = session.read(chip, on_progress=print)
     outcome = session.verify(chip, data)
+    result = session.write(chip, data, verify=True, on_notice=print)
+    update = session.update_firmware(confirm=lambda question: False)
 
 The CLI is a wrapper around this package; a desktop UI can be one too. Every
 call returns a value or raises a typed exception (see `Session`). Nothing
@@ -15,7 +17,7 @@ caller may show that log.
 """
 
 from firestarter.api import checks
-from firestarter.api.session import Session
+from firestarter.api.session import FIRMWARE_BOARDS, Session, firmware_boards
 from firestarter.api.types import (
     Calibration,
     CalibrationChange,
@@ -39,6 +41,7 @@ from firestarter.exceptions import (
     EraseUnsupportedError,
     FirmwareFrameVersionError,
     FirmwareOutdatedError,
+    FirmwareReleaseRefusedError,
     HardwareRevisionUnsupportedError,
     OperationCancelled,
     OperationFailedError,
@@ -46,6 +49,7 @@ from firestarter.exceptions import (
     RefusedError,
     SerialError,
 )
+from firestarter.firmware import FirmwareUpdate, ReleaseInfo
 from firestarter.usb_boards import Target, list_targets
 
 __all__ = [
@@ -61,6 +65,9 @@ __all__ = [
     "EpromOperationError",
     "EraseResult",
     "EraseUnsupportedError",
+    "FIRMWARE_BOARDS",
+    "FirmwareReleaseRefusedError",
+    "FirmwareUpdate",
     "FirmwareFrameVersionError",
     "FirmwareOutdatedError",
     "HardwareRevisionUnsupportedError",
@@ -73,12 +80,14 @@ __all__ = [
     "Progress",
     "RamTestResult",
     "RefusedError",
+    "ReleaseInfo",
     "SerialError",
     "Session",
     "Target",
     "VoltageSample",
     "WriteResult",
     "checks",
+    "firmware_boards",
     "list_boards",
 ]
 
