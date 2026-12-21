@@ -98,6 +98,14 @@ _REVISION_SILKSCREEN = {
 }
 
 
+def revision_name(revision: int) -> str:
+    """Return the name of a revision byte as `ProgrammerInfo.revision` holds it, for example
+    "Rev 2.1" (no " (override)" mark)."""
+    return _REVISION_SILKSCREEN.get(revision, f"Rev{revision}").replace(
+        " (override)", ""
+    )
+
+
 def format_message(msg_id: int, params: list[Any], entry: MessageDef) -> str | None:
     """Sentinel-aware message renderer for P-02/P-03 shaped IDs and
     MSG_DEBUG sub-payloads (currently DBG_CMD gets symbolic-name
