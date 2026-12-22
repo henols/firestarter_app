@@ -12429,7 +12429,8 @@
         "size_bytes": 524288,
         "type": "Flash/EEPROM",
         "vcc_mv": 3300,
-        "vdd_mv": 5000
+        "vdd_mv": 5000,
+        "vpp_mv": 0
       },
       "part_number": "SST28LF040,SST28LF040A,SST28VF040,SST28VF040A",
       "pinout": "DIP32_SST39SF040",
@@ -12449,7 +12450,8 @@
         "size_bytes": 524288,
         "type": "Flash/EEPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5000
+        "vdd_mv": 5000,
+        "vpp_mv": 0
       },
       "part_number": "SST28SF040,SST28SF040A",
       "pinout": "DIP32_SST39SF040",

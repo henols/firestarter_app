@@ -135,7 +135,7 @@ class TestIntel28fVppOnAddressPin:
     """henols/firestarter#154: algorithm 0x10 puts 12V on socket pin 1. On the
     SST28 rows pin 1 is A18. Whether JP5 routes the 12V there is a jumper the
     host cannot see, so the rows keep their facts and the host does not refuse
-    them. Their pin map has no VPP pin, so they have no vpp_mv."""
+    them. Their pin map has no VPP pin, so their vpp_mv is 0."""
 
     _SST28 = {"SST28SF040", "SST28LF040", "SST28VF040"}
     _BOOT_BLOCK = {"P28F001BX-T", "P28F001BX-B", "CAT28F001P-T", "CAT28F001P-B"}
@@ -149,7 +149,7 @@ class TestIntel28fVppOnAddressPin:
         assert len(found) == 2
         for chip in found.values():
             assert chip["programming"]["algorithm"] == 0x10
-            assert "vpp_mv" not in chip["electrical"]
+            assert chip["electrical"]["vpp_mv"] == 0
 
     def test_the_sst28_rows_have_a18_on_pin_1(self):
         """infoic map 13 is the SST39SF040 layout: A18 on pin 1, WE on pin 31."""
@@ -446,23 +446,27 @@ class TestFactsOnly:
     def test_no_row_has_a_policy_key(self, key):
         assert not [c for _, c in _all_chips(_load_db()) if key in c]
 
-    def test_vpp_mv_is_present_exactly_on_vpp_protocol_rows_with_a_vpp_pin(self):
+    def test_vpp_mv_is_present_exactly_on_vpp_protocol_rows(self):
         """vpp_mv is a fact only where the protocol drives a programming
-        voltage and the pin map has a pin for it. Every other row has no
-        vpp_mv, and the host sends 0."""
+        voltage. It is non-zero where the pin map has a pin for it, and 0
+        where it has none. Every other row has no vpp_mv, and the host
+        sends 0."""
         from firestarter.database import EpromDatabase
         from firestarter.protocols import PROGRAMMING_VPP_PROTOCOL_IDS
 
         pin_maps = EpromDatabase(skip_local_override=True).pin_maps
         for mfg, chip in _all_chips(_load_db()):
             has_vpp_pin = "vpp-pin" in pin_maps[chip["pinout"]]["pins"]
-            expected = (
+            vpp_protocol = (
                 chip["programming"]["algorithm"] in PROGRAMMING_VPP_PROTOCOL_IDS
-                and has_vpp_pin
             )
-            assert ("vpp_mv" in chip["electrical"]) == expected, (
+            assert ("vpp_mv" in chip["electrical"]) == vpp_protocol, (
                 f"{mfg}/{chip['part_number']}"
             )
+            if vpp_protocol:
+                assert (chip["electrical"]["vpp_mv"] > 0) == has_vpp_pin, (
+                    f"{mfg}/{chip['part_number']}"
+                )
 
     def test_no_row_has_a_zero_algorithm(self):
         assert not [
