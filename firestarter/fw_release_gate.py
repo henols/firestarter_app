@@ -6,11 +6,9 @@ Permission is hereby granted under MIT license.
 
 Pre-flash gate on the firmware release this host is about to install.
 
-3.1.0 retired command ordinals 4 (blank check) and 6 (verify) and the
-skip-blank-check flag 0x08, moved verification from the firmware to the host,
-added a region-end field to the wire, and added the CAP-02 identity tail to the
-operation-setup ack. A CLI that is older than the firmware composes frames the
-firmware no longer implements.
+A CLI and a firmware of different feature versions do not share one wire
+protocol: a CLI that is older than the firmware composes frames that the
+firmware does not implement.
 
 The rule is the FEATURE version, (major, minor). The patch number is ignored,
 and so is the pre-release suffix: 3.1.0b2 and 3.1.0b5 are one feature version.
@@ -36,9 +34,7 @@ The floor holds only because no binary release can carry a lower version:
 the meta release script and release.yml in both repos refuse to tag a commit that
 carries the frame below MIN_FEATURE. So every release below the floor is
 JSON-era, and the refusal's 'firestarter=={feature}.*' pin names a JSON-era
-CLI. Until the first 3.3 tag exists, a CLI built from an untagged checkout
-reports the previous line (for example 3.2.7b3.devN) and refuses every
-release; the first 3.3 tag ends that.
+CLI.
 
 Apart from that floor, the reverse pairing -- a CLI newer than the
 firmware -- is NOT gated here.
@@ -51,10 +47,10 @@ makes the install unavailable, and `firestarter fw --list` still enumerates
 the releases on this CLI's feature version. A version that cannot be read on either side is refused exactly
 like a version that is too new.
 
-One deliberate exception: a release version of None is NOT a refusal. With no
+One exception: a release version of None is NOT a refusal. With no
 release there is nothing to flash, and `manage_firmware_update` already reports
-the failed fetch. Turning a GitHub outage into a version-mismatch refusal would
-be a lie. This is the one place the gate looks fail-open and is not.
+the failed fetch. A GitHub outage is not a version mismatch. This is the one
+place the gate looks fail-open and is not.
 
 No refusal has an escape: no flag and no environment variable waives one.
 

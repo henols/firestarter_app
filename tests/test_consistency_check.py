@@ -4,37 +4,26 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Pytest unit tests for `firestarter dev consistency-check <chip>` (REPRO-03).
+Pytest unit tests for `firestarter dev consistency-check <chip>`.
 
-Closes Phase 26 / Plan 26-01 D-10 cases #1-#6 plus a TestDispatchChain
-integration test and a stdout-verdict-block-format regex regression test
-(Phase 29 forward-compatibility contract pin).
+Test taxonomy:
 
-Test taxonomy (8 tests total):
-
-  D-10 Test 1  test_all_runs_identical_pass_exit_0           -> exit 0
-  D-10 Test 2  test_one_byte_differs_in_run_2_exit_1         -> exit 1 (first-divergence offset)
-  D-10 Test 3  test_full_scramble_three_distinct_shas        -> exit 1 (3 distinct SHAs)
-  D-10 Test 4  test_serial_timeout_exit_2                    -> exit 2 (hardware error)
-  D-10 Test 5  test_no_keep_files_removes_output_dir         -> exit 0 + dir removed
-  D-10 Test 6  test_runs_boundary_rejected                   -> exit 2 (runs < 2)
-  forward-compat (regex pin)  test_stdout_verdict_block_format
+  test_all_runs_identical_pass_exit_0           -> exit 0
+  test_one_byte_differs_in_run_2_exit_1         -> exit 1 (first-divergence offset)
+  test_full_scramble_three_distinct_shas        -> exit 1 (3 distinct SHAs)
+  test_serial_timeout_exit_2                    -> exit 2 (hardware error)
+  test_no_keep_files_removes_output_dir         -> exit 0 + dir removed
+  test_runs_boundary_rejected                   -> exit 2 (runs < 2)
+  stdout format (regex pin)   test_stdout_verdict_block_format
   dispatch integration        TestDispatchChain::test_main_dispatch_invokes_consistency_check
 
 Every run is a real read: `connect_via` hands the operator a real
 `SerialCommunicator` on a fake port per run, and each port replies with the
 firmware frames of one complete read of a controlled payload. The one
-exception is variant (b) of D-10 #4: the real state machine converts every
-error into a `(False, msg)` return, so an `EpromOperationError` that escapes
-it can only be produced by replacing `_run_state_machine`.
-
-References:
-  - .planning/phases/26-cross-board-reproduction-diagnostic-tooling/26-CONTEXT.md
-    §D-01..D-13 (locked decisions; tests pin every contract surface)
-  - .planning/phases/26-cross-board-reproduction-diagnostic-tooling/26-RESEARCH.md
-    §Pitfall 4 (state-machine exception -> (False, msg) return contract)
-  - .planning/phases/26-cross-board-reproduction-diagnostic-tooling/26-VALIDATION.md
-    §"Cross-tool Forward Compatibility" (stdout verdict block regex pin)
+exception is variant (b) of test_serial_timeout_exit_2: the real state
+machine converts every error into a `(False, msg)` return, so an
+`EpromOperationError` that escapes it can only be produced by replacing
+`_run_state_machine`.
 """  # noqa: E501
 
 import functools
@@ -117,10 +106,10 @@ def _runs_reading(*payloads: bytes):
 
 
 class TestConsistencyCheck:
-    """D-10 locked test cases for `EpromOperator.consistency_check_eprom` (REPRO-03)."""
+    """Test cases for `EpromOperator.consistency_check_eprom`."""
 
     def test_all_runs_identical_pass_exit_0(self, tmp_path):
-        """D-10 Test 1 (REPRO-03): identical 65,536-byte stream every run -> exit 0.
+        """Identical 65,536-byte stream every run -> exit 0.
 
         Every run reads the same payload; assert N=3 returns 0, all 3 SHAs
         equal, no first-divergence path executed.
@@ -131,7 +120,7 @@ class TestConsistencyCheck:
             _runs_reading(identical, identical, identical), output_dir=str(out_dir)
         )
 
-        assert rc == 0, "All-identical case must return PASS (exit 0) per D-05."
+        assert rc == 0, "All-identical case must return PASS (exit 0)."
         assert len(captured) == 3, "All 3 runs must open their own read."
         shas = [
             hashlib.sha256((out_dir / f"run_{i:02d}.bin").read_bytes()).hexdigest()
@@ -140,7 +129,7 @@ class TestConsistencyCheck:
         assert shas[0] == shas[1] == shas[2], "Identical input -> identical SHAs."
 
     def test_one_byte_differs_in_run_2_exit_1(self, tmp_path, capsys):
-        """D-10 Test 2 (REPRO-03): one byte differs at offset 0x123 in run 2 -> exit 1.
+        """One byte differs at offset 0x123 in run 2 -> exit 1.
 
         Assert FAIL exit code, first-divergence offset reported as 0x0123, and
         total divergent bytes between run_1 and run_2 reported as 1/65536.
@@ -157,16 +146,16 @@ class TestConsistencyCheck:
         )
 
         captured = capsys.readouterr()
-        assert rc == 1, "One-byte divergence must return FAIL (exit 1) per D-05."
+        assert rc == 1, "One-byte divergence must return FAIL (exit 1)."
         assert "First divergence: offset 0x0123" in captured.out, (
-            f"D-04 first-divergence line missing. Got stdout:\n{captured.out}"
+            f"first-divergence line missing. Got stdout:\n{captured.out}"
         )
         assert "Total divergent bytes (run_1 vs run_2): 1 / 65536" in captured.out, (
-            f"D-04 total-divergence line missing. Got stdout:\n{captured.out}"
+            f"total-divergence line missing. Got stdout:\n{captured.out}"
         )
 
     def test_full_scramble_three_distinct_shas(self, tmp_path, capsys):
-        """D-10 Test 3 (REPRO-03): three completely distinct payloads -> exit 1, 3 distinct SHAs.
+        """Three completely distinct payloads -> exit 1, 3 distinct SHAs.
 
         Asserts Distinct SHAs: 3 and that the first-divergence offset is 0x0000
         (the very first byte differs across runs 1 and 2).
@@ -182,16 +171,16 @@ class TestConsistencyCheck:
         captured = capsys.readouterr()
         assert rc == 1, "Full scramble must return FAIL (exit 1)."
         assert "Distinct SHAs: 3" in captured.out, (
-            f"D-04 Distinct SHAs line missing. Got:\n{captured.out}"
+            f"Distinct SHAs line missing. Got:\n{captured.out}"
         )
         assert "First divergence: offset 0x0000" in captured.out, (
-            f"D-04 first-divergence at offset 0 missing. Got:\n{captured.out}"
+            f"first-divergence at offset 0 missing. Got:\n{captured.out}"
         )
 
     def test_serial_timeout_exit_2(self, tmp_path, monkeypatch):
-        """D-10 Test 4 (REPRO-03): hardware/serial error mid-stream -> exit 2.
+        """Hardware/serial error mid-stream -> exit 2.
 
-        Per RESEARCH Pitfall 4: `_run_state_machine` catches
+        `_run_state_machine` catches
         SerialError/SerialTimeoutError/EpromOperationError internally and
         returns (False, msg). We exercise BOTH variants:
           (a) the port drops during run 2's read, so the state machine
@@ -210,7 +199,7 @@ class TestConsistencyCheck:
             _connections(_port_reading(identical), dropped),
             output_dir=str(tmp_path / "out_a"),
         )
-        assert rc == 2, "State-machine (False, msg) must map to exit 2 (D-05)."
+        assert rc == 2, "State-machine (False, msg) must map to exit 2."
         assert len(captured) == 2, "The check must stop at the failed run."
 
         # Variant (b): state machine raises EpromOperationError directly
@@ -221,10 +210,10 @@ class TestConsistencyCheck:
         rc2, _ = _consistency_check(
             _connections(_FakeSerial()), output_dir=str(tmp_path / "out_b")
         )
-        assert rc2 == 2, "EpromOperationError must map to exit 2 (D-05)."
+        assert rc2 == 2, "EpromOperationError must map to exit 2."
 
     def test_no_keep_files_removes_output_dir(self, tmp_path):
-        """D-10 Test 5 (REPRO-03): keep_files=False removes the output dir after verdict."""  # noqa: E501
+        """keep_files=False removes the output dir after verdict."""
         identical = _identical_payload()
         out_dir = tmp_path / "out_no_keep"
         rc, _ = _consistency_check(
@@ -274,7 +263,7 @@ class TestConsistencyCheck:
         )
 
     def test_runs_boundary_rejected(self, tmp_path, caplog):
-        """D-10 Test 6 (REPRO-03): runs < 2 rejected with exit 2 BEFORE any read."""
+        """runs < 2 rejected with exit 2 BEFORE any read."""
         op = EpromOperator(ConfigManager())
 
         with patch(
@@ -312,18 +301,17 @@ class TestConsistencyCheck:
         )
 
     def test_stdout_verdict_block_format(self, tmp_path, capsys):
-        """Phase 29 forward-compat regression pin (REPRO-03 / Cross-tool contract).
+        """Regex pin for the stdout verdict block (cross-tool contract).
 
-        Per 26-VALIDATION.md "Cross-tool Forward Compatibility" the following
-        substrings are LOAD-BEARING and must not drift between v1.6 and v1.7+:
+        Scripts grep the following substrings, so they are LOAD-BEARING and
+        must not drift:
 
           * "Consistency check: PASS"  /  "Consistency check: FAIL"
           * "Distinct SHAs: <int>"
           * "Runs: N=<int>"
           * "First divergence: offset 0x<HHHH>"  (FAIL only)
 
-        Phase 29 scripts grep these strings to gate the milestone; any drift
-        trips this test before the milestone gate runs.
+        Any drift trips this test.
         """
         # PASS scenario: all identical
         identical = _identical_payload()
@@ -360,10 +348,10 @@ class TestConsistencyCheck:
 
 
 class TestDispatchChain:
-    """Integration test pinning main.py argparse -> EpromOperator wiring (REPRO-03).
+    """Integration test pinning main.py argparse -> EpromOperator wiring.
 
-    Verifies the new `dev consistency-check` subparser exists, parses the
-    locked D-01 flag set, and dispatches to `EpromOperator.consistency_check_eprom`
+    Verifies the `dev consistency-check` subparser exists, parses its
+    flag set, and dispatches to `EpromOperator.consistency_check_eprom`
     with the right kwargs.
     """
 

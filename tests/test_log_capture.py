@@ -4,7 +4,7 @@ Copyright (c) 2026 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Pytest unit tests for `firestarter/log_capture.py` (quick task 260916-nbb).
+Pytest unit tests for `firestarter/log_capture.py`.
 
 The sink is process-lifetime, module-level state, so every test that reads
 or mutates it calls `log_capture.install()` first (mirroring
@@ -18,7 +18,7 @@ Every test drives the sink through the real `logging` API
 method directly) -- the handler's level filter and root-logger propagation
 are both part of what is under test.
 
-Test taxonomy, matching the plan's behavior list:
+Test taxonomy:
 
   Normalization
     test_cr_lf_tab_collapse_to_single_space_and_strip
@@ -65,7 +65,7 @@ Test taxonomy, matching the plan's behavior list:
   Drift guard
     test_firmware_logger_name_matches_serial_comm_rurp_logger_name
 
-  Publish-path rendering and safety (Task 3)
+  Publish-path rendering and safety
     test_diagnostics_section_renders_after_step_table_in_a_fenced_block
     test_repeat_above_one_renders_count_and_repeat_of_one_does_not
     test_heading_states_captured_dropped_and_truncated_counts
@@ -575,8 +575,7 @@ def test_full_block_diagnostics_section_stays_under_4000_chars() -> None:
     (the longest a stored message can be) -- not an unbounded op-name
     length or an arbitrarily large `repeat` count, neither of which
     `log_capture.py` bounds at all. `write` is `OP_WRITE`, the shortest
-    real op name and also the one this whole quick task exists to
-    diagnose (issue #86)."""
+    real op name."""
     from firestarter.submit import _log_capture_lines, sanitize_dict
     from tests.test_diagnostic_report import _minimal_report
 

@@ -1,9 +1,8 @@
-"""Phase 151 (LOCK-02): frame-level build/parse tests for `CMD_LOCK_STATUS`.
+"""Frame-level build/parse tests for `CMD_LOCK_STATUS`.
 
-Uses `conftest.py`'s existing frame-level harness -- `build_frame`, the
-`fake_serial` fixture, and the `make_comm` factory -- exactly as it already
-exists for `test_serial_comm.py`/`test_serial_characterization.py`. No new
-harness is built here.
+Uses `conftest.py`'s frame-level harness -- `build_frame`, the `fake_serial`
+fixture, and the `make_comm` factory -- the same harness that
+`test_serial_comm.py`/`test_serial_characterization.py` use.
 
 Six legs:
   1. `read_protection_status` sends `COMMAND_LOCK_STATUS` and returns the
@@ -98,7 +97,7 @@ def test_raw_byte_survives_an_unrecognised_decode_unmasked(
     the whole wire path -- fed, CRC-covered, transmitted, decoded,
     rendered -- byte for byte, even though the decode byte is
     `DECODE_INDETERMINATE` and the classifier returns a non-state token.
-    This is D-03's probe guarantee: an unresolved decode must never
+    This is the probe guarantee: an unresolved decode must never
     destroy the raw observation."""
     comm = make_comm()
     raw = 0xA5  # 1010_0101 -- bits set in both nibbles
@@ -143,8 +142,7 @@ def test_truncated_payload_yields_no_state_token(make_comm, fake_serial) -> None
     payload fails `decode_id_frame`'s fixed-width shape check and is
     dropped outright -- never partially decoded. Downstream, with no
     payload ever captured, `classify_protection_response` returns the
-    operational-failure token (Task 1 step 3 of this plan), never a
-    coerced decode."""
+    operational-failure token, never a coerced decode."""
     comm = make_comm()
     fake_serial.feed(build_frame(MSG_DATA_PROTECTION_STATUS, bytes([0x11])))
 

@@ -1,36 +1,24 @@
 """The firmware's own failure explanation must reach the diagnostic report.
 
-Debug session w27c512-devtest-all-bad (henols/firestarter_prom#41).
+`EpromOperator._run_state_machine` catches `EpromOperationError` -- the
+exception that carries the firmware's `response.id` as `error_code` -- and
+returns `(False, str(e))`. `write_eprom` and `erase_eprom` return a bare
+bool, and `verify_eprom` and `check_eprom_blank` return the 0/1/2 int
+verdict. None of them raises, so `chip_test._run_step`'s
+`except EpromOperationError: ... error_code=exc.error_code` handler is
+STRUCTURALLY UNREACHABLE for those four ops.
 
-**The defect these tests pin.** `EpromOperator._run_state_machine` catches
-`EpromOperationError` -- the exception that carries the firmware's
-`response.id` as `error_code` -- and returns `(False, str(e))`.
-`write_eprom` and `verify_eprom` then throw the string away
-(`is_ok, _ = ...`); `erase_eprom` and `check_eprom_blank` keep it but only
-log it on SUCCESS. All four returned a bare bool at the time this session's
-bug was fixed. `verify_eprom` (202-01) and `check_eprom_blank` (202-05) have
-since migrated to the 0/1/2 int convention D-10 introduced; `write_eprom`
-and `erase_eprom` still return a bare bool. So
-`chip_test._run_step`'s `except EpromOperationError: ... error_code=
-exc.error_code` handler is STRUCTURALLY UNREACHABLE for those four ops, and
-every failing write/verify/erase/blank-check step in a `dev test` report
-came out carrying `error_code: null` and `reason: ""`.
+The firmware names the cause: for a blank-check failure
+`mem_util_blank_check` emits `MSG_ERR_NOT_BLANK` (0xB0) with the offending
+three-byte ADDRESS and the byte VALUE it read -- the single most useful
+datum in a `dev test` failure.
 
-That is how issue #41 came to read as four independent faults with no
-evidence attached. The firmware had in fact already named the cause: for a
-blank-check failure `mem_util_blank_check` emits `MSG_ERR_NOT_BLANK` (0xB0)
-with the offending three-byte ADDRESS and the byte VALUE it read -- the
-single most useful datum in a `dev test` failure, and the host was dropping
-it on the floor.
-
-**Why an operator attribute rather than a signature change.** The four
-methods' `-> bool` contract is relied on directly by `cli_handlers.py`'s
-`write` / `verify` / `blank` / `erase` commands (each ends in
-`sys.exit(0 if ok else 1)` on the bare bool -- verified against
-`origin/beta`), by `chip_test.py`, and by a large body of test doubles.
-`EpromOperator` therefore records the pair on itself and `chip_test`
-reads it back. `_run_state_machine` clears both on entry, so a value can
-never be stale.
+`EpromOperator` therefore records the id and the text on itself and
+`chip_test` reads them back. The return contracts of the four methods stay
+as they are: `cli_handlers.py`'s `write` / `verify` / `blank` / `erase`
+commands (each ends in `sys.exit(0 if ok else 1)`), `chip_test.py` and a
+large body of test doubles rely on them. `_run_state_machine` clears both
+attributes on entry, so a value can never be stale.
 
 Coverage:
   1. the state machine records id + text off a real firmware ERROR frame
@@ -39,13 +27,13 @@ Coverage:
   4. a failing erase step carries them
   5. a failing write step carries them
   6. an OK step carries neither
-  7. the D-06 `marginal` wording is NOT overwritten, but the code still
+  7. the `marginal` wording is NOT overwritten, but the code still
      attaches
-  8. an operator double lacking the attributes degrades to the exact
-     pre-existing behaviour -- `(None, "")`, never an AttributeError
+  8. an operator double lacking the attributes degrades to
+     `(None, "")`, never an AttributeError
   9. the end-to-end serialised report carries both fields
- 10. `dedup_fingerprint` is byte-identical with and without the new text --
-     no historical issue group is re-keyed by this change
+ 10. `dedup_fingerprint` is byte-identical with and without the error text --
+     no filed issue group is re-keyed
 """
 
 from __future__ import annotations
@@ -86,7 +74,7 @@ def _failing_operator(*, failing: str, code: int = MSG_ERR_NOT_BLANK, text: str)
     """A chip double whose `failing` method returns False and which carries
     the two recorded-firmware-error attributes a real `EpromOperator` sets.
 
-    Deliberately NOT `Mock(spec=...)`: a spec'd Mock refuses unlisted
+    Not `Mock(spec=...)`: a spec'd Mock refuses unlisted
     attributes, which is the case covered separately by test 8. This double
     is the "real operator shape" arm.
     """
@@ -95,9 +83,8 @@ def _failing_operator(*, failing: str, code: int = MSG_ERR_NOT_BLANK, text: str)
     operator.read_eprom.return_value = True
     for method in ("write_eprom", "verify_eprom", "erase_eprom"):
         getattr(operator, method).return_value = method != failing
-    # 202-05 D-10: check_eprom_blank now returns an int (0 == blank, the
-    # same convention verify_eprom adopted in 202-01) -- 1, not False, is
-    # this double's failing verdict.
+    # check_eprom_blank returns an int (0 == blank, the same convention as
+    # verify_eprom) -- 1, not False, is this double's failing verdict.
     operator.check_eprom_blank.return_value = 1 if failing == "check_eprom_blank" else 0
     operator.last_firmware_error_code = code
     operator.last_firmware_error_message = text
@@ -116,8 +103,8 @@ def test_state_machine_records_the_firmware_id_and_text_off_an_error_frame(
 ) -> None:
     """Coverage 1. A real 0xB0 ERROR frame driven through the state machine
     leaves `last_firmware_error_code` == 0xB0 and a non-empty message, while
-    still returning the historic `(False, msg)` tuple -- the bool contract
-    every existing caller depends on is unchanged."""
+    still returning the `(False, msg)` tuple -- the bool contract every
+    caller depends on."""
     operator = EpromOperator(ConfigManager())
     operator.comm = make_comm()
     fake_serial.feed(build_frame(MSG_ERR_NOT_BLANK, _NOT_BLANK_PARAMS))
@@ -127,8 +114,8 @@ def test_state_machine_records_the_firmware_id_and_text_off_an_error_frame(
     assert is_ok is False
     assert operator.last_firmware_error_code == MSG_ERR_NOT_BLANK
     assert operator.last_firmware_error_message
-    # The recorded text is the same string the tuple already carried -- this
-    # adds a route, it does not invent a second rendering.
+    # The recorded text is the same string the tuple carries -- not a second
+    # rendering.
     assert operator.last_firmware_error_message == final_msg
 
 
@@ -138,8 +125,7 @@ def test_a_cleared_slot_cannot_carry_a_previous_operations_failure(
     """Coverage 2. `_run_state_machine` clears both attributes on entry, so a
     second call that does NOT hit an ERROR frame cannot report the first
     call's failure. Without the clear, every step after the first failure
-    would inherit its error code -- a worse defect than the one being
-    fixed."""
+    would inherit its error code."""
     operator = EpromOperator(ConfigManager())
     operator.comm = make_comm()
     fake_serial.feed(build_frame(MSG_ERR_NOT_BLANK, _NOT_BLANK_PARAMS))
@@ -162,8 +148,7 @@ def test_a_cleared_slot_cannot_carry_a_previous_operations_failure(
 
 def test_failing_blank_check_step_carries_the_firmware_id_and_text() -> None:
     """Coverage 3 -- the step where it matters most. `MSG_ERR_NOT_BLANK`
-    names the offending address and the byte read there; before this fix the
-    blank-check row said only `BAD`."""
+    names the offending address and the byte read there."""
     text = "Blank check failed at 0x000000, read 0xAB"
     operator = _failing_operator(failing="check_eprom_blank", text=text)
     step = ct.Step(op=ct.OP_BLANK_CHECK, supported=True, reason="")
@@ -176,9 +161,9 @@ def test_failing_blank_check_step_carries_the_firmware_id_and_text() -> None:
 
 
 def test_failing_erase_step_carries_the_firmware_id_and_text() -> None:
-    """Coverage 4. The erase step is the one the w27c512 root cause actually
-    fails at -- the firmware's CMD_ERASE END phase is a full-device blank
-    check, so a partial erase surfaces here as MSG_ERR_NOT_BLANK."""
+    """Coverage 4. The firmware's CMD_ERASE END phase is a full-device blank
+    check, so a partial erase surfaces at the erase step as
+    MSG_ERR_NOT_BLANK."""
     text = "Blank check failed at 0x000000, read 0xAB"
     operator = _failing_operator(failing="erase_eprom", text=text)
     step = ct.Step(op=ct.OP_ERASE, supported=True, reason="", destructive=True)
@@ -192,9 +177,8 @@ def test_failing_erase_step_carries_the_firmware_id_and_text() -> None:
 
 def test_failing_write_step_carries_the_firmware_id_and_text() -> None:
     """Coverage 5. `eprom_write_init` runs erase-then-blank-check, so the
-    write step fails with the SAME firmware error as the erase step -- which
-    is precisely the evidence that made four BAD verdicts one cause rather
-    than four."""
+    write step fails with the SAME firmware error as the erase step -- the
+    evidence that several BAD verdicts have one cause."""
     text = "Blank check failed at 0x000000, read 0xAB"
     operator = _failing_operator(failing="write_eprom", text=text)
     step = ct.Step(
@@ -230,7 +214,7 @@ def test_an_ok_step_carries_no_error_code_and_no_reason() -> None:
 
 
 def test_marginal_keeps_its_policy_wording_but_still_reports_the_code() -> None:
-    """Coverage 7. The D-06 `marginal` reason states a POLICY decision this
+    """Coverage 7. The `marginal` reason states a POLICY decision this
     module made; a per-run firmware detail must not overwrite it. The
     `error_code` is a separate field and never competes, so it still
     attaches -- a marginal step has at least one failed run and its code is
@@ -251,8 +235,8 @@ def test_marginal_keeps_its_policy_wording_but_still_reports_the_code() -> None:
 def test_an_operator_without_the_attributes_degrades_to_the_old_behaviour() -> None:
     """Coverage 8. `_firmware_error` uses `getattr` with defaults precisely so
     a stand-in that never grew these attributes -- which is every `Mock(spec=
-    ...)` double in this suite -- keeps producing the exact pre-fix
-    `StepResult`, rather than raising inside a failure path."""
+    ...)` double in this suite -- keeps producing a `StepResult` with no
+    error code and no reason, rather than raising inside a failure path."""
     operator = Mock(spec=OPERATOR_METHODS)
     operator.erase_eprom.return_value = False
     step = ct.Step(op=ct.OP_ERASE, supported=True, reason="", destructive=True)
@@ -278,8 +262,8 @@ def _report_with(results: list[ct.StepResult]) -> DiagnosticReport:
 
 
 def test_the_serialised_report_carries_both_fields() -> None:
-    """Coverage 9 -- the end of the pipe. This is the assertion that would
-    have made issue #41 triageable in one pass instead of a debug session."""
+    """Coverage 9 -- the end of the pipe: the serialised report carries the
+    firmware error code and its text."""
     text = "Blank check failed at 0x000000, read 0xAB"
     result = ct.StepResult(
         op=ct.OP_ERASE,
@@ -296,12 +280,12 @@ def test_the_serialised_report_carries_both_fields() -> None:
 
 
 def test_dedup_fingerprint_is_unchanged_by_the_new_text() -> None:
-    """Coverage 10 -- the no-re-key property, and the reason this fix is safe
-    to land mid-ladder. `dedup_fingerprint` hashes only chip, protocol, and
-    per-step `op`/`verdict`/`classification` (plus the repeat-policy tag), and
-    documents `error_code` and `reason` as deliberately EXCLUDED. Populating
-    them therefore cannot move a single historical issue group or reset a
-    promotion count. Asserted, not trusted."""
+    """Coverage 10 -- the no-re-key property. `dedup_fingerprint` hashes
+    only chip, protocol, and per-step `op`/`verdict`/`classification` (plus
+    the repeat-policy tag), and documents `error_code` and `reason` as
+    EXCLUDED. Populating
+    them therefore cannot move a filed issue group or reset a promotion
+    count. Asserted, not trusted."""
     bare = ct.StepResult(op=ct.OP_ERASE, verdict=ct.VERDICT_BAD, run_count=2)
     enriched = ct.StepResult(
         op=ct.OP_ERASE,

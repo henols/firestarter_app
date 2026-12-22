@@ -625,7 +625,7 @@ def test_a_failed_voltage_read_raises_with_the_cause():
 
 def test_cli_write_with_a_negative_address_exits_2(tmp_path):
     """The write refusal is the same as read, verify and blank: exit 2 with
-    the text on stdout, before the port opens. (It exited 1 before the API.)"""
+    the text on stdout, before the port opens."""
     from click.testing import CliRunner
 
     from firestarter.cli_handlers import cli

@@ -1,12 +1,11 @@
 """Hand-curated family-level protection-readability table.
 
-HAND-CURATED DELIBERATELY. `infoic.xml` was measured and cannot supply
-protection readability at all: W29C020C (readable, permanently-locking boot
-block) is flag-identical to W29EE011 (SDP-only, unreadable) -- two devices this
-table must tell apart carry the same upstream bits -- and the whole AMD
-Autoselect-readable group carries no protection bits of its own. With no
-machine-derivable axis, a cited transcription of the one document that does
-state readability is the honest option.
+HAND-CURATED. `infoic.xml` cannot supply protection readability at all:
+W29C020C (readable, permanently-locking boot block) is flag-identical to
+W29EE011 (SDP-only, unreadable) -- two devices this table must tell apart carry
+the same upstream bits -- and the whole AMD Autoselect-readable group carries no
+protection bits of its own. The table is a cited transcription of the one
+document that states readability.
 
 The source is the wiki page `Lockable PROMs`, whose `## Key` section defines
 the Yes-sector / Yes-global / Yes-special / Indirect / No / Permanent
@@ -27,8 +26,8 @@ recognising which row's stem it continues, or that none does.
 
 One recorded ambiguity: the document's row key covers both `W29C020` and
 `W29C020C`, but every restatement names `W29C020C` only. The token the
-restatements are silent about takes the MORE RESTRICTIVE reading, and the
-disagreement is recorded in AMBIGUOUS_DOC_CITATIONS rather than erased.
+restatements are silent about takes the MORE RESTRICTIVE reading, and
+AMBIGUOUS_DOC_CITATIONS records the disagreement.
 """
 
 from __future__ import annotations
@@ -38,10 +37,9 @@ from collections.abc import Mapping
 # Import purity: this module's top-level imports are limited to the standard
 # library (__future__, collections.abc, typing), firestarter.protocols (the
 # generated protocol table, itself stdlib-only) and firestarter.sdp_capability.
-# The last one is admitted only because it is itself import-pure, keeping the
-# tree shallow and checkable, and because exactly one name is needed from it --
+# The last one is itself import-pure, and exactly one name is used from it --
 # `split_part_number_tokens`, whose
-# no-parenthetical-stripping rule is a measured correctness requirement that
+# no-parenthetical-stripping rule is a correctness requirement that
 # must not be copied a second time.
 #
 # No click, no json, no pathlib, no firestarter.database, no
@@ -49,11 +47,6 @@ from collections.abc import Mapping
 # lock_status.py, so the caveat sentence keeps its single home.
 from typing import Any
 
-# The one import the declared purity invariant admits beyond {__future__,
-# collections.abc, typing}: `split_part_number_tokens` is not re-implemented
-# here because its no-parenthetical-stripping rule
-# (`120-SDP-PARTITION.md` §5) is a measured correctness requirement, and a
-# second copy would be exactly the drift this codebase keeps removing.
 from firestarter.protocols import EPROM_PROTOCOL_IDS, PROTOCOLS, SRAM_PROTOCOL_IDS
 from firestarter.sdp_capability import split_part_number_tokens
 
@@ -66,13 +59,12 @@ def _protocol_ids_of_family(*families: str) -> frozenset[int]:
     )
 
 
-# The three readability states, frozen. `undocumented` deliberately has no
+# The three readability states, frozen. `undocumented` has no
 # backing collection anywhere in this module — it is the complement of the
 # union of the two frozensets below, so a token can reach it only by absence,
-# never by an explicit assignment that could itself be wrong. Adding a fourth
-# state is forbidden; DESIGN.md §5(a) restates this for the disputed-token
-# ambiguity specifically: the tiebreak does not add a state, it only decides
-# which of the existing three a disputed token lands in.
+# never by an explicit assignment that could itself be wrong. Do not add a
+# fourth state. The disputed-token tiebreak does not add a state; it only
+# decides which of the existing three a disputed token lands in.
 READABILITY_STATES: tuple[str, ...] = (
     "documented-readable",
     "documented-not-readable",
@@ -92,9 +84,8 @@ REASON_READ_PERMITTED = "every alias documented-readable; silicon read permitted
 
 # A **gate** token, not one of the eight output classes — the CLI never
 # prints this string. `protection_gate_for_entry` returns it
-# internally to mean "proceed to the silicon read"; `lock_status.py` (plan
-# ) is the only place the eight class tokens are assembled and
-# emitted.
+# internally to mean "proceed to the silicon read"; `lock_status.py` is the
+# only place the eight class tokens are assembled and emitted.
 GATE_TOKEN_READ_PERMITTED: str = "read_permitted"
 # Four of the eight output classes are reachable from THIS module — never
 # `protected` and never `unprotected`, both of which require a real silicon
@@ -122,8 +113,8 @@ NO_MECHANISM_PROTOCOL_IDS: frozenset[int] = EPROM_PROTOCOL_IDS | SRAM_PROTOCOL_I
 
 NOT_IMPLEMENTED_PROTOCOL_IDS: frozenset[int] = _protocol_ids_of_family("flash_intel")
 # 39 rows — 0x10 (16: Intel/AMD/Catalyst/ST) — documented-readable per
-# `lockable-proms.md`, but this release deliberately does not implement
-# the read: the firmware has no lock-status command for it.
+# `lockable-proms.md`, but not read: the firmware has no lock-status command
+# for it.
 
 NOT_READABLE_PROTOCOL_IDS: frozenset[int] = _protocol_ids_of_family("eeprom_28c")
 # 84 rows — the 0x0D EEPROM_PARALLEL family. No curated
@@ -154,10 +145,9 @@ def protection_gate_for_entry(
 
     Guard cascade, one early return per outcome:
 
-    1. A falsy entry raises KeyError. Deliberately unlike
-       `sdp_capability_for_entry`, which returns a refusal for an unknown chip:
-       none of the eight classes means "chip unknown", and inventing one would
-       be a fabricated value. The CLI raises ChipNotFoundError before this is
+    1. A falsy entry raises KeyError (`sdp_capability_for_entry` returns a
+       refusal for an unknown chip instead): none of the eight classes means
+       "chip unknown". The CLI raises ChipNotFoundError before this is
        ever called.
     2. A missing `protocol-id` raises KeyError naming the likely caller
        mistake -- never a silent `.get(..., default)`.
@@ -171,9 +161,8 @@ def protection_gate_for_entry(
        and appends any recorded ambiguity note, so a disagreement surfaces in
        the refusal rather than sitting inert.
     7. Anything else raises ValueError naming the id and the display name.
-       There is deliberately NO default branch: a new DB row with a novel
-       algorithm must fail loudly rather than land in a class it was never
-       adjudicated for.
+       There is NO default branch: a new DB row with an unclassed algorithm
+       must fail loudly, not land in a wrong class.
 
     No branch reads `entry["programming"]`. If a future edit needs those
     advisory fields, use `.get(...)` with a strict `is True` -- two rows carry
@@ -184,12 +173,9 @@ def protection_gate_for_entry(
     if not entry:
         raise KeyError(
             f"protection_gate_for_entry: no entry for {display_name.upper()!r}. "
-            "The caller must resolve the chip before asking about its "
-            "protection state -- a falsy/None entry means the caller did "
-            "not. None of the eight output classes means 'chip "
-            "unknown', so this function never invents one; the CLI must "
-            "resolve the chip via db.get_eprom() and raise "
-            "ChipNotFoundError before ever reaching this predicate."
+            "Resolve the chip with db.get_eprom() before asking about its "
+            "protection state, and raise ChipNotFoundError for an unknown "
+            "chip."
         )
 
     if "protocol-id" not in entry:
@@ -199,10 +185,7 @@ def protection_gate_for_entry(
             "*programmer* dict returned by resolve_chip()/"
             "convert_to_programmer(), which carries neither 'protocol-id' "
             "nor 'name' -- pass the full dict returned by db.get_eprom() "
-            "instead. A silent default here is exactly how "
-            "check_eprom_blank's SRAM_PROTOCOL_IDS short-circuit became "
-            "vacuous in production; this predicate hard-fails instead of "
-            "guessing."
+            "instead."
         )
 
     protocol_id = entry["protocol-id"]
@@ -260,9 +243,7 @@ def protection_gate_for_entry(
         "protocol id must land in NO_MECHANISM_PROTOCOL_IDS, "
         "NOT_IMPLEMENTED_PROTOCOL_IDS, NOT_READABLE_PROTOCOL_IDS or "
         "CURATION_PROTOCOL_IDS -- a synthetic or newly-added algorithm "
-        "must be classed there before this row can be answered. No "
-        "default branch exists; a silent fallback would make the "
-        "exhaustiveness walk unwritable."
+        "must be classed there before this row can be answered."
     )
 
 
@@ -542,26 +523,23 @@ DOCUMENTED_NOT_READABLE_TOKENS: frozenset[str] = frozenset(
     }
 )
 
-# A disagreement in the source document, recorded rather than resolved. The
-# tiebreak rule in words: where the source document's table row and its own
-# restatements disagree about whether a token is covered, the token takes the
-# **more restrictive** readability state -- it is not adjudicated per entry by
-# curator judgement -- a rejected alternative, and forbidden.
-# Consequence, stated so it cannot be missed: the worked
-# `W29C020,W29C020C,W29C022` DB entry refuses regardless of how this
-# tiebreak resolves, because `W29C022` is undocumented either way -- the
-# tiebreak changes only how many offending aliases the refusal names (one vs.
-# two), never the entry's verdict. Recorded alongside: all three aliases
+# A disagreement in the source document. The tiebreak rule: where the source
+# document's table row and its own restatements disagree about whether a token
+# is covered, the token takes the **more restrictive** readability state. Do not
+# decide it per entry. The `W29C020,W29C020C,W29C022` DB entry refuses
+# regardless of how this tiebreak resolves, because `W29C022` is undocumented
+# either way -- the tiebreak changes only how many offending aliases the
+# refusal names (one vs. two), never the entry's verdict. All three aliases
 # -- W29C020, W29C020C, W29C022 -- are one upstream `<ic>` entry with one chip
-# id `0x0000da45`, so no firmware read could distinguish which of the three
-# parts is actually in the socket, whatever this tiebreak resolves to.
+# id `0x0000da45`, so no firmware read can distinguish which of the three
+# parts is actually in the socket.
 AMBIGUOUS_DOC_CITATIONS: Mapping[str, str] = {
     "W29C020": (
         "lockable-proms.md:21 names the row key 'W29C020 / W29C020C' (Yes-special, "
         "covering both parts), but every restatement elsewhere in the document -- "
         "lockable-proms.md:30, :335, and :350 -- names 'W29C020C' only, never bare "
         "W29C020. Bare W29C020 appears exactly once in the document's 399 lines: "
-        "the :21 row key itself. Tiebreak rule (DESIGN.md §5): the more-restrictive "
+        "the :21 row key itself. Tiebreak rule: the more-restrictive "
         "reading wins, so W29C020 curates to documented-not-readable."
     ),
 }
@@ -575,9 +553,7 @@ def readability_for_token(token: str) -> str:
     only if a literal member of `DOCUMENTED_NOT_READABLE_TOKENS`; every other
     token -- including one this module's author simply forgot to curate -- is
     `undocumented` by complement. The two membership tests are `in` checks
-    against the frozenset names themselves (never a subscript or dict lookup),
-    because `151-09`'s AST gate detects permit-by-default by looking for
-    exactly that compare shape.
+    against the frozenset names themselves (never a subscript or dict lookup).
     """
     if token in DOCUMENTED_READABLE_TOKENS:
         return READABILITY_STATES[0]
@@ -596,10 +572,7 @@ def readability_for_token(token: str) -> str:
 #
 # These two axes are **reporting-only**. They do not gate answering anywhere:
 # the read/refuse decision keys only on the readability axis above, never
-# on mechanism or permanence. Consequently the AST gate's rule for these
-# two mappings is deliberately **weaker** than the literal-frozenset-membership
-# rule it applies to readability -- stated here in words so the weakening is
-# not left implicit, and restated in that gate's own docstring.
+# on mechanism or permanence.
 MECHANISM_STATES: tuple[str, ...] = (
     "boot_block_lockout",
     "sector_protection",

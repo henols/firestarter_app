@@ -1,11 +1,9 @@
-"""Phase 42 / ERR-03 coverage lift for ``HardwareManager`` READ-SIDE voltage
-methods (D-14.5).
+"""Coverage for the ``HardwareManager`` READ-SIDE voltage methods.
 
 SAFETY BOUNDARY: this file does NOT exercise ``set_vpp_voltage`` or
 ``set_vpe_voltage`` — those engage the VPP regulator (12V) on real hardware
-and have no safe coverage path. Their low coverage is a deliberate safety
-posture, not a coverage hole. v1.9 RCA may surface a way to cover them
-safely; that work is explicitly out of v1.8 scope.
+and have no safe coverage path. Their low coverage is a safety posture, not
+a coverage hole.
 
 Test pattern: ``connect_via`` makes ``SerialCommunicator.find_and_connect``
 return a communicator wired to ``fake_serial``; feed the wire frames the
@@ -82,10 +80,10 @@ def test_get_hardware_revision_failure_path(hw_config, make_comm, fake_serial) -
 def test_read_programmer_identity_happy_path_harvests_the_identity_verbatim(
     hw_config, make_comm, fake_serial
 ) -> None:
-    """PROV-01: read_programmer_identity() returns a ProgrammerIdentity whose
+    """read_programmer_identity() returns a ProgrammerIdentity whose
     fw_board_identity is exactly the string comm.firmware_identity carried
     off the connect ack, and whose hw_revision is the CMD_HW_VERSION ack
-    message -- read by field name (D-03), never positional unpacking."""
+    message -- read by field name, never positional unpacking."""
     fake_serial.feed(_ok_frame_bytes())  # the expect_ack() inside picks this up
     fake_serial.feed(MSG_END_DONE.to_bytes(1, "big"))  # any trailing byte is fine
     comm = make_comm()
@@ -104,11 +102,11 @@ def test_read_programmer_identity_happy_path_harvests_the_identity_verbatim(
 def test_read_programmer_identity_opens_one_connection_and_disconnects_once(
     hw_config, make_comm, fake_serial
 ) -> None:
-    """PROV-02: exactly one find_and_connect and one disconnect() per call --
+    """Exactly one find_and_connect and one disconnect() per call --
     asserted mechanically, not argued from reading the source. There is no
     EpromOperator anywhere in this test's graph at all -- that absence IS
-    the SAFE-02 property this test pins: read_programmer_identity() writes
-    no attribute onto any operator, because none exists here to write onto."""
+    the property this test pins: read_programmer_identity() writes no
+    attribute onto any operator, because none exists here to write onto."""
     fake_serial.feed(_ok_frame_bytes())
     fake_serial.feed(MSG_END_DONE.to_bytes(1, "big"))
     comm = make_comm()
@@ -131,8 +129,7 @@ def test_read_programmer_identity_default_comm_yields_the_absent_case(
     """With the default make_comm() (firmware_identity left at its
     fail-closed None default) and an OK ack, the result carries the ack
     message as hw_revision and None as fw_board_identity -- the shape a
-    board predating the CAP-02 identity tail would produce. The free leg
-    the fixture default gives (147-PATTERNS.md)."""
+    board without the identity tail in its ack would produce."""
     fake_serial.feed(_ok_frame_bytes())
     fake_serial.feed(MSG_END_DONE.to_bytes(1, "big"))
     hw = HardwareManager(hw_config)
@@ -146,13 +143,12 @@ def test_read_programmer_identity_default_comm_yields_the_absent_case(
 def test_read_programmer_identity_revision_fails_but_identity_survives(
     hw_config, make_comm, fake_serial
 ) -> None:
-    """D-04 leg 1: an ERROR revision ack still returns the identity that was
+    """An ERROR revision ack still returns the identity that was
     harvested off the connect ack before the revision command was even
-    dispatched. Not a hypothetical: a board built without HARDWARE_REVISION
-    answers MSG_ERR_UNKNOWN_CMD to CMD_HW_VERSION while its setup ack
-    already carried a good identity (confirmed in firmware source, RESEARCH
-    F-16) -- and those non-standard boards are exactly the ones a triager
-    most needs to identify."""
+    dispatched. A board built without HARDWARE_REVISION answers
+    MSG_ERR_UNKNOWN_CMD to CMD_HW_VERSION while its setup ack already
+    carried a good identity -- and those non-standard boards are exactly
+    the ones a triager most needs to identify."""
     fake_serial.feed(_error_frame_bytes())  # revision ack fails
     comm = make_comm()
     comm.firmware_identity = "3.0.0b19:leonardo"
@@ -169,13 +165,13 @@ def test_read_programmer_identity_revision_fails_but_identity_survives(
 def test_read_programmer_identity_transport_error_returns_both_absent(
     hw_config, exc_name: str
 ) -> None:
-    """D-04 leg 2 / F-17: when find_and_connect itself raises -- either a
+    """When find_and_connect itself raises -- either a
     ProgrammerNotFoundError or a SerialTimeoutError, both caught by the same
     three-exception clause read_programmer_identity shares with
     get_hardware_revision -- the call returns a ProgrammerIdentity with BOTH
     fields None. Asserted as `is not None` on the returned object itself:
-    the pre-existing contract returned a bare None here, and every
-    Mock(spec=HardwareManager) double would silently accept that swap."""
+    a bare None return would be silently accepted by every
+    Mock(spec=HardwareManager) double."""
     import firestarter.exceptions as exceptions_mod
 
     exc_cls = getattr(exceptions_mod, exc_name)
@@ -218,7 +214,7 @@ def test_read_programmer_identity_transport_error_after_harvest_keeps_the_identi
 def test_read_programmer_identity_scrub_keeps_a_mangled_identity_visibly_faulty(
     hw_config, make_comm, fake_serial
 ) -> None:
-    """D-07: serial_comm.py's errors="replace" decode can yield U+FFFD on a
+    """serial_comm.py's errors="replace" decode can yield U+FFFD on a
     corrupt ack, and that value reaches a public GitHub issue body via
     submit.py. A mangled identity must stay visible as evidence of a
     transport fault -- never silently converted to the unknown marker."""
@@ -242,12 +238,10 @@ def test_read_programmer_identity_scrub_keeps_a_mangled_identity_visibly_faulty(
 def test_read_programmer_identity_scrub_collapses_an_empty_identity_to_absent(
     hw_config, make_comm, fake_serial
 ) -> None:
-    """D-07 / P-8: an empty identity is the value a zero-length CAP-02 tail
-    decodes to. This is a locked planner decision (RESEARCH Open Question 3,
-    resolved in favour of collapsing): an identity with no printable content
-    carries no evidence to preserve, and an empty value must not be allowed
-    to reach a render, where a blank cell is precisely what PROV-05
-    forbids -- so it collapses to None. A companion case in the same test
+    """An empty identity is the value a zero-length identity tail decodes
+    to. An identity with no printable content carries no evidence to
+    preserve, and an empty value must not reach a render, where a blank
+    cell is forbidden -- so it collapses to None. A companion case in the same test
     pins the OTHER direction: an all-non-printable identity does NOT
     collapse -- it becomes a non-empty substituted string -- so the two
     cases stay distinguishable and the collapse cannot creep wider."""
@@ -335,7 +329,7 @@ def test_parse_voltage_frame_returns_exact_mv(
     hw_config, make_comm, fake_serial
 ) -> None:
     """The firmware sends millivolts, so the host keeps every mV: 12449 is
-    not rounded to the 100 mV grid the old volts-and-tenths frame forced."""
+    not rounded to a 100 mV grid."""
     hw = HardwareManager(hw_config)
 
     vpp = _decoded(make_comm, fake_serial, _mv_frame(MSG_DATA_VPP_MV, 12449, 5012))
@@ -408,7 +402,7 @@ def test_sample_none_returns_none_on_error(hw_config, make_comm, fake_serial) ->
 
 def test_sample_median_of_even_n_off_grid(hw_config, make_comm, fake_serial) -> None:
     """Median of an even-N sample set (20900, 21000) is 20950, cast to
-    `int` -- pins the even-N off-grid rounding behavior (Pitfall 5)."""
+    `int` -- pins the even-N off-grid rounding behavior."""
     fake_serial.feed(_ok_frame_bytes())  # ready handshake
     fake_serial.feed(_mv_frame(MSG_DATA_VPP_MV, 20900))
     fake_serial.feed(_mv_frame(MSG_DATA_VPP_MV, 21000))
@@ -420,12 +414,10 @@ def test_sample_median_of_even_n_off_grid(hw_config, make_comm, fake_serial) -> 
     assert result == 20950
 
 
-# dev-test-vpp-vpe-timeout fix (2026-07-03) -- `_sample_one_voltage` now
-# sends an explicit DONE after its n-sample loop and BEFORE disconnecting,
-# so the firmware's hw_read_voltage handler (which now recognizes OP_MSG_DONE,
-# mirroring eprom_write) ends the command immediately instead of relying on
-# its 1s watchdog. This replaces the superseded drain/retry host-side
-# mitigation (reverted commits f7ab92a, 2352b5f) with the real firmware fix.
+# `_sample_one_voltage` sends an explicit DONE after its n-sample loop and
+# BEFORE disconnecting, so the firmware's hw_read_voltage handler (which
+# recognizes OP_MSG_DONE, like eprom_write) ends the command immediately
+# instead of relying on its 1s watchdog.
 
 
 def test_sample_vpp_mv_sends_done_before_disconnect(
@@ -466,7 +458,7 @@ def test_sample_vpp_mv_sends_done_before_disconnect(
 def test_the_host_warns_about_an_implausible_vcc_once(
     hw_config, make_comm, fake_serial, caplog, identity, vcc_mv, warnings
 ) -> None:
-    """The firmware sends VCC in mV and no longer checks it; the host warns
+    """The firmware sends VCC in mV and does not check it; the host warns
     once per command with MSG_WARN_VCC_IMPLAUSIBLE's text."""
     from firestarter.messages import CATALOG, MSG_WARN_VCC_IMPLAUSIBLE
 
@@ -849,7 +841,7 @@ def test_voltage_monitor_unexpected_response_stops_firmware(
 def test_voltage_monitor_loop_exception_stops_firmware(
     hw_config, make_comm, fake_serial, monkeypatch, rail, failure
 ) -> None:
-    """henols/firestarter#181: an exception inside the started monitor loop
+    """An exception inside the started monitor loop
     (a HardwareOperationError while a DATA frame is parsed, or a transport
     error) still sends DONE once, before the port closes, so the firmware
     turns its rail off without waiting for the watchdog."""

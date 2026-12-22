@@ -5,20 +5,20 @@ Copyright (c) 2024 Henrik Olsson
 Permission is hereby granted under MIT license.
 
 `FakeChip` -- a bench-free `EpromOperator`-shaped double that models UV
-physics and absolute-offset reads (quick task 260821-wna, Task 3).
+physics and absolute-offset reads.
 
 NOT a test module (no `test_` prefix) -- pytest does not collect this file.
-It backs every behavioural test in Task 4 (test_chip_test.py's execution-time
-mask/slot/region tests); without it, those tests would be theatre.
+It backs the behavioural tests in test_chip_test.py (the execution-time
+mask/slot/region tests).
 
 Two properties this double gets right that a plain `Mock` cannot:
 
 1. `uv=True` -- a write ANDs the incoming bytes into the existing content
-   (`existing & incoming`), the physical fact D-A is built on. `uv=False`
+   (`existing & incoming`), as a UV EPROM write does. `uv=False`
    overwrites. A fresh UV instance is all-0xFF (virgin).
 2. `read_eprom` writes the requested bytes at their ABSOLUTE offset,
    reproducing `eprom_operations._write_to_file`'s `file_handle.seek
-   (address)` (finding M-3). A double that wrote the payload at offset 0
+   (address)`. A double that wrote the payload at offset 0
    would make the engine's region-slice `[start:start+length]` look correct
    while testing nothing -- this is the single most important property of
    this double.
@@ -62,11 +62,11 @@ class FakeChip:
         self.sdp_lock_ok: bool = True
         self.sdp_unlock_ok: bool = True
 
-    # -- constructors for the shapes Task 4 needs ------------------------
+    # -- constructors for the shapes the tests need ----------------------
 
     @classmethod
     def virgin_uv(cls, memory_size: int) -> FakeChip:
-        """A fresh, all-0xFF UV chip -- D-C's "blank" starting state."""
+        """A fresh, all-0xFF UV chip -- the "blank" starting state."""
         return cls(memory_size=memory_size, uv=True)
 
     @classmethod
@@ -145,13 +145,12 @@ class FakeChip:
         preferred_port: str | None = None,
         on_result: Any = None,
     ) -> int:
-        # 202-01 D-10: int, 0 == match, 1 == mismatch (matches the real
+        # int, 0 == match, 1 == mismatch (matches the real
         # EpromOperator.verify_eprom contract).
         #
-        # `on_result` (Phase 206 Task 3, DEVTEST-02): accepted for signature
-        # parity with the real `EpromOperator.verify_eprom`, never invoked --
-        # same treatment `check_eprom_blank` got in Task 1. This double
-        # compares its own in-memory `data` buffer directly; it has no
+        # `on_result`: accepted for signature parity with the real
+        # `EpromOperator.verify_eprom`, never invoked. This double compares
+        # its own in-memory `data` buffer directly; it has no
         # `CompareResult` to hand the callback, faithful or otherwise.
         self.calls.append(("verify_eprom", {"address_str": address_str}))
         start = _parse_addr_or_size(address_str) or 0
@@ -169,8 +168,8 @@ class FakeChip:
         address_str: str | None = None,
         size_str: str | None = None,
     ) -> bool:
-        """Write the requested bytes at their ABSOLUTE offset (finding
-        M-3): with no address/size, write the whole device. A double that
+        """Write the requested bytes at their ABSOLUTE offset: with no
+        address/size, write the whole device. A double that
         wrote the payload at offset 0 would make the engine's region-slice
         look correct while testing nothing -- this reproduces
         `_write_to_file`'s `file_handle.seek(address)` exactly.
@@ -198,13 +197,12 @@ class FakeChip:
         *,
         on_result: Any = None,
     ) -> int:
-        """Returns an int (202-05 D-10, mirroring `verify_eprom`'s own
-        202-01 migration): 0 == blank, 1 == not blank. `blank_override`
-        stays bool internally (the caller-facing verdict, not the wire
-        contract) -- only this method's own return value changed shape.
+        """Returns an int, like `verify_eprom`: 0 == blank, 1 == not blank.
+        `blank_override` stays bool internally (the caller-facing verdict,
+        not the wire contract).
 
-        `on_result` (Phase 206, DEVTEST-01): accepted for signature parity
-        with the real `EpromOperator.check_eprom_blank`, never invoked --
+        `on_result`: accepted for signature parity with the real
+        `EpromOperator.check_eprom_blank`, never invoked --
         this double models the firmware's own verdict, not a host-side
         `CompareResult`, so it has nothing faithful to hand the callback."""
         self.calls.append(("check_eprom_blank", {}))
@@ -245,11 +243,11 @@ class FakeChip:
 
     @contextmanager
     def lease(self):
-        """No-op stand-in for `EpromOperator.lease()` (206-03, SESS-01).
+        """No-op stand-in for `EpromOperator.lease()`.
 
         `FakeChip` duck-types the whole `EpromOperator` surface -- it models
         chip content and physics, not connection lifecycle, so it has no
-        `SerialCommunicator` to hold open. `cli_handlers.dev_test` now
+        `SerialCommunicator` to hold open. `cli_handlers.dev_test`
         wraps its `run_plan(...)` call in `with app.eprom_operator.lease():`
         unconditionally, so every double standing in for the operator needs
         SOME `lease()` -- this one is a pure pass-through: no state, no call
@@ -270,9 +268,7 @@ class WriteInitPreflightChip(FakeChip):
     `chip_test._firmware_error` is what reads them back.
 
     The firmware does no blank check before a write, and the host has no
-    pre-write guard, so a write on a part that holds data is accepted. The
-    name is kept from when this double also modelled the write-init blank
-    check of firmware older than 3.1.0, which a 3.3 host cannot talk to.
+    pre-write guard, so a write on a part that holds data is accepted.
 
     This double replaces the whole `EpromOperator.write_eprom` method: a
     test that drives a chip through it exercises no write path of
@@ -320,9 +316,9 @@ class WriteInitPreflightChip(FakeChip):
         *,
         on_result: Any = None,
     ) -> int:
-        """Returns an int (202-05 D-10) -- see `FakeChip.check_eprom_blank`.
-        `on_result` (Phase 206, DEVTEST-01): accepted, never invoked -- same
-        rationale as the parent method."""
+        """Returns an int -- see `FakeChip.check_eprom_blank`.
+        `on_result`: accepted, never invoked -- same rationale as the parent
+        method."""
         self.last_firmware_error_code = None
         self.last_firmware_error_message = None
         verdict = super().check_eprom_blank(name, eprom_data, operation_flags)

@@ -1,34 +1,35 @@
-"""Core exhaustiveness gate for the SDP capability partition (Phase 120 HOST-04).
+"""Core exhaustiveness gate for the SDP capability partition.
 
 SDP capability is a fact of the chip: `programming.protect_on_after`
 (infoic.xml flags bit 15). Reads firestarter/data/chip_database.json directly
 (not through EpromDatabase), so this measures the shipped data rather than the
 loader's interpretation -- mirroring test_sdp_db_invariant.py's approach.
 
-The expected partition below is TRANSCRIBED from 120-sdp-partition.json
-(itself derived from infoic.xml flags bit 15). It is the independent
-expectation the predicate is checked against, so a decode change that flips
-one chip's bit is caught by name.
+The expected partition below is TRANSCRIBED from infoic.xml flags bit 15. It
+is the independent expectation the predicate is checked against, so a decode
+change that flips one chip's bit is caught by name.
 
 Coverage:
   1. Totality: the 84 shipped entries with programming.algorithm == 13
      (protocol 0x0D) partition exactly into EXPECTED_ALLOW_PART_NUMBERS and
      EXPECTED_REFUSE_PART_NUMBERS, with no part_number left over.
-  3. Predicate agreement: sdp_capability_for_entry() agrees with the
+  2. Predicate agreement: sdp_capability_for_entry() agrees with the
      expected partition on all 84 real DB entries.
-  4. Non-vacuity: a synthetic unknown 0x0D entry is refused by both the
+  3. Non-vacuity: a synthetic unknown 0x0D entry is refused by both the
      predicate and the totality helper.
-  5. Named refusal (DIP24_2816): all 19 entries on DIP24_2816 are refused
+  4. Named refusal (DIP24_2816): all 19 entries on DIP24_2816 are refused
      with REASON_NOT_CAPABLE.
-  6. Named refusal (FRAM): both FRAM parts (FM28V020, MB85R256H) are refused.
-  9. Structural invariant: the allow-set contains no DIP24_2816 part.
-  10. F-06 dict-shape anti-vacuity: sdp_capability_for_entry raises rather
-      than silently defaulting when handed resolve_chip()'s programmer dict.
-  12. Runtime local-override refusal: a synthetic algorithm==13 entry
-      reaching the live DB only through the ~/.firestarter/database.json
-      merge seam is refused at runtime.
+  5. Named refusal (FRAM): both FRAM parts (FM28V020, MB85R256H) are refused.
+  6. Capability refusal: all 19 DIP24_2816 parts are refused by capability.
+  7. Structural invariant: the allow-set contains no DIP24_2816 part.
+  8. Dict-shape anti-vacuity: sdp_capability_for_entry raises rather
+     than silently defaulting when handed resolve_chip()'s programmer dict.
+  9. Runtime local-override refusal: a synthetic algorithm==13 entry
+     reaching the live DB only through the ~/.firestarter/database.json
+     merge seam is refused at runtime.
+  10. The M8720 wrong-protocol reason, pinned against `sdp_capability()`.
 
-This module intentionally carries NO skip marker of any kind.
+This module carries NO skip marker of any kind.
 """
 
 import json
@@ -48,7 +49,7 @@ _DB_FILE = _FA_DIR / "firestarter" / "data" / "chip_database.json"
 # Upstream protocol_id / firmware dispatch key for configure_eeprom28c (0x0D).
 _ALGORITHM_0X0D = 13
 
-# Transcribed from 120-sdp-partition.json's "allow" array. 40 distinct
+# The ALLOW side (flags bit 15 set). 40 distinct
 # strings (not 43) because M28010 / M28C64,M28C64A / M28C64-xxW are each
 # listed under both SGS-THOMSON and ST (second-source duplicates); both
 # copies land on this same (ALLOW) side.
@@ -97,7 +98,7 @@ EXPECTED_ALLOW_PART_NUMBERS: frozenset[str] = frozenset(
     }
 )
 
-# Transcribed from 120-sdp-partition.json's "refuse" array. 41 distinct
+# The REFUSE side (flags bit 15 clear). 41 distinct
 # strings, no duplicated part_number pairs on this side.
 EXPECTED_REFUSE_PART_NUMBERS: frozenset[str] = frozenset(
     {
@@ -186,19 +187,17 @@ def _assert_partition_totality(selected: list[tuple[str, dict]]) -> None:
             unrecognised.append(f"{mfr}/{part_number}")
 
     assert not unrecognised, (
-        "HOST-04: found algorithm==13 (0x0D) part_number value(s) not present "
+        "found algorithm==13 (0x0D) part_number value(s) not present "
         f"in either expected partition set: {unrecognised}. A build_db.py "
-        "regeneration that adds or renames a 0x0D part must update "
-        "120-sdp-partition.json and this table together -- never widen the "
-        "allow-list by default."
+        "regeneration that adds or renames a 0x0D part must update this "
+        "table, checked against the infoic.xml SDP flag (bit 15) -- never "
+        "widen the allow-list by default."
     )
     assert allow_count == 43, (
-        f"HOST-04: expected 43 ALLOW (manufacturer, part_number) pairs, found "
-        f"{allow_count}."
+        f"expected 43 ALLOW (manufacturer, part_number) pairs, found {allow_count}."
     )
     assert refuse_count == 41, (
-        f"HOST-04: expected 41 REFUSE (manufacturer, part_number) pairs, found "
-        f"{refuse_count}."
+        f"expected 41 REFUSE (manufacturer, part_number) pairs, found {refuse_count}."
     )
 
 
@@ -209,10 +208,11 @@ def test_partition_covers_exactly_the_84_0x0d_entries() -> None:
     db = json.loads(_DB_FILE.read_text(encoding="utf-8"))
     selected = _select_0x0d_chips(db)
     assert len(selected) == 84, (
-        f"HOST-04: expected exactly 84 chip_database.json entries with "
+        f"expected exactly 84 chip_database.json entries with "
         f"programming.algorithm == 13, found {len(selected)}. A count change "
         "means a chip was added to or removed from the 0x0D bucket -- "
-        "re-check 120-sdp-partition.json before proceeding."
+        "re-check the partition against the infoic.xml SDP flag (bit 15) "
+        "before proceeding."
     )
 
     _assert_partition_totality(selected)
@@ -221,24 +221,23 @@ def test_partition_covers_exactly_the_84_0x0d_entries() -> None:
     assert distinct_part_numbers == (
         EXPECTED_ALLOW_PART_NUMBERS | EXPECTED_REFUSE_PART_NUMBERS
     ), (
-        "HOST-04: distinct part_number set across the 84 0x0D entries does "
+        "distinct part_number set across the 84 0x0D entries does "
         "not equal the union of the two expected partition sets (expected "
         "81 distinct strings)."
     )
     assert EXPECTED_ALLOW_PART_NUMBERS.isdisjoint(EXPECTED_REFUSE_PART_NUMBERS), (
-        "HOST-04: EXPECTED_ALLOW_PART_NUMBERS and EXPECTED_REFUSE_PART_NUMBERS "
-        "must be disjoint."
+        "EXPECTED_ALLOW_PART_NUMBERS and EXPECTED_REFUSE_PART_NUMBERS must be disjoint."
     )
 
 
-# Leg 3: predicate agrees with the derived partition on all 84 entries
+# Leg 2: predicate agrees with the derived partition on all 84 entries
 
 
 def test_predicate_agrees_with_the_derived_partition_on_all_84_entries() -> None:
     # This leg's subject is the shipped part_number ground truth: a literal
     # {"name": ..., "protocol-id": ...} dict built directly from
-    # chip_database.json is correct HERE. It is wrong elsewhere -- plan
-    # 120-05's shape leg is the one that proves db.get_eprom() really
+    # chip_database.json is correct HERE. It is wrong elsewhere -- the
+    # dict-shape leg (leg 8) is the one that proves db.get_eprom() really
     # produces "name" + "protocol-id" for real parts; this leg does not
     # re-prove that.
     db = json.loads(_DB_FILE.read_text(encoding="utf-8"))
@@ -263,12 +262,12 @@ def test_predicate_agrees_with_the_derived_partition_on_all_84_entries() -> None
             mismatches.append(f"{mfr}/{part_number}: empty reason string")
 
     assert not mismatches, (
-        "HOST-04: sdp_capability_for_entry disagrees with the derived "
+        "sdp_capability_for_entry disagrees with the derived "
         f"partition on {len(mismatches)} entries:\n" + "\n".join(mismatches)
     )
 
 
-# Leg 4: synthetic unknown 0x0D entry is refused, non-vacuously
+# Leg 3: synthetic unknown 0x0D entry is refused, non-vacuously
 
 
 def test_synthetic_unknown_0x0d_entry_is_refused_non_vacuous() -> None:
@@ -300,17 +299,17 @@ def test_synthetic_unknown_0x0d_entry_is_refused_non_vacuous() -> None:
         raise AssertionError(
             "Non-vacuity failure: _assert_partition_totality did not raise on "
             "a synthetic part_number not present in either expected "
-            "partition set -- the HOST-04 exhaustiveness gate is vacuous."
+            "partition set -- the exhaustiveness gate is vacuous."
         )
 
 
-# Leg 5: all 19 DIP24_2816 parts are refused
+# Leg 4: all 19 DIP24_2816 parts are refused
 
 
 def test_all_dip24_2816_parts_are_refused() -> None:
-    """The highest-harm group under F-120-01 (120-RESEARCH.md), now refused
-    wholesale as a *derived* fact: infoic.xml flags bit 15 is 0 on every one
-    of these 19 entries, not a curated judgement call."""
+    """The highest-harm group, refused wholesale as a *derived* fact:
+    infoic.xml flags bit 15 is 0 on every one of these 19 entries, not a
+    curated judgement call."""
     db = json.loads(_DB_FILE.read_text(encoding="utf-8"))
     selected = _select_0x0d_chips(db)
 
@@ -318,7 +317,7 @@ def test_all_dip24_2816_parts_are_refused() -> None:
         (mfr, chip) for mfr, chip in selected if chip.get("pinout") == "DIP24_2816"
     ]
     assert len(dip24_2816) == 19, (
-        "HOST-04: expected exactly 19 algorithm==13 entries on pinout "
+        "expected exactly 19 algorithm==13 entries on pinout "
         f"DIP24_2816, found {len(dip24_2816)}."
     )
 
@@ -337,12 +336,12 @@ def test_all_dip24_2816_parts_are_refused() -> None:
             )
 
     assert not offenders, (
-        "HOST-04: every DIP24_2816 algorithm==13 part must be refused with "
+        "every DIP24_2816 algorithm==13 part must be refused with "
         "REASON_NOT_CAPABLE. Offenders:\n" + "\n".join(offenders)
     )
 
 
-# Leg 6: both FRAM parts are refused
+# Leg 5: both FRAM parts are refused
 
 
 def test_both_fram_parts_are_refused() -> None:
@@ -358,7 +357,7 @@ def test_both_fram_parts_are_refused() -> None:
         if chip.get("part_number", "?") in {"FM28V020", "MB85R256H"}
     ]
     assert len(fram) == 2, (
-        "HOST-04: expected exactly 2 algorithm==13 FRAM entries (FM28V020, "
+        "expected exactly 2 algorithm==13 FRAM entries (FM28V020, "
         f"MB85R256H), found {len(fram)}."
     )
 
@@ -377,12 +376,12 @@ def test_both_fram_parts_are_refused() -> None:
             )
 
     assert not offenders, (
-        "HOST-04: both FRAM parts must be refused with REASON_NOT_CAPABLE. "
+        "both FRAM parts must be refused with REASON_NOT_CAPABLE. "
         "Offenders:\n" + "\n".join(offenders)
     )
 
 
-# Leg 8: all 19 DIP24_2816 parts are refused by capability
+# Leg 6: all 19 DIP24_2816 parts are refused by capability
 
 
 def test_all_nineteen_dip24_2816_parts_are_refused_by_capability() -> None:
@@ -416,15 +415,14 @@ def test_all_nineteen_dip24_2816_parts_are_refused_by_capability() -> None:
     )
 
 
-# Leg 9: structural invariants -- consequences of the derivation, not its rule
+# Leg 7: structural invariants -- consequences of the derivation, not its rule
 
 
 def test_allow_set_contains_no_dip24_2816_part() -> None:
-    """Two structural invariants the derived partition happens to satisfy --
-    consequences of the derivation, never its rule (RESEARCH F-03 still
-    holds: DIP28_28C64 splits 15 ALLOW / 20 REFUSE, so no structural rule
-    expresses this partition). These exist to catch a careless
-    hand-widening of the allow-list table."""
+    """A structural invariant the derived partition happens to satisfy -- a
+    consequence of the derivation, never its rule (DIP28_28C64 splits 15
+    ALLOW / 20 REFUSE, so no structural rule expresses this partition). It
+    catches a careless hand-widening of the allow-list table."""
     db = json.loads(_DB_FILE.read_text(encoding="utf-8"))
     selected = _select_0x0d_chips(db)
 
@@ -437,23 +435,20 @@ def test_allow_set_contains_no_dip24_2816_part() -> None:
             offenders.append(f"{mfr}/{part_number}: DIP24_2816 part on the allow side")
 
     assert not offenders, (
-        "HOST-04: the allow-set must contain no DIP24_2816 part. Offenders:\n"
+        "the allow-set must contain no DIP24_2816 part. Offenders:\n"
         + "\n".join(offenders)
     )
 
 
+# Leg 8: the predicate is name-keyed; a programmer dict is rejected
+
+
 def test_predicate_is_name_keyed_and_a_programmer_dict_is_rejected() -> None:
-    """Pins the real measured shape of resolve_chip()'s output: neither
-    protocol-id, name nor electrical-type survive convert_to_programmer.
-    check_eprom_blank's SRAM_PROTOCOL_IDS short-circuit reads exactly those
-    absent keys and was measured returning False for a real SRAM part --
-    vacuous in production (RESEARCH F-06). A dict-keyed sdp_capability would
-    reproduce that identical silent vacuity; this predicate is name-keyed
-    instead and raises rather than defaulting when handed the wrong shape.
-    PROJECT.md SIXTH CORRECTION item 6's KEEP disposition for
-    _SRAM_PROTO_IDS (now write_blank_guard.SRAM_PROTOCOL_IDS) stands -- only
-    its stated reason is corrected here; this plan changes no production
-    code in eprom_operations.py."""
+    """Pins the real shape of resolve_chip()'s output: neither protocol-id,
+    name nor electrical-type survive convert_to_programmer. A dict-keyed
+    sdp_capability would silently read those absent keys as a default;
+    this predicate is name-keyed instead and raises rather than defaulting
+    when handed the wrong shape."""
     real_db = EpromDatabase(skip_local_override=True)
     programmer_dict = resolve_chip("at28c256", db=real_db)
 
@@ -477,18 +472,18 @@ def test_predicate_is_name_keyed_and_a_programmer_dict_is_rejected() -> None:
         sdp.sdp_capability_for_entry(programmer_dict, "at28c256")
 
 
-# Leg 12: fail-closed on the one path CI cannot see -- a local database.json
+# Leg 9: fail-closed on the one path CI cannot see -- a local database.json
 # override reaching the live DB at runtime.
 
 
 def test_local_override_0x0d_entry_is_refused_at_runtime(tmp_path) -> None:
-    """D-02's decisive fact: ~/.firestarter/database.json merges into the
-    live DB at database.py:187-199 and CI never sees it, so the fail-closed
+    """~/.firestarter/database.json merges into the live DB in
+    `EpromDatabase` and CI never sees it, so the fail-closed
     property has to be a *runtime* property of production code -- a CI-only
     gate would not see the one path where a wrong answer reaches real
     silicon. Isolates the config dir via the same
     patch("firestarter.config.DATABASE_FILE", ...) idiom test_config.py
-    already uses (test_get_local_database_returns_parsed_json); never writes
+    uses (test_get_local_database_returns_parsed_json); never writes
     to the operator's real home directory."""
     synthetic_part_number = "ZZFAKE0X0DLOCALOVERRIDE99"
     db_path = tmp_path / "local_database.json"
@@ -522,25 +517,15 @@ def test_local_override_0x0d_entry_is_refused_at_runtime(tmp_path) -> None:
 
     allowed, reason = sdp.sdp_capability(synthetic_part_number, db)
     assert not allowed, (
-        f"HOST-04: a synthetic local-override algorithm==13 entry must be "
+        f"a synthetic local-override algorithm==13 entry must be "
         f"refused, got allowed={allowed} reason={reason!r}."
     )
     assert sdp.REASON_NOT_CAPABLE in reason
 
 
-# Leg 13: the M8720 wrong-protocol reason, pinned directly against the live
-# `sdp_capability()` name-keyed wrapper (quick task 260822-hs). Re-homed
-# here from `tests/test_dev_test_cmd.py`'s
-# `TestLaunderingRoutesR3R4::test_r4_refuse_chip_na_reason_suppressed_
-# sdp_hold_state_bare` (formerly `..._keeps_identity`), which used to prove
-# this same identity by asserting it against `chip_test.sdp_hold_state()`'s
-# NOT-RUN suffix -- the one field-not-step carrier that suffix survived on
-# after quick task 260822-gxx. Follow-on quick task 260822-gxx's sibling,
-# 260822-hs, stripped that suffix too (operator: "strip"), so there is no
-# report-level carrier left to assert this identity against. A claim about
-# `sdp_capability()`'s own output belongs in a focused unit test on
-# `sdp_capability()` itself, not smuggled in through a report field -- this
-# is that test.
+# Leg 10: the M8720 wrong-protocol reason, pinned directly against the live
+# `sdp_capability()` name-keyed wrapper. No report field carries this
+# reason, so it is asserted on `sdp_capability()` itself.
 
 
 def test_m8720_wrong_protocol_reason_is_stable_and_pinned() -> None:
@@ -549,10 +534,9 @@ def test_m8720_wrong_protocol_reason_is_stable_and_pinned() -> None:
     throughout its REFUSE-chip / SDP-leg NA-path coverage. This pins
     `sdp_capability("M8720", db)`'s own live return value directly: REFUSE,
     with a reason that names both the chip and `REASON_WRONG_PROTOCOL` and
-    states the observed (non-0x0D) protocol -- so a future wording edit to
+    states the observed (non-0x0D) protocol -- so a wording edit to
     `sdp_capability_for_entry`'s wrong-protocol branch is caught here, at
-    its actual source, rather than only inferred from a report field three
-    layers downstream."""
+    its actual source."""
     real_db = EpromDatabase(skip_local_override=True)
     allowed, reason = sdp.sdp_capability("M8720", real_db)
 

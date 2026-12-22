@@ -48,12 +48,10 @@ PROTECTION_CLASSES: tuple[str, ...] = (
 # to return either one.
 SILICON_ONLY_TOKENS: frozenset[str] = frozenset({"protected", "unprotected"})
 
-# The three firmware decode codes from `151-DESIGN.md` §1. Byte 1 of the
-# two-byte `MSG_DATA_PROTECTION_STATUS` payload. `0xFF` reuses
-# `hw_get_version`'s established sentinel convention
-# (`firestarter/src/hardware_operations.cpp:105-114`, "no override active")
-# for "indeterminate/not-obtainable" -- it is not a third state of its own,
-# just firmware's way of saying the decode did not resolve.
+# The three firmware decode codes: byte 1 of the two-byte
+# `MSG_DATA_PROTECTION_STATUS` payload. `0xFF` means "indeterminate/not
+# obtainable" -- it is not a third state of its own, only the firmware's way
+# of saying the decode did not resolve.
 DECODE_UNPROTECTED = 0x00
 DECODE_PROTECTED = 0x01
 DECODE_INDETERMINATE = 0xFF
@@ -68,9 +66,8 @@ _CLASS_NOT_READABLE = "not_readable"
 
 # ---------------------------------------------------------------------------
 # The exit-code map: a literal str -> int dict, NEVER a max() over severities.
-# This codebase already carries an exit-code precedence defect where max()
-# picked the wrong verdict, so every token's code is visible on its own line
-# rather than derived from a comparison that can silently invert.
+# Every token's code is visible on its own line, so no comparison can silently
+# invert it.
 #
 # Four codes over eight tokens:
 #   0 -- a REAL silicon read: protected or unprotected. $? == 0 means "I hold

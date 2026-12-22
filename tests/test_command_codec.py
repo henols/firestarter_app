@@ -128,8 +128,7 @@ def test_every_database_chip_encodes_for_every_memory_command():
     The exceptions are the rows whose pin map puts an address line on a
     socket pin that the shield drives as CE (0x100) or OE (0x101): the TI 2532
     (A11 on pin 18, CE) and the 27C301/27C1000 rows (A16 on pin 24, OE). The
-    JSON firmware truncated those values to bus lines 0 and 1. The frame
-    refuses them, and resolve_chip refuses the same rows before a port opens.
+    frame refuses them, and resolve_chip refuses the same rows before a port opens.
     """
     db = EpromDatabase(skip_local_override=True)
     encoded, refused = 0, []

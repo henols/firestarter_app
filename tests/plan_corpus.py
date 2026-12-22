@@ -1,54 +1,36 @@
 """
-Phase 175 Plan 01 -- the shared corpus surface every sentinel module in this
-phase imports from, rather than each building its own database instance or
-its own operator double.
+The shared corpus surface every sentinel module imports from, so that no
+module builds its own database instance or its own operator double.
 
-**REAL_DB and D-07.** One module-level `EpromDatabase(skip_local_override=True)`,
-copied verbatim from `test_erase_flag_invariants.py:98` -- never
-`EpromDatabase()`, which silently reads a developer's `~/.firestarter/database.json`
-override and makes every count in this module machine-dependent.
-D-07 fixes the sweep domain to the shipped database only: this module, and
-every sentinel built on it, makes no claim about user-override entries.
+**REAL_DB.** One module-level `EpromDatabase(skip_local_override=True)` --
+never `EpromDatabase()`, which silently reads a developer's
+`~/.firestarter/database.json` override and makes every count in this module
+machine-dependent. The sweep domain is the shipped database only: this module,
+and every sentinel built on it, makes no claim about user-override entries.
 
 **all_rows and the two-level trap.** `db.proms` maps a manufacturer key to a
 *list* of chip records. A selector that scans the top level only
 (`for row in db.proms: ...`) iterates manufacturer strings, never a chip
 record, and every downstream filter built on it returns an empty set and
 passes vacuously regardless of whether the real invariant holds. `all_rows`
-descends two levels for exactly this reason and is copied verbatim from
-`test_erase_flag_invariants.py:113-132`, including its
-`-> list[tuple[str, dict]]` annotation, measured error-free at the mypy
-watermark.
+descends two levels for exactly this reason.
 
 **PART_NUMBERS.** 746 rows collapse to 677 distinct `part_number` values
 because 65 part numbers appear on more than one row (multiple manufacturer
-listings, or database quirks that predate this phase). `derive_plan(name, db)`
+listings, or database quirks). `derive_plan(name, db)`
 resolves every one of those duplicates to the same plan, so the corpus below
 is keyed by name, not by row -- sweeping by row would derive and discard the
 same plan up to several times over for no added coverage.
 
-**The single reachable scope and D-08/D-09 (181-02, 181-04).** Every name is
-swept at exactly the ONE scope `dev test` itself would actually resolve for
-it: `"partial"` for a UV chip, `"full"` otherwise (`dev_test`'s inlined
-scope rule, measured equivalent to `Plan.is_uv` over all 677 names in
-`evidence/181-02-derive-plan-equivalence.txt`). `write_scope="none"`
-structurally omitted the write step from `Plan.steps` (retired in
-181-04), so the write-to-verify rule was always vacuously true across
-every `"none"` plan -- sweeping it would silently inflate a "zero
-violations" count with rows that could never violate anything, which is
-why it was never swept even when the corpus covered two scopes per name.
-Sweeping `"full"` alongside a UV chip's actually-reachable `"partial"`
-scope was the same kind of vacuity one level up: `dev test` never derives
-a UV chip's `"full"` plan or a non-UV chip's `"partial"` plan, so a corpus
-that swept both was proving properties about plans nothing ever runs.
-Plan 181-04's operator adjudication (2026-09-09) narrows `derive_plan`'s
-`write_scope` keyword to these two values with no default, rather than
-dropping it entirely -- dropping it would have moved the write-op selector
-onto `is_uv` and re-keyed 7 of the 19 frozen dedup hashes. This corpus
-already sweeps the domain that survives either shape of that deletion.
+**The single reachable scope.** Every name is swept at exactly the ONE scope
+`dev test` itself resolves for it: `"partial"` for a UV chip, `"full"`
+otherwise (`dev_test`'s inlined scope rule, equivalent to `Plan.is_uv` over
+all 677 names). `dev test` never derives a UV chip's `"full"` plan or a non-UV
+chip's `"partial"` plan, so a corpus that swept both would prove properties
+about plans nothing ever runs.
 
 **plan_corpus caching.** `derive_plan` over the whole database measures
-under a second, but every sentinel module in this phase imports this corpus,
+under a second, but every sentinel module imports this corpus,
 and pytest collects every one of those modules in the same process. The
 built mapping is cached in a module-level private variable on first call and
 returned unchanged on every later call, so the cost is paid once per pytest
@@ -58,8 +40,7 @@ process rather than once per importing module.
 the one copy of this double in the tree. Its fixed `check_eprom_id` return
 value `(True, 0x1234)` mismatches most real chips' actual chip IDs, which
 closes the destructive gate `run_plan` consults before every write or erase
-call and makes roughly 1,383 of the corpus's 3,472 supported steps
-(181-02: re-measured against the single-reachable-scope corpus) come back
+call and makes roughly 1,383 of the corpus's 3,472 supported steps come back
 SKIPPED rather than actually dispatched. A sweep built on this double
 proves step-count alignment and NA-on-unsupported; it does not exercise
 the write path on most chips.
@@ -125,8 +106,8 @@ class _LookupCachingDatabase(EpromDatabase):
 
 def _reachable_scope(name: str, db: EpromDatabase) -> str:
     """`"partial"` for a UV chip, `"full"` otherwise -- the same rule
-    `dev_test` inlines at its `derive_plan` call site, measured equivalent
-    to `Plan.is_uv` over all 677 names (evidence/181-02-derive-plan-equivalence.txt)."""
+    `dev_test` inlines at its `derive_plan` call site, equivalent to
+    `Plan.is_uv` over all 677 names."""
     full = db.get_eprom(name)
     return "partial" if full and is_uv_eprom(full) else "full"
 

@@ -2,8 +2,7 @@
 
 Each check raises `RefusedError` with the operator-facing text, or returns.
 The CLI and `firestarter.api.Session` both call them, so a library caller gets
-the same refusals as the CLI. Moved from `cli_handlers.py`; the texts are
-unchanged.
+the same refusals as the CLI.
 """
 
 from __future__ import annotations

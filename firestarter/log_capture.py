@@ -7,23 +7,22 @@ Permission is hereby granted under MIT license.
 Process-lifetime log-capture sink -- a `dev test` run's own diagnostic
 evidence, buffered so it survives past the terminal it was printed to.
 
-Per-instance state cannot serve this purpose: `EpromOperator.comm` is torn
+The sink lives for the whole host process. `EpromOperator.comm` is torn
 down after every operator call (see `transport_counters.py`'s own docstring
-on the same point), so a buffer living on a `SerialCommunicator` is destroyed
-before `DiagnosticReport` is ever built. The sink here instead lives for the
-whole host process, reset explicitly by the caller that owns a measurement
-window (`cli_handlers.dev_test`), never read across process restarts.
+on the same point), so a buffer on a `SerialCommunicator` would be destroyed
+before `DiagnosticReport` is built. The caller that owns a measurement window
+(`cli_handlers.dev_test`) resets the sink explicitly; it is never read across
+process restarts.
 
 The sink attaches to the ROOT logger, not to `serial_comm.rurp_logger` or any
 one host module logger: root is the one place both the firmware feedback
 logger and every host module logger converge, so one handler collects both
-sides of D-01's `source` split with no per-logger wiring anywhere else.
+`source` values ("firmware" and "host") with no per-logger wiring anywhere
+else.
 
 The measurement window is opened and closed by the caller (`install()` /
-`snapshot()` / `uninstall()`), never by this module at import time: opening
-at import would attach a handler for the whole process lifetime, including
-every unrelated command, and would make `install()`'s own idempotence
-unobservable.
+`snapshot()` / `uninstall()`), never by this module at import time, so no
+handler is attached during an unrelated command.
 
 Import purity: this module imports nothing from `firestarter` -- that is
 what keeps the import graph acyclic, the same property `transport_counters`

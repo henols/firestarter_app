@@ -13,7 +13,7 @@ make_comm, comm_on, fresh_serial_and_comm, connect_via.
 CLI: runner, make_app_context, undrivable_pin_db.
 Autouse: _offline_gh, _short_drain_window, _isolated_config, _no_login_shell.
 
-The reference CRC implementation here is deliberately table-free (the
+The reference CRC implementation here is table-free (the
 production code in firestarter.serial_comm uses a 256-byte lookup table).
 A regression that mutates the production table off-spec — different
 polynomial, wrong seed, accidental reflection — will mismatch this
@@ -33,13 +33,12 @@ import pytest
 # The six real-class annotations below
 # are for mypy only. Runtime imports of these same modules happen INSIDE
 # make_app_context()'s body (see that function) -- never at module scope --
-# because conftest's module-scope import set is deliberately free of any
-# `firestarter` module. This tree has a recorded import-time-binding trap:
-# the firmware-root constants, the board-choice list, and the prerelease-
-# build check all freeze at import/collection time, so pulling a
-# `firestarter` module into conftest's module scope would move when that
-# freezing happens for the ENTIRE suite. `unittest.mock` is stdlib and is
-# exempt from that concern.
+# because conftest's module scope imports no `firestarter` module: the
+# firmware-root constants, the board-choice list, and the prerelease-build
+# check all freeze at import/collection time, so pulling a `firestarter`
+# module into conftest's module scope would move when that freezing happens
+# for the ENTIRE suite. `unittest.mock` is stdlib and is exempt from that
+# concern.
 if TYPE_CHECKING:
     from firestarter.cli_handlers import AppContext
     from firestarter.config import ConfigManager
@@ -391,7 +390,7 @@ def make_app_context(
     firmware_manager: FirmwareManager | Mock | None = None,
     eprom_presenter: EpromConsolePresenter | Mock | None = None,
 ) -> AppContext:
-    """Construct a minimal, hardware-free AppContext (Phase 132, RETIRE-05, D-10).
+    """Construct a minimal, hardware-free AppContext.
 
     Keyword-only, six parameters, one per AppContext field. Each parameter
     defaults to `None`, meaning "build the hardware-free default": a
@@ -400,45 +399,15 @@ def make_app_context(
     managers. Passing a value uses it verbatim (identity, not a copy). No
     real serial port or bench access is ever opened, by any code path here.
 
-    D-10 risk A (why every value passes through `cast(...)` below, once,
-    here, and NOT at the call sites or the mock builders): a caller-supplied
-    double is typically `Mock(spec=RealClass)`, whose STATIC type is `Mock`,
-    not `RealClass`. Annotating a parameter as `RealClass | None` alone does
-    not remove an error -- it MOVES it to every call site that passes a
-    double (measured: ~25 such sites across the four surviving modules,
-    23 of them in tests/test_dev_test_cmd.py alone). Casting at the mock
-    BUILDERS instead was also rejected, measured rather than aesthetic:
-    those variables are used for mock assertions afterward
-    (`operator.write_eprom.assert_called_once_with(...)`), and a variable
-    typed as the real class has no such attribute, so every assertion site
-    becomes an [attr-defined] error instead -- a relocation, not a fix. The
-    tree already carries the receipt: test_validate_family_cmd.py:221 has a
-    `# type: ignore[attr-defined]` on exactly that shape, and
-    test_dev_test_cmd.py:597-598 carry two live errors of that same class
-    today. So: each parameter accepts the real type, a `Mock`, or `None`;
-    each of the six values is narrowed to the real field type with an
-    explicit `cast` at the one seam where a deliberately-substituted double
-    is admitted into the container.
-
-    What the cast buys, stated precisely so nobody overclaims it: a
-    wrong-typed NON-double argument -- a string, an int, the wrong manager
-    class entirely -- is still rejected at the call site, a property the
-    old untyped `**overrides` (typed `object`) splat never had. What it does NOT buy: the
-    cast does not verify that a double's `spec=` actually matches the field
-    it is cast to -- that is a runtime check, and it stays on the `spec=`
-    argument where it already lives, not here.
-
-    D-10 risk B residual, stated plainly rather than left unexamined: this
-    module (`tests.conftest`) deliberately does NOT join any mypy strict
-    island. This factory's own body is checked anyway, because
-    `check_untyped_defs` only ever governs the bodies of UNANNOTATED defs,
-    and this def is fully annotated -- it is type-checked from birth, with
-    zero `pyproject.toml` change. What that does NOT cover: conftest's
-    pre-existing unannotated fixtures (e.g. `make_comm`'s inner `_factory`)
-    remain unchecked. RETIRE-05's guarantee is specifically "this factory's
-    body is checked, and a new module importing it cannot reproduce the
-    old 30-error splat pattern" -- not "everything in conftest.py is
-    type-checked".
+    Each parameter accepts the real type, a `Mock`, or `None`. A
+    caller-supplied double is typically `Mock(spec=RealClass)`, whose STATIC
+    type is `Mock`, not `RealClass`, so each of the six values is narrowed to
+    the real field type with an explicit `cast` here, at the one seam where a
+    test double is admitted into the container. A wrong-typed NON-double
+    argument -- a string, an int, the wrong manager class entirely -- is
+    still rejected at the call site. The cast does not verify that a
+    double's `spec=` matches the field it is cast to: that is a runtime
+    check, and it stays on the `spec=` argument.
     """
     # Deferred, in-body imports -- see the module-level comment above the
     # TYPE_CHECKING block for why these cannot move to module scope.
@@ -463,13 +432,11 @@ def make_app_context(
     if eprom_presenter is None:
         eprom_presenter = Mock(spec=EpromConsolePresenter)
 
-    # The seam: each value here is either the real class or a deliberately
-    # admitted test double -- Mock(spec=...) throughout, plus `FakeChip` for
+    # The seam: each value here is either the real class or an admitted test
+    # double -- Mock(spec=...) throughout, plus `FakeChip` for
     # `eprom_operator` (a hand-written stateful double modelling the real
-    # absolute-offset read/write semantics a Mock cannot); the cast
-    # declares that
-    # substitution to mypy rather than suppressing a real defect. See the
-    # docstring above for what this does and does not guarantee.
+    # absolute-offset read/write semantics a Mock cannot); the cast declares
+    # that substitution to mypy. See the docstring above.
     return AppContext(
         db=cast("EpromDatabase", db),
         config_manager=cast("ConfigManager", config_manager),

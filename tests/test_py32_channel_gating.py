@@ -4,8 +4,8 @@ Copyright (c) 2026 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Channel gating of the MicroPetal board. The board graduated to stable, so a
-stable build and a pre-release build both offer `--board micropetal`.
+Channel gating of the MicroPetal board. A stable build and a pre-release
+build both offer `--board micropetal`.
 
 **Why a subprocess.** `firestarter.channel.is_prerelease_build()` imports
 `firestarter` *inside* the function body, so it re-reads
@@ -96,21 +96,20 @@ def test_simulated_prerelease_board_choices() -> None:
     ],
 )
 def test_retired_board_ids_are_refused(version: str, argv: tuple[str, ...]) -> None:
-    """`py32f071` is retired and `micropetal_uno` is now `micropetal`. Neither
-    old id is a `--board` choice on any build."""
+    """`py32f071` and `micropetal_uno` are not `--board` choices on any
+    build."""
     result = run_cli_fresh(version, *argv)
     assert result.exit_code == 2
 
 
 @pytest.mark.parametrize("option", ["--usb-id", "--dfu-probe"])
 def test_retired_dfu_options_do_not_exist(option: str) -> None:
-    """The USB DFU install path is gone, so even a pre-release build has no
-    DFU options."""
+    """No build, not even a pre-release build, has the USB DFU options."""
     result = run_cli_fresh(_PRERELEASE_VERSION, "fw", "--help")
     assert option not in result.output
 
 
-# Both channels offer the same boards now that no board is beta only
+# Both channels offer the same boards: no board is beta only
 
 
 def test_both_channels_offer_the_same_boards() -> None:

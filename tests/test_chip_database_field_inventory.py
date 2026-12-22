@@ -4,13 +4,11 @@ Copyright (c) 2026 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 140 Plan 03 -- TABLE-05 (D-12)
+Frozen field inventory of chip_database.json.
 
-Requirements: TABLE-05
-
-Defect class this closes: a new chip_database.json field entering through
+Defect class this catches: a new chip_database.json field entering through
 the generator (tools/build_db.py's `chip_entry` construction, or the
-VAR-05/D-10 tools/extra_chips.json supplement it merges in) or through a
+tools/extra_chips.json supplement it merges in) or through a
 subset of chips, invisible to a names-only assertion or one that can be
 silenced by regenerating tools/baseline/chip_database.baseline.json.
 
@@ -63,7 +61,7 @@ def _walk(db: object) -> _WalkCounts:
     """Two-level traversal over {manufacturer: [chip, ...]}.
 
     A top-level `for key in db` enumerates MANUFACTURERS, not chips, and
-    makes every downstream assertion pass vacuously (T-140-11) -- this
+    makes every downstream assertion pass vacuously -- this
     walk descends into each manufacturer's chip list before counting
     anything. It must raise, never silently return empty counters, if the
     loaded object is not a mapping of manufacturer name to a list of chip
@@ -85,7 +83,7 @@ def _walk(db: object) -> _WalkCounts:
             raise TypeError(
                 f"manufacturer {mfr_name!r} must map to a list of chip "
                 f"objects, got {type(chip_list).__name__} -- a top-level "
-                "`for key in db` (T-140-11) must never be tolerated silently"
+                "`for key in db` must never be tolerated silently"
             )
         manufacturers += 1
         for chip in chip_list:
@@ -134,7 +132,7 @@ def _describe_counter_diff(recorded: dict, live: dict) -> str:
 
 
 def test_top_level_field_inventory_matches() -> None:
-    """TABLE-05: chip_database.json's top-level field inventory (names AND
+    """chip_database.json's top-level field inventory (names AND
     per-key occurrence counts) is frozen. A count change means a field was
     added to, or removed from, some subset of chips -- exactly the class of
     schema drift a names-only assertion cannot see."""
@@ -169,10 +167,9 @@ def test_electrical_field_inventory_matches() -> None:
 
 
 def test_27c_protocol_chip_counts_match() -> None:
-    """TABLE-05 / F-140-04: programming.algorithm chip counts for the three
-    27C protocols are frozen. A count change invalidates every per-protocol
-    figure this milestone cites -- F-140-04's pulse distribution and the
-    D-09 citation scope clauses both assume these counts."""
+    """programming.algorithm chip counts for the three 27C protocols are
+    frozen. A count change means a chip entered or left one of these
+    protocols."""
     golden = _load_golden()
     live_algorithm = _walk(_load_db()).algorithm
     recorded = {int(k): v for k, v in golden["protocol_chip_counts"].items()}
@@ -180,14 +177,13 @@ def test_27c_protocol_chip_counts_match() -> None:
     assert live == recorded, (
         "27C protocol chip counts (programming.algorithm in {7, 8, 11}) "
         f"diverged from the frozen golden -- recorded={recorded} live={live}. "
-        "A count change invalidates every per-protocol figure this "
-        "milestone cites, including F-140-04's pulse distribution and the "
-        "D-09 citation scope clauses."
+        "A count change invalidates every per-protocol figure derived from "
+        "these counts."
     )
 
 
 def test_inventory_is_non_vacuous() -> None:
-    """Non-vacuity floor (D-15 / T-140-11): the scan must have actually
+    """Non-vacuity floor: the scan must have actually
     walked something. Every message reports the scanned counts so a
     zero-scan (a vacuous top-level `for key in db`, or a `{}` target) can
     never read as a pass."""

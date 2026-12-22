@@ -1,8 +1,8 @@
 """The host's per-block write-time budget (`firestarter/write_budget.py`).
 
-The oracle figures come from the firmware's own budget, before it moved to
-the host: 106 s for 0x0B at its modal 500 us pulse on a 1024-byte block, and
-3358 s for 0x07 at the widest pulse (65535 us) on a 1024-byte block.
+The expected figures are the firmware budget figures: 106 s for 0x0B at its
+modal 500 us pulse on a 1024-byte block, and 3358 s for 0x07 at the widest
+pulse (65535 us) on a 1024-byte block.
 """
 
 from __future__ import annotations

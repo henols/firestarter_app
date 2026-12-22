@@ -1,4 +1,4 @@
-"""Tests for the non-vacuous PASS oracle (HARN-03 / D-08) in dev validate-family.
+"""Tests for the non-vacuous PASS oracle in dev validate-family.
 
 Covers (all software-testable, no serial port required):
 - Negative control: mismatch → FAIL (verdict 1), proving verify CAN fail
@@ -45,7 +45,7 @@ def _make_app(
     )
 
 
-# Negative control (T-71-VACUOUS mitigation)
+# Negative control
 
 
 class TestNegativeControl:
@@ -57,7 +57,6 @@ class TestNegativeControl:
         Comparator non-dead proof: two genuinely distinct SHA-256 digests are
         supplied at the call site (sha256(b"correct-content") != sha256(b"wrong-content")).
         This proves _classify_sha_result CAN return FAIL — it is not a vacuous oracle.
-        HARN-03 / D-08 non-vacuous comparator requirement.
         """
         source_sha = hashlib.sha256(b"correct-content").hexdigest()
         wrong_sha = hashlib.sha256(b"wrong-content").hexdigest()
@@ -122,7 +121,7 @@ class TestNegativeControl:
         assert [cell["verdict"] for cell in data["cells"]] == ["FAIL"], data["cells"]
 
 
-# uno328pb hard N/A (T-71-UNO328 mitigation)
+# uno328pb hard N/A
 
 
 class TestUno328pbNA:
@@ -193,7 +192,7 @@ class TestUno328pbNA:
         operator.write_cycle_eprom.assert_not_called()  # type: ignore[attr-defined]
 
 
-# r1 precondition (T-71-STALECAL mitigation)
+# r1 precondition
 
 
 class TestR1Precondition:
@@ -282,7 +281,7 @@ class TestR1Precondition:
         operator.write_cycle_eprom.assert_called_once()  # type: ignore[attr-defined]
 
 
-# Leonardo authoritative vs advisory (T-71-WRONGBOARD mitigation)
+# Leonardo authoritative vs advisory
 
 
 class TestLeonardoAuthoritativePass:

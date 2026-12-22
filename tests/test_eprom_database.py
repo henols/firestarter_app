@@ -4,14 +4,12 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 36 Plan 04 — EpromDatabase unit tests (TEST-03).
+EpromDatabase unit tests.
 
 Tests use EpromDatabase(skip_local_override=True) to pin against the
 packaged chip_database.json only, ignoring ~/.firestarter/database.json.
-This is the production change introduced in Phase 36 plan 36-01: the
-singleton guard is removed and skip_local_override is added (D-06).
 
-Covers three D-07 surfaces — no find_and_connect and no serial I/O:
+Covers three surfaces — no find_and_connect and no serial I/O:
   (1) get_eprom: known chip lookup, not-found path.
   (2) convert_to_programmer: key presence + memory-size equality.
   (3) DIP->RURP pin translation: bus config fields for known chip pinouts.
@@ -19,8 +17,7 @@ Covers three D-07 surfaces — no find_and_connect and no serial I/O:
 MANDATORY: every data-asserting test constructs
 EpromDatabase(skip_local_override=True). Bare EpromDatabase() in tests
 that assert specific chip data is forbidden — it would merge
-~/.firestarter/database.json if present, causing CI/bench divergence
-(RESEARCH Pitfall 4).
+~/.firestarter/database.json if present, causing CI/bench divergence.
 """
 
 import logging
@@ -31,7 +28,7 @@ from firestarter.database import ROM_CE, ROM_OE, EpromDatabase, pin_conversions
 
 
 class TestGetEprom:
-    """Tests for EpromDatabase.get_eprom() — D-07 surface 1."""
+    """Tests for EpromDatabase.get_eprom() — surface 1."""
 
     def test_get_eprom_w27c512_is_found(self):
         """W27C512 must be present in the packaged chip_database.json."""
@@ -76,7 +73,7 @@ class TestGetEprom:
 
 
 class TestConvertToProgrammer:
-    """Tests for EpromDatabase.convert_to_programmer() — D-07 surface 2."""
+    """Tests for EpromDatabase.convert_to_programmer() — surface 2."""
 
     def test_convert_to_programmer_has_bus_config(self):
         """convert_to_programmer output must include the bus-config key."""
@@ -125,7 +122,7 @@ class TestConvertToProgrammer:
 
 
 class TestDipToRurpPinTranslation:
-    """Tests for DIP->RURP pin translation via get_bus_config — D-07 surface 3.
+    """Tests for DIP->RURP pin translation via get_bus_config — surface 3.
 
     The translation is performed by database.get_bus_config(), which looks up
     the pinout's address-bus-pins and maps each through pin_conversions[pins].
@@ -247,7 +244,7 @@ class TestDipToRurpPinTranslation:
     @pytest.mark.parametrize("name", ["FM1608", "DS1225(RW)", "M48T59"])
     def test_8k_nvram_does_not_hold_pin_26_high(self, name):
         """Pin 26 is NC on FM1608 and DS1225, and the open-drain IRQ/FT output
-        on the M48T59: the shield must not drive it high (henols/firestarter#286)."""
+        on the M48T59: the shield must not drive it high."""
         db = EpromDatabase(skip_local_override=True)
         chip = db.get_eprom(name)
         assert chip["pin-map"] == "DIP28_NVRAM_8K"
@@ -256,7 +253,7 @@ class TestDipToRurpPinTranslation:
 
     def test_every_24_pin_row_holds_the_vcc_line_high(self):
         """A 24-pin chip's VCC is socket pin 28, bus line 13. On Rev 2.x the pin
-        has +5 V only while line 13 is high (henols/firestarter#302)."""
+        has +5 V only while line 13 is high."""
         db = EpromDatabase(skip_local_override=True)
         rows = [e for e in db.get_eproms() if e.get("pin-count") == 24]
         assert {e["pin-map"] for e in rows} >= {
@@ -286,8 +283,8 @@ class TestDipToRurpPinTranslation:
         assert line not in chip["bus-config"]["bus"]
 
     def test_32_pin_sram_has_we_on_chip_pin_29(self):
-        """henols/firestarter#314: WE on pin 29 (line 14), A14 on pin 3
-        (line 15), A15 on pin 31 (line 22)."""
+        """WE on pin 29 (line 14), A14 on pin 3 (line 15), A15 on pin 31
+        (line 22)."""
         db = EpromDatabase(skip_local_override=True)
         chip = db.get_eprom("628512")
         assert chip["pin-map"] == "DIP32_SRAM"
@@ -377,12 +374,10 @@ class TestDipToRurpPinTranslation:
 
 
 class TestErasableFlag:
-    """D-03 — info-flags bit 0x10 (electrically erasable) must fire for EEPROM family.
+    """Info-flags bit 0x10 (electrically erasable) must fire for EEPROM family.
 
-    W27C512 has electrical.type="EEPROM" (not "Flash/EEPROM").  Before the fix
-    the condition in _map_data was an exact match against "Flash/EEPROM" only, so
-    W27C512 never got the erasable bit.  After the fix the condition must cover
-    both "EEPROM" and "Flash/EEPROM".
+    W27C512 has electrical.type="EEPROM" (not "Flash/EEPROM"). The condition in
+    _map_data must cover both "EEPROM" and "Flash/EEPROM".
     """
 
     def test_w27c512_info_flags_has_erasable_bit(self):
@@ -414,13 +409,12 @@ class TestErasableFlag:
 
 
 class TestConstructionSeam:
-    """Tests for the skip_local_override constructor seam (D-06).
+    """Tests for the skip_local_override constructor seam.
 
     One test constructs EpromDatabase(skip_local_override=False) (the
     production default) and asserts construction succeeds WITHOUT asserting
     specific chip values — confirming the production merge path loads cleanly
     regardless of whether ~/.firestarter/database.json is present.
-    (RESEARCH § Meta-Validation "Unsampled" note.)
     """
 
     def test_skip_local_override_true_construction_succeeds(self):
@@ -442,7 +436,7 @@ class TestConstructionSeam:
         assert db.pin_maps
 
     def test_two_instances_are_independent(self):
-        """After de-singleton, two EpromDatabase instances must be independent objects."""  # noqa: E501
+        """Two EpromDatabase instances must be independent objects."""
         db1 = EpromDatabase(skip_local_override=True)
         db2 = EpromDatabase(skip_local_override=True)
         assert db1 is not db2

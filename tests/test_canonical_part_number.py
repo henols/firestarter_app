@@ -1,27 +1,22 @@
 """
-RPT-F1: measured proof that `cli_handlers._canonical_part_number` names the
-alias that was in the socket, over the WHOLE database and over every issue
-this project has actually filed -- not merely on the seven hand-picked
-inputs Task 1's own inline `<verify>` leg exercises.
+Measured proof that `cli_handlers._canonical_part_number` names the alias
+that was in the socket, over the WHOLE database and over every filed issue
+in the fixture.
 
-Consumes `tests/fixtures/part_number_delta.json` (GATE-04's measured
-artifact) as ground truth and never regenerates it: `aggregate` carries the
+Consumes `tests/fixtures/part_number_delta.json` (a measured artifact) as
+ground truth and never regenerates it: `aggregate` carries the
 domain size (953 distinct aliases, 26 filed issues, 16
 `chip_not_implemented`), `aliases` carries one row per measured alias, and
 `filed_issues` carries the 26 real `(raw_token, resolved_part_number)`
 pairs this project has actually posted to GitHub.
 
 The selector mirrors `database.get_eprom_config`'s own exact-then-
-alias-exact-then-paren-stripped ladder rung for rung (D-02) rather than
-writing a second normalization, so the two agree by construction rather
-than by coincidence -- `test_the_selector_agrees_with_the_database_lookup_
-for_every_alias` below is what makes that checkable rather than assumed.
+alias-exact-then-paren-stripped ladder rung for rung, so the two agree by
+construction -- `test_the_selector_agrees_with_the_database_lookup_
+for_every_alias` below makes that checkable.
 
-Anti-vacuity discipline (this project's house standard): every sweep
-asserts its own subject is real
-(non-empty) BEFORE asserting anything about it, and
-`test_an_empty_expected_alias_set_fails_rather_than_passing_vacuously`
-proves the sweep's own guard is load-bearing, not decorative.
+Every sweep asserts its own subject is real (non-empty) BEFORE asserting
+anything about it.
 """
 
 from __future__ import annotations
@@ -42,9 +37,9 @@ def _load_delta() -> dict[str, Any]:
 
 
 def _independently_strip_paren(value: str) -> str:
-    """A second, independent parenthetical-stripper -- reimplemented here
-    rather than imported from `database.py`, so this reference oracle
-    cannot silently share a bug with the code it is checking."""
+    """A second, independent parenthetical-stripper -- not imported from
+    `database.py`, so this reference oracle cannot silently share a bug with
+    the code it is checking."""
     return re.sub(r"\([^)]*\)", "", value).strip().lower()
 
 
@@ -74,7 +69,7 @@ def _alias_matching_token(part_number: str, token: str) -> str:
 
 
 def _alias_matching_token_or_first(part_number: str, token: str) -> str:
-    """Same as `_alias_matching_token`, plus D-01's fallback rung: the
+    """Same as `_alias_matching_token`, plus the fallback rung: the
     first comma-split element, stripped, verbatim, when no alias matches
     even after paren-stripping."""
     query = token.strip().lower()
@@ -122,16 +117,15 @@ def _assert_alias_sweep_matches_and_is_non_vacuous(aliases: list[dict]) -> None:
 
 
 def test_the_selector_returns_the_alias_that_matches_the_raw_token() -> None:
-    """D-01's rung-two pin, over the whole measured alias domain (953
-    distinct aliases) -- not the seven hand-picked inputs Task 1's own
-    inline `<verify>` leg exercises."""
+    """Rung-two pin, over the whole measured alias domain (953 distinct
+    aliases)."""
     delta = _load_delta()
     assert delta["aggregate"]["distinct_aliases"] == 953, delta["aggregate"]
     _assert_alias_sweep_matches_and_is_non_vacuous(delta["aliases"])
 
 
 def test_the_selector_agrees_with_the_database_lookup_for_every_alias() -> None:
-    """D-02's agreement pin: for every alias the delta artifact resolved
+    """Agreement pin: for every alias the delta artifact resolved
     (skipping the 16 `not-implemented` rows it already names), the
     selector's output is one of `get_eprom_config`'s OWN matched row's
     comma-split aliases -- the property that makes "mirrors the ladder"
@@ -164,12 +158,11 @@ def test_the_selector_agrees_with_the_database_lookup_for_every_alias() -> None:
 def test_all_twenty_six_filed_issues_resolve_to_the_part_that_was_in_the_socket() -> (
     None
 ):
-    """D-01's headline claim: for all 26 issues this project has actually
-    filed, the selector's output names the part that was in the socket --
-    the token-matching alias where one exists, the first alias otherwise.
-    Five of the 26 filed raw tokens are not lower-case (e.g. issue 45's
-    `W27E040`), so the case-insensitive comparison this asserts is
-    load-bearing rather than decorative."""
+    """For all 26 filed issues in the fixture, the selector's output names
+    the part that was in the socket -- the token-matching alias where one
+    exists, the first alias otherwise. Five of the 26 filed raw tokens are
+    not lower-case (e.g. `W27E040`), so the case-insensitive comparison this
+    asserts is load-bearing."""
     delta = _load_delta()
     filed_issues = delta["filed_issues"]
     assert len(filed_issues) == 26, len(filed_issues)
@@ -192,7 +185,7 @@ def _assert_paren_alias_kept_verbatim(selector: Any) -> None:
 
 
 def test_a_parenthetical_alias_is_carried_verbatim() -> None:
-    """D-02: the real selector's paren-stripped rung (rung three) returns
+    """The real selector's paren-stripped rung (rung three) returns
     the alias WITH its parentheses intact -- stripping would file two
     distinct database rows (the `(RW)` and `(TEST)` variants of the same
     DALLAS NVRAM) under one title."""

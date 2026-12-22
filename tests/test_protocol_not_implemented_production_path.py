@@ -4,7 +4,7 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 65-02: Production-path integration tests for ProtocolNotImplementedError.
+Production-path integration tests for ProtocolNotImplementedError.
 
 This file is the production-path complement to tests/test_protocol_not_implemented.py
 (which uses _execute_phase directly + side_effect injection). Every test here drives
@@ -16,7 +16,7 @@ Tests A-E cover:
            "Unsupported protocol: ...", exit 1, NOT "No compatible programmer found"
   Test B: expect_ack unit — raises ProtocolNotImplementedError on fed 0xBB frame
   Test C: _probe_port propagation — raises ProtocolNotImplementedError (not None)
-  Test D: MAIN-phase WR-02 — _main_phase_read_data and _main_phase_send_data raise
+  Test D: MAIN phase — _main_phase_read_data and _main_phase_send_data raise
            ProtocolNotImplementedError on a 0xBB ERROR, not bare EpromOperationError
   Test E: negative control — non-0xBB ERROR at probe time -> generic path
            (ProgrammerNotFoundError / "No compatible programmer found")
@@ -51,9 +51,9 @@ PROTOCOL_VALUE = 0x0B  # example rejected protocol byte (maps to algorithm 0x0B)
 def _0xbb_frame() -> bytes:
     """The 0xBB ERROR id-frame, as the ack of the user's command.
 
-    The firmware identity rides in the MSG_OK_READY ack (CAP-02), so the
-    user's command is the FIRST thing on the wire and its ack is the first
-    response. Before CAP-02 a dedicated CMD_FW_VERSION pre-probe came first.
+    The firmware identity rides in the MSG_OK_READY ack, so the user's
+    command is the FIRST thing on the wire and its ack is the first
+    response.
     """
     return build_frame(MSG_ERR_PROTOCOL_NOT_IMPLEMENTED, bytes([PROTOCOL_VALUE]))
 
@@ -62,11 +62,11 @@ def _0xbb_frame() -> bytes:
 
 
 def test_b_expect_ack_raises_protocol_not_implemented_on_0xbb() -> None:
-    """SC#2 — expect_ack() raises ProtocolNotImplementedError (not a 2-tuple)
+    """expect_ack() raises ProtocolNotImplementedError (not a 2-tuple)
     when a 0xBB MSG_ERR_PROTOCOL_NOT_IMPLEMENTED frame is the next response.
 
-    Proves Option B: the typed exception is raised inside expect_ack before
-    returning (False, msg), so callers never see a flattened 2-tuple for 0xBB.
+    The typed exception is raised inside expect_ack before returning
+    (False, msg), so callers never see a flattened 2-tuple for 0xBB.
     """
     fake_ser = _FakeSerial()
     fake_ser.feed(_0xbb_frame())
@@ -83,8 +83,8 @@ def test_b_expect_ack_raises_protocol_not_implemented_on_0xbb() -> None:
 
 
 def test_c_probe_port_propagates_protocol_not_implemented_error() -> None:
-    """SC#2 — _probe_port raises ProtocolNotImplementedError when the user-command
-    ack is a 0xBB ERROR frame. Does NOT return None (the pre-Task-1 behaviour).
+    """_probe_port raises ProtocolNotImplementedError when the user-command
+    ack is a 0xBB ERROR frame. It does NOT return None.
 
     The fake port answers the user's command with the 0xBB ERROR id-frame.
     """
@@ -99,7 +99,7 @@ def test_c_probe_port_propagates_protocol_not_implemented_error() -> None:
 
 
 def test_d_main_phase_read_data_raises_protocol_not_implemented_on_0xbb() -> None:
-    """WR-02 — _main_phase_read_data routes a 0xBB ERROR frame through
+    """_main_phase_read_data routes a 0xBB ERROR frame through
     _raise_for_error_response, raising ProtocolNotImplementedError (not bare
     EpromOperationError).
     """
@@ -122,7 +122,7 @@ def test_d_main_phase_read_data_raises_protocol_not_implemented_on_0xbb() -> Non
 
 
 def test_d_main_phase_send_data_raises_protocol_not_implemented_on_0xbb() -> None:
-    """WR-02 — _main_phase_send_data routes a 0xBB ERROR frame through
+    """_main_phase_send_data routes a 0xBB ERROR frame through
     _raise_for_error_response, raising ProtocolNotImplementedError (not bare
     EpromOperationError).
 
@@ -161,8 +161,8 @@ def test_e_non_0xbb_error_at_probe_time_surfaces_as_generic_path() -> None:
     still triggers the generic connect-failure path (ProgrammerNotFoundError),
     NOT ProtocolNotImplementedError.
 
-    Proves that the 0xBB discrimination in expect_ack is specific and did not
-    accidentally widen to cover all ERROR responses.
+    Proves that the 0xBB discrimination in expect_ack is specific and does
+    not cover all ERROR responses.
     """
     from firestarter.exceptions import ProgrammerNotFoundError
 
@@ -190,7 +190,7 @@ def test_e_non_0xbb_error_at_probe_time_surfaces_as_generic_path() -> None:
 def test_a_cli_read_0xbb_at_probe_time_surfaces_unsupported_protocol(
     runner: CliRunner,
 ) -> None:
-    """PRIMARY production-path proof (SC#2 + SC#3, HOST-01 + HOST-02).
+    """PRIMARY production-path proof.
 
     Drives the REAL path:
       fed 0xBB frame -> expect_ack -> _probe_port -> find_and_connect ->
@@ -237,8 +237,8 @@ def test_a_cli_read_0xbb_at_probe_time_surfaces_unsupported_protocol(
     assert "Protocol 0x0b not implemented" in result.output, (
         f"Expected verbatim 'Protocol 0x0b not implemented'. Output:\n{result.output}"
     )
-    # MANDATORY negative assertions — these distinguish the production path from the
-    # pre-Task-1 generic-failure path
+    # MANDATORY negative assertions — these distinguish the typed-error path from
+    # the generic connect-failure path
     assert "No compatible programmer found" not in result.output, (
         f"Got generic connect-failure message instead of typed error. Output:\n{result.output}"
     )

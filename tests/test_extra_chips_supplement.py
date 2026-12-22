@@ -4,25 +4,24 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 86 Plan 04 — VAR-05 / D-10 / D-11 / SAFE-04 non-upstream supplement gate.
+Non-upstream supplement gate.
 
 2516 and 2532 are physically-real 24-pin UV-EPROM oddballs that are ABSENT from
-upstream `infoic.xml`. Per operator directive D-10 they ship first-class in
-chip_database.json via the curated, provenance-cited supplement
-tools/extra_chips.json, which build_db.py merges AFTER the infoic.xml decode loop.
+upstream `infoic.xml`. They ship first-class in chip_database.json via the
+curated, provenance-cited supplement tools/extra_chips.json, which build_db.py
+merges AFTER the infoic.xml decode loop.
 
 This test pins:
   (a) 2516 + 2532 are present in the GENERATED chip_database.json with their cited
       wire values (so a regression that drops the merge, or mutates a wire value,
       fails loudly);
-  (b) 2516 retains its SAFE-04 posture — algorithm 0x0B, pinout DIP24_2716,
-      vpp_mv 25000, size_bytes 2048, UV-EPROM — verbatim from the v1.15 user-override
-      (DECODE-AUDIT.md), and resolves;
+  (b) 2516 keeps its wire values — algorithm 0x0B, pinout DIP24_2716,
+      vpp_mv 25000, size_bytes 2048, UV-EPROM — and resolves;
   (c) every supplement record in tools/extra_chips.json carries a non-upstream
-      source marker AND a datasheet citation field (D-11 — honest-provenance, not a
-      guessed chip), and the merge writes only the fact keys into the generated DB;
+      source marker AND a datasheet citation field (provenance, not a guessed
+      chip), and the merge writes only the fact keys into the generated DB;
   (d) the 24-pin VPP-pin safety holds: every supplement chip sits on a pinout that
-      HAS a vpp-pin (the GATE-03 structural invariant check_dispatch.py enforces),
+      HAS a vpp-pin (the structural invariant check_dispatch.py enforces),
       so 12-25V VPP lands on a real VPP pin, never an address/WE line.
 
 It reads the GENERATED DB (post-merge) and tools/extra_chips.json + pinouts.json
@@ -83,14 +82,14 @@ class TestSupplementPresent:
         db = _load(_DB_FILE)
         assert _find(db, "2516") is not None, (
             "2516 absent from generated chip_database.json — "
-            "the build_db.py post-decode supplement merge did not run (VAR-05 / D-10)"
+            "the build_db.py post-decode supplement merge did not run"
         )
 
     def test_2532_present_in_generated_db(self):
         db = _load(_DB_FILE)
         assert _find(db, "2532") is not None, (
             "2532 absent from generated chip_database.json — "
-            "the build_db.py post-decode supplement merge did not run (VAR-05 / D-10)"
+            "the build_db.py post-decode supplement merge did not run"
         )
 
     def test_hn482764g_present_in_generated_db(self):
@@ -110,9 +109,9 @@ class TestSupplementPresent:
 
 class TestSafe04WireStability:
     def test_2516_wire_values_match_v1_15_override(self):
-        """SAFE-04: 2516 wire values are the v1.15 user-override verbatim — algorithm
-        0x0B, pinout DIP24_2716, electrical.type UV-EPROM, vpp_mv 25000, size 2048.
-        A regression that silently moves any of these fails here."""
+        """2516 wire values — algorithm 0x0B, pinout DIP24_2716, electrical.type
+        UV-EPROM, vpp_mv 25000, size 2048. A regression that silently moves any
+        of these fails here."""
         db = _load(_DB_FILE)
         c = _find(db, "2516")
         assert c is not None, "2516 missing"
@@ -194,12 +193,10 @@ class TestSupplementProvenance:
         for c in records:
             pn = c.get("part_number", "<unknown>")
             assert c.get("source") == _SUPPLEMENT_SOURCE, (
-                f"{pn}: missing source='{_SUPPLEMENT_SOURCE}' marker (D-11 fencing)"
+                f"{pn}: missing source='{_SUPPLEMENT_SOURCE}' marker"
             )
             ds = c.get("datasheet", "")
-            assert ds, (
-                f"{pn}: missing datasheet citation (D-11 field-cites-a-datasheet)"
-            )
+            assert ds, f"{pn}: missing datasheet citation"
 
     def test_the_merge_writes_only_fact_keys(self):
         """The source marker and the citation stay in tools/extra_chips.json.
@@ -221,10 +218,10 @@ class TestSupplementProvenance:
 class TestSupplementVppSafety:
     def test_supplement_pinouts_have_a_vpp_pin(self):
         """The supplement chips are 0x0B UV-EPROMs that route to configure_eprom and
-        assert VPP. check_dispatch.py's GATE-03 structural guard requires their pinout
+        assert VPP. check_dispatch.py's structural guard requires their pinout
         to expose a real vpp-pin (else 12-25V would land on an address/WE line — a
         hardware-damage path). Assert the invariant directly so this test stands on its
-        own; the full check_dispatch.py gate is run separately in the plan's verify."""
+        own."""
         db = _load(_DB_FILE)
         pinouts = _load(_PINOUTS_FILE)
         for alias in ("2516", "2532", "HN482764G", "M5L2764K-2", "TMM27128AD"):
@@ -236,6 +233,6 @@ class TestSupplementVppSafety:
             )
             vpp = pinouts[pin_key].get("pins", {}).get("vpp-pin")
             assert vpp, (
-                f"{alias}: pinout {pin_key} has no vpp-pin — GATE-03 structural VPP "
-                f"hazard for a 0x0B configure_eprom chip (D-11)"
+                f"{alias}: pinout {pin_key} has no vpp-pin — a structural VPP "
+                f"hazard for a 0x0B configure_eprom chip"
             )

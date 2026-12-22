@@ -4,15 +4,13 @@ Copyright (c) 2026 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 136 Plan 136-03 Task 1 -- the subprocess dual-channel proof for
-CHAN-01, CHAN-02, CHAN-03, CHAN-04, CHAN-06.
+The subprocess dual-channel proof of the `dev` group's release-channel gate.
 
-**Why a subprocess (D-04, restated).** `channel.is_prerelease_build()` reads
-the imported package's own `firestarter.__version__` at call time. In this
-checkout that string is `3.0.0b15`, which parses as a pre-release, so *any*
-in-process assertion that "stable hides `reg`" can only ever observe the
-beta branch -- it is vacuous by construction (136-RESEARCH.md §2, measured,
-not theorised). Worse, `cli_handlers.py`'s `_DEV_TOOLS_ENABLED` is computed
+**Why a subprocess.** `channel.is_prerelease_build()` reads the imported
+package's own `firestarter.__version__` at call time. In a dev checkout that
+string parses as a pre-release, so *any* in-process assertion that "stable
+hides `reg`" can only ever observe the beta branch -- it is vacuous by
+construction. Worse, `cli_handlers.py`'s `_DEV_TOOLS_ENABLED` is computed
 ONCE, at import time, from `channel.is_dev_tools_enabled()` -- mirroring
 `_BOARD_CHOICES` in the same file (see
 `tests/test_py32_channel_gating.py`'s own module docstring for the identical
@@ -66,7 +64,7 @@ _ALL_GATED_PLUS_STABLE_NAMES = _GATED_NAMES | _STABLE_NAMES
 
 
 def test_simulated_stable_help_lists_only_read_and_test() -> None:
-    """CHAN-01: `dev --help` on a simulated-stable build lists only `read`
+    """`dev --help` on a simulated-stable build lists only `read`
     and `test`, never the gated names."""
     result = run_cli_fresh(_STABLE_VERSION, "dev", "--help")
     assert "read" in result.output
@@ -74,12 +72,12 @@ def test_simulated_stable_help_lists_only_read_and_test() -> None:
     for gated in _GATED_NAMES:
         assert gated not in result.output, (
             f"{gated!r} appeared in simulated-stable dev --help output, "
-            f"which CHAN-01 says must list only read/test"
+            f"which must list only read/test"
         )
 
 
 def test_simulated_stable_dev_commands_is_exactly_read_and_test() -> None:
-    """CHAN-02: the exact command set that the `dev` group registers (hidden
+    """The exact command set that the `dev` group registers (hidden
     commands included) and that `dev --help` lists, not just 'excludes the
     gated set'."""
     result = run_cli_fresh(_STABLE_VERSION, "dev", "--help")
@@ -87,7 +85,7 @@ def test_simulated_stable_dev_commands_is_exactly_read_and_test() -> None:
 
 
 def test_simulated_stable_gated_command_refuses_with_channel_message() -> None:
-    """CHAN-03: invoking a gated name on simulated-stable refuses at a
+    """Invoking a gated name on simulated-stable refuses at a
     non-zero exit, with the channel-specific message identifying the cause
     (not merely a non-zero exit code)."""
     result = run_cli_fresh(_STABLE_VERSION, "dev", "reg", "0", "0", "0x86")
@@ -127,7 +125,7 @@ def test_simulated_prerelease_dev_commands_is_every_name() -> None:
 
 
 def test_dev_help_differs_between_channels_and_is_pinned_each_way() -> None:
-    """CHAN-04's pin, both directions in one assertion body -- mirroring
+    """Pins both directions in one assertion body -- mirroring
     `test_py32_channel_gating.py`'s
     `test_board_choices_are_computed_at_import_not_cached_across_a_version_change`.
 

@@ -13,8 +13,7 @@ speaks the PUYA serial bootloader protocol (an STM32 AN3155 dialect) inside
 sync, GET, GET ID, READ MEMORY, WRITE MEMORY, mass ERASE and GO.
 
 The report framing mirrors puyaisp (Stefan Wagner, MIT,
-https://github.com/wagiminator/MCU-Flash-Tools), which is the uploader that
-the MicroPetal Uno has been flashed with on the bench.
+https://github.com/wagiminator/MCU-Flash-Tools).
 
 An install keeps everything that is not the application:
 
@@ -243,8 +242,8 @@ def loader_present() -> bool:
 
 # The ROM touch: firmware with RURP_MICROPETAL_ROM_TOUCH resets into the ROM
 # loader when the host sets the port to 1200 baud and drops DTR. A normal
-# close at 250000 baud does nothing. On the bench the loader enumerates about
-# 0.7 s after the touch.
+# close at 250000 baud does nothing. The loader enumerates about 0.7 s after
+# the touch.
 ROM_TOUCH_BAUD = 1200
 _LOADER_WAIT_S = 5.0
 _APP_WAIT_S = 5.0

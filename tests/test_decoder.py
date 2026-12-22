@@ -4,18 +4,17 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 6 Plan 03 — Host decoder acceptance suite.
+Host decoder acceptance suite.
 
-Covers requirements:
-  - LHOST-01: hand-crafted binary frames feed cleanly through
-              SerialCommunicator._read_and_parse_lines and yield
-              Response(type, message) with correctly rendered text.
-  - LHOST-02: per-param render hints (u24 → 0x%06x, u32 → 0x%lx, multi-param).
-  - LHOST-03: severity routing surface preserved — Response.type carries the
-              severity LABEL (string), unchanged for downstream
-              _log_rurp_feedback consumers.
-  - LMIG-01:  text-line path coexists with binary-frame path through the
-              same _read_and_parse_lines yield surface.
+Covers:
+  - hand-crafted binary frames feed cleanly through
+    SerialCommunicator._read_and_parse_lines and yield
+    Response(type, message) with correctly rendered text.
+  - per-param render hints (u24 → 0x%06x, u32 → 0x%lx, multi-param).
+  - severity routing: Response.type carries the severity LABEL (string) for
+    the downstream _log_rurp_feedback consumers.
+  - the text-line path coexists with the binary-frame path through the
+    same _read_and_parse_lines yield surface.
 
 All tests use the BytesIO-backed fake_serial fixture + make_comm factory
 from conftest.py. No real serial port is opened.
@@ -80,9 +79,9 @@ def _cfg_params(override: int, bandgap_mv: int, bandgap_count: int) -> bytes:
 # One frame in, one (severity label, rendered text) out. Each row names the
 # catalog shape or render rule it pins.
 _RENDER_CASES = [
-    # LHOST-01: a zero-param frame.
+    # A zero-param frame.
     pytest.param(MSG_OK_READY, b"", "OK", "Ready", id="ok_ready-zero_param"),
-    # LHOST-01/02: a u32 param through printf format substitution.
+    # A u32 param through printf format substitution.
     pytest.param(
         MSG_WARN_MEM_SIZE_TOO_SMALL,
         bytes.fromhex("00010000"),
@@ -90,7 +89,7 @@ _RENDER_CASES = [
         "Memory size 65536 too small for chip-id check",
         id="u32_param",
     ),
-    # LHOST-02: u24 render-hint 'hex_addr' renders as 0x%06x lowercase.
+    # u24 render-hint 'hex_addr' renders as 0x%06x lowercase.
     pytest.param(
         MSG_INFO_ADDR,
         bytes.fromhex("01F4A2"),
@@ -98,7 +97,7 @@ _RENDER_CASES = [
         "Address: 0x01f4a2",
         id="u24_hex_addr",
     ),
-    # LHOST-01: (u24 addr, u8 retries, u16 bad bytes) renders all three.
+    # (u24 addr, u8 retries, u16 bad bytes) renders all three.
     pytest.param(
         MSG_ERR_WRITE_FAILED,
         bytes.fromhex("01F4A2" + "05" + "0003"),
@@ -114,12 +113,12 @@ _RENDER_CASES = [
         "1/65536",
         id="data_progress-u32_pair",
     ),
-    # W-01/W-02: state-machine acks route by the catalog severity band, not
-    # by line-prefix matching.
+    # State-machine acks route by the catalog severity band, not by
+    # line-prefix matching.
     pytest.param(MSG_INIT_DONE, b"", "INIT", "(init done)", id="init_done"),
     pytest.param(MSG_MAIN_DONE, b"", "MAIN", "(main done)", id="main_done"),
     pytest.param(MSG_END_DONE, b"", "END", "(end done)", id="end_done"),
-    # P-02: MSG_OK_REV (physical, effective). With an override, the override
+    # MSG_OK_REV (physical, effective). With an override, the override
     # comes first, then the revision the board detected; 0xFF is no override.
     pytest.param(
         MSG_OK_REV,
@@ -131,8 +130,8 @@ _RENDER_CASES = [
     pytest.param(
         MSG_OK_REV, bytes([0x01, 0xFF]), "OK", "Rev 1", id="ok_rev-no_override"
     ),
-    # P-03: the override byte renders through the same silkscreen lookup as
-    # MSG_OK_REV (WR-02); an unknown byte falls back to 'Rev<n>' (no space).
+    # The override byte renders through the same silkscreen lookup as
+    # MSG_OK_REV; an unknown byte falls back to 'Rev<n>' (no space).
     pytest.param(
         MSG_OK_CFG,
         _cfg_params(0x02, 1100, 206),
@@ -149,7 +148,7 @@ _RENDER_CASES = [
         "Bandgap count: 200",
         id="ok_cfg-unknown_override",
     ),
-    # D-03: MSG_INFO_HW / MSG_INFO_PHYSICAL_HW use the silkscreen lookup;
+    # MSG_INFO_HW / MSG_INFO_PHYSICAL_HW use the silkscreen lookup;
     # 0xFE (REVISION_UNKNOWN) is 'rev_unknown', not 'Rev254'; an unmapped
     # byte falls back to 'Rev<n>' (no space, as MSG_OK_REV).
     pytest.param(MSG_INFO_HW, bytes([0x01]), "INFO", "HW: Rev 1", id="info_hw-rev1"),
@@ -202,7 +201,7 @@ class TestIdFrameDecoder:
     def test_frame_renders_severity_and_text(
         self, fake_serial, make_comm, msg_id, params, severity, text
     ):
-        """LHOST-01/02/03: one id frame through _read_and_parse_lines yields
+        """One id frame through _read_and_parse_lines yields
         Response(type=severity label, message=rendered text)."""
         comm = make_comm()
         fake_serial.feed(build_frame(msg_id, params))
@@ -213,7 +212,7 @@ class TestIdFrameDecoder:
         assert response.message == text
 
     def test_zero_param_body_decodes_to_log_message(self, make_comm):
-        """LHOST-01: the direct _decode_id_frame path — body = [id, crc]."""
+        """The direct _decode_id_frame path — body = [id, crc]."""
         comm = make_comm()
         body = id_frame_body(MSG_OK_READY)
         decoded = comm._decode_id_frame(frame_len=2, body=body)
@@ -222,7 +221,7 @@ class TestIdFrameDecoder:
         )
 
     def test_crc_mismatch_rejected(self, fake_serial, make_comm, caplog):
-        """LHOST-01: tampered CRC byte → decoder returns None, warning logged."""
+        """A tampered CRC byte → decoder returns None, warning logged."""
         comm = make_comm()
         good = build_frame(MSG_OK_READY, b"")
         # Flip the CRC byte (second-to-last). good = magic | len | id | crc | 0x0A.
@@ -239,7 +238,7 @@ class TestIdFrameDecoder:
         ), f"expected CRC-mismatch warning, got: {[r.message for r in caplog.records]}"
 
     def test_unknown_id_rejected(self, fake_serial, make_comm, caplog):
-        """LHOST-01 / T-06-14: unknown ID → returns None, warning logged."""
+        """An unknown ID → returns None, warning logged."""
         comm = make_comm()
         # 0x77 is not in the seed catalog (verify).
         assert 0x77 not in CATALOG
@@ -254,7 +253,7 @@ class TestIdFrameDecoder:
         ), f"expected unknown-ID warning, got: {[r.message for r in caplog.records]}"
 
     def test_severity_routing_preserves_response_shape(self, fake_serial, make_comm):
-        """LHOST-03: Response.type carries severity LABEL (string), not int."""
+        """Response.type carries severity LABEL (string), not int."""
         # OK severity.
         comm_ok = make_comm()
         comm_ok.connection.feed(build_frame(MSG_OK_READY, b""))
@@ -273,9 +272,8 @@ class TestIdFrameDecoder:
         assert isinstance(err_response.type, str)
 
     def test_text_line_coexistence(self, fake_serial, make_comm):
-        """LMIG-01: text-format response (OK: Hello\\n) still flows through
-        _parse_response_line — the byte-stream rewrite did not regress
-        legacy parsing."""
+        """A text-format response (OK: Hello\\n) flows through
+        _parse_response_line."""
         comm = make_comm()
         fake_serial.feed(b"OK: Hello\n")
 
@@ -285,7 +283,7 @@ class TestIdFrameDecoder:
         assert response.message == "Hello"
 
     def test_text_then_binary_in_one_read(self, fake_serial, make_comm):
-        """LMIG-01 + LHOST-01: text line followed immediately by a binary
+        """A text line followed immediately by a binary
         frame both flow through the same _read_and_parse_lines yield
         surface, in order."""
         comm = make_comm()
@@ -303,12 +301,12 @@ class TestIdFrameDecoder:
     def test_wire_format_text_catalog_id_rejected_as_id_frame(
         self, fake_serial, make_comm, caplog
     ):
-        """WR-03: catalog entries flagged wire_format='text' (MSG_OK_FW_VERSION
+        """Catalog entries flagged wire_format='text' (MSG_OK_FW_VERSION
         id=0x03) must NOT decode through the id-frame path. A buggy or
         malicious peer sending id=0x03 as a binary frame would otherwise
-        bypass _probe_port's pre-v1.2 firmware-version guard, which inspects
-        only the text channel. Only MSG_OK_FW_VERSION (id=0x03) carries
-        wire_format='text' per LFW-05.
+        bypass _probe_port's firmware-version guard, which inspects only the
+        text channel. Only MSG_OK_FW_VERSION (id=0x03) carries
+        wire_format='text'.
         """
         # Sanity-check the catalog state.
         assert CATALOG[MSG_OK_FW_VERSION].wire_format == "text"
@@ -335,7 +333,7 @@ class TestIdFrameDecoder:
         )
 
     def test_data_chunk_body_over_253_bytes_decodes(self, fake_serial, make_comm):
-        """W-04 Wave-0 gap: MSG_DATA_CHUNK with a 512-byte payload (> 253 bytes,
+        """MSG_DATA_CHUNK with a 512-byte payload (> 253 bytes,
         which a u8 len field could not have carried) round-trips through the
         decoder. Proves the u16-only path is exercised end-to-end."""
         comm = make_comm()
@@ -353,9 +351,9 @@ class TestIdFrameDecoder:
         # the exact text representation is catalog-defined.
 
     def test_data_chunk_body_254_bytes_at_old_u8_limit(self, fake_serial, make_comm):
-        """W-04: MSG_DATA_CHUNK frame whose body (id + params + crc) is 254 bytes —
-        one byte past the old u8 max of 253 inclusive — decodes correctly.
-        Under a u8 len this frame was unreachable; under u16 it is valid."""
+        """A MSG_DATA_CHUNK frame whose body (id + params + crc) is 254 bytes —
+        one byte past the u8 max of 253 inclusive — decodes correctly,
+        because the length field is u16."""
         comm = make_comm()
         # 252-byte payload: body = 1 id + 252 params + 1 crc = 254 bytes.
         payload = bytes(range(252))
@@ -370,7 +368,7 @@ class TestIdFrameDecoder:
         assert response.type == "DATA"
 
     def test_ascii_str_overrun_rejected(self, fake_serial, make_comm, caplog):
-        """WR-04: a length-prefix byte in an ascii_str payload that exceeds
+        """A length-prefix byte in an ascii_str payload that exceeds
         the remaining buffer must raise (and the decoder must swallow it as
         a warning + return None), rather than silently truncating via Python
         slice semantics. Uses MSG_INFO_BIT_STR (id=0x54), the single-ascii_str
@@ -408,7 +406,7 @@ class TestIdFrameDecoder:
         )
 
     def test_ok_cfg_p03_no_override_decodes(self, fake_serial, make_comm):
-        """P-03: MSG_OK_CFG with override=0xFF sentinel renders no override
+        """MSG_OK_CFG with override=0xFF sentinel renders no override
         clause, and the decoded params keep the sentinel."""
         comm = make_comm()
         fake_serial.feed(build_frame(MSG_OK_CFG, _cfg_params(0xFF, 1100, 206)))
@@ -421,12 +419,12 @@ class TestIdFrameDecoder:
         )
         assert response.params == (10000, 4700, 0xFF, 1100, 206)
 
-    # W-04 MSG_DATA_CHUNK roundtrip tests
+    # MSG_DATA_CHUNK roundtrip tests
 
     def test_data_chunk_payload_exposed_via_response_payload_field(
         self, fake_serial, make_comm
     ):
-        """W-04: MSG_DATA_CHUNK frame with 256-byte payload → Response.payload
+        """A MSG_DATA_CHUNK frame with 256-byte payload → Response.payload
         holds the exact raw bytes; Response.type == 'DATA'."""
         comm = make_comm()
         # 256-byte deterministic payload.
@@ -445,7 +443,7 @@ class TestIdFrameDecoder:
         )
 
     def test_read_concatenates_multiple_chunks(self, tmp_path):
-        """W-04: a read writes N MSG_DATA_CHUNK frames to the output file in
+        """A read writes N MSG_DATA_CHUNK frames to the output file in
         order, skips the zero-param MSG_DATA_SENDING before them, and acks
         each chunk once: three chunks cost two acks more than one chunk."""
         from firestarter.config import ConfigManager

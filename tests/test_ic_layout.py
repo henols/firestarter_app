@@ -1,14 +1,12 @@
-"""Phase 69 / SC#1 + SC#3 regression coverage for ``EpromSpecBuilder``
-(ic_layout.py list-vs-int crash fix).
+"""Coverage for ``EpromSpecBuilder`` with list-valued pin fields.
 
-The pre-existing ``vpp-pin <= pin_count`` TypeError was caused by
-``_generate_pin_names_for_display`` comparing raw list-valued pin fields (e.g.
-``[22]``) against ``pin_count`` (int) without extracting the scalar first.
-Phase 69 Plan 01 fixes all three pin fields (rw-pin / vpp-pin / oe-pin) at
-every comparison and index site, mirroring the ``database.get_bus_config``
-inline pattern.
+``_generate_pin_names_for_display`` compares the pin fields (rw-pin / vpp-pin
+/ oe-pin), which can be lists (e.g. ``[22]``), against ``pin_count`` (int).
+It extracts the scalar first at every comparison and index site, like the
+``database.get_bus_config`` inline pattern; otherwise ``vpp-pin <= pin_count``
+raises TypeError.
 
-This file pins the fixed behaviour so the crash class cannot reappear:
+This file pins that behaviour:
 - Parametrized tests over representative chips covering shared vpp/oe, distinct
   vpp/oe, rw-pin, and vpp-exceeds-max variants.
 - A direct ``build_specifications`` happy-path test for W27C512.
@@ -123,8 +121,8 @@ def test_build_specifications_happy_path(
     spec_builder: EpromSpecBuilder,
     db: EpromDatabase,
 ) -> None:
-    """build_specifications returns a non-None dict for W27C512 — the full display
-    path that was previously un-testable because ic_layout crashed.
+    """build_specifications returns a non-None dict for W27C512 — the full
+    display path.
     """
     eprom = db.get_eprom("W27C512")
     assert eprom is not None
@@ -132,23 +130,20 @@ def test_build_specifications_happy_path(
     assert result is not None
 
 
-# fm-fram-full display-layer companion tests
+# FRAM display-layer tests
 #
-# These tests pin the two display-layer changes that accompany the FM1608
-# SRAM→FRAM relabel (operator decision fm-fram-full, 2026-06-25):
+# These tests pin the two display-layer rules for an FRAM part such as FM1608:
 #   1. _ELECTRICAL_TYPE_LABEL["FRAM"] == "FRAM"  (resolve_type_label works for FRAM)
 #   2. FM1608 build_specifications does NOT include vpp_str (VPP row stays hidden)
-#
-# Both tests are RED before the ic_layout.py changes (Task 3) and GREEN after.
 
 
 def test_electrical_type_label_includes_fram(
     spec_builder: EpromSpecBuilder,
 ) -> None:
-    """_ELECTRICAL_TYPE_LABEL must include a 'FRAM' key resolving to 'FRAM' — required
-    by the fm-fram-full relabel so the Type column shows 'FRAM' not the protocol fallback
-    (D-40 / Pitfall 2: without the key, resolve_type_label falls back to
-    get_chip_type_string which would return the protocol-based label, not 'FRAM')."""
+    """_ELECTRICAL_TYPE_LABEL must include a 'FRAM' key resolving to 'FRAM', so
+    the Type column shows 'FRAM' not the protocol fallback (without the key,
+    resolve_type_label falls back to get_chip_type_string which would return
+    the protocol-based label, not 'FRAM')."""
     label_map = spec_builder._ELECTRICAL_TYPE_LABEL
     assert "FRAM" in label_map, (
         "_ELECTRICAL_TYPE_LABEL must contain 'FRAM' key (fm-fram-full relabel)"
@@ -162,7 +157,7 @@ def test_resolve_type_label_fram(
     spec_builder: EpromSpecBuilder,
 ) -> None:
     """resolve_type_label returns 'FRAM' for electrical_type='FRAM' — the display helper
-    must handle the new FRAM value after the fm-fram-full relabel."""
+    must handle the FRAM value."""
     result = spec_builder.resolve_type_label("FRAM")
     assert result == "FRAM", (
         f"resolve_type_label('FRAM') should return 'FRAM', got {result!r}"
@@ -173,14 +168,13 @@ def test_fm1608_vpp_row_hidden_after_relabel(
     spec_builder: EpromSpecBuilder,
     db: EpromDatabase,
 ) -> None:
-    """FM1608 build_specifications must NOT include vpp_str after the SRAM→FRAM relabel.
+    """FM1608 build_specifications must NOT include vpp_str.
     FRAM has no programming VPP; the vpp_mv=12000 in the DB is an infoic.xml decode
     artifact.  The VPP-display gate (ic_layout.py build_specifications) must exclude
-    FRAM alongside SRAM (gate: electrical-type not in {'SRAM','FRAM'}).
-    This is the fm-fram-full Pitfall-2 guard (D-40 / fm-fram-full companion test)."""
+    FRAM alongside SRAM (gate: electrical-type not in {'SRAM','FRAM'})."""
     eprom = db.get_eprom("FM1608")
     assert eprom is not None
-    # The relabel sets electrical-type = "FRAM" in the mapped data.
+    # The mapped data carries electrical-type = "FRAM".
     # We call build_specifications with the mapped data which carries
     # electrical-type via _map_data (the 'electrical-type' key).
     result = spec_builder.build_specifications(
@@ -188,12 +182,11 @@ def test_fm1608_vpp_row_hidden_after_relabel(
     )
     assert result is not None
     assert "vpp_str" not in result, (
-        "FM1608 must NOT have a VPP row after SRAM→FRAM relabel; "
-        "FRAM has no programming VPP (Pitfall 2 guard / fm-fram-full D-40)"
+        "FM1608 must NOT have a VPP row: FRAM has no programming VPP"
     )
 
 
-# HOST protocol-display-name consolidation companion tests
+# Protocol display-name tests
 
 
 def test_protocol_info_type_matches_chip_type_string_single_source(
@@ -201,9 +194,9 @@ def test_protocol_info_type_matches_chip_type_string_single_source(
 ) -> None:
     """_get_protocol_info_structured's `type` field must equal
     get_chip_type_string's fallback label for every protocol id present in
-    _PROTOCOL_DISPLAY_NAME — pinning the D-01 single-source invariant so the
+    _PROTOCOL_DISPLAY_NAME — pinning the single-source invariant so the
     info-line vocabulary and the proto_display fallback vocabulary can never
-    re-diverge (IN-01 class guard)."""
+    diverge."""
     for pid in spec_builder._PROTOCOL_DISPLAY_NAME:
         info = spec_builder._get_protocol_info_structured(pid)
         if info is None:
@@ -212,20 +205,19 @@ def test_protocol_info_type_matches_chip_type_string_single_source(
         assert info["type"] == fallback_label, (
             f"protocol 0x{pid:02X}: _get_protocol_info_structured type "
             f"{info['type']!r} must equal get_chip_type_string fallback "
-            f"{fallback_label!r} (D-01 single source)"
+            f"{fallback_label!r} (single source)"
         )
 
 
 def test_protocol_display_name_coverage_reconciled(
     spec_builder: EpromSpecBuilder,
 ) -> None:
-    """0x34 (removed) and 0x11 (FWH) are dropped
-    from _get_protocol_info_structured — pinning the D-04 coverage reconcile
-    so the host's canonical protocol set cannot silently regress."""
+    """0x34 and 0x11 (FWH) are not in _get_protocol_info_structured, so the
+    host's canonical protocol set cannot silently regress."""
     assert spec_builder._get_protocol_info_structured(0x34) is None
     result_0x11 = spec_builder._get_protocol_info_structured(0x11)
     assert result_0x11 is None, (
-        f"0x11 (FWH) must be dropped from protocol_info_data (D-04), got {result_0x11!r}"
+        f"0x11 (FWH) must not be in protocol_info_data, got {result_0x11!r}"
     )
 
 
@@ -245,10 +237,10 @@ def test_can_erase_row_and_wire_capability_bit_agree_for_algorithm_13(
     be affirmative for the SAME chip in the SAME test — the display row via
     ``build_specifications`` and the wire bit via
     ``EpromDatabase.convert_to_programmer`` — because a leg that checks only
-    one axis cannot detect a contradiction between them. See the module
-    section docstring above for the adopted ERASE-06 reading (D-07:
-    "must not contradict", not "must derive from") and why the two axes'
-    independence makes agreement here evidence, not a tautology.
+    one axis cannot detect a contradiction between them. See the UV-EPROM
+    test below for why the two axes must not contradict (they need not
+    derive from each other) and why their independence makes agreement here
+    evidence, not a tautology.
     ``_interpret_flags``'s third, unrelated info-flags value is out of scope.
     """
     eprom = db.get_eprom("AT28C256")
@@ -280,13 +272,10 @@ def test_can_erase_row_and_wire_capability_bit_agree_for_uv_eprom(
     leg above — this is what proves that leg measures real agreement rather
     than a constant that would pass for any chip.
 
-    Adopted reading of ERASE-06 (152-CONTEXT.md D-07's decomposition, which
-    names the pre-153 state as `info`'s row "contradicts" the wire flag, not
-    as `info` failing to derive from it): the requirement is that the two
-    axes must not contradict, not that `info` must be computed from the wire
-    bit. The two axes are derived from different data, so their continued
-    independence — and their agreement here, in both directions — is
-    evidence, not a tautology. ``_interpret_flags``'s third, unrelated
+    The rule is that the two axes must not contradict, not that `info` must
+    be computed from the wire bit. The two axes are derived from different
+    data, so their independence — and their agreement here, in both
+    directions — is evidence, not a tautology. ``_interpret_flags``'s third, unrelated
     info-flags value is out of scope for this leg.
     """
     eprom = db.get_eprom("AM27512")
@@ -322,8 +311,9 @@ def test_the_jumper_blocks_are_rev_0_1_rev_2_0_2_1_and_rev_2_2_2_3(
     spec_builder: EpromSpecBuilder,
     db: EpromDatabase,
 ) -> None:
-    """The Rev 2.2 and later block is required now (JMP-03). It shows the three-position JP4 header and
-    never a JP5 entry, because JP5 is a bridged solder jumper, not a header."""
+    """The Rev 2.2 and later block is required. It shows the three-position
+    JP4 header and never a JP5 entry, because JP5 is a bridged solder jumper,
+    not a header."""
     eprom = db.get_eprom("AM27C040")
     assert eprom is not None, "AM27C040 not found in database"
 

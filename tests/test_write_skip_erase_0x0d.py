@@ -1,61 +1,40 @@
 """Hardware-free contract tests for `write --skip-erase` on a protocol-0x0D
-chip (Phase 121 Plan 10 / D-13, v1.22 GATE-02 contributes-only).
+chip.
 
-Mirrors `test_write_skip_sdp_unlock.py`'s in-process `CliRunner` shape, but
-uses `Mock(spec=EpromOperator)` directly (matching `test_cli_handlers.py`'s
-`test_write_no_blank_check_polarity` / `test_write_b_decouples_skip_erase_phase92`
-pattern) rather than a real `EpromOperator` wired to a fake serial port --
-this plan only needs to prove (a) the echoed warning text and (b) the
-`operation_flags` argument `write_eprom` receives, neither of which requires
-a real wire round-trip.
+The tests use an in-process `CliRunner` and `Mock(spec=EpromOperator)` (the
+`test_cli_handlers.py` pattern), not a real `EpromOperator` wired to a fake
+serial port: they check only (a) the echoed warning text and (b) the
+`operation_flags` argument `write_eprom` receives, and neither needs a real
+wire round-trip.
 
-Coverage (each leg names the decision id it pins):
-  1. test_skip_erase_on_0x0d_warns_and_proceeds -- D-13: warning line present,
+The 0x0D write path performs no erase, so `--skip-erase` has nothing to skip
+and the CLI prints a warning. The 0x0D write path also has no pre-write blank
+check, so `-b`/`--no-blank-check` does nothing there; the CLI prints no
+warning about it.
+
+Coverage:
+  1. test_skip_erase_on_0x0d_warns_and_proceeds -- warning line present,
      `write_eprom` still called, exit code 0.
-  2. test_skip_erase_on_non_0x0d_does_not_warn -- D-13 scope: no warning on a
-     non-0x0D chip, `write_eprom` still called.
-  3. test_no_skip_erase_on_0x0d_does_not_warn -- D-13 scope: no warning when
-     the flag itself is absent, `write_eprom` still called.
-  4. test_blank_check_flag_on_0x0d_does_not_produce_an_erase_warning --
-     RESEARCH C-8: the blank-check flag (`-b`/`--no-blank-check`) is
-     deliberately NOT extended by this arm, on a 0x0D chip or otherwise.
+  2. test_skip_erase_on_non_0x0d_does_not_warn -- no warning on a non-0x0D
+     chip, `write_eprom` still called.
+  3. test_no_skip_erase_on_0x0d_does_not_warn -- no warning when the flag
+     itself is absent, `write_eprom` still called.
+  4. test_blank_check_flag_on_0x0d_does_not_produce_an_erase_warning -- the
+     blank-check flag (`-b`/`--no-blank-check`) never produces the erase
+     warning, on a 0x0D chip or otherwise.
   5. test_skip_erase_warning_does_not_change_the_emitted_flags -- the
      `operation_flags` value handed to `write_eprom` is identical whether or
-     not the D-13 warning arm's condition is met (bit emission is unaffected).
-  6. test_both_vacuous_flag_warnings_can_appear_together -- HOST-02 D-18 /
-     D-04 / D-13: on a capability-refused 0x0D chip, the pre-existing D-04
-     auto-set line (about `--skip-sdp-unlock`) and this plan's new D-13 line
-     (about `--skip-erase`) both fire on the same invocation, proving the new
-     `if` is a sibling of the existing if/elif chain rather than accidentally
-     chained onto it (which would make the two arms mutually exclusive).
-     Note: HOST-02 D-18's own vacuous-flag warning is scoped to non-0x0D
-     chips, while D-13's warning is scoped to 0x0D chips, so those two
-     specific warnings can never co-occur on a single chip -- the D-04
-     auto-set line is the "other applicable line" this leg pairs with D-13's.
-  7. test_no_blank_check_vacuity_warning_is_printed_on_0x0d -- Phase 153 /
-     D-153-05 / RESEARCH Pitfall 5: the absence of a second, symmetric
-     warning about `-b`/`--no-blank-check` being vacuous on 0x0D is a
-     DELIBERATE decision, not an omission, and this leg fails loudly if that
-     decision is ever reversed by accident.
-
-Phase 153 narrative correction (D-153-04, D-153-05, RESEARCH Pitfall 5): every
-assertion below was true when authored and remains true, but the REASON the
-`--skip-erase` warning (leg 1) exists has changed. It used to fire because the
-28C family (protocol 0x0D) had no erase capability at all. Since ERASE-03
-restored `FLAG_CAN_ERASE` for algorithm 13, the family has gained a standalone
-erase, reachable as `firestarter erase` -- so the warning now fires because
-the WRITE PATH specifically performs no erase (D-153-05 deliberately keeps
-erase out of `eeprom28c_write_init`), not because the family lacks one. Leg 4
-inverts for a related reason: it was written when `-b`/`--no-blank-check` was
-"genuinely useful on a non-blank 0x0D part precisely because there is no
-erase to make it blank" -- ERASE-01 has since removed the pre-write blank
-check on this protocol entirely, so `-b` is itself now a no-op on 0x0D, for an
-unrelated reason (there is no blank check left for it to skip). Leg 4's
-assertion (no erase-warning text on `-b`) is unaffected by either fact and
-needed no change. What DOES need recording is why no new leg asserts a
-`-b`-is-vacuous warning: per Pitfall 5, warning about it would train users to
-think the write needs a flag, exactly what 152-CONTEXT.md D-08 exists to keep
-out of the public release notes. Leg 7 is that decision's guard.
+     not the warning's condition is met (bit emission is unaffected).
+  6. test_both_vacuous_flag_warnings_can_appear_together -- on a
+     capability-refused 0x0D chip, the `--skip-sdp-unlock` auto-set line and
+     the `--skip-erase` line both fire on the same invocation: the two checks
+     are independent, not mutually exclusive.
+     Note: the `--skip-sdp-unlock` vacuous-flag warning applies only to
+     non-0x0D chips and the `--skip-erase` warning only to 0x0D chips, so
+     those two warnings never co-occur on a single chip -- the auto-set line
+     is the other line this leg pairs with the `--skip-erase` line.
+  7. test_no_blank_check_vacuity_warning_is_printed_on_0x0d -- no warning
+     says that `-b`/`--no-blank-check` is vacuous on 0x0D.
 """
 
 from click.testing import CliRunner
@@ -65,7 +44,7 @@ from firestarter.constants import FLAG_SKIP_ERASE
 
 from .conftest import make_app_context
 
-# Concrete chip names, verified live against the packaged DB in this session:
+# Concrete chip names in the packaged DB:
 #   AT28C256 -- protocol 0x0D (13), capability-ALLOWED (SDP-capable).
 #   X2864AP  -- protocol 0x0D (13), capability-REFUSED (unrecognised, no SDP decoder).
 #   W27C512  -- protocol 0x07, not protocol-0x0D at all.
@@ -76,12 +55,10 @@ _NON_0X0D_CHIP = "W27C512"
 _SKIP_ERASE_WARNING = "has nothing to skip on this chip's protocol"
 _AUTO_SET_LINE = "auto-setting --skip-sdp-unlock on your behalf"
 
-# D-153-05 / RESEARCH Pitfall 5 guard literal (leg 7 below): a
-# short, distinctive fragment of the hypothetical warning this project
-# deliberately chose NOT to add -- a "the blank-check flag is vacuous on
-# 0x0D" line. Asserted against as a module-level literal (not an inline
-# string) so a future addition of such a warning, however it is worded
-# around this fragment, fails leg 7 loudly rather than passing silently.
+# Guard literal for leg 7 below: a short, distinctive fragment of a "the
+# blank-check flag is vacuous on 0x0D" warning. Asserted against as a
+# module-level literal (not an inline string) so any such warning, however it
+# is worded around this fragment, fails leg 7 loudly.
 _BLANK_CHECK_VACUITY_FRAGMENT = "no-blank-check has nothing to skip"
 
 
@@ -102,7 +79,7 @@ def _drive_write(
 
 
 def test_skip_erase_on_0x0d_warns_and_proceeds(runner: CliRunner, tmp_path) -> None:
-    """D-13: `write <0x0D chip> --skip-erase` prints the "nothing to skip"
+    """`write <0x0D chip> --skip-erase` prints the "nothing to skip"
     line, still calls write_eprom, and exits 0 -- the arm never aborts."""
     result, app = _drive_write(
         runner, _ALLOWED_0X0D_CHIP, tmp_path, extra_args=["--skip-erase"]
@@ -114,7 +91,7 @@ def test_skip_erase_on_0x0d_warns_and_proceeds(runner: CliRunner, tmp_path) -> N
 
 
 def test_skip_erase_on_non_0x0d_does_not_warn(runner: CliRunner, tmp_path) -> None:
-    """D-13 scope: --skip-erase on a non-0x0D chip is a real (non-vacuous)
+    """--skip-erase on a non-0x0D chip is a real (non-vacuous)
     flag on this codebase's other erasable-chip paths, so this arm must NOT
     fire there -- no warning line, write_eprom still called."""
     result, app = _drive_write(
@@ -129,7 +106,7 @@ def test_skip_erase_on_non_0x0d_does_not_warn(runner: CliRunner, tmp_path) -> No
 
 
 def test_no_skip_erase_on_0x0d_does_not_warn(runner: CliRunner, tmp_path) -> None:
-    """D-13: without --skip-erase, a 0x0D chip gets no warning at all --
+    """Without --skip-erase, a 0x0D chip gets no warning at all --
     the arm is keyed on the flag being passed, not on the protocol alone."""
     result, app = _drive_write(runner, _ALLOWED_0X0D_CHIP, tmp_path)
     assert result.exit_code == 0, result.output
@@ -140,22 +117,11 @@ def test_no_skip_erase_on_0x0d_does_not_warn(runner: CliRunner, tmp_path) -> Non
 def test_blank_check_flag_on_0x0d_does_not_produce_an_erase_warning(
     runner: CliRunner, tmp_path
 ) -> None:
-    """RESEARCH C-8: `-b`/`--no-blank-check` on a 0x0D chip must NEVER
-    produce an erase-related "nothing to skip" line.
-
-    Phase 153 note (D-153-05 / RESEARCH Pitfall 5): the reason this
-    assertion holds has inverted since it was written. It used to hold
-    because `-b` skips only the blank check (Phase 92), and was genuinely
-    useful on a non-blank AT28C precisely because there was no erase to
-    make it blank. ERASE-01 has since removed the pre-write blank check
-    on protocol 0x0D entirely, so `-b` is now itself a no-op on 0x0D --
-    for the unrelated reason that there is no blank check left for it to
-    skip. Either way, an erase-related "nothing to skip" line on `-b`
-    would be a false statement about a flag whose vacuity has a different
-    cause, so this leg's assertion is unchanged and still required. See
+    """`-b`/`--no-blank-check` on a 0x0D chip must NEVER produce an
+    erase-related "nothing to skip" line: `-b` skips only the blank check,
+    so an erase-related line would be a false statement about it. See
     `test_no_blank_check_vacuity_warning_is_printed_on_0x0d` for the
-    companion guard against a *blank-check*-vacuity warning ever being
-    added instead."""
+    companion guard against a *blank-check*-vacuity warning."""
     result, app = _drive_write(
         runner, _ALLOWED_0X0D_CHIP, tmp_path, extra_args=["--no-blank-check"]
     )
@@ -171,7 +137,7 @@ def test_blank_check_flag_on_0x0d_does_not_produce_an_erase_warning(
 def test_skip_erase_warning_does_not_change_the_emitted_flags(
     runner: CliRunner, tmp_path
 ) -> None:
-    """The D-13 warning is purely cosmetic: the FLAG_SKIP_ERASE bit reaching
+    """The `--skip-erase` warning is purely cosmetic: the FLAG_SKIP_ERASE bit reaching
     write_eprom's operation_flags must be identical whether the arm's
     "0x0D" condition is met (warning prints) or not (non-0x0D, no warning) --
     captured via write_eprom.call_args, not a hardcoded numeric flags value,
@@ -202,14 +168,10 @@ def test_both_vacuous_flag_warnings_can_appear_together(
     runner: CliRunner, tmp_path
 ) -> None:
     """A capability-refused 0x0D chip with --skip-erase (and no explicit
-    --skip-sdp-unlock) drives BOTH the pre-existing D-04 auto-set line
-    (about --skip-sdp-unlock) and this plan's new D-13 line (about
-    --skip-erase) on a single `write` invocation. This proves the new `if`
-    was added as a sibling of the existing if/elif chain, not chained onto
-    it as another elif -- an elif placement would have made the two blocks
-    mutually exclusive, so this test would go RED if that regression were
-    introduced (verified via the deliberate-break proof in this plan's
-    execution notes)."""
+    --skip-sdp-unlock) drives BOTH the auto-set line (about
+    --skip-sdp-unlock) and the "nothing to skip" line (about --skip-erase)
+    on a single `write` invocation. The two checks are independent: this
+    test fails if they become mutually exclusive."""
     result, app = _drive_write(
         runner, _REFUSED_0X0D_CHIP, tmp_path, extra_args=["--skip-erase"]
     )
@@ -222,18 +184,11 @@ def test_both_vacuous_flag_warnings_can_appear_together(
 def test_no_blank_check_vacuity_warning_is_printed_on_0x0d(
     runner: CliRunner, tmp_path
 ) -> None:
-    """Phase 153 / D-153-05 / RESEARCH Pitfall 5: since ERASE-01 removed the
-    pre-write blank check on protocol 0x0D, `-b`/`--no-blank-check` is now
-    itself a no-op on this protocol -- symmetric with the pre-existing
-    `--skip-erase` vacuity this module already covers. This project
-    DELIBERATELY did not add a second, symmetric warning about it: doing so
-    would train users to think the write needs a flag, which is exactly the
-    recommendation 152-CONTEXT.md D-08 exists to keep out of the public
-    release notes. This leg asserts that absence against a module-level
-    literal (`_BLANK_CHECK_VACUITY_FRAGMENT`), so a future addition of such a
-    warning fails this leg loudly rather than passing silently. The leg was
-    observed failing against a temporary echo carrying that literal before
-    this commit -- see this plan's SUMMARY.md for the transcribed failure."""
+    """Protocol 0x0D has no pre-write blank check, so `-b`/`--no-blank-check`
+    is a no-op on this protocol. The CLI prints no warning about it. This
+    leg asserts that absence against a module-level literal
+    (`_BLANK_CHECK_VACUITY_FRAGMENT`), so any such warning fails this leg
+    loudly."""
     result, app = _drive_write(
         runner, _ALLOWED_0X0D_CHIP, tmp_path, extra_args=["--no-blank-check"]
     )

@@ -36,9 +36,7 @@ breaks availability. Here, guessing wrong risks silently destroying an
 operator's chip, so absent or zero evidence about the page size is treated
 as "not provably safe", never as "probably fine".
 
-`FLASH4_PROTOCOL_ID` is imported from `flash4_erase_gate` rather than
-re-declared, so the protocol-0x05 predicate stays single-sourced across both
-gates.
+Both gates use the one `FLASH4_PROTOCOL_ID` from `flash4_erase_gate`.
 """
 
 from __future__ import annotations
@@ -54,10 +52,8 @@ from firestarter.flash4_erase_gate import FLASH4_PROTOCOL_ID
 
 _WRITE_OPERATIONS = frozenset({"write"})
 
-# The concrete accepted set, mirroring flash_5v_page_mask's non-zero,
-# power-of-two, <= FLASH_5V_PAGE_SIZE_MAX (512) test. Named explicitly
-# rather than recomputed, so a reader can compare it against the firmware's
-# ceiling by eye.
+# The accepted set, mirroring flash_5v_page_mask's non-zero, power-of-two,
+# <= FLASH_5V_PAGE_SIZE_MAX (512) test.
 _ACCEPTED_PAGE_SIZES: frozenset[int] = frozenset(
     {1, 2, 4, 8, 16, 32, 64, 128, 256, 512}
 )
@@ -86,9 +82,8 @@ _ALIGNMENT_REFUSAL_FORMAT = (
 def requires_page_size(programmer_data: Mapping[str, Any] | None) -> bool:
     """True when the wire dict's `algorithm` value is the flash4 protocol id.
 
-    Keyed on `algorithm`, not on a capability flag: a flag-based predicate
-    would also be clear for parts with no erase command at all, silently
-    widening this refusal past the protocol-0x05 parts this phase examined.
+    Keyed on `algorithm`, not on a capability flag, so the refusal covers
+    only the protocol 0x05 parts.
 
     Returns False for a missing, `None`, or empty `programmer_data`.
     """

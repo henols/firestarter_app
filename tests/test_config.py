@@ -1,5 +1,5 @@
-"""Phase 42 / ERR-03 coverage lift for ``ConfigManager`` get/set/persist
-+ override file resolution (D-14.4).
+"""Coverage for ``ConfigManager`` get/set/persist + override file
+resolution.
 
 ConfigManager is a per-config-file-path singleton. The autouse
 ``_isolated_config`` fixture in conftest gives each test an empty config

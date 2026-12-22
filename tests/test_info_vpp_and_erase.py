@@ -1,4 +1,4 @@
-"""Tests for the `info` VPP line (INFO-01) and the "Can be erased" line (INFO-02).
+"""Tests for the `info` VPP line and the "Can be erased" line.
 
 The VPP line shows only a programming VPP. On the 5 V-only protocols, `vpp_mv` is a WP-pin voltage.
 The "Can be erased" line uses the same rule that sets FLAG_CAN_ERASE, so it agrees with `erase`.
@@ -48,7 +48,7 @@ def rows(db: EpromDatabase) -> list[tuple[dict, dict, dict]]:
     return out
 
 
-# --- INFO-01 ----------------------------------------------------------------------------------
+# --- VPP line ---------------------------------------------------------------------------------
 
 
 def test_wp_pin_rows_show_no_vpp(rows: list[tuple[dict, dict, dict]]) -> None:
@@ -107,7 +107,7 @@ def test_shows_programming_vpp(
     assert shows_programming_vpp(algorithm, vpp_mv, pins) is expected
 
 
-# --- INFO-02 ----------------------------------------------------------------------------------
+# --- Can be erased line -----------------------------------------------------------------------
 
 
 def test_can_erase_line_agrees_with_the_wire_flag_for_every_row(

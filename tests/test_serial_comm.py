@@ -1,5 +1,4 @@
-"""Phase 42 / ERR-03 fallback coverage lift for SerialCommunicator helpers
-(D-14 fallback per CONTEXT).
+"""Coverage for SerialCommunicator helpers.
 
 Focuses on parsing helpers + version comparators that don't require a real
 serial port: ``_is_version_sufficient``, ``_validate_firmware_version`` (negative
@@ -46,7 +45,7 @@ def test_is_version_sufficient(current: str, required: str, expected: bool) -> N
 
 
 def test_validate_firmware_version_pre_v12_raises() -> None:
-    """A pre-v1.2 firmware version (major < 3) raises FirmwareOutdatedError."""
+    """A firmware version with major < 3 raises FirmwareOutdatedError."""
     with pytest.raises(FirmwareOutdatedError):
         SerialCommunicator._validate_firmware_version("2.0.0")
 
@@ -175,7 +174,7 @@ def test_send_command_routes_through_send_string(make_comm) -> None:
 def test_send_command_emits_cobs_frame(make_comm, fake_serial) -> None:
     """send_command emits a valid COBS+CRC8 frame terminated by 0x00.
 
-    Contract (FRAME-05 / T-51-05):
+    Contract:
     - The entire write ends with b"\\x00" (the COBS delimiter).
     - The body (everything before the trailing 0x00) contains no 0x00 byte.
     - cobs_decode(body) produces payload + crc_byte where
@@ -201,7 +200,7 @@ def test_send_command_emits_cobs_frame(make_comm, fake_serial) -> None:
     payload = decoded[:-1]
     crc_byte = decoded[-1]
 
-    # CRC8 over the raw command bytes (BEFORE COBS encode — ADR §4.3)
+    # CRC8 over the raw command bytes (BEFORE COBS encode)
     expected_crc = _crc8_ccitt(payload)
     assert crc_byte == expected_crc, (
         f"CRC8 mismatch: got 0x{crc_byte:02X}, expected 0x{expected_crc:02X}"
@@ -211,7 +210,7 @@ def test_send_command_emits_cobs_frame(make_comm, fake_serial) -> None:
 
 
 def test_send_command_atomic_frame(make_comm, fake_serial, monkeypatch) -> None:
-    """connection.write() is called exactly once per command (SAFE-01 sub-claim B / T-51-04).
+    """connection.write() is called exactly once per command.
 
     Split-write (e.g. send_bytes(body) then send_bytes(b"\\x00")) is forbidden —
     it opens a timing window during the programmer↔communication mode transition.
@@ -238,7 +237,7 @@ def test_send_command_atomic_frame(make_comm, fake_serial, monkeypatch) -> None:
 
 
 def test_send_command_version_probe_is_framed(make_comm, fake_serial) -> None:
-    """CMD_FW_VERSION probe is emitted as a COBS frame, NOT as raw JSON (D-04 / T-51-06).
+    """CMD_FW_VERSION probe is emitted as a COBS frame, NOT as raw JSON.
 
     No unframed send_string bypass exists — every command including the version probe
     carries CRC8.  Asserted by checking:
@@ -256,12 +255,9 @@ def test_send_command_version_probe_is_framed(make_comm, fake_serial) -> None:
     )
 
 
-# RED tests for fault-inject hooks + ring-fence
-#
-# Four tests MUST FAIL until 53-02 adds:
+# Fault-inject hooks + ring-fence:
 #   - SerialCommunicator._fault_inject_outgoing attribute
 #   - FaultInjectingSerialCommunicator subclass
-# One ring-fence test is GREEN now (snapshot captured from current body).
 
 
 def test_fault_inject_outgoing_none(make_comm, monkeypatch) -> None:
@@ -271,13 +267,11 @@ def test_fault_inject_outgoing_none(make_comm, monkeypatch) -> None:
     The trailing byte must be 0x00 (COBS delimiter), and cobs_decode(frame[:-1])
     must yield a payload+CRC where CRC == _crc8_ccitt(payload).
 
-    FAILS RED until 53-02 adds the _fault_inject_outgoing attribute to
-    SerialCommunicator.__init__ so it can be inspected via getattr in send_command.
     This test asserts the attribute exists on the instance by checking that the hook
     path is reachable (i.e., the attribute is declared, not just dynamically set).
     """
     comm = make_comm()
-    # Assert the attribute is formally declared (will fail RED until 53-02 sets it in __init__)
+    # Assert the attribute is formally declared in SerialCommunicator.__init__
     assert hasattr(comm, "_fault_inject_outgoing"), (
         "_fault_inject_outgoing must be declared in SerialCommunicator.__init__ "
         "(53-02 adds it); this test is RED until then."
@@ -302,12 +296,9 @@ def test_fault_inject_outgoing_corrupt_crc8(make_comm, monkeypatch) -> None:
     """With a hook flipping frame[-2], the decoded CRC no longer matches the payload.
 
     Hook: frame[:-2] + bytes([frame[-2] ^ 0x01]) + b"\\x00"
-
-    FAILS RED until 53-02 adds the _fault_inject_outgoing hook path in
-    send_command.
     """
     comm = make_comm()
-    comm._fault_inject_outgoing = (  # type: ignore[attr-defined]  # RED: attribute absent until 53-02
+    comm._fault_inject_outgoing = (  # type: ignore[attr-defined]
         lambda f: f[:-2] + bytes([f[-2] ^ 0x01]) + b"\x00"
     )
     sent: list = []
@@ -325,13 +316,9 @@ def test_fault_inject_outgoing_corrupt_crc8(make_comm, monkeypatch) -> None:
 
 
 def test_fault_inject_outgoing_drop_delimiter(make_comm, monkeypatch) -> None:
-    """With a hook returning frame[:-1], the emitted bytes have no trailing 0x00.
-
-    FAILS RED until 53-02 adds the _fault_inject_outgoing hook path in
-    send_command.
-    """
+    """With a hook returning frame[:-1], the emitted bytes have no trailing 0x00."""
     comm = make_comm()
-    comm._fault_inject_outgoing = lambda f: f[:-1]  # type: ignore[attr-defined]  # RED
+    comm._fault_inject_outgoing = lambda f: f[:-1]  # type: ignore[attr-defined]
     sent: list = []
     monkeypatch.setattr(comm, "send_bytes", lambda b: sent.append(b) or len(b))
     comm.send_command({"cmd": 1})
@@ -348,11 +335,9 @@ def test_fault_inject_incoming_subclass(monkeypatch) -> None:
 
     The one-shot flip fires on the first _decode_id_frame call; subsequent
     calls pass through unmodified (_fault_fired flag guards re-entry).
-
-    FAILS RED until 53-02 adds the FaultInjectingSerialCommunicator subclass.
     """
     from firestarter.messages import MSG_OK_READY
-    from firestarter.serial_comm import (  # type: ignore[attr-defined]  # RED: class absent until 53-02
+    from firestarter.serial_comm import (  # type: ignore[attr-defined]
         FaultInjectingSerialCommunicator,
     )
 
@@ -377,7 +362,7 @@ def test_fault_inject_incoming_subclass(monkeypatch) -> None:
 
 
 def test_find_and_connect_threads_fault_inject_outgoing(monkeypatch) -> None:
-    """53-04 fix: find_and_connect MUST forward fault_inject_outgoing to _probe_port.
+    """find_and_connect MUST forward fault_inject_outgoing to _probe_port.
 
     The outgoing fault has to be armed at connection time (before the setup command's
     send_command), since a READ sends no further framed command. This test pins
@@ -412,7 +397,7 @@ def test_find_and_connect_threads_fault_inject_outgoing(monkeypatch) -> None:
 
 
 def test_find_and_connect_default_no_fault_inject(monkeypatch) -> None:
-    """Production default: fault_inject_outgoing is None (path byte-identical, T-53-03)."""
+    """Production default: fault_inject_outgoing is None (path byte-identical)."""
     from firestarter.config import ConfigManager
     from firestarter.serial_comm import SerialCommunicator
 
@@ -439,7 +424,7 @@ def test_setup_command_is_the_path_the_cold_probe_takes(monkeypatch) -> None:
     """`_probe_port`'s success path is a thin port-walk wrapper: it constructs
     the communicator, drains, and delegates the send/ack/gate work to
     `setup_command` -- proven here by intercepting the delegated call rather
-    than by re-deriving the same wire bytes twice (206-03 Task 1)."""
+    than by re-deriving the same wire bytes twice."""
     from unittest.mock import MagicMock
 
     from .conftest import _FakeSerial
@@ -486,7 +471,7 @@ def test_setup_command_refuses_when_the_firmware_gate_fails(
     """A leased or cold setup whose ack carries a below-floor firmware
     version must still hit the version gate -- proving the gate is part of
     `setup_command` itself, not something only `_probe_port` enforces around
-    it (206-03 Task 1)."""
+    it."""
     from unittest.mock import MagicMock
 
     from firestarter.messages import MSG_OK_READY
@@ -497,7 +482,7 @@ def test_setup_command_refuses_when_the_firmware_gate_fails(
     # hw_revision=0 and no "vpp-pin": 11 in the command dict, so the
     # hardware-revision gate trivially passes -- this ack must be refused by
     # the FIRMWARE gate specifically, before the hardware gate is ever
-    # reached ("1.0.0" fails the major<3 pre-v1.2 refusal).
+    # reached ("1.0.0" fails the major<3 refusal).
     version = b"1.0.0"
     params = b"\x02\x00" + bytes([0]) + bytes([len(version)]) + version
     fake_serial.feed(build_frame(MSG_OK_READY, params))
@@ -510,7 +495,7 @@ def test_setup_command_refuses_when_the_firmware_gate_fails(
 def test_setup_command_asserts_the_link_is_connected_before_sending(
     make_comm, monkeypatch
 ) -> None:
-    """206-REVIEW IN-02 / 207.1 D-11 -- a caller that skips the open-link
+    """A caller that skips the open-link
     precondition must fail here, at `setup_command`'s own frame, before any
     byte is sent."""
     from unittest.mock import MagicMock
@@ -540,11 +525,10 @@ def test_setup_command_asserts_the_link_is_connected_before_sending(
 def test_setup_command_recovers_past_a_spurious_decode_error_frame(
     make_comm, fake_serial
 ) -> None:
-    """The GENERIC_FRAME_DECODE_ERROR_TEXT recovery window moved into
-    `setup_command` along with the send/ack it protects -- a spurious decode
+    """The GENERIC_FRAME_DECODE_ERROR_TEXT recovery window is in
+    `setup_command`, with the send/ack it protects -- a spurious decode
     error ahead of the real ack must not sink a leased or cold setup
-    (206-03 Task 1; mirrors test_probe_spurious_setup_ack.py at the
-    `_probe_port` level)."""
+    (mirrors test_probe_spurious_setup_ack.py at the `_probe_port` level)."""
     from unittest.mock import MagicMock
 
     from firestarter.messages import MSG_ERR_EMPTY_INPUT, MSG_OK_READY
@@ -562,7 +546,7 @@ def test_setup_command_recovers_past_a_spurious_decode_error_frame(
 
 
 def test_decode_id_frame_sets_firmware_max_chunk_from_2_byte_param(make_comm) -> None:
-    """CAP-01 SC3b: a MSG_OK_READY ack with 2-byte param=512 sets firmware_max_chunk=512.
+    """A MSG_OK_READY ack with 2-byte param=512 sets firmware_max_chunk=512.
 
     Body layout: [id_byte=0x01][params_bytes=\\x02\\x00][crc8]
     _decode_id_frame must extract big-endian u16 0x0200 == 512 and store it.
@@ -588,10 +572,10 @@ def test_decode_id_frame_sets_firmware_max_chunk_from_2_byte_param(make_comm) ->
 def test_decode_id_frame_leaves_firmware_max_chunk_none_for_0_byte_param(
     make_comm,
 ) -> None:
-    """CAP-01 SC3b: a MSG_OK_READY ack with 0 param bytes leaves firmware_max_chunk None.
+    """A MSG_OK_READY ack with 0 param bytes leaves firmware_max_chunk None.
 
     Old firmware emits MSG_OK_READY with no params; the host must not assign
-    firmware_max_chunk (graceful degradation — T-55-07).
+    firmware_max_chunk (graceful degradation).
     """
     comm = make_comm()
     assert comm.firmware_max_chunk is None, "firmware_max_chunk must start None"
@@ -614,15 +598,15 @@ def test_decode_id_frame_leaves_firmware_max_chunk_none_for_0_byte_param(
 @pytest.mark.parametrize(
     "raw, expected",
     [
-        (b"\x00\x00", None),  # 0 -> below floor, rejected (T-55-06)
+        (b"\x00\x00", None),  # 0 -> below floor, rejected
         (b"\x00\x01", 1),  # 1 -> accepted (lower boundary)
         (b"\x10\x00", 4096),  # 4096 -> accepted (upper boundary)
-        (b"\x10\x01", None),  # 4097 -> above ceiling, rejected (T-55-06)
-        (b"\xff\xff", None),  # 65535 -> hostile over-large, rejected (T-55-06)
+        (b"\x10\x01", None),  # 4097 -> above ceiling, rejected
+        (b"\xff\xff", None),  # 65535 -> hostile over-large, rejected
     ],
 )
 def test_decode_id_frame_clamps_implausible_max_chunk(make_comm, raw, expected) -> None:
-    """CAP-01 V5 (T-55-05/T-55-06): the [1, 4096] plausibility clamp rejects
+    """The [1, 4096] plausibility clamp rejects
     out-of-range advertised capacities so a hostile/corrupt MSG_OK_READY ack
     cannot over-size firmware_max_chunk; out-of-range values leave it unset
     (so _calculate_buffer_size falls back to the 512 Uno floor).
@@ -647,21 +631,12 @@ def test_decode_id_frame_clamps_implausible_max_chunk(make_comm, raw, expected) 
     )
 
 
-# A search of this whole suite for logger-level assertions and record-count
-# assertions on the `RURP` logger (`rurp_logger`) — `caplog.at_level(...,
-# logger="RURP")`, `not caplog.records`, `len(caplog.records) ==`,
-# `caplog.records == []` — found zero hits. So zero existing tests needed to
-# move; every test below is purely additive.
-
-
 def test_info_band_frame_is_promoted_to_logging_info(make_comm, caplog) -> None:
-    """D-09 / HOST-05 / F-120-02: an INFO-typed Response now logs at
-    logging.INFO on the RURP logger.
+    """An INFO-typed Response logs at logging.INFO on the RURP logger.
 
-    Before this arm, the record landed at logging.DEBUG and was therefore
-    invisible at default verbosity (root defaults to INFO unless -v) — every
-    Phase 118/119 SDP report line was discarded by the host for a whole
-    phase.
+    At logging.DEBUG the record would be invisible at default verbosity (root
+    defaults to INFO unless -v), and the host would discard every SDP report
+    line.
     """
     comm = make_comm()
     response = Response(
@@ -711,9 +686,8 @@ def test_non_info_protocol_phase_labels_still_log_at_debug(
 
 
 def test_warn_and_error_severity_arms_are_unchanged(make_comm, caplog) -> None:
-    """Regression leg: the new INFO arm does not reorder or shadow the
-    pre-existing WARN/ERROR arms — WARN still yields logging.WARNING and
-    ERROR still yields logging.ERROR."""
+    """The INFO arm does not reorder or shadow the WARN/ERROR arms — WARN
+    still yields logging.WARNING and ERROR still yields logging.ERROR."""
     comm = make_comm()
 
     warn_response = Response(type="WARN", message="warn body", payload=None, id=None)

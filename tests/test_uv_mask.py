@@ -4,8 +4,8 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Pytest unit tests for the UV bit-masking, slot and region arithmetic added to
-`firestarter/chip_test.py` by quick task 260821-wna (D-A/D-B/D-D/D-E).
+Pytest unit tests for the UV bit-masking, slot and region arithmetic in
+`firestarter/chip_test.py`.
 
 Pure, bench-free compute-layer tests: no chip access, no operator calls, no
 hardware. One assertion family per test, each named for the property it
@@ -16,7 +16,7 @@ import pytest
 
 from firestarter.chip_test import (
     _FLASH4_BOOT_BLOCK_LENGTH,  # test-internal: mirrors eprom_operations
-    _MAX_FULL_DEVICE_LENGTH,  # test-internal: the D-E sanity ceiling
+    _MAX_FULL_DEVICE_LENGTH,  # test-internal: the sanity ceiling
     _PROTOCOL_FLASH4,  # test-internal: reused protocol id constant
     _UV_MIN_CLEARED_BITS,  # test-internal
     _UV_MIN_RETAINED_BITS,  # test-internal
@@ -33,7 +33,7 @@ from firestarter.chip_test import (
     uv_slot_starts,
 )
 
-# mask_write_pattern (D-A)
+# mask_write_pattern
 
 
 def test_mask_write_pattern_is_bitwise_and():
@@ -55,7 +55,7 @@ def test_mask_write_pattern_unequal_lengths_raises():
         mask_write_pattern(b"\x01\x02", b"\x01")
 
 
-# bits_cleared_by / bits_retained_by (D-B)
+# bits_cleared_by / bits_retained_by
 
 
 def test_bits_cleared_by_counts_current_set_desired_clear():
@@ -92,7 +92,7 @@ def test_bits_retained_by_unequal_lengths_raises():
         bits_retained_by(b"\x01\x02", b"\x01")
 
 
-# uv_slot_starts (D-B)
+# uv_slot_starts
 
 
 def test_uv_slot_starts_top_down_ordering_and_count():
@@ -116,7 +116,7 @@ def test_uv_slot_starts_empty_on_zero_or_negative_slot_length():
     assert uv_slot_starts(65536, -1) == []
 
 
-# full_device_region (D-D/D-E)
+# full_device_region
 
 
 def test_full_device_region_non_flash4_whole_device():
@@ -162,7 +162,7 @@ def test_full_device_region_flash4_boot_block_length_matches_mirror():
     assert _FLASH4_BOOT_BLOCK_LENGTH == 0x4000
 
 
-# WriteTarget.__post_init__ -- the vacuous-pass guard (D-B)
+# WriteTarget.__post_init__ -- the vacuous-pass guard
 
 
 def _valid_target(
@@ -186,31 +186,28 @@ def test_write_target_valid_construction_succeeds():
 
 
 def test_write_target_region_policy_defaults_to_fixed():
-    """Additive field (quick-devtest-coverage-dedup, follow-up to
-    260821-wna): every direct `WriteTarget(...)` construction that predates
-    `region_policy` -- like every other helper in this file -- keeps
-    working unchanged, landing on the pre-existing engine-default policy."""
+    """A `WriteTarget(...)` construction that names no `region_policy` --
+    like every other helper in this file -- lands on the engine-default
+    policy."""
     target = _valid_target()
     assert target.region_policy == REGION_POLICY_FIXED
 
 
 def test_write_target_current_is_probe_read_defaults_to_false():
-    """Additive field (Phase 179, UV-03): fail-closed in a stronger sense
-    than `region_policy` above -- `_valid_target()` names no such field at
-    all, and every direct `WriteTarget(...)` construction already in this
-    suite keeps working AND keeps `blank_check_requested` off, because the
-    monotonicity witness the signal is derived from defaults to absent."""
+    """Fail-closed in a stronger sense than `region_policy` above --
+    `_valid_target()` names no such field at all, and every direct
+    `WriteTarget(...)` construction in this suite keeps
+    `blank_check_requested` off, because the monotonicity witness the
+    signal is derived from defaults to absent."""
     target = _valid_target()
     assert target.current_is_probe_read is False
 
 
 def test_step_uv_prewrite_defaults_to_false():
-    """Additive field (Phase 179, UV-02/Q1b): `Step` is imported directly
-    into this module, so the sibling pin to
-    `test_write_target_current_is_probe_read_defaults_to_false` lives here
-    rather than in `test_chip_test_cycle.py`. Every direct `Step(...)`
-    construction that predates `uv_prewrite` keeps working unchanged,
-    landing on the pre-existing non-UV-adjudicated behaviour."""
+    """`Step` is imported directly into this module, so the sibling pin to
+    `test_write_target_current_is_probe_read_defaults_to_false` lives here.
+    A `Step(...)` construction that names no `uv_prewrite` lands on the
+    non-UV-adjudicated behaviour."""
     step = Step(op=OP_BLANK_CHECK, supported=True, reason="")
     assert step.uv_prewrite is False
 

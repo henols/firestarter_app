@@ -4,31 +4,24 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Quick task 260807-kaq: `dev test` blank-check must run AFTER erase.
+`dev test` blank-check must run AFTER erase.
 
 Unit-level ordering proof for `derive_plan`'s conditional blank-check
-placement rule (see `<placement_rule>` in the quick task's PLAN.md). Three
-placement cases are covered against the REAL on-disk chip database
-(`tests.plan_corpus.REAL_DB`, an `EpromDatabase(skip_local_override=True)`
--- no serial I/O, no mocking of the database itself):
+placement rule. Three placement cases are covered against the REAL on-disk
+chip database (`tests.plan_corpus.REAL_DB`, an
+`EpromDatabase(skip_local_override=True)` -- no serial I/O, no mocking of
+the database itself):
 
-  1. M8720 (protocol 0x08, EEPROM, FLAG_CAN_ERASE set) -- an executable
-     erase step exists, so blank-check moves to AFTER erase and BEFORE the
-     SDP leg's six-op contiguous terminal block.
-  3. AM27512 (UV-EPROM) -- untouched: a pre-write blank-check is genuinely
-     actionable on an irrecoverable UV write, so case 4 applies regardless
-     of write_scope.
-  4. AT28C256 (protocol 0x0D, 28C family) -- Phase 153 (ERASE-03/ERASE-04)
-     restored FLAG_CAN_ERASE for this family, so it now shares case 1's
-     placement (blank-check moves to AFTER the now-supported erase step
-     and BEFORE the SDP leg's six-op contiguous terminal block) while
-     KEEPING an NA verdict with a family-fact reason (each page write
-     auto-erases internally, so no step in the plan can ever leave the
-     device blank), never the flag name.
-
-This module was written and observed RED against the unmodified
-`chip_test.py` BEFORE the fix landed (Task 2, TDD RED gate) -- see
-260807-kaq-SUMMARY.md for the captured failure output.
+  - M8720 (protocol 0x08, EEPROM, FLAG_CAN_ERASE set) -- an executable
+    erase step exists, so blank-check moves to AFTER erase and BEFORE the
+    SDP leg's six-op contiguous terminal block.
+  - AM27512 (UV-EPROM) -- a pre-write blank-check is genuinely actionable
+    on an irrecoverable UV write, so blank-check stays before the write
+    regardless of write_scope.
+  - AT28C256 (protocol 0x0D, 28C family) -- FLAG_CAN_ERASE is set for this
+    family, so it shares M8720's placement: blank-check runs AFTER the
+    software erase step and BEFORE the SDP leg's six-op contiguous terminal
+    block.
 """
 
 from firestarter.chip_test import (
@@ -53,9 +46,9 @@ _CHIP_AUTO_ERASE_28C = "AT28C256"
 
 
 def test_m8720_full_blank_check_moves_after_erase_before_sdp_leg():
-    """Case 2: an executable erase step exists, so blank-check moves to
+    """An executable erase step exists, so blank-check moves to
     immediately after it -- and the SDP leg (M8720 is a measured REFUSE
-    chip, so its six ops are NA here, D-06/LEG-02) stays a contiguous
+    chip, so its six ops are NA here) stays a contiguous
     terminal block strictly after blank-check."""
     plan = derive_plan(_CHIP_ERASABLE, REAL_DB, write_scope="full")
     ops = [s.op for s in plan.steps]
@@ -84,9 +77,8 @@ def test_m8720_full_blank_check_moves_after_erase_before_sdp_leg():
 
 
 def test_am27512_uv_blank_check_position_is_unchanged():
-    """Case 4/UV: a pre-write blank-check is genuinely actionable on an
-    irrecoverable UV write, so its index and supported status stay exactly
-    as they were before this fix."""
+    """A pre-write blank-check is genuinely actionable on an irrecoverable
+    UV write, so it stays at index 2, before the write, and supported."""
     plan = derive_plan(_CHIP_UV, REAL_DB, write_scope="full")
     ops = [s.op for s in plan.steps]
     assert ops.index(OP_BLANK_CHECK) == 2
@@ -96,9 +88,9 @@ def test_am27512_uv_blank_check_position_is_unchanged():
 
 
 def test_at28c256_blank_check_runs_after_the_software_erase():
-    """Case 3: protocol 0x0D has a software chip erase. The erase step
+    """Protocol 0x0D has a software chip erase. The erase step
     (index 4) precedes blank-check (index 5), so blank-check is the erase's
-    oracle and runs, as in case 1. The SDP leg's six ops stay a contiguous
+    oracle and runs, as for M8720. The SDP leg's six ops stay a contiguous
     terminal block after it."""
     plan = derive_plan(_CHIP_AUTO_ERASE_28C, REAL_DB, write_scope="full")
     ops = [s.op for s in plan.steps]

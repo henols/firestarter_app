@@ -52,14 +52,14 @@ PROTOCOL_MAP = {
     0x27: "SRAM_24PIN",  # IC2_ALG_ROM24P_2
     0x28: "SRAM_STD",  # IC2_ALG_ROM28P_2
     0x29: "SRAM_512K_1M",  # IC2_ALG_RAM32_2
-    # Excluded IDs documented here for traceability:
+    # IDs not in this map:
     # 0x11: IC2_ALG_FWH  — LPC 4-wire serial bus + 3.3V; infeasible on RURP
     # 0x2A: IC2_ALG_GAL16  — GAL16V8 PLD (type=3); no DIP memory chips
     # 0x2C: IC2_ALG_GAL22  — GAL22V10 PLD (type=3); no DIP memory chips
     # 0x2E: IC2_ALG_PIC32X_2 — PIC32 MCU (type=2); no DIP memory chips
     # 0x35: IC2_ALG_ITE  — ITE EC MCU TQFP128 (type=2); no DIP memory chips
-    # 0x39: NO IC2_ALG CONSTANT — phantom; INFOIC2PLUS-unreachable
-    # 0x3C: NOT IN UPSTREAM SOURCE — invented; remove entirely
+    # 0x39: no IC2_ALG constant; no INFOIC2PLUS row uses it
+    # 0x3C: not an upstream constant
 }
 
 VPP_MV = {
@@ -85,15 +85,11 @@ VPP_MV = {
 
 _VPP_EXACT_LOW_BYTES = frozenset(k for k in VPP_MV if k & 0x0F)
 
-# [VERIFIED: canonical IC2_ALG_* constants from database.h#L24-L77 @ a8efaedc]
-# 0x35 (IC2_ALG_ITE) and 0x39 (phantom — no IC2_ALG constant) removed:
-# neither produces chips in the INFOIC2PLUS 24-to-32-pin DIP filter.
-
 VCC_VOLTAGES = {
     0x00: 5000,
     0x01: 3300,
-    0x02: 4000,  # BUG-1 fix: was missing from v1.12
-    0x03: 4500,  # BUG-1 fix: was missing from v1.12
+    0x02: 4000,
+    0x03: 4500,
     0x04: 5500,
     0x05: 6500,
     0x06: 1800,
@@ -109,8 +105,7 @@ VCC_VOLTAGES = {
 
 # VCC_VOLTAGES index 0x02 is the TL866's low-margin VCC *verify* rail, not an
 # operating supply — no part here has a 4.0 V nominal VCC. Any chip whose
-# decoded vcc_mv lands on this rail is being misreported. Written as a lookup
-# rather than a literal so it cannot drift from the table.
+# decoded vcc_mv lands on this rail is being misreported.
 _VCC_MARGIN_RAIL_MV = VCC_VOLTAGES[0x02]
 
 # A VCC that the low nibble of the VPP byte names below this value is the
@@ -123,9 +118,7 @@ LOW_VCC_DECODE_MV = 4500
 # the database.
 FACT_KEYS = ("part_number", "electrical", "programming", "pinout", "nc_pins")
 
-# DIP28_VARIANT_MAP, PIN_MAP_TO_PINOUT, and PIN_MAP_PROTO_TO_PINOUT
-# have been DELETED. The principled resolve_pinout_key
-# function below is the sole pinout-selection path.
+# resolve_pinout_key() below is the only pinout-selection path.
 
 with open(PINOUT_FILE) as _f:
     _PINOUTS = json.load(_f)
@@ -327,8 +320,8 @@ def sram28_key(mem_size, variant_lo=None):
 
     A 13-bit part of variant_lo 0x26 gets DIP28_NVRAM_8K, which does not hold
     pin 26 high: DS1225(RW), BQ4010YMA(RW), FM1608, FM16W08 and M48T59. Pin 26
-    is NC on all but the M48T59, where it is the open-drain IRQ/FT output
-    (henols/firestarter#286). M48T08 (variant_lo 0x2E) has E2 on pin 26 and the
+    is NC on all but the M48T59, where it is the open-drain IRQ/FT output.
+    M48T08 (variant_lo 0x2E) has E2 on pin 26 and the
     6264 class (0x00) has CS2 there, so they keep DIP28_6264.
     [VERIFIED: infoic.xml @ a8efaedc — the 13-bit 28-pin pin-map-0 SRAM rows
      are variant_lo 0x00 (6264, W2464, DS1225/BQ4010 TEST), 0x26 (the eight
@@ -343,10 +336,9 @@ def sram32_key(mem_size):
     """Pin map of a 32-pin JEDEC SRAM/NVRAM, chosen by its address width.
 
     A 32-pin SRAM has WE on pin 29, A14 on pin 3 and A15 on pin 31, not the
-    flash pins of DIP32_SST39SF040 (henols/firestarter#314). Pin 30 is A17 on
-    an 18- or 19-bit part, and CS2 (628128, W24010) or NC (DS1245, BQ4013,
-    M48T128) on a part of 17 bits or fewer, where it is held high
-    (henols/firestarter#287).
+    flash pins of DIP32_SST39SF040. Pin 30 is A17 on an 18- or 19-bit part,
+    and CS2 (628128, W24010) or NC (DS1245, BQ4013, M48T128) on a part of
+    17 bits or fewer, where it is held high.
     [VERIFIED: HM628128D.pdf p.3, p.5; DS1245Y-AB.pdf p.1; M48T128Y.pdf Fig. 1]
     """
     return "DIP32_SRAM_CS2" if address_width(mem_size) <= 17 else "DIP32_SRAM"
@@ -436,7 +428,7 @@ def resolve_pinout_key(
                 key = sram28_key(mem_size, variant_lo)
             elif proto_id == 0x05:
                 # AT29C256 / AT29LV256: WE on pin 1 and A14 on pin 27, the
-                # reverse of the AT28C256 (henols/firestarter#277).
+                # reverse of the AT28C256.
                 # [VERIFIED: infoic.xml @ a8efaedc — the only 28-pin pin-map-0
                 #  protocol 0x05 rows are AT29C256 and AT29LV256;
                 #  AT29C256.pdf p.1 DIP Top View]
@@ -459,7 +451,7 @@ def resolve_pinout_key(
             if proto_id in {0x05, 0x06}:
                 # 5V flash; no VPP, WE=31. A map that bonds pin 1 on a part
                 # with 18 address lines or fewer uses pin 1 as a control
-                # input: /RESET, which must be high (henols/firestarter#279).
+                # input: /RESET, which must be high.
                 # The N parts (pin 1 NC) leave pin 1 unbonded.
                 # [VERIFIED: infoic.xml @ a8efaedc — the 0x05/0x06 rows of
                 #  maps 5/7/9-13 that bond pin 1 below 19 address lines are the
@@ -483,13 +475,13 @@ def resolve_pinout_key(
                 key = "DIP32_SST39SF040"
             elif proto_id == 0x10:
                 # Intel 28F command set: VPP on pin 1, WE on pin 31. DIP32_STD
-                # has no WE, so pin 31 stayed low through every read.
+                # has no WE, so it holds pin 31 low through every read.
                 # [VERIFIED: infoic.xml — proto 0x10 on maps 5/7/9/10/11/12 is
                 #  the 28F256-28F020 family, 18 address lines or fewer]
                 key = "DIP32_28F020"
                 if pm_idx == 10 and variant_lo in (0x10, 0x11):
                     # 28F001BX boot-block parts (0x10 top, 0x11 bottom):
-                    # RP# on pin 30 must be high (henols/firestarter#267).
+                    # RP# on pin 30 must be high.
                     # The catalog map leaves pin 30 unbonded, so the bond
                     # mask cannot find it.
                     # [VERIFIED: infoic.xml @ a8efaedc — map 10 / variant_lo
@@ -537,7 +529,7 @@ def classify(type_int, proto_id, pm_idx, flags, pinout_key, mem_size, variant_lo
     MP_SRAM=0x04), `protocol_id` (the algorithm/dispatch axis), `pm_idx`
     (layout cluster, also used by resolve_pinout_key) and `flags` (bit 0x10 =
     electrically erasable). The variant HIGH byte is the upstream implementation's T56/T76
-    `algo_number` and is deliberately NOT an input — see DECODE-NOTES.md §2.
+    `algo_number` and is NOT an input — see DECODE-NOTES.md §2.
 
     Returns (etype, algorithm, pinout_key) where:
       - etype is the electrical.type string,
@@ -562,11 +554,11 @@ def classify(type_int, proto_id, pm_idx, flags, pinout_key, mem_size, variant_lo
 
     [upstream constants header MP_SRAM=0x04; database.c variant>>8 = algo_number]
     """
-    # 1. SRAM / FRAM / NVRAM class (was Rule 3). type=4 (MP_SRAM) is authoritative.
+    # 1. SRAM / FRAM / NVRAM class. type=4 (MP_SRAM) is authoritative.
     if type_int == 4 or proto_id in {0x0E, 0x27, 0x28, 0x29}:
         if proto_id in EPROM_PROTOCOL_IDS:
             algorithm = 0x28
-            # Rule 3 pinout re-route for 28-pin SRAM/FRAM that arrived with an
+            # Pinout re-route for 28-pin SRAM/FRAM that arrived with an
             # EPROM-family proto (FM1608 -> DIP28_6264; FM16W08/1808 ->
             # DIP28_28C256). 24-pin SRAM (FM1208) already resolves to DIP24_6116
             # via resolve_pinout_key (pm_idx=0) — leave it.
@@ -576,17 +568,14 @@ def classify(type_int, proto_id, pm_idx, flags, pinout_key, mem_size, variant_lo
             algorithm = proto_id
         return "SRAM", algorithm, pinout_key
 
-    # 2. 5V-EEPROM pinout clusters (was Rule 1 + Rule 2 / WARNING-5).
+    # 2. 5V-EEPROM pinout clusters.
     #    These pinouts have no programming VPP; route to configure_eeprom28c (0x0D).
-    #    SCOPE (matches the deleted Rule 1 + Rule 2 exactly — do NOT broaden):
-    #      - DIP24_2816 (was Rule 1): force 0x0D for any proto (24-pin 28C family).
-    #      - DIP28_28C64 / DIP28_28C256 / (a _2764_FAMILY key with flags&0x10)
-    #        (was Rule 2). _2764_FAMILY is the old single DIP28_2764 key split by
-    #        infoic pin_map into three keys; it covers the same rows.
+    #    SCOPE (do NOT broaden):
+    #      - DIP24_2816: force 0x0D for any proto (24-pin 28C family).
+    #      - DIP28_28C64 / DIP28_28C256 / (a _2764_FAMILY key with flags&0x10):
     #        flip ONLY EPROM-family proto (0x07/0x08/0x0B) chips. Genuine 5V FLASH
     #        on the same DIP28 layout (AT29C256/AT29LV256, proto 0x05) is NOT a 28C
-    #        EEPROM — it must keep its Flash algorithm (handled by arm 4 below). The
-    #        old Rule 2 keyed on proto==0x07, so flash-proto chips were never flipped.
+    #        EEPROM — it must keep its Flash algorithm (handled by arm 4 below).
     if pinout_key == "DIP24_2816":
         return "EEPROM", 0x0D, pinout_key
     if proto_id in EPROM_PROTOCOL_IDS and (
@@ -612,20 +601,14 @@ def interpret_timing(raw_hex, protocol_id):
     # Raw pulse_delay is microseconds for ALL protocols — no multiplier.
     # Contract: returns an int, always microseconds.
     # `0` means "algorithm-controlled" (protocols that do not consume
-    # pulse-delay) -- an unparseable pulse_delay on a protocol that DOES
-    # consume it (0x07/0x08/0x0B) is fatal, not a silent 0, so that sentinel
-    # keeps exactly one meaning.
+    # pulse-delay). An unparseable pulse_delay is fatal, not a silent 0, so
+    # that sentinel keeps exactly one meaning.
     try:
         val = int(raw_hex, 16)
     except (TypeError, ValueError):
-        # Narrowed from bare `except Exception` so an unparseable
-        # pulse_delay is visible (not silently masked as a valid 0 us timing) —
-        # an upstream infoic.xml decode fault would otherwise ship wrong timing
-        # to the firmware unnoticed. After the string/int collapse a returned
-        # `0` would otherwise mean either "algorithm-controlled" (417 chips) or
-        # "decode fault on a 0x07/0x08/0x0B chip", so this branch is now fatal
-        # instead of masked — main() aborts before the JSON write and no wrong
-        # database is emitted.
+        # An unparseable pulse_delay is an infoic.xml decode fault. main()
+        # stops before the JSON write, so no database with wrong timing is
+        # written.
         raise ValueError(
             f"chip with protocol {protocol_id:#04x} has unparseable "
             f"pulse_delay {raw_hex!r} — refusing to default to 0 us"
@@ -863,7 +846,7 @@ def main():
                 pin_map_raw = int(ic.get("pin_map", "0"), 16)
                 pm_idx = pin_map_raw & 0xFF
 
-                # Site A: Unknown-protocol gate.
+                # Unknown-protocol gate.
                 # Unknown-protocol chips (DataFlash 0x04, FWH 0x11, PLCC 0x0A,
                 # XICOR 0x34) are WARN-skipped: serial/SMD, non-DIP or
                 # unsupported-bus parts that cannot physically run on RURP.
@@ -903,7 +886,7 @@ def main():
                     else None
                 )
 
-                # Step 1: Resolve pinout key (principled)
+                # Step 1: resolve the pinout key.
                 pinout_key = resolve_pinout_key(
                     pin_count,
                     variant,
@@ -918,7 +901,6 @@ def main():
 
                 # Step 2: fail-safe — skip unclassifiable chips entirely.
                 # No VPP-asserting dispatch is ever emitted for an uncertain chip.
-                # Replaces the old hardcoded 24-pin safety-skip.
                 if pinout_key is None:
                     print(
                         f"WARN: skipping {mfg_name}/{name} — unclassifiable pinout "
@@ -1002,12 +984,10 @@ def main():
                     # Upstream `name` is a comma-separated alias list where each
                     # alias may carry an @PACKAGE suffix (e.g.,
                     # "AT28C256,AT28C256@SOIC28,AT28C256E,AT28HC256,...").
-                    # The previous `name.split("@")[0]` truncated at the FIRST
-                    # @, silently losing all aliases that appeared after a
-                    # @PACKAGE-suffixed entry. Fix: split on comma first, strip
-                    # @-suffix from each piece, dedupe, rejoin. Combined with
-                    # database.py's alias-aware get_eprom_config lookup, this
-                    # makes `firestarter info <alias>` work for every alias.
+                    # Split on comma first, strip the @-suffix from each piece,
+                    # dedupe and rejoin, so that every alias is kept. With
+                    # database.py's alias-aware get_eprom_config lookup,
+                    # `firestarter info <alias>` works for every alias.
                     "part_number": ",".join(
                         dict.fromkeys(
                             a.split("@")[0].strip()
@@ -1029,9 +1009,7 @@ def main():
                         "chip_id_value": ic.get("chip_id"),
                         # flags bit 14 = MP_OFF_PROTECT_BEFORE, bit 15 =
                         # MP_PROTECT_AFTER [upstream src/database.c]. Decoded from
-                        # this <ic>'s own attributes, and emitted for EVERY entry
-                        # rather than just the 0x0D bucket — a flat attribute
-                        # decode, gated on nothing.
+                        # this <ic>'s own attributes and emitted for EVERY entry.
                         "protect_off_before": True if (flags & 0x4000) else False,
                         "protect_on_after": True if (flags & 0x8000) else False,
                         "infoic_page_size_raw": raw_page_size,
@@ -1101,15 +1079,13 @@ def main():
                         _upstream_proto_id, name, read_write_sram_parts
                     )
 
-                # Same category error as the block above, but keyed on the
-                # decoded VALUE rather than the type: any chip landing on the
-                # TL866's low-margin verify rail is reporting it as an operating
-                # supply. Substituting vdd can only ever raise the figure.
+                # Keyed on the decoded VALUE, not on the type: any chip that
+                # lands on the TL866's low-margin verify rail reports it as an
+                # operating supply. Substituting vdd can only raise the figure.
                 #
-                # Do NOT widen this to a type, algorithm or relational key without
-                # re-measuring: all three were tried and each drags in sixteen
-                # genuinely-5V EEPROMs and sets them to 3.3V — worse than the
-                # defect being fixed.
+                # Do NOT widen this to a type, algorithm or relational key: each
+                # of those also selects genuinely-5V EEPROMs and sets them to
+                # 3.3V.
                 if chip_entry["electrical"]["vcc_mv"] == _VCC_MARGIN_RAIL_MV:
                     chip_entry["electrical"]["vcc_mv"] = chip_entry["electrical"][
                         "vdd_mv"
@@ -1124,11 +1100,10 @@ def main():
     check_all_override_keys_consumed(_datasheet_overrides, _consumed_override_keys)
 
     # Merge tools/extra_chips.json after the decode loop, before the JSON write.
-    # These are real parts absent from infoic.xml entirely (2516, 2532), so they
-    # ship first-class rather than needing per-operator database.json edits.
+    # These are real parts that infoic.xml does not list (2516, 2532).
     #
-    # Supplement records arrive FULLY SPECIFIED and are deliberately NOT routed
-    # through classify() / resolve_pinout_key — they have no infoic.xml fields to
+    # Supplement records arrive FULLY SPECIFIED and are NOT routed through
+    # classify() / resolve_pinout_key — they have no infoic.xml fields to
     # decode. The merge does not mutate any wire value.
     supplement_count = 0
     if os.path.exists(EXTRA_CHIPS_FILE):

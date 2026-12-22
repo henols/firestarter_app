@@ -60,7 +60,6 @@ logger = logging.getLogger("Firmware")
 # Accepts stable (X.Y.Z) and pre-release (X.Y.ZbN, X.Y.ZrcN) forms.
 # Note: anchor with \Z (not $) — $ matches before a trailing \n in Python,
 # letting "3.1.0\n" sneak through and corrupt the URL template downstream.
-# Fixed 2026-05-20 after code review.
 FIRMWARE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+((b|rc)[0-9]+)?\Z")
 
 # Used by _fetch_all_releases to follow pagination Link headers.
@@ -126,10 +125,10 @@ _BOARD_FLASH_METHODS = {
     "micropetal": FLASH_METHOD_HID_ISP,
 }
 
-# The former board name, which early MicroPetal pre-release images report.
+# The board name that early MicroPetal pre-release images report.
 _LEGACY_MICROPETAL_BOARD = "micropetal_uno"
 
-# The last MicroPetal firmware without the 1200-baud ROM touch (fw #151). Only
+# The last MicroPetal firmware without the 1200-baud ROM touch. Only
 # a later version gets the touch; an older one gets the BOOT jumper steps.
 _LAST_FIRMWARE_WITHOUT_ROM_TOUCH = Version("3.3.2b5")
 
@@ -154,19 +153,6 @@ def has_rom_touch(firmware_version: str | None) -> bool:
 _PORTLESS_FLASH_METHODS = frozenset({FLASH_METHOD_HID_ISP})
 
 
-# accepted deviation, not a defect to fix.
-#
-# The milestone plan prescribed extracting a flasher-strategy class hierarchy
-# (one strategy per install mechanism) when the first USB install path landed.
-# What actually shipped is the small board -> method lookup above plus this
-# `flash_method()` router. That is a deliberate, accepted deviation: it does
-# the same dispatch job with far less new surface, and `_install_with_avrdude`
-# below is left completely untouched — rewriting it into a strategy object is
-# explicitly out of scope here (and for whatever lands next).
-#
-# The pending todo `avrdude-mcu-detection-fallback` is deliberately not folded
-# into this router, precisely because it targets `_install_with_avrdude`, the
-# frozen function this deviation protects.
 def flash_method(board: str | None) -> str:
     """Return the install method for a board name (case-insensitive)."""
     return _BOARD_FLASH_METHODS.get((board or "").lower(), FLASH_METHOD_AVRDUDE)
@@ -382,17 +368,13 @@ class FirmwareManager:
         ``restrict_to_port=True`` probes only ``preferred_port``: the operator
         chose that board. None lets ``find_and_connect`` decide.
 
-        ``allow_outdated_firmware=True`` is passed deliberately and is the
-        whole point of this method existing separately from every other
-        connect. Outdated firmware is this path's SUBJECT, not an error
-        condition: the version gate in ``_probe_port`` refuses firmware whose
-        ack predates the CAP-02 identity tail, and applying that refusal here
-        deadlocked the updater — `fw`, `fw --install` and `fw --force` all
-        aborted before the update decision, on firmware whose version was
-        sitting in the very next ack ("FW: <version>:<board>", parsed below).
-        The waiver is scoped to the version refusals only; the shield-revision
-        gate is untouched, and the chip-operation paths still refuse because
-        they never pass this argument.
+        The connect passes ``allow_outdated_firmware=True``. Outdated firmware
+        is what this method reads, not an error: without the waiver, the
+        version gate in ``_probe_port`` stops `fw`, `fw --install` and
+        `fw --force` before the update decision, and the version is in the
+        next ack ("FW: <version>:<board>", parsed below). The waiver covers
+        only the version refusals; the shield-revision gate still applies.
+        The chip-operation paths do not pass this argument and still refuse.
         """
         logger.info("Reading current firmware version...")
         command_dict = {"state": COMMAND_FW_VERSION}
@@ -606,8 +588,7 @@ class FirmwareManager:
 
             if not candidates:
                 logger.info(
-                    "No firmware release with a parseable tag — falling back to stable "
-                    "(matches pip --pre semantics)."
+                    "No firmware release has a parseable tag. Using the stable release."
                 )
                 return self.fetch_latest_release_info(board=board)
 
@@ -811,14 +792,11 @@ class FirmwareManager:
             # ATmega328PB signature 0x1E 0x95 0x16 differs
             # from 328P's 0x1E 0x95 0x0F -- partno must be "atmega328pb" exactly,
             # else avrdude aborts on signature mismatch. programmer_id "urclock"
-            # matches MiniCore's stock Urclock bootloader on operator's 328PB-Uno
-            # (bench-validated 2026-05-21 — "arduino" was the initial guess from
-            # an earlier design note, but the bootloader rejected it; this is the
-            # documented 1-line contingency swap).
+            # matches MiniCore's stock Urclock bootloader on the 328PB board; that
+            # bootloader rejects the "arduino" protocol.
             partno, programmer_id, baud_rate = ("atmega328pb", "urclock", 115200)
 
-        # Determine port: use target_port if provided, else try saved port, else scan.
-        # This logic might be better in SerialCommunicator._list_potential_ports if generalized.
+        # Determine port: use target_port if provided, else the saved port.
         ports_to_try = []
         if target_port:
             ports_to_try.append(target_port)
@@ -826,14 +804,6 @@ class FirmwareManager:
             saved_port = self.config_manager.get_value("port")
             if saved_port:
                 ports_to_try.append(saved_port)
-            # Add scanned ports if no specific/saved port works
-            # This part is tricky as avrdude needs a specific port.
-            # For now, let's assume if target_port is None, we use the saved port or fail.
-            # A more robust solution would involve listing ports and trying.
-            # The original code iterated `find_comports()`.
-            # For simplicity here, we'll prioritize `target_port` then configured port.
-            # If neither, this will likely fail unless Avrdude can auto-detect (unlikely for all setups).
-            # Let's assume `target_port` will be the one identified by `check_current_firmware` if not overridden.
 
         if (
             not ports_to_try and not target_port
@@ -841,10 +811,7 @@ class FirmwareManager:
             logger.error(
                 "No specific port provided for Avrdude and no port saved in config. Please specify a port."
             )
-            # Could attempt to list ports here, but Avrdude needs one.
-            # For now, require a port to be known.
-            # The `firmware_check` in original code returned the port.
-            # The calling method `manage_firmware_update` should pass this port.
+            # avrdude needs a port. manage_firmware_update passes it.
             if (
                 not target_port
             ):  # This check is redundant if the logic above is followed.
@@ -1101,7 +1068,7 @@ class FirmwareManager:
             targets = [t for t in targets if not t.is_loader]
 
         # A port remembered from an earlier run that is still attached but has
-        # no known USB identity stays a candidate, as before.
+        # no known USB identity stays a candidate.
         remembered = port_override if usb_boards.port_present(port_override) else None
         if remembered and all(t.port != remembered for t in targets):
             targets.append(usb_boards.Target(remembered, None, "remembered port"))
@@ -1209,8 +1176,7 @@ class FirmwareManager:
         `touch_port` is a port whose firmware identified itself as this board.
         An HID ISP install sends it the ROM touch when no loader is attached.
 
-        The AVR path is unchanged and still owns its own port/profile handling;
-        only the choice of flasher moved out of `manage_firmware_update`.
+        The AVR path handles its own port and profile.
         """
         if flash_method(board) == FLASH_METHOD_HID_ISP:
             return self._install_with_hid_isp(
@@ -1256,7 +1222,7 @@ class FirmwareManager:
         Manages the firmware update process: checks version, prompts user, and installs if needed.
         Returns True if an operation (check or install) was successful in some sense, False on major failure.
 
-        channel='stable'  → uses /releases/latest (default, INST-01 non-regression).
+        channel='stable'  → uses /releases/latest (default).
         channel='pre'     → selects the highest release, stable or pre-release.
         channel='pinned'  → uses exact tag from pinned_version.
 
@@ -1295,7 +1261,7 @@ class FirmwareManager:
                 )
             )
         if current_board and current_board.lower() == _LEGACY_MICROPETAL_BOARD:
-            # Older MicroPetal images report the former board name.
+            # Early MicroPetal images report this board name.
             current_board = "micropetal"
         self.last_update.current_version = current_version
         self.last_update.port = connected_port or port_override
@@ -1340,8 +1306,7 @@ class FirmwareManager:
         method = flash_method(board_to_use)
         force_install = flags & FLAG_FORCE
 
-        # No firmware answered, but the board is known: offer the install
-        # instead of telling the operator to run the command again with -i.
+        # No firmware answered, but the board is known: offer the install.
         if (
             auto_target
             and not current_version
@@ -1390,20 +1355,11 @@ class FirmwareManager:
         # Flash the port the identity CAME FROM; fall back to the override only
         # when nothing was identified (the blind-install path below).
         #
-        # The order matters and used to be reversed (`port_override or
-        # connected_port`), which let the board and the target come from
-        # DIFFERENT ports: a port named on this invocation now restricts the
-        # probe, but a port merely REMEMBERED in config does not, so the probe
-        # could answer from port Y while the override still pointed the flash at
-        # port X — board Y's release asset written to board X. avrdude's
-        # part-signature check was the only thing standing in the way, and it
-        # only helps while the two boards have different MCUs; two Unos would
-        # both be `atmega328p -c arduino` and the wrong image would land silently.
-        #
-        # `connected_port` first makes that composition unrepresentable rather
-        # than merely unlikely: whenever there is an identity, it and the target
-        # are the same port by construction. When there is no identity there is
-        # nothing to mismatch, and the operator's named port is used.
+        # Keep `connected_port` first. A port REMEMBERED in config does not
+        # restrict the probe, so the probe can answer from port Y while the
+        # override names port X. avrdude's part-signature check does not catch
+        # that when both boards have the same MCU (two Unos). With an identity,
+        # the identity and the target are the same port.
         port_to_use = connected_port or port_override
         if not port_to_use and method not in _PORTLESS_FLASH_METHODS:
             self._hint_usb_loader_board()
@@ -1478,21 +1434,19 @@ class FirmwareManager:
         self.last_update.board = board_to_use
         self.last_update.port = port_to_use
 
-        # Guard the release tag where it is BORN, not on each branch that
-        # flashes it. --force, --install, the interactive Confirm.ask and the
-        # blind-install branch are four routes to this one value, so a check
-        # here makes "a refused release reaches the flasher" unrepresentable
-        # rather than merely covered. It also runs before Confirm.ask, so the
-        # operator is never asked "Update now?" and then refused the yes.
+        # Check the release tag here, where it is resolved. --force, --install,
+        # the interactive Confirm.ask and the blind-install branch all install
+        # this one value, so no refused release reaches the flasher. The check
+        # runs before Confirm.ask, so the operator is never asked "Update now?"
+        # and then refused the yes.
         #
-        # Deliberately ABOVE the is_up_to_date short-circuit: a board already
+        # Keep it ABOVE the is_up_to_date short-circuit: a board already
         # running a feature version this host cannot drive must refuse, not
         # report "already up to date".
         #
         # `_resolve_fw_channel` in cli_handlers.py puts a pre-release CLI on the
-        # pre channel, which is the channel most likely to be ahead of
-        # it. That raises how often this refusal fires. Do not "fix" the channel
-        # choice to avoid the refusal -- the refusal is the point.
+        # pre channel, which is the channel most likely to be ahead of it. Do
+        # not change the channel choice to avoid this refusal.
         #
         # The same call refuses a pre-release on a stable CLI. That covers a
         # library caller that asks a stable CLI for channel="pre".
@@ -1505,17 +1459,14 @@ class FirmwareManager:
             )
 
         # Blind install. When the running firmware could not be identified, an
-        # install is still possible and is in fact the ONLY way off firmware too
-        # old to speak the current protocol: avrdude drives the BOOTLOADER, not
-        # the firmware, so the running image never has to be readable. What is
-        # NOT safe is guessing WHICH image to write — with no identity to go on,
-        # `board_to_use` collapses to the `--board` default, so an unspecified
-        # board would silently resolve the `uno` asset for whatever is attached.
-        # Require the operator to name the board instead of defaulting.
-        # A portless (USB-HID) board is exempt: it exposes no serial port at all, so
-        # having no identified firmware is its NORMAL state rather than an
-        # ambiguity, and the only way `board_to_use` can name such a board is
-        # for the caller to have named it. There is nothing to confuse it with.
+        # install is still possible and is the ONLY way off firmware too old to
+        # speak the current protocol: avrdude drives the BOOTLOADER, not the
+        # firmware, so the running image never has to be readable. With no
+        # identity, `board_to_use` is the `--board` default, so an unnamed board
+        # would get the `uno` image. The operator must name the board.
+        # A portless (USB-HID) board is exempt: in its loader it has no serial
+        # port and no identity, and `board_to_use` names it only when the
+        # caller named it.
         identity_optional = method in _PORTLESS_FLASH_METHODS
         if not current_version and (install_flag or force_install):
             if not board_explicit and not identity_optional:

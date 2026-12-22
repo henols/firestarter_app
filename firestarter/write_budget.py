@@ -7,9 +7,8 @@ Permission is hereby granted under MIT license.
 Per-block worst-case write time for the three 27C EPROM protocols.
 
 The host sets its MAIN-phase response timeout for a write from this value.
-The firmware used to calculate it and send it in the `MSG_OK_READY` ack. The
-host already knows every input, so the calculation moved here and the field
-left the ack.
+The host knows every input, so it calculates the value itself; the
+`MSG_OK_READY` ack does not carry it.
 
 The row values (`max_pulses`, `energy_cap_us`, the fallback pulse width) come
 from the generated `eprom_rows.py`. The meta repo generates it and the

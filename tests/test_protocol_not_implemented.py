@@ -4,18 +4,18 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 65-01: ProtocolNotImplementedError typed-raise + CLI message coverage.
+ProtocolNotImplementedError typed-raise + CLI message coverage.
 
-Covers the 4 CONTEXT.md / must_haves cases:
-  SC#1 — ProtocolNotImplementedError is a subclass of EpromOperationError.
-  SC#2 — A 0xBB ERROR frame fed through the state machine raises
-          ProtocolNotImplementedError (not a bare EpromOperationError).
-  SC#3 — A mocked CLI invocation raises ProtocolNotImplementedError whose CLI
-          arm emits "Unsupported protocol: ..." containing the firmware-rendered
-          protocol value; exit_code == 1.
-  SC#4 — The ProtocolNotImplementedError arm fires BEFORE the EpromOperationError
-          arm (ordering); a generic EpromOperationError still maps to
-          "Programmer error:".
+Covers 4 cases:
+  1 — ProtocolNotImplementedError is a subclass of EpromOperationError.
+  2 — A 0xBB ERROR frame fed through the state machine raises
+      ProtocolNotImplementedError (not a bare EpromOperationError).
+  3 — A mocked CLI invocation raises ProtocolNotImplementedError whose CLI
+      arm emits "Unsupported protocol: ..." containing the firmware-rendered
+      protocol value; exit_code == 1.
+  4 — The ProtocolNotImplementedError arm fires BEFORE the EpromOperationError
+      arm (ordering); a generic EpromOperationError still maps to
+      "Programmer error:".
 """
 
 from unittest.mock import Mock
@@ -31,14 +31,14 @@ from firestarter.messages import MSG_ERR_PROTOCOL_NOT_IMPLEMENTED
 
 from .conftest import build_frame, make_app_context
 
-# SC#1: subclass relationship
+# Case 1: subclass relationship
 
 
 def test_protocol_not_implemented_is_eprom_operation_error() -> None:
-    """SC#1: ProtocolNotImplementedError is a subclass of EpromOperationError.
+    """ProtocolNotImplementedError is a subclass of EpromOperationError.
 
     Pure Python assertion — no fixtures needed. This verifies the class
-    hierarchy so existing EpromOperationError catchers in _run_state_machine
+    hierarchy so EpromOperationError catchers in _run_state_machine
     still propagate the typed exception correctly.
     """
     assert issubclass(ProtocolNotImplementedError, EpromOperationError)
@@ -47,8 +47,8 @@ def test_protocol_not_implemented_is_eprom_operation_error() -> None:
 def test_state_machine_raises_protocol_not_implemented_on_0xbb_frame(
     fake_serial, make_comm
 ) -> None:
-    """SC#2 / HOST-01: feeding a 0xBB ERROR frame through the state-machine
-    INIT phase raises ProtocolNotImplementedError — not a bare EpromOperationError.
+    """Feeding a 0xBB ERROR frame through the state-machine INIT phase
+    raises ProtocolNotImplementedError — not a bare EpromOperationError.
 
     The end-to-end path exercises: wire frame -> COBS/CRC decode ->
     _decode_id_frame -> Response.id -> _raise_for_error_response ->
@@ -78,7 +78,7 @@ def test_state_machine_raises_protocol_not_implemented_on_0xbb_frame(
 
 
 def test_cli_unsupported_protocol_message_content(runner: CliRunner) -> None:
-    """SC#3 / HOST-02: a CLI invocation whose operator raises
+    """A CLI invocation whose operator raises
     ProtocolNotImplementedError emits a message containing:
       - the verbatim firmware-rendered text ("Protocol 0x0b not implemented")
       - the distinct prefix "Unsupported protocol"
@@ -96,13 +96,13 @@ def test_cli_unsupported_protocol_message_content(runner: CliRunner) -> None:
     assert "Unsupported protocol" in result.output
 
 
-# SC#4: ordering — subclass arm fires before base-class arm; generic arm unbroken
+# Case 4: ordering — subclass arm fires before base-class arm; generic arm unbroken
 
 
 def test_map_typed_errors_ordering_subclass_not_caught_by_base(
     runner: CliRunner,
 ) -> None:
-    """SC#4 (part 1): a ProtocolNotImplementedError must NOT be caught by the
+    """Case 4 (part 1): a ProtocolNotImplementedError must NOT be caught by the
     EpromOperationError arm — it must match the ProtocolNotImplementedError arm
     (which produces "Unsupported protocol", not "Programmer error").
     """
@@ -120,7 +120,7 @@ def test_map_typed_errors_ordering_subclass_not_caught_by_base(
 def test_map_typed_errors_generic_eprom_operation_error_still_maps_to_programmer_error(
     runner: CliRunner,
 ) -> None:
-    """SC#4 (part 2): a generic EpromOperationError (not the subclass) still
+    """Case 4 (part 2): a generic EpromOperationError (not the subclass) still
     produces "Programmer error:" output — proving the base-class arm is unbroken.
     """
     operator = Mock(spec=EpromOperator)

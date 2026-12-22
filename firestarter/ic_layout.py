@@ -138,10 +138,8 @@ class EpromSpecBuilder:
         or unrecognized.
         """
         if protocol_id is not None:
-            # 0x35 (ITE EC MCU, 0 DB chips) and 0x39 (phantom, 0 DB chips) removed
-            # earlier; no DB chip uses either protocol. Firmware still
-            # dispatches both → configure_flash4 for forward-compat (memory.cpp:89);
-            # host routes them to not_implemented (excluded from KNOWN_PROTOCOLS).
+            # No DB chip uses 0x35 or 0x39. They are not in KNOWN_PROTOCOLS, so the
+            # host refuses them as not implemented.
             if protocol_id in self._PROTOCOL_DISPLAY_NAME:
                 return self._PROTOCOL_DISPLAY_NAME[protocol_id]
         return "Unknown"
@@ -149,13 +147,9 @@ class EpromSpecBuilder:
     def _interpret_flags(self, flags: int) -> list[str]:
         """Interpret the info-flags value and return a list of properties.
 
-        Only two bits are derivable from the current chip_database.json pipeline:
+        The chip database sets only two bits:
           0x10 — electrically erasable (set for EEPROM and Flash/EEPROM families)
           0x20 — provides readable manufacturer/device ID (set when chip_id_check=True)
-
-        All other bits (0x08, 0x40, 0x80, 0x200, 0x4000, 0x8000, 0x400000) are not
-        produced by _map_data from the current DB and are omitted to avoid misleading
-        output.  Re-add them if a future DB revision carries those signals.
         """
         properties = []
         flag_definitions = [
@@ -333,13 +327,10 @@ class EpromSpecBuilder:
             )
         return layout_data
 
-    # Canonical protocol display names -- the single source. Both the
-    # get_chip_type_string fallback path (proto_display, legacy user-override
-    # entries lacking electrical.type) and _get_protocol_info_structured's
-    # `type` field (the `firestarter info` "Protocol:" line) read from this ONE
-    # dict — preventing the two vocabularies from re-diverging, which is a
-    # recurring class of bug here. 0x11 dropped / 0x35+0x39 stay
-    # excluded per the full-coverage reconcile against the canonical DB set.
+    # The protocol display names. get_chip_type_string (the fallback type label)
+    # and the `type` field of _get_protocol_info_structured (the `firestarter info`
+    # "Protocol:" line) both read this dict, so the two labels always agree. Each
+    # protocol in KNOWN_PROTOCOLS has an entry.
     _PROTOCOL_DISPLAY_NAME = {
         0x05: "Flash - 5V page-write (EEPROM-like)",
         0x06: "Flash - AMD/SST unlock-sequence NOR",
@@ -354,13 +345,9 @@ class EpromSpecBuilder:
         0x29: "SRAM - 32-pin large battery-backed NVRAM, 512K-1M",
     }
 
-    # Curated map from electrical.type DB ground truth to display label.
-    # These are the distinct values present in chip_database.json.
+    # The display label for each electrical.type value in chip_database.json.
     # Falls back to get_chip_type_string (protocol-based) when electrical_type
-    # is absent or empty (legacy user-override entries without electrical.type).
-    # "FRAM" is present so FM1608 displays "FRAM" (not the
-    # protocol-based fallback).  CAN_ERASE is unaffected (FRAM ∉ {EEPROM,
-    # Flash/EEPROM} in database.py:630).
+    # is absent or empty (a user-override entry without electrical.type).
     _ELECTRICAL_TYPE_LABEL = {
         "EEPROM": "EEPROM",
         "Flash/EEPROM": "Flash/EEPROM",
@@ -378,18 +365,17 @@ class EpromSpecBuilder:
 
         Looks up ``electrical_type`` in ``_ELECTRICAL_TYPE_LABEL`` (the curated
         ground-truth map from the DB ``electrical.type`` field).  When
-        ``electrical_type`` is absent or empty — e.g. legacy user-override DB
-        entries that predate the ``electrical.type`` field (fallback) — falls
-        back to the protocol-based label via ``get_chip_type_string``.
+        ``electrical_type`` is absent or empty — e.g. a user-override DB entry
+        without the ``electrical.type`` field — falls back to the protocol-based
+        label via ``get_chip_type_string``.
 
         Both ``build_specifications`` (info view) and ``print_eprom_list_table``
-        (list/search view) call this helper so the label is computed in exactly one
-        place, preventing future info-vs-list divergence (IN-01 fix).
+        (list/search view) call this helper, so the two views show the same label.
 
         Args:
             electrical_type: Raw ``electrical.type`` string from the DB record
                 (e.g. ``"EEPROM"``, ``"UV-EPROM"``, ``"Flash/EEPROM"``, ``"SRAM"``).
-                Pass ``None`` or ``""`` for legacy entries.
+                Pass ``None`` or ``""`` for an entry without it.
             protocol_id: The mapped ``protocol-id`` integer — used by the fallback
                 for more precise disambiguation.
 
@@ -417,8 +403,8 @@ class EpromSpecBuilder:
         ``electrical_type`` is the raw ``electrical.type`` string from the DB record
         (e.g. ``"EEPROM"``, ``"UV-EPROM"``, ``"Flash/EEPROM"``, ``"SRAM"``).  When
         provided it is used as the sole source of the Type label and the
-        "Can be erased" derivation.  Pass ``None`` for legacy user-override
-        entries that do not carry ``electrical.type``.
+        "Can be erased" derivation.  Pass ``None`` for a user-override
+        entry that does not carry ``electrical.type``.
         """
         if not eprom_data:
             logger.error("No EPROM data provided to display.")
@@ -437,9 +423,6 @@ class EpromSpecBuilder:
             retention = "non-volatile" if eprom_data["non-volatile"] else "volatile"
             chip_type_str = f"{chip_type_str} ({retention})"
 
-        # No verified_str marker is shown.
-        # The presenter reads chip_data.get("verified_str", "") so omitting the
-        # key is safe and produces no visible marker.
         output_data = {
             "name": eprom_data.get("name", "N/A"),
             "manufacturer": eprom_data.get("manufacturer", "N/A"),

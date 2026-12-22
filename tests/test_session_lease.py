@@ -4,27 +4,24 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-SESS-01 (Phase 206-03) -- `EpromOperator.lease()`.
+`EpromOperator.lease()`.
 
-`EpromOperator` holds at most one `SerialCommunicator` at a time and tears it
-down in `_operation_context`'s `finally` after every single call today. A
-`dev test` plan for an erasable full-device part at three cycles makes
-roughly thirty of those calls, each paying an unconditional connect cost. The
-lease lets a `dev test` plan hold ONE validated link across every call it
-makes instead, behind a seam that is default-off, opted into at exactly one
-call site (`cli_handlers.dev_test`), and reverts as a single commit.
+`EpromOperator` holds at most one `SerialCommunicator` at a time. Without a
+lease it tears the link down in `_operation_context`'s `finally` after every
+call. A `dev test` plan for an erasable full-device part at three cycles
+makes roughly thirty of those calls, each paying an unconditional connect
+cost. The lease lets a `dev test` plan hold ONE validated link across every
+call it makes, behind a seam that is default-off and opted into at exactly
+one call site (`cli_handlers.dev_test`).
 
 Every test here drives `EpromOperator._operation_context` (the real
 integration point every public operator method funnels through) against a
 fake `SerialCommunicator` recording its own lifecycle calls in order, so the
 assertions are about CONNECT COUNT and CALL ORDER, never about wire bytes --
-the wire-level behaviour of the extracted `setup_command` is
-`test_serial_comm.py`'s job (206-03 Task 1).
+the wire-level behaviour of `setup_command` is `test_serial_comm.py`'s job.
 
 Every test asserts the cold path (no lease acquired) as well as the leased
-path, per the plan's own requirement: the lease must be a clean single-commit
-revert, so no assertion in this module may depend on the lease existing in
-isolation.
+path.
 """
 
 from __future__ import annotations
@@ -44,7 +41,7 @@ class _FakeComm:
     ``fail_setup_on_call`` (1-indexed) makes the Nth `setup_command` call on
     THIS instance raise instead of succeeding, modelling a firmware/hardware
     gate refusal (`FirmwareOutdatedError` is itself a `SerialError`
-    subclass, so it exercises the identical D-06 handling a generic
+    subclass, so it exercises the identical link-drop handling a generic
     transport failure would) or, with ``fail_with`` set to a plain
     `SerialError`, a genuine mid-plan transport failure.
     """
@@ -110,10 +107,10 @@ def test_a_leased_plan_opens_one_link_and_a_cold_plan_opens_one_per_call(
     monkeypatch,
 ) -> None:
     """Cold-path arm: N `_operation_context` calls -> N `find_and_connect`
-    calls, one per call, each torn down before the next (the pre-existing,
-    unchanged behaviour). Leased-path arm: N calls inside one
-    `with operator.lease():` block -> exactly ONE `find_and_connect` call
-    total, with the remaining N-1 calls reusing the same link."""
+    calls, one per call, each torn down before the next. Leased-path arm: N
+    calls inside one `with operator.lease():` block -> exactly ONE
+    `find_and_connect` call total, with the remaining N-1 calls reusing the
+    same link."""
     events: list[tuple[str, str]] = []
     cold_comms = [_FakeComm(events, f"cold{i}") for i in range(3)]
     monkeypatch.setattr(
@@ -161,9 +158,9 @@ def test_the_cold_path_is_byte_identical_when_the_lease_is_never_acquired(
 ) -> None:
     """Cold-path arm (the whole test): an operator that never once calls
     `.lease()` must connect once and disconnect once PER call, and
-    `_leased` must never observably flip True -- proving the new attribute
-    is inert until a caller opts in. There is no leased arm here by design:
-    this test's entire point is that the unleased path is untouched."""
+    `_leased` must never observably flip True -- proving the attribute is
+    inert until a caller opts in. There is no leased arm here: this test's
+    entire point is that the unleased path is untouched."""
     events: list[tuple[str, str]] = []
     comms = [_FakeComm(events, f"c{i}") for i in range(3)]
     monkeypatch.setattr(
@@ -289,13 +286,13 @@ def test_a_leased_setup_runs_the_firmware_and_hardware_gates(monkeypatch) -> Non
 def test_a_mid_plan_serial_error_drops_the_lease_and_the_plan_continues(
     monkeypatch,
 ) -> None:
-    """D-06: a `SerialError` raised while a leased setup is in flight drops
-    the held link but leaves the lease itself active, so the NEXT operation
+    """A `SerialError` raised while a leased setup is in flight drops the
+    held link but leaves the lease itself active, so the NEXT operation
     cold-connects instead of the whole block failing -- and the raised
     error still reaches the caller unchanged (`run_plan`'s own per-step
-    handling, exercised end-to-end elsewhere, already maps it). Cold-path
-    arm: the bracketing first and third calls are themselves the ordinary,
-    unchanged cold-connect-then-teardown cycle."""
+    handling, exercised end-to-end elsewhere, maps it). Cold-path arm: the
+    bracketing first and third calls are themselves the ordinary
+    cold-connect-then-teardown cycle."""
     events: list[tuple[str, str]] = []
     comm1 = _FakeComm(events, "comm1", fail_setup_on_call=1, fail_with=SerialError)
     comm2 = _FakeComm(events, "comm2")
@@ -343,13 +340,13 @@ def test_a_mid_plan_serial_error_drops_the_lease_and_the_plan_continues(
 def test_a_drain_failure_drops_the_lease_and_the_plan_continues(
     monkeypatch,
 ) -> None:
-    """WR-02 (207.1-REVIEW): the drain now runs INSIDE the same `try` as
-    `setup_command`, so a `SerialError` raised by `consume_remaining_input`
-    on the SECOND call of a held link must drop the link exactly like a
-    `setup_command` failure does (D-06) -- not escape with the link still
-    marked connected, which would strand every later leased step on the
-    same dead port. Cold-path arm: the bracketing first and third calls are
-    the ordinary, unchanged cold-connect-then-teardown cycle."""
+    """The drain runs INSIDE the same `try` as `setup_command`, so a
+    `SerialError` raised by `consume_remaining_input` on the SECOND call of
+    a held link must drop the link exactly like a `setup_command` failure
+    does -- not escape with the link still marked connected, which would
+    strand every later leased step on the same dead port. Cold-path arm: the
+    bracketing first and third calls are the ordinary
+    cold-connect-then-teardown cycle."""
     events: list[tuple[str, str]] = []
     comm1 = _FakeComm(events, "comm1", fail_drain=True)
     comm2 = _FakeComm(events, "comm2")
@@ -449,7 +446,7 @@ def test_the_lease_always_disconnects_on_exit(monkeypatch) -> None:
     normally, and exactly one disconnect for a lease that exits by
     exception -- `lease()`'s own `finally` guarantees it either way, and
     the exception (unrelated to the lease itself) still propagates. Cold-
-    path arm: a plain unleased call disconnects once per call, as always."""
+    path arm: a plain unleased call disconnects once per call."""
     events: list[tuple[str, str]] = []
     comm_a = _FakeComm(events, "commA")
     monkeypatch.setattr(
@@ -498,7 +495,7 @@ def test_the_lease_always_disconnects_on_exit(monkeypatch) -> None:
     assert operator._leased is False
     assert operator.comm is None
 
-    # Cold-path arm: an unleased call disconnects once, per call, as always.
+    # Cold-path arm: an unleased call disconnects once per call.
     events.clear()
     comm_c = _FakeComm(events, "commC")
     monkeypatch.setattr(

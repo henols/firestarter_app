@@ -46,7 +46,7 @@ def test_mechanism_and_permanence_keys_and_values_are_well_formed() -> None:
 
 
 def test_ambiguous_doc_citations_non_empty_and_scoped() -> None:
-    """Leg 6: the C-17 ambiguity record is populated and scoped to curated tokens."""
+    """Leg 6: the ambiguity record is populated and scoped to curated tokens."""
     union = DOCUMENTED_READABLE_TOKENS | DOCUMENTED_NOT_READABLE_TOKENS
     assert AMBIGUOUS_DOC_CITATIONS, "AMBIGUOUS_DOC_CITATIONS must not be empty"
     assert "W29C020" in AMBIGUOUS_DOC_CITATIONS

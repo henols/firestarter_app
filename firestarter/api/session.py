@@ -1021,7 +1021,7 @@ class Session:
 
     @staticmethod
     def _keep(results: list[CompareResult]) -> Callable[[CompareResult], None]:
-        """An `on_result` that keeps the result and logs it as the CLI did."""
+        """An `on_result` that keeps the result and logs its compare lines."""
 
         def keep(result: CompareResult) -> None:
             results.append(result)

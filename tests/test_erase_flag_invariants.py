@@ -1,12 +1,7 @@
-"""Phase 153 Plan 12 (ERASE-03) -- exhaustive host-side proof that the
-FLAG_CAN_ERASE restoration for algorithm 13 (0x0D / EEPROM_POLL) is SCOPED.
-
-Plans 08 through 11 inverted the old algorithm-13 exclusion tests -- their
-green runs prove the old assertions that used to clear FLAG_CAN_ERASE for
-this family are gone. They do NOT prove the change stayed inside its
-intended boundary. This module is that proof: it walks every row in the
-generated database and asserts that the algorithm-13 rows gained the bit
-and nothing else moved.
+"""Exhaustive host-side proof that FLAG_CAN_ERASE for algorithm 13
+(0x0D / EEPROM_POLL) is SCOPED: this module walks every row in the
+generated database and asserts that the algorithm-13 rows off DIP24_2816
+carry the bit and that every other row follows the general rule.
 
 **Anti-vacuity rule, stated up front (the same trap
 `test_page_size_invariants.py`'s own selector docstring documents):** the
@@ -21,7 +16,7 @@ whether the real invariant holds. Every leg below goes through
 reason.
 
 Rows are keyed by `part_number`. There is **no** `name` key in the
-generated database (that key exists only in the older full-data view
+generated database (that key exists only in the full-data view
 `EpromDatabase.get_eprom` returns, not in the raw `proms` structure this
 module reads).
 
@@ -45,31 +40,25 @@ Coverage (5 legs):
   2. Every algorithm-13 row off DIP24_2816 carries the erase capability bit
      after conversion.
   3. Every row that is NOT algorithm 13 has a bit value matching the
-     pre-change rule (set when electrical type is erasable AND algorithm
+     general rule (set when electrical type is erasable AND algorithm
      is not 5, clear otherwise) -- the scope proof, expressed from the
-     rule rather than a snapshot.
+     rule, not from a snapshot.
   4. Algorithm-5 rows (a distinct, non-empty population) still never carry
      the bit -- a named hardware-damage guard, not a duplicate of leg 3.
   5. AT28C256's `write_scope="full"` plan shape is pinned.
 
-Reachability (each leg was observed to fail against a deliberate,
-temporary local mutation before being trusted -- see
-153-12-SUMMARY.md "Reachability evidence" for the transcribed failures and
-confirmation that every mutation was reverted with an empty
-`git diff --quiet -- firestarter/database.py`):
-  - Legs 2 and 5 fail against a revert of plan 07's tuple edit
-    (`if algo not in (5,):` reverted to `if algo not in (5, 13):`), which
-    reproduces the pre-Phase-153 state where algorithm 13 never carried
-    the bit.
-  - Legs 3 and 4 are INVARIANT across that particular revert (it only
-    touches algorithm 13, and both legs scan algorithm != 13 rows); they
-    were instead observed failing against dropping the exclusion
-    entirely (`if algo not in (5,):` -> `if True:`), which flips all 27
-    algorithm-5 rows to bit=True and is caught by both legs.
+Reachability (each leg fails against a local mutation of
+`firestarter/database.py`):
+  - Legs 2 and 5 fail when algorithm 13 is added to the exclusion tuple
+    (`if algo not in (5,):` -> `if algo not in (5, 13):`), so algorithm
+    13 never carries the bit.
+  - Legs 3 and 4 do not see that mutation (it only touches algorithm 13,
+    and both legs scan algorithm != 13 rows); they fail when the exclusion
+    is dropped entirely (`if algo not in (5,):` -> `if True:`), which flips
+    all 27 algorithm-5 rows to bit=True.
   - Leg 1 does not depend on FLAG_CAN_ERASE at all, so neither mutation
     touches it. It fails against a top-level-only scan, which returns no
-    rows -- exactly the vacuous-pass failure mode this module's docstring
-    warns about.
+    rows -- exactly the vacuous-pass failure mode described above.
 """
 
 from firestarter.chip_test import (
@@ -122,7 +111,7 @@ def _erase_capability_bit(db: EpromDatabase, manufacturer: str, chip: dict) -> b
     """Convert `chip` through the real `_map_data` -> `convert_to_programmer`
     pipeline and return whether the erase capability bit is set on the wire.
 
-    This deliberately does not read `chip["programming"]` or
+    This does not read `chip["programming"]` or
     `chip["electrical"]` directly -- the bit is a DERIVED value, computed
     only at `convert_to_programmer` time, and reading raw JSON would miss a
     regression in that derivation entirely.
@@ -184,7 +173,7 @@ def test_no_dip24_2816_row_carries_the_erase_capability_bit() -> None:
 
 def test_no_non_algorithm_13_row_gained_the_erase_capability_bit() -> None:
     """For every row that is NOT algorithm 13, the bit must match the
-    PRE-CHANGE rule: set when electrical type is erasable AND algorithm is
+    general rule: set when electrical type is erasable AND algorithm is
     not 5, clear otherwise. Expressed from the rule itself (not from a
     recaptured snapshot of today's output), so this leg states the
     invariant rather than merely freezing whatever the code currently does.
@@ -216,10 +205,10 @@ def test_algorithm_5_rows_still_do_not_carry_the_erase_capability_bit() -> None:
     """Setting the erase capability bit for algorithm 5 (flash4) routes the
     firmware write-init into an erase that energises the VPP boost
     regulator (CTRL_VPP_REGULATOR_ENABLE) on a 5V-only part -- a
-    hardware-damage hazard, not merely a scope violation. This is
-    deliberately its own named leg rather than folded into leg 3's generic
-    scope proof, and it asserts the algorithm-5 population is non-empty
-    FIRST so it cannot silently pass over an empty set.
+    hardware-damage hazard, not merely a scope violation. This is a named
+    leg, separate from leg 3's generic scope proof, and it asserts the
+    algorithm-5 population is non-empty FIRST so it cannot silently pass
+    over an empty set.
     """
     algo5_rows = [
         (mfr, chip)
@@ -265,9 +254,8 @@ _AT28C256_FULL_EXPECTED_OP_ORDER = [
 def test_at28c256_full_plan_shape_is_pinned() -> None:
     """Pin the measured write_scope="full" plan for AT28C256: twelve steps
     in the exact order above; the erase step supported and destructive; the
-    blank-check step unsupported (D-153-04 family fact: each page write
-    auto-erases internally, so no step can ever leave the device blank);
-    and blank-check's index strictly after erase's. Asserted as a list
+    blank-check step supported (it is the oracle of the software erase that
+    precedes it); and blank-check's index strictly after erase's. Asserted as a list
     equality on the op sequence so an inserted or reordered step fails
     loudly rather than being missed by a membership check.
     """

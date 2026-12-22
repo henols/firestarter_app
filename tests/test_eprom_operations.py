@@ -1,18 +1,9 @@
-"""Phase 42 / ERR-03 coverage lift for ``EpromOperator`` happy paths (D-14.2).
+"""Coverage for ``EpromOperator`` happy paths.
 
-Tests exercise the read-path state machine via ``make_comm`` + ``fake_serial``
-(Phase 36 D-02 fixture pattern). GATE-1.8d: this file EXERCISES the read path
-but NEVER modifies it (the source module ``firestarter/eprom_operations.py`` is
-not edited beyond Plan 42-01's BUG-2 fix; deferred to v1.9 post-RCA).
+Tests exercise the read-path state machine via ``make_comm`` + ``fake_serial``.
 
-WARNING 10: this file contains NO BUG-2 regression test — that contract lives
-at ``tests/test_bug_characterization.py::test_eprom_operation_error_not_labeled_as_communication_error``
-(flipped to PASSED by Plan 42-01). Happy-path coverage only.
-
-Phase 44 Plan 03 additions (read_timing block):
-    test_consistency_check_emits_read_settling_in_command — settling param flows into JSON
-    test_consistency_check_emits_read_strobe_in_command — strobe param flows into JSON
-    test_consistency_check_default_params_absent_from_command — no extra keys when 0
+The error-labelling contract is in
+``tests/test_bug_characterization.py::test_eprom_operation_error_not_labeled_as_communication_error``.
 """
 
 import logging
@@ -161,10 +152,9 @@ def test_handle_progress_response_warn_and_ok_paths(make_comm, fake_serial) -> N
 
 
 def test_init_phase_data_frames_not_acked() -> None:
-    """D-07 (commit fcf7974): INIT/END-phase DATA progress frames must NOT be acked.
+    """INIT/END-phase DATA progress frames must NOT be acked.
 
-    The default (no ``-b``) write path — which Phase 77's auto-erase graduation
-    (FLAG_CAN_ERASE on the wire) makes the common case — drives
+    The default (no ``-b``) write path drives
     ``_execute_phase("INIT", ...)``, which emits per-chunk blank-check DATA progress
     frames. ``ack_data=False`` ensures those frames are not acked, so spurious OK
     acks cannot pile up in the firmware RX buffer and desync the MAIN handshake into
@@ -215,11 +205,9 @@ def test_build_flags_skip_final_verify_sets_bit() -> None:
 
 
 def test_build_flags_no_blank_check_sets_no_wire_bit() -> None:
-    """FWBLANK-04 (Phase 205): blank_check=False no longer composes any
-    wire bit at all -- the flag it used to set (0x08) is retired from the
-    ladder. The parameter's effect now travels only to write_eprom's
-    blank_check_requested keyword, threaded straight to the host-side
-    write guard."""
+    """blank_check composes no wire bit: the parameter's effect travels only
+    to write_eprom's blank_check_requested keyword, threaded straight to the
+    host-side write guard."""
     from firestarter.eprom_operations import build_flags
 
     assert build_flags(blank_check=False) == 0
@@ -320,9 +308,9 @@ _MINIMAL_EPROM_DATA: dict = {
 
 
 def test_region_end_emitted_on_write(make_comm, fake_serial) -> None:
-    """D-05 / D-07: the command_dict `_setup_operation` returns for
+    """The command_dict `_setup_operation` returns for
     COMMAND_WRITE carries cf.KEY_REGION_END == address + region_length --
-    the wire key BLANK-01's firmware side reads to scope its write-init
+    the wire key the firmware reads to scope its write-init
     blank check to this write's own region instead of the whole device.
     Captured at the wire boundary (the dict SerialCommunicator.find_and_connect
     receives), the same boundary TestSdpOperationsWireShape above uses.
@@ -345,27 +333,9 @@ def test_region_end_emitted_on_write(make_comm, fake_serial) -> None:
     assert captured[0][cf.KEY_REGION_END] == 0x1000 + 256
 
 
-# RETIRED 202-01 (D-01/D-02/D-10): `test_region_end_emitted_on_verify` used to
-# live here. It drove `_setup_operation` directly with an explicit
-# COMMAND_VERIFY to prove `_setup_operation` emits cf.KEY_REGION_END for
-# that ordinal -- true of the function in isolation, but `verify_eprom` no
-# longer composes COMMAND_VERIFY at all (it drives COMMAND_READ; see
-# `TestVerifyEpromHostSideRead` above), so the test passed while proving
-# nothing about shipped `verify` behaviour, and its docstring's claim that
-# "write and verify share one dict-construction path" was no longer true.
-# Retired rather than "fixed", because there is no real call site left for
-# it to pin: COMMAND_VERIFY's `_setup_operation` branch is now genuinely
-# dead in production, kept alive only by the constant staying in
-# `constants.py` pending phase 204's removal. `test_region_end_absent_for_read`
-# immediately below is what actually covers verify's wire shape now (it
-# proves COMMAND_READ never carries cf.KEY_REGION_END); no replacement
-# test is needed here for verify specifically.
-
-
 def test_region_end_absent_for_read(make_comm, fake_serial) -> None:
-    """D-05: the emission is guarded on cmd being COMMAND_WRITE (an
-    equality since Phase 204 retired COMMAND_VERIFY, the guard's other
-    former member) -- COMMAND_READ never carries cf.KEY_REGION_END, so
+    """The emission is guarded on cmd being COMMAND_WRITE -- COMMAND_READ
+    (which verify also drives) never carries cf.KEY_REGION_END, so
     the read path's existing `memory-size` narrowing (`:495`) stays
     undisturbed. region_length is passed here too (not merely omitted) to
     prove the guard is on `cmd`, not on the caller happening not to supply
@@ -405,7 +375,7 @@ def _setup_with_op_voltages(make_comm, cmd, voltages):
 
 def test_erase_and_chip_id_send_their_operation_voltage(make_comm, fake_serial) -> None:
     """A row that names erase / chip-ID voltages sends each as vpp_mv with
-    FLAG_OP_VOLTAGE (issue #194). The row's voltage replaces vpp_mv for that
+    FLAG_OP_VOLTAGE. The row's voltage replaces vpp_mv for that
     command on every board: a manual board ignores the flag."""
     from firestarter.constants import (
         COMMAND_CHECK_CHIP_ID,
@@ -447,15 +417,12 @@ def test_row_without_operation_voltages_sends_neither(make_comm, fake_serial) ->
 
 
 class TestVerifyEpromHostSideRead:
-    """CMP-01 / phase 202 success criterion 1: `firestarter verify <chip>
-    <file>` completes against firmware without ever composing a command
-    dict whose `cmd` is the retired verify ordinal (6, Phase 204) -- it
-    composes only COMMAND_READ (1) and compares chunk by chunk on the host
-    (202-01 D-01/D-02/D-10). The ordinal is asserted as the integer literal
-    6, not the constant: Phase 204 deleted COMMAND_VERIFY from
-    constants.py, and the property this class protects is about what goes
-    on the wire, not about a Python name -- asserting the literal keeps
-    this test alive and meaningful after the symbol is gone.
+    """`firestarter verify <chip> <file>` completes against firmware without
+    ever composing a command dict whose `cmd` is the reserved verify ordinal
+    (6) -- it composes only COMMAND_READ (1) and compares chunk by chunk on
+    the host. The ordinal is asserted as the integer literal 6 because
+    constants.py has no name for it, and the property this class protects
+    is about what goes on the wire.
     """
 
     def test_no_composed_command_dict_carries_the_verify_ordinal(
@@ -463,7 +430,7 @@ class TestVerifyEpromHostSideRead:
     ) -> None:
         """Collect EVERY composed `command_dict` (not just the last) via the
         `connect_via` capture, alongside `fake_serial.written`
-        for the raw wire bytes -- no entry's `cmd` is the retired verify
+        for the raw wire bytes -- no entry's `cmd` is the reserved verify
         ordinal (integer literal 6) and at least one is COMMAND_READ (1)."""
         from firestarter.constants import COMMAND_READ
 
@@ -482,7 +449,7 @@ class TestVerifyEpromHostSideRead:
         assert verdict == 0
         assert command_dicts, "find_and_connect was never called"
         assert all(cd["cmd"] != 6 for cd in command_dicts), (
-            "a composed command dict carried the retired verify ordinal (6)"
+            "a composed command dict carried the reserved verify ordinal (6)"
         )
         assert any(cd["cmd"] == COMMAND_READ for cd in command_dicts)
         # Sanity: the driven exchange actually wrote bytes on the wire (acks).
@@ -527,7 +494,7 @@ class TestVerifyEpromHostSideRead:
     def test_incomplete_compare_never_reports_a_match(
         self, make_comm, fake_serial, tmp_path
     ) -> None:
-        """Standing prohibition this plan carries: a compare that covered
+        """A compare that covered
         fewer bytes than the declared region must never report a clean
         match, even when every byte it DID compare was equal. Simulates a
         device that ends MAIN early (after 4 of 8 declared bytes) -- every
@@ -550,7 +517,7 @@ class TestVerifyEpromHostSideRead:
 
     def test_setup_failure_returns_two(self) -> None:
         """The entry guard returns 2 (matching `consistency_check_eprom`'s
-        own setup-failure convention), not the old bare `False`."""
+        own setup-failure convention), not a bare `False`."""
         operator = EpromOperator(ConfigManager())
         with connect_via(_refuse(SerialError("no board attached"))):
             verdict = operator.verify_eprom(
@@ -561,17 +528,16 @@ class TestVerifyEpromHostSideRead:
 
 
 class TestVerifyEpromReadAbort:
-    """202-04: the default (non-`--full`) compare stops the programmer at
-    the first mismatching byte instead of draining it (CMP-04, D-06), never
-    mistakes the deliberate stop for a fault (D-08), and reports the
-    compared prefix honestly (D-09).
+    """The default (non-`--full`) compare stops the programmer at
+    the first mismatching byte instead of draining it, never
+    mistakes the intended stop for a fault, and reports the
+    compared prefix.
 
     The only in-repo way to observe "stopped acking" is the captured write
     frames (`fake_serial.written`) -- the returned verdict alone cannot
-    distinguish "aborted" from "drained, then reported" (measured project
-    fact). Every test here that claims an abort happened proves it either
-    by the ack-write count or by the chunk-callback call count, never by
-    the verdict alone.
+    distinguish "aborted" from "drained, then reported". Every test here
+    that claims an abort happened proves it either by the ack-write count
+    or by the chunk-callback call count, never by the verdict alone.
     """
 
     @staticmethod
@@ -623,11 +589,10 @@ class TestVerifyEpromReadAbort:
 
         ack_writes = [w for w in fake_serial.written if w == b"OK"]
         # The first two "OK" writes are the state machine's own
-        # phase-transition signals (INIT-phase start, MAIN-phase start),
-        # both pre-existing and orthogonal to this feature. The third is
-        # the per-chunk ack for the FIRST (matching) chunk. No fourth "OK"
-        # is ever written: the mismatching second chunk's ack is withheld
-        # -- that withholding IS the abort.
+        # phase-transition signals (INIT-phase start, MAIN-phase start).
+        # The third is the per-chunk ack for the FIRST (matching) chunk. No
+        # fourth "OK" is ever written: the mismatching second chunk's ack is
+        # withheld -- that withholding IS the abort.
         assert len(ack_writes) == 3, ack_writes
 
         # Port teardown completed cleanly on the error path: a second,
@@ -645,7 +610,7 @@ class TestVerifyEpromReadAbort:
     def test_non_timeout_error_after_intended_abort_returns_two(
         self, make_comm, fake_serial, tmp_path
     ) -> None:
-        """D-08 negative 1: a terminating error frame carrying an id OTHER
+        """A terminating error frame carrying an id OTHER
         than the timeout id is a real fault wearing the abort's clothes --
         it must take the exit-2 path even though the default path DID
         request a stop and DID record one."""
@@ -672,7 +637,7 @@ class TestVerifyEpromReadAbort:
     def test_timeout_on_full_path_with_no_abort_requested_returns_two(
         self, make_comm, fake_serial, tmp_path
     ) -> None:
-        """D-08 negative 2: `--full` never sets an abort_predicate, so
+        """`--full` never sets an abort_predicate, so
         `_read_abort_intended` is False and `_read_abort_stopped_at` stays
         `None` for the whole run. A genuine firmware timeout on that path
         must never be attributed to a stop nobody requested."""
@@ -696,7 +661,7 @@ class TestVerifyEpromReadAbort:
     def test_timeout_outside_the_acceptance_window_returns_two(
         self, make_comm, fake_serial, tmp_path, monkeypatch
     ) -> None:
-        """D-08 negative 3: even with the default path's intent flag set
+        """Even with the default path's intent flag set
         and a stop genuinely recorded, a timeout arriving long after that
         stop is not this stop's consequence -- simulated by moving the
         recorded stop timestamp back beyond
@@ -746,8 +711,7 @@ class TestVerifyEpromReadAbort:
     def test_timeout_just_inside_the_acceptance_window_is_the_intended_abort(
         self, make_comm, fake_serial, tmp_path, monkeypatch
     ) -> None:
-        """207.1 D-05 (202-REVIEW WR-01) -- the deliberate stop's
-        MSG_ERR_TIMEOUT arrives inside the acceptance window, so the run
+        """The intended stop's MSG_ERR_TIMEOUT arrives inside the acceptance window, so the run
         resolves to the abort's own verdict, exit 1 for a mismatch, not
         exit 2; this leg pins the window boundary and makes no abort claim
         of its own, so the class docstring's ack/feed-count rule does not
@@ -796,8 +760,7 @@ class TestVerifyEpromReadAbort:
     def test_timeout_exactly_at_the_acceptance_window_is_the_intended_abort(
         self, make_comm, fake_serial, tmp_path, monkeypatch
     ) -> None:
-        """207.1 D-05 (202-REVIEW WR-01) -- the deliberate stop's
-        MSG_ERR_TIMEOUT arrives inside the acceptance window, so the run
+        """The intended stop's MSG_ERR_TIMEOUT arrives inside the acceptance window, so the run
         resolves to the abort's own verdict, exit 1 for a mismatch, not
         exit 2; this leg pins the window boundary and makes no abort claim
         of its own, so the class docstring's ack/feed-count rule does not
@@ -846,7 +809,7 @@ class TestVerifyEpromReadAbort:
     def test_first_byte_mismatch_aborts_after_one_chunk_and_reports_a_range(
         self, make_comm, fake_serial, tmp_path, caplog
     ) -> None:
-        """CMP-04 boundary: a mismatch AT the first byte of the region is
+        """Boundary: a mismatch AT the first byte of the region is
         still reported as a range and still exits 1 -- the abort fires
         after the very first chunk, so the second (never-sent) chunk's
         bytes are never part of the compared prefix."""
@@ -875,7 +838,7 @@ class TestVerifyEpromReadAbort:
     def test_last_byte_mismatch_completes_normally_not_as_an_abort(
         self, make_comm, fake_serial, tmp_path, caplog
     ) -> None:
-        """CMP-04 boundary, other end: a mismatch AT the last byte of the
+        """Boundary, other end: a mismatch AT the last byte of the
         region still reports a range and exits 1, but the firmware
         completes the read (MAIN arrives) before its ack wait would have
         expired -- a COMPLETE compare, not an abort: compared == total,
@@ -908,7 +871,7 @@ class TestVerifyEpromReadAbort:
     def test_sixteen_consecutive_differences_report_one_range(
         self, make_comm, fake_serial, tmp_path, caplog
     ) -> None:
-        """CMP-04 adjacency: a run of 16 consecutive differing bytes inside
+        """Adjacency: a run of 16 consecutive differing bytes inside
         ONE chunk is one coalesced range with byte count 16, not 16 ranges."""
         payload = bytes(range(16))
         corrupted = bytes(b ^ 0xFF for b in payload)  # every byte differs
@@ -938,7 +901,7 @@ class TestVerifyEpromReadAbort:
     def test_zero_length_region_never_reports_a_clean_pass(
         self, make_comm, fake_serial, tmp_path
     ) -> None:
-        """CMP-04 empty: a zero-length read-back compares as PERFECT
+        """Empty: a zero-length read-back compares as PERFECT
         equality byte-for-byte -- only an explicit length check
         distinguishes "nothing was compared" from a genuine match. No
         predicate ever fires (there is nothing to feed) and the verdict
@@ -962,7 +925,7 @@ class TestVerifyEpromReadAbort:
     def test_two_mismatches_in_one_chunk_report_the_lower_addressed_range(
         self, make_comm, fake_serial, tmp_path, caplog
     ) -> None:
-        """CMP-04 ordering: with mismatches at two separate addresses
+        """Ordering: with mismatches at two separate addresses
         inside ONE chunk, the single default-path range (max_ranges=1) is
         the LOWER-addressed one -- the accumulator retains ranges in feed
         order, and the lower address is coalesced first."""
@@ -996,7 +959,7 @@ class TestVerifyEpromReadAbort:
     def test_aborted_run_counts_are_exact_integers_matching_pre_stop_bytes(
         self, make_comm, fake_serial, tmp_path, monkeypatch
     ) -> None:
-        """CMP-04 precision: on an aborted run, the bad count, the compared
+        """Precision: on an aborted run, the bad count, the compared
         count, and every retained range's byte count are exact `int`
         instances -- never derived from a list length or a float -- and
         the compared count is strictly less than the region total and
@@ -1076,7 +1039,7 @@ class TestVerifyEpromReadAbort:
     def test_verify_abort_logs_no_error(
         self, make_comm, fake_serial, tmp_path, caplog
     ) -> None:
-        """The same deliberate stop on the verify path logs nothing at ERROR
+        """The same intended stop on the verify path logs nothing at ERROR
         and still resolves to exit 1."""
         input_file = tmp_path / "in.bin"
         input_file.write_bytes(b"\x01\x02\x03\x04")
@@ -1213,7 +1176,7 @@ def test_read_timing_default_params_absent_from_command(tmp_path) -> None:
     assert "read-strobe-us" not in captured[0]
 
 
-# RED tests for write_cycle_eprom 3-way verdict
+# write_cycle_eprom 3-way verdict
 
 
 def _make_fake_ctx_write(memory_size: int = 65536):
@@ -1253,10 +1216,7 @@ def _make_fake_state_machine_hw_error():
 
 
 class TestWriteCycleEprom:
-    """Phase-53 RED tests for EpromOperator.write_cycle_eprom (D-06 / XACT-01).
-
-    All four tests MUST FAIL until 53-02 implements write_cycle_eprom.
-    """
+    """Tests for the 3-way verdict of EpromOperator.write_cycle_eprom."""
 
     _MEMORY_SIZE = 65536  # 64 KB canonical EPROM payload
 
@@ -1331,8 +1291,7 @@ class TestWriteCycleEprom:
     def test_write_cycle_eprom_hw_error(self, tmp_path, monkeypatch):
         """HW-error: _run_state_machine returns (False, 'timeout') -> return 2.
 
-        CRITICAL: hw-error MUST NOT be collapsed to 1 (mismatch). The 3-way
-        verdict is load-bearing for the v1.6 RCA diagnostic.
+        CRITICAL: hw-error MUST NOT be collapsed to 1 (mismatch).
         Expected: write_cycle_eprom returns 2 (hw-error), NOT 1.
         """
         source_path = tmp_path / "source.bin"
@@ -1420,7 +1379,7 @@ def _make_fault_inject_state_machine(corrupted_fails: bool = True):
 
 
 class TestFaultInjectCycle:
-    """Phase-53 Plan 02 unit tests for fault_inject_cycle (coverage gate)."""
+    """Unit tests for fault_inject_cycle."""
 
     _MEMORY_SIZE = 65536
 
@@ -1498,14 +1457,14 @@ class TestFaultInjectCycle:
             "Unexpectedly successful corrupted transfer must return False."
         )
 
-    # ----- 53-04 harness-fix regression tests (the false-negative fix) ---------
+    # ----- outgoing hook arming and the bounded connect failure ---------------
 
     def test_outgoing_threads_hook_to_operation_context(self, tmp_path, monkeypatch):
         """The outgoing fault MUST be threaded into _operation_context (i.e. armed at
         connection time) for the corrupted leg, and NOT for the clean follow-on leg.
 
-        This is the core 53-04 fix: the old code set the hook AFTER setup, so a READ
-        (whose MAIN phase sends only plaintext acks) never fired it -> false negative.
+        A READ's MAIN phase sends only plaintext acks, so a hook armed AFTER setup
+        never fires.
         """
         from contextlib import contextmanager
 
@@ -1620,7 +1579,7 @@ class TestFaultInjectCycle:
         assert mutated[-1:] == b"\x00", "corrupt-crc8 keeps the 0x00 delimiter."
 
 
-# harness refinement: measure_command_nak_latency
+# measure_command_nak_latency
 # Per-frame firmware NAK latency on an established single-port connection.
 
 
@@ -1664,11 +1623,7 @@ class TestMeasureCommandNakLatency:
         assert result is False
 
 
-# (RED): SRAM/FRAM blank-check host short-circuit
-#
-# These tests MUST FAIL until Task 2 adds the short-circuit to check_eprom_blank.
-# The negative control (non-SRAM still issues blank-check) MUST PASS both now
-# and after the fix.
+# SRAM/FRAM blank-check host short-circuit
 
 # Minimal eprom_data_dict for an FM1608-class chip (SRAM, proto 0x28).
 # ``algorithm`` is the key the programmer wire dict carries.
@@ -1688,24 +1643,21 @@ _W27C512_LIKE_EPROM_DATA: dict = {
 
 
 class TestSramBlankCheckShortCircuit:
-    """D-30 host short-circuit: SRAM/FRAM blank-check must not reach firmware.
+    """Host short-circuit: SRAM/FRAM blank-check must not reach firmware.
 
     Positive test: FM1608-class (SRAM, 0x28) must short-circuit; the host
     must NOT connect (no blank-check command sent to the firmware).
     Negative control: W27C512 (EEPROM, 0x07) must still connect (the
     short-circuit is SRAM/FRAM-scoped, NOT a blanket disable).
-
-    T-84-04 mitigation: the negative control makes the EEPROM path regression-proof.
     """
 
     def test_sram_blank_check_short_circuits_before_setup(self) -> None:
         """FM1608-class SRAM chip: check_eprom_blank must NOT connect.
 
-        The host short-circuit should fire immediately, returning 2 (D-12:
-        a refusal, not a "not blank" verdict -- a part with no factory-blank
+        The host short-circuit should fire immediately, returning 2 (a
+        refusal, not a "not blank" verdict -- a part with no factory-blank
         state has no blank verdict to report) without reaching the firmware
-        command layer.  This test MUST FAIL until Task 2 implements the
-        short-circuit (RED gate).
+        command layer.
         """
         op = EpromOperator(ConfigManager())
         with connect_via(_refuse(SerialError("no board attached"))) as connects:
@@ -1716,13 +1668,12 @@ class TestSramBlankCheckShortCircuit:
             "SRAM blank-check must short-circuit BEFORE connecting; "
             f"the host connected with: {connects}"
         )
-        # 202-05 D-12: the result must be 2, an honest refusal -- not a
-        # "not blank" verdict, and not the old bare False.
+        # The result must be 2, a refusal -- not a "not blank" verdict.
         assert result == 2
 
     def test_real_resolved_sram_dict_short_circuits(self) -> None:
         """The wire dict from the real `resolve_chip` carries `algorithm`
-        only; the short-circuit must fire on it (it was inert before)."""
+        only; the short-circuit must fire on it."""
         from firestarter.chip_resolver import resolve_chip
         from firestarter.database import EpromDatabase
 
@@ -1736,8 +1687,7 @@ class TestSramBlankCheckShortCircuit:
     def test_eeprom_blank_check_still_reaches_setup(self) -> None:
         """Negative control: W27C512 (EEPROM, 0x07) must still connect.
 
-        The short-circuit must NOT disable blank-check for real EPROM/EEPROM chips
-        (T-84-04 mitigated).  This test MUST PASS both before and after the fix.
+        The short-circuit must NOT disable blank-check for real EPROM/EEPROM chips.
         """
         op = EpromOperator(ConfigManager())
         # The connect is refused, so the operation ends without serial I/O.
@@ -1753,9 +1703,8 @@ class TestSramBlankCheckShortCircuit:
 
 # Minimal eprom_data_dict for the blank-check host-side-read tests below --
 # a small `memory-size` so a single fed MSG_DATA_CHUNK covers the whole
-# declared region without needing an explicit --size (that CLI option lands
-# in Task 2; `check_eprom_blank`'s own region-length computation from
-# cmd_data's address/memory-size pair does not need it to be exercised).
+# declared region without an explicit --size (`check_eprom_blank` computes
+# the region length from cmd_data's address/memory-size pair).
 _BLANK_EPROM_DATA: dict = {
     "memory-size": 8,
     "flags": 0,
@@ -1764,22 +1713,18 @@ _BLANK_EPROM_DATA: dict = {
 
 
 class TestCheckEpromBlankHostSideRead:
-    """CMP-02 / phase 202 success criterion 1, second command: `firestarter
-    blank <chip>` completes against firmware that still carries the
-    blank-check ordinal without ever composing a command dict whose `cmd`
-    is that ordinal (the blank-check command's own wire ordinal, 4 --
-    retired from constants.py in Phase 204 Plan 03; asserted below on the
-    integer literal, not the deleted symbol, per that same plan's own
-    precedent for its retired verify-ordinal sibling below) -- it composes
-    only COMMAND_READ (1) and compares chunk by chunk on the host against a
-    constant blank byte (202-05 D-02/D-04/D-10).
+    """`firestarter blank <chip>` completes against firmware without ever
+    composing a command dict whose `cmd` is the reserved blank-check ordinal
+    (4, asserted as an integer literal because constants.py has no name for
+    it) -- it composes only COMMAND_READ (1) and compares chunk by chunk on
+    the host against a constant blank byte.
     """
 
     def test_no_composed_command_dict_carries_the_blank_check_ordinal(
         self, make_comm, fake_serial
     ) -> None:
         """Collect EVERY composed `command_dict` via the `connect_via`
-        capture -- no entry's `cmd` is the retired blank-check
+        capture -- no entry's `cmd` is the reserved blank-check
         ordinal (4) and at least one is COMMAND_READ (1)."""
         from firestarter.constants import COMMAND_READ
 
@@ -1832,13 +1777,13 @@ class TestCheckEpromBlankHostSideRead:
 
 
 class TestCheckEpromBlankSharesTheOneCompareDrive:
-    """D-02: `verify_eprom` and `check_eprom_blank` must not carry two
+    """`verify_eprom` and `check_eprom_blank` must not carry two
     copies of the accumulator loop -- both call the SAME shared private
-    drive helper rather than each rolling their own."""
+    drive helper."""
 
 
 class TestBlankExpectedBytesPullCallback:
-    """D-04: `check_eprom_blank`'s pull callback allocates at most the
+    """`check_eprom_blank`'s pull callback allocates at most the
     requested chunk length per call -- never a device-sized buffer, no
     matter how large a single requested length is."""
 
@@ -1852,7 +1797,7 @@ class TestBlankExpectedBytesPullCallback:
 
 
 # pin the SDP payload-free wire shape + the emitted
-# `flags` residue + the new FLAG_SKIP_SDP_UNLOCK bit, all at the wire
+# `flags` residue + the FLAG_SKIP_SDP_UNLOCK bit, all at the wire
 # boundary (the composed command_dict SerialCommunicator.find_and_connect
 # receives), not at the Python function-return boundary.
 
@@ -1881,8 +1826,7 @@ def _run_and_capture(method_callable, command_dicts: list[dict], *, payload: byt
 
 
 class TestOrdinalsNeverSentByVerifyOrBlank:
-    """CMP-01, CMP-02, phase success criterion 1: neither `verify` nor
-    `blank` ever composes a command dict carrying the blank-check ordinal
+    """Neither `verify` nor `blank` ever composes a command dict carrying the blank-check ordinal
     (4) or the verify ordinal (6) -- proven across four runs (a clean
     verify, a mismatching verify, a clean blank, and a non-blank blank),
     collected into a list rather than a single slot so the assertion reads
@@ -1890,12 +1834,8 @@ class TestOrdinalsNeverSentByVerifyOrBlank:
     used the read ordinal".
 
     Both ordinals are asserted as integer literals, not constants: the
-    property this class protects is about what goes on the wire, not about
-    a Python name, so it stays alive and meaningful independent of either
-    symbol's lifecycle. COMMAND_VERIFY was retired from constants.py in
-    Phase 204 Plan 01, and COMMAND_BLANK_CHECK in Phase 204 Plan 03 (this
-    same phase) -- this test already asserted both literals are never
-    sent, so neither removal changes anything here.
+    property this class protects is about what goes on the wire, and
+    constants.py has no name for either reserved ordinal.
     """
 
     def test_no_run_composes_either_retired_ordinal(self, tmp_path) -> None:
@@ -1945,7 +1885,7 @@ class TestOrdinalsNeverSentByVerifyOrBlank:
             "a composed command dict carried the blank-check ordinal (4)"
         )
         assert all(cd["cmd"] != 6 for cd in command_dicts), (
-            "a composed command dict carried the retired verify ordinal (6)"
+            "a composed command dict carried the reserved verify ordinal (6)"
         )
         assert all(cd["cmd"] == COMMAND_READ for cd in command_dicts), (
             "every composed command dict must carry the read ordinal"
@@ -1956,9 +1896,9 @@ _RETIRED_SKIP_BLANK_CHECK_FLAG = 0x08
 
 
 def test_no_option_combination_composes_the_retired_control_flag() -> None:
-    """FWBLANK-04: the retired skip-blank-check flag (0x08) is never sent.
-    Every combination of the CLI's flag options leaves that bit clear,
-    including `-b` (blank_check=False), the option that used to set it."""
+    """The reserved control flag 0x08 is never sent. Every combination of
+    the CLI's flag options leaves that bit clear, including `-b`
+    (blank_check=False)."""
     import itertools
 
     from firestarter.cli_handlers import _build_op_flags
@@ -2004,18 +1944,17 @@ def test_verify_and_blank_send_no_retired_control_flag(tmp_path) -> None:
 
 
 class TestSdpOperationsWireShape:
-    """v1.22 HOST-01 / HOST-02: sdp_unlock/sdp_lock are payload-free (cmd 9 /
-    cmd 10, no `#` data frame, no host DONE round-trip); the DB's firmware-inert
-    FLAG_CAN_ERASE residue and the new FLAG_SKIP_SDP_UNLOCK bit both reach the
-    composed command_dict.
+    """sdp_unlock/sdp_lock are payload-free (cmd 9 / cmd 10, no `#` data
+    frame, no host DONE round-trip); the DB's FLAG_CAN_ERASE bit and the
+    FLAG_SKIP_SDP_UNLOCK bit both reach the composed command_dict.
     """
 
     def test_sdp_unlock_emits_cmd_9_payload_free(self, make_comm, fake_serial) -> None:
-        """v1.22 HOST-01: sdp_unlock composes cmd == 9 and drives INIT->MAIN->END
+        """sdp_unlock composes cmd == 9 and drives INIT->MAIN->END
         with no main_phase_handler — only send_ack("OK") writes occur; no `#`
         data frame is ever written and send_done("DONE") is never called,
         because _run_state_machine falls through to _main_phase_simple exactly
-        like erase_eprom's precedent.
+        like erase_eprom.
         """
 
         fake_serial.feed(build_frame(MSG_INIT_DONE, b""))
@@ -2033,7 +1972,7 @@ class TestSdpOperationsWireShape:
         assert not any(b"DONE" in chunk for chunk in fake_serial.written)
 
     def test_sdp_lock_emits_cmd_10_payload_free(self, make_comm, fake_serial) -> None:
-        """v1.22 HOST-01: sdp_lock composes cmd == 10, same payload-free shape
+        """sdp_lock composes cmd == 10, same payload-free shape
         as sdp_unlock above — no `#` data frame, no host DONE round-trip.
         """
 
@@ -2051,7 +1990,7 @@ class TestSdpOperationsWireShape:
         assert not any(b"DONE" in chunk for chunk in fake_serial.written)
 
     def test_sdp_unlock_setup_failure_returns_false(self) -> None:
-        """v1.22 HOST-01: when find_and_connect fails (as _setup_operation
+        """When find_and_connect fails (as _setup_operation
         handles it), sdp_unlock returns False without raising."""
         from firestarter.exceptions import ProgrammerNotFoundError
 
@@ -2061,7 +2000,7 @@ class TestSdpOperationsWireShape:
         assert ok is False
 
     def test_sdp_lock_setup_failure_returns_false(self) -> None:
-        """v1.22 HOST-01: same setup-failure guard for sdp_lock."""
+        """Same setup-failure guard for sdp_lock."""
         from firestarter.exceptions import ProgrammerNotFoundError
 
         operator = EpromOperator(ConfigManager())
@@ -2072,34 +2011,16 @@ class TestSdpOperationsWireShape:
     def test_sdp_command_flags_carry_the_db_can_erase_bit(
         self, make_comm, fake_serial
     ) -> None:
-        """REVERSAL RECORD (Phase 121 D-12): this test previously asserted the
-        composed command_dict["flags"] for an at28c256 input is 2
-        (FLAG_CAN_ERASE), NOT 0 -- on the claim that
-        `database.py`'s (former) `algo != 5` exclusion set FLAG_CAN_ERASE
-        (0x02) for every EEPROM / Flash-EEPROM part with algorithm != 5,
-        including all 84 protocol-0x0D chips, and that this was safe because
-        configure_eeprom28c never reads the bit (firmware-inert).
+        """The composed command_dict["flags"] for an at28c256 carries
+        FLAG_CAN_ERASE: `configure_eeprom28c` implements the AN-0544B
+        software chip erase and `CMD_ERASE` is wired to it.
 
-        D-12 reversed that POLICY, not the fact: configure_eeprom28c still
-        never reads FLAG_CAN_ERASE -- the firmware-inertness claim was never
-        wrong. What changed at the time was that an inert-but-false
-        capability advertisement is still false: DEVTEST-01's `dev test`
-        sweep reads it and plans a real erase step that reports OK having
-        done nothing. `database.py` excluded algorithm 13 (0x0D) as well as
-        5, so the wire flags for at28c256 were 0, not 2.
-
-        REVERSAL RECORD (Phase 153, ERASE-03): Phase 153 restores the bit at
-        the source because `configure_eeprom28c` now implements the
-        AN-0544B software chip erase and `CMD_ERASE` is wired to it, so the
-        wire flags for a 0x0D part carry FLAG_CAN_ERASE again. This leg now
-        exists to catch a future reader clearing the bit a second time.
-
-        Per D-153-05: carrying the bit on an SDP command frame does NOT mean
-        an SDP command erases anything. The bit is a capability
-        advertisement read only by the firmware's standalone-erase
-        precondition (`eprom_erase`'s refusal gate in `eprom_operations.cpp`);
-        no erase-on-write block was added to the 0x0D write path, and
-        sdp_unlock itself performs no erase.
+        Carrying the bit on an SDP command frame does NOT mean an SDP
+        command erases anything. The bit is a capability advertisement read
+        only by the firmware's standalone-erase precondition
+        (`eprom_erase`'s refusal gate in `eprom_operations.cpp`); the 0x0D
+        write path has no erase-on-write block, and sdp_unlock itself
+        performs no erase.
         """
         from firestarter.constants import FLAG_CAN_ERASE
 
@@ -2114,10 +2035,10 @@ class TestSdpOperationsWireShape:
         assert captured[0]["flags"] & FLAG_CAN_ERASE
 
     def test_skip_sdp_unlock_bit_reaches_the_wire(self, make_comm, fake_serial) -> None:
-        """v1.22 HOST-02: build_flags(skip_sdp_unlock=True) passed as
-        operation_flags into sdp_unlock reaches the composed command_dict's
-        "flags" value with bit 0x100 set -- the HOST-02 oracle at the wire
-        boundary rather than at the build_flags function-return boundary.
+        """build_flags(skip_sdp_unlock=True) passed as operation_flags into
+        sdp_unlock reaches the composed command_dict's "flags" value with bit
+        0x100 set -- checked at the wire boundary, not at the build_flags
+        return value.
         """
         from firestarter.constants import FLAG_SKIP_SDP_UNLOCK
         from firestarter.eprom_operations import build_flags
@@ -2179,16 +2100,15 @@ def _drive_write_eprom_for_ack_check(
 
 
 def test_missing_sdp_ack_fails_the_write_loudly(tmp_path, caplog) -> None:
-    """v1.22 HOST-06 / D-15: this is the flag half of HOST-06's asymmetry --
-    an unknown command produces a loud firmware error (D-14, plan 120-08),
-    but an unknown flag bit produces SILENCE, so the ack's absence is the
-    only signal available. --skip-sdp-unlock was set; the wire stream
+    """An unknown command produces a loud firmware error, but an unknown
+    flag bit produces SILENCE, so the ack's absence is the only signal
+    available. --skip-sdp-unlock was set; the wire stream
     completes an otherwise-successful write (INIT -> MAIN -> END all ack)
     but never emits MSG_WARN_SDP_UNLOCK_SKIPPED (0x86). write_eprom must
     fail the operation and report plainly that the opt-out was not
-    honoured -- this DETECTS after the fact, it does not PREVENT: on old
-    firmware the unlock has already been emitted by the time the user is
-    told.
+    honoured -- this DETECTS after the fact, it does not PREVENT: on
+    firmware that ignores the flag, the unlock has already been emitted by
+    the time the user is told.
     """
     with caplog.at_level(logging.ERROR, logger="EpromOperator"):
         ok = _drive_write_eprom_for_ack_check(
@@ -2206,7 +2126,7 @@ def test_missing_sdp_ack_fails_the_write_loudly(tmp_path, caplog) -> None:
 
 
 def test_sdp_ack_honoured_produces_no_complaint(tmp_path, caplog) -> None:
-    """v1.22 HOST-06 / D-15: the converse leg -- proves the check does not
+    """The converse leg -- proves the check does not
     over-fire. Same flag, same otherwise-successful stream, PLUS the 0x86
     ack. write_eprom's return value must be unchanged from a normal
     successful write, and no missing-ack complaint may be emitted.
@@ -2224,7 +2144,7 @@ def test_sdp_ack_honoured_produces_no_complaint(tmp_path, caplog) -> None:
 
 
 def test_ack_check_does_not_run_when_the_flag_was_not_set(tmp_path, caplog) -> None:
-    """v1.22 HOST-06 / D-15: --skip-sdp-unlock was NOT set. Even though the
+    """--skip-sdp-unlock was NOT set. Even though the
     0x86 ack never arrives, write_eprom's return value is unchanged and no
     missing-ack complaint is emitted -- proving the check is scoped to the
     flag rather than unconditional.
@@ -2244,12 +2164,12 @@ def test_ack_check_does_not_run_when_the_flag_was_not_set(tmp_path, caplog) -> N
 def test_seen_message_ids_records_decoded_ids_and_stays_bounded(
     make_comm, fake_serial
 ) -> None:
-    """v1.22 HOST-06 / D-15: _decode_id_frame records every successfully
+    """_decode_id_frame records every successfully
     decoded id into the connection's bounded seen_message_ids set. An
     unknown id that codec.decode_id_frame drops (catalog miss) does not
     raise and is never added to the record -- the record is keyed off
     decode SUCCESS, not raw frame arrival, and stays a plain set of
-    integers, never anything sized from frame content (T-120-39).
+    integers, never anything sized from frame content.
     """
     from firestarter.codec import CATALOG
     from firestarter.messages import MSG_WARN_SDP_UNLOCK_SKIPPED

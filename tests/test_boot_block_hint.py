@@ -1,16 +1,16 @@
 """
-FIX-01b (Phase 94 Plan 03) — boot-block-locked heuristic hint tests.
+Boot-block-locked heuristic hint tests.
 
 Tests that a flash4 (protocol 0x05) write-timeout whose failing address
 falls in the first or last 16K of the chip surfaces a clear boot-block-locked
 inference hint, and that a mid-chip address does NOT emit the hint.
 
-Three behaviour cases (per plan task 1 acceptance criteria):
+Three behaviour cases:
   1. first-16K  address (< 0x4000)               → hint emitted
   2. last-16K   address (>= mem_size - 0x4000)   → hint emitted
   3. mid-region address (e.g. 0x040000)           → NO hint (bare timeout only)
 
-T-94-MISLABEL mitigation (STRIDE register):
+Mislabel guard:
   The hint uses inference language ("may be locked", "§6.6 boot-block lockout",
   "irreversible", ">=0x4000") — see assertion list in each test.
   It does NOT claim confirmation (only the firmware DETECT read can confirm
@@ -23,7 +23,7 @@ Test approach: pure-host, no serial I/O.
   Response, a protocol id, and a mem_size, and returns either a hint string
   or None.
 
-Phase 93 RCA boundary evidence:
+Bench boundary evidence:
   0x3F00 FAIL / 0x4000 PASS → boundary is exactly 16K = 0x4000.
 """
 
@@ -55,9 +55,9 @@ def test_boot_block_hint_first_16k() -> None:
     resp = _make_timeout_response(0x0000FF)
     hint = _boot_block_hint_message(resp, _PROTO_FLASH4, _MEM_SIZE_W29C040)
     assert hint is not None, (
-        "FIX-01b: boot-block hint must be returned for first-16K address 0x0000ff"
+        "boot-block hint must be returned for first-16K address 0x0000ff"
     )
-    # Inference substrings required by the plan (A3 / T-94-MISLABEL)
+    # Inference substrings the hint must carry
     assert "may be" in hint, "hint must use inference language 'may be'"
     assert "6.6" in hint, "hint must reference the datasheet §6.6 section"
     assert "irreversible" in hint.lower(), (
@@ -73,7 +73,7 @@ def test_boot_block_hint_first_16k_boundary_inclusive() -> None:
     resp = _make_timeout_response(0x3FFF)
     hint = _boot_block_hint_message(resp, _PROTO_FLASH4, _MEM_SIZE_W29C040)
     assert hint is not None, (
-        "FIX-01b: boot-block hint must be returned for address 0x3FFF "
+        "boot-block hint must be returned for address 0x3FFF "
         "(last byte of first 16K boot block)"
     )
 
@@ -81,14 +81,14 @@ def test_boot_block_hint_first_16k_boundary_inclusive() -> None:
 def test_boot_block_hint_first_16k_boundary_exclusive() -> None:
     """Address 0x4000 (first address OUTSIDE first 16K) must NOT emit the hint.
 
-    Phase 93 RCA: 0x3F00 = FAIL (locked), 0x4000 = PASS (unlocked).
+    On the bench: 0x3F00 = FAIL (locked), 0x4000 = PASS (unlocked).
     The boundary is at 0x4000, which is the first writable address.
     """
     resp = _make_timeout_response(0x4000)
     hint = _boot_block_hint_message(resp, _PROTO_FLASH4, _MEM_SIZE_W29C040)
     assert hint is None, (
-        "FIX-01b: no boot-block hint must be returned for address 0x4000 "
-        "(first address outside first 16K boot block — unlocked per Phase 93 RCA)"
+        "no boot-block hint must be returned for address 0x4000 "
+        "(first address outside the first 16K boot block)"
     )
 
 
@@ -99,7 +99,7 @@ def test_boot_block_hint_last_16k() -> None:
     resp = _make_timeout_response(last_16k_start + 0x100)
     hint = _boot_block_hint_message(resp, _PROTO_FLASH4, _MEM_SIZE_W29C040)
     assert hint is not None, (
-        "FIX-01b: boot-block hint must be returned for last-16K address "
+        "boot-block hint must be returned for last-16K address "
         f"0x{last_16k_start + 0x100:06x}"
     )
     assert "may be" in hint
@@ -110,13 +110,13 @@ def test_boot_block_hint_last_16k() -> None:
 def test_boot_block_hint_mid_region_no_hint() -> None:
     """flash4 timeout at a mid-chip address must NOT emit the boot-block hint.
 
-    T-94-MISLABEL: unrelated write faults in the middle of the chip must not
+    Unrelated write faults in the middle of the chip must not
     be labelled as boot-block issues.
     """
     resp = _make_timeout_response(0x040000)  # well inside writable region
     hint = _boot_block_hint_message(resp, _PROTO_FLASH4, _MEM_SIZE_W29C040)
     assert hint is None, (
-        "FIX-01b (T-94-MISLABEL): boot-block hint must NOT be returned for "
+        "boot-block hint must NOT be returned for "
         "mid-chip address 0x040000; only first/last 16K should trigger the hint"
     )
 
@@ -130,7 +130,7 @@ def test_boot_block_hint_non_flash4_protocol_no_hint() -> None:
     resp = _make_timeout_response(0x0000FF)  # first-16K address
     hint = _boot_block_hint_message(resp, 0x07, _MEM_SIZE_W29C040)
     assert hint is None, (
-        "FIX-01b: boot-block hint must NOT be returned for non-flash4 protocol 0x07"
+        "boot-block hint must NOT be returned for non-flash4 protocol 0x07"
     )
 
 
@@ -144,5 +144,5 @@ def test_boot_block_hint_non_timeout_id_no_hint() -> None:
     resp = decoded_response(MSG_ERR_VERIFY, bytes(5))
     hint = _boot_block_hint_message(resp, _PROTO_FLASH4, _MEM_SIZE_W29C040)
     assert hint is None, (
-        "FIX-01b: boot-block hint must NOT be returned for non-timeout error IDs"
+        "boot-block hint must NOT be returned for non-timeout error IDs"
     )

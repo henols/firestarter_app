@@ -4,18 +4,15 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Unit tests for firestarter.submit (v1.21 Phase 113).
+Unit tests for firestarter.submit.
 
 No PATH, network, or browser is ever touched -- every seam (`which_fn`,
 `run_fn`) is injected with a `Mock`.
 
-Phase 121 Plan 11 (DEVTEST-05/06) added: `find_prior_report`/`comment_via_gh`
-unit legs (D-09/D-11); `submit_report`'s dedup-first/always-ask/comment-on-
-duplicate behavioural legs (D-09/D-10/D-11); and a deny-set widening of the
-negative-argv idiom covering both `gh` paths' short forms (DEVTEST-06,
-RESEARCH Pitfall 6) -- see the "Task 3: deny-set negative argv" section
-below for the deliberate-break proof demonstrating the single-flag
-assertion it replaces would have missed the short `-l` form.
+Also covers the `find_prior_report`/`comment_via_gh` units,
+`submit_report`'s dedup-first/always-ask/comment-on-duplicate behaviour, and
+a deny-set negative-argv check that covers the short flag forms of both `gh`
+paths (for example the short `-l` form of `--label`).
 """
 
 from __future__ import annotations
@@ -28,7 +25,7 @@ import pytest
 
 from firestarter import submit
 
-# sanitize_dict -- one test per leak vector (A3 fails-open discipline)
+# sanitize_dict -- one test per leak vector
 
 
 def _capturing_console() -> tuple[Mock, list]:
@@ -156,9 +153,8 @@ def test_sanitize_uses_getpass_default_when_user_omitted(monkeypatch):
 
 
 def test_sanitize_leaves_the_rail_reading_disclosure_byte_identical():
-    """ATTR-06 / T-178-01: `rail_reading_disclosure` rides `to_dict()`, the
-    only input the sanitizer deep-scrubs -- proving the new string key
-    contains none of the scrubbable vectors (no home dir, no device path, no
+    """`rail_reading_disclosure` rides `to_dict()`, the only input the
+    sanitizer deep-scrubs -- proving the string key contains none of the scrubbable vectors (no home dir, no device path, no
     username) that `_SCRUBS` would otherwise have had to rewrite."""
     from firestarter.diagnostic_report import _RAIL_READING_DISCLOSURE
 
@@ -240,7 +236,7 @@ def test_a_transport_fault_reason_survives_the_markdown_reason_cell():
 
 
 def test_is_submittable_is_unchanged_by_the_status_axis():
-    """D-11: `is_submittable` has no run-validity term. Its truth table is
+    """`is_submittable` has no run-validity term. Its truth table is
     True only when `chip`, `protocol` and `host_version` are all truthy,
     irrespective of the report's status axis (which `is_submittable` never
     even receives -- it takes only `AutoCapture`)."""
@@ -254,7 +250,7 @@ def test_is_submittable_is_unchanged_by_the_status_axis():
 
 
 def test_a_transport_faulted_report_still_reaches_the_confirm_prompt():
-    """D-11/ATTR-05: a transport-faulted report still reaches `confirm_fn`
+    """A transport-faulted report still reaches `confirm_fn`
     -- auto-classification changes the title and disposition only, never
     the offer to file. Calling `submit_report` a SECOND time on the same
     report reaches a fresh `confirm_fn` mock once again (the idempotency
@@ -295,7 +291,7 @@ def test_title_reflects_fail_verdict():
 
 
 def test_title_shows_the_canonical_part_number_when_it_differs_from_the_raw_token():
-    """RPT-F1/D-01/D-03: when `auto_capture.canonical_part_number` is set
+    """When `auto_capture.canonical_part_number` is set
     and differs from the raw `chip` argument, the title shows the
     canonical, not the raw token -- single-sourced off `report.to_dict()`,
     never re-selected."""
@@ -325,9 +321,9 @@ def test_build_body_table_from_sanitized_steps():
                 "verdict": "BAD",
                 "reason": "port /dev/tty<redacted> gone",
                 "duration_s": 41.875,
-                # The N>=2 repeat policy's own number, reaching the filed
-                # body for the first time (schema 1.7): a triager can tell
-                # this write ran twice without unfolding the JSON block.
+                # The N>=2 repeat policy's own number in the filed body
+                # (schema 1.7): a triager can tell this write ran twice
+                # without unfolding the JSON block.
                 "run_count": 2,
             },
             # Neither a `duration_s` NOR a `run_count` key: a pre-1.5 /
@@ -361,25 +357,17 @@ def test_reason_text_verdict_keyed_suppression(verdict, reason, expected):
 
 
 def test_build_body_na_row_reason_absent_everywhere_skipped_retains_it():
-    """Quick task 260822-gxx, operator reversal mid-run ("Actually if a step
-    is NA no reason shall never be reported in any place"): this test used
-    to prove the ORIGINAL D-2 -- an NA row's reason suppressed in the table
-    half but retained verbatim in the fenced JSON half. That guarantee is
-    now the opposite; do not "restore" it as a regression fix.
+    """An NA row's reason is absent from both the table half and the fenced
+    JSON half; a SKIPPED row's reason is kept.
 
-    Suppression for an NA row now happens one layer up, in
+    Suppression for an NA row happens one layer up, in
     `DiagnosticReport._step_dict()` (`firestarter/diagnostic_report.py`) --
     `submit.build_body` receives an ALREADY-sanitized dict and never sees
-    `REASON_WRONG_PROTOCOL` at all by the time it runs, in either half. This
-    fixture is built to match that real upstream shape (`reason: ""` on the
-    NA step) rather than a hand-authored prose string, so it does not
-    misrepresent what the pipeline actually hands `build_body` post-gxx.
-    `build_body` itself received NO code change in this delta -- this test
-    exists to pin that its existing "empty reason renders `-`" contract
-    (already covered for a `reason: ""` NA row by
-    `test_build_body_table_from_sanitized_steps`) still holds when combined
-    with a SKIPPED row that must NOT be suppressed (D-1's non-vacuity proof,
-    still locked)."""
+    `REASON_WRONG_PROTOCOL` at all, in either half. This fixture matches
+    that real upstream shape (`reason: ""` on the NA step). The test pins
+    that the "empty reason renders `-`" contract (also covered for a
+    `reason: ""` NA row by `test_build_body_table_from_sanitized_steps`)
+    holds when combined with a SKIPPED row that must NOT be suppressed."""
     from firestarter.sdp_capability import REASON_WRONG_PROTOCOL
 
     sanitized = {
@@ -387,9 +375,9 @@ def test_build_body_na_row_reason_absent_everywhere_skipped_retains_it():
             {
                 "op": "sdp-lock",
                 "verdict": "NA",
-                # Reflects real `_step_dict()` output post-260822-gxx: an
-                # NA step's reason is suppressed to "" before it ever
-                # reaches `sanitized_dict`/`build_body`.
+                # Reflects real `_step_dict()` output: an NA step's reason
+                # is suppressed to "" before it ever reaches
+                # `sanitized_dict`/`build_body`.
                 "reason": "",
                 "duration_s": None,
                 "run_count": 0,
@@ -582,8 +570,8 @@ def test_build_issue_url_has_no_labels_param():
 def test_build_issue_url_not_derived_from_git_remote():
     url = submit.build_issue_url("t", "b")
     assert submit.SUBMIT_REPO in url
-    # Literal on purpose: the project-wide tracker per firestarter_prom#6,
-    # NOT the repo this code lives in. A silent retarget must fail here.
+    # A literal: the project-wide tracker, NOT the repo this code lives in.
+    # A silent retarget must fail here.
     assert submit.SUBMIT_REPO == "henols/firestarter"
 
 
@@ -663,13 +651,13 @@ def test_submit_via_gh_argv_carries_nothing_permission_gated():
 
 
 def test_submit_via_gh_argv_targets_the_project_wide_tracker():
-    # 120-12: a repo-target-specific negative leg (Idiom B). A mocked run_fn
-    # cannot prove GitHub actually accepts issues at henols/firestarter_prom
-    # -- that requires a live create against the real API. What it CAN
-    # honestly prove is that the create-path argv never carries the wrong
-    # repo slug (`henols/firestarter_app`, the repo this code lives in, per
-    # firestarter_prom#6) and always carries `--repo henols/firestarter_prom`
-    # immediately adjacent, with no `shell=True` escape hatch alongside it.
+    # A repo-target-specific negative leg. A mocked run_fn cannot prove
+    # GitHub actually accepts issues at henols/firestarter -- that requires
+    # a live create against the real API. What it CAN prove is that the
+    # create-path argv never carries the wrong repo slug
+    # (`henols/firestarter_app`, the repo this code lives in) and always
+    # carries `--repo henols/firestarter` immediately adjacent, with no
+    # `shell=True` escape hatch alongside it.
     run_fn = Mock(
         return_value=Mock(
             returncode=0,
@@ -759,8 +747,7 @@ def test_gh_create_argv_carries_no_permission_gated_flag(flag):
     argv = run_fn.call_args[0][0]
     assert isinstance(argv, list)
     assert flag not in argv
-    # The list-argv + no-shell assertions (the
-    # pre-existing idiom this widens).
+    # The list-argv + no-shell assertions.
     assert "gsd-inbox" not in " ".join(argv)
     assert "shell" not in run_fn.call_args.kwargs
 
@@ -892,8 +879,7 @@ def _oversize_json_only_body(repeats: int = 183) -> str:
     # is used because a space percent-encodes to `%20` (3 bytes for 1 raw
     # char), which is what pushes the ENCODED url over the escalate
     # threshold while the RAW body char count stays comfortably under it
-    # -- proving the measurement keys on the encoded URL, not the raw body
-    # (Pitfall 3).
+    # -- proving the measurement keys on the encoded URL, not the raw body.
     sanitized = {
         "steps": [{"op": "id", "verdict": "OK", "reason": "-"}],
         "payload": "a b c d e f g h i j " * repeats,
@@ -1114,13 +1100,11 @@ def test_refuse_missing_chip_names_chip():
 
 
 def test_offtty_prints_url_not_body_and_never_sends():
-    """Retargeted by quick task 260821-spg: `submit_report` used to echo
-    the sanitized body to the console off-TTY; that echo is gone. This
-    test now asserts the INVERSE -- the markdown table line the body
-    carries never reaches anything printed -- which is meaningful rather
-    than vacuous because `build_body` is still called and `body` still
-    reaches `build_issue_url` below (proven by the URL assertion staying):
-    the test proves the ECHO went, not that the body stopped being built.
+    """Off a TTY, `submit_report` does not echo the sanitized body to the
+    console: the markdown table line the body carries never reaches
+    anything printed. This is not vacuous: `build_body` is still called and
+    `body` reaches `build_issue_url` (proven by the URL assertion), so the
+    test proves there is no ECHO, not that the body is not built.
     """
     r = _submit()
 
@@ -1134,12 +1118,10 @@ def test_offtty_prints_url_not_body_and_never_sends():
 
 
 def test_tty_prints_no_body_before_the_confirm_prompt():
-    """The second removed echo (quick task 260821-spg): on the interactive
-    path, `submit_report` used to print the sanitized body before reaching
-    the filing confirm prompt. No existing test covered that echo's
-    absence -- this one does: the confirm prompt is still reached (and
-    declined, so nothing is filed), but the body's markdown table line is
-    never printed."""
+    """On the interactive path, `submit_report` does not print the
+    sanitized body before the filing confirm prompt: the confirm prompt is
+    reached (and declined, so nothing is filed), but the body's markdown
+    table line is never printed."""
     r = _submit(tty=True, confirm=False)
 
     assert not any("| id | OK |" in m for m in r.printed)
@@ -1168,9 +1150,8 @@ def test_tty_confirm_gh_available_dispatches_to_gh_not_browser():
 
 
 def test_tty_confirm_gh_success_echoes_the_created_issue_url():
-    # Step 6: the URL submit_via_gh returns must reach the tester. Before this,
-    # a successful submission printed nothing -- indistinguishable from a
-    # failed one (proven live: firestarter_prom#18 was filed with no output).
+    # The URL submit_via_gh returns must reach the tester, so a successful
+    # submission is distinguishable from a failed one.
     created = f"https://github.com/{submit.SUBMIT_REPO}/issues/18"
     r = _submit(tty=True, gh="/usr/bin/gh", run_fn=_gh_files(created + "\n"))
 
@@ -1202,7 +1183,7 @@ def test_tty_confirm_gh_create_fails_falls_back_to_browser():
 
 
 def test_submit_report_gh_failure_surfaces_stderr_before_browser_fallback():
-    # Honest ordering: the stderr-narrating print from Task 1's gh-failure
+    # Ordering: the stderr-narrating print from submit_via_gh's gh-failure
     # path, plus submit_report's own degradation statement, must both
     # appear BEFORE the browser_open fallback call -- not merely alongside
     # it. A single shared `printed` list (fed by both console.print AND a
@@ -1388,8 +1369,8 @@ def test_comment_body_sent_is_sanitized():
 
 
 def test_auto_submit_default_is_unchanged_on_a_tty():
-    """Called without `auto_submit`, behavior is byte-identical to today on
-    a TTY: the confirm prompt is still reached."""
+    """Called without `auto_submit` on a TTY: the confirm prompt is
+    reached."""
     r = _submit(tty=True, confirm=False)
 
     r.isatty_fn.assert_called_once()
@@ -1397,8 +1378,8 @@ def test_auto_submit_default_is_unchanged_on_a_tty():
 
 
 def test_auto_submit_default_is_unchanged_off_a_tty():
-    """Called without `auto_submit`, behavior is byte-identical to today off
-    a TTY: `isatty_fn` is consulted and nothing is filed."""
+    """Called without `auto_submit` off a TTY: `isatty_fn` is consulted and
+    nothing is filed."""
     r = _submit()
 
     r.isatty_fn.assert_called_once()
@@ -1475,7 +1456,7 @@ def test_auto_submit_prior_issue_comment_failure_states_reason_no_browser():
 
 
 def test_auto_submit_dedup_check_could_not_run_files_anyway_with_disclosure():
-    """OP-2: the dedup check failing does not block filing under consent --
+    """The dedup check failing does not block filing under consent --
     it files anyway, and discloses that fact both on the console and in
     the body handed to `gh`."""
     r = _submit(

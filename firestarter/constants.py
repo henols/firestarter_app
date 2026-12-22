@@ -20,52 +20,37 @@ BAUD_RATE = "250000"
 
 # Command-channel frame size limit — Firmware sync: firestarter.h CMD_FRAME_MAX
 # The transport's frame cap; a binary command frame is at most 65 B.
-# Firmware parity: firestarter.h #define CMD_FRAME_MAX DATA_BUFFER_SIZE
-# per CLAUDE.md constant-parity rule.
+# Firmware parity: firestarter.h #define CMD_FRAME_MAX DATA_BUFFER_SIZE.
 CMD_FRAME_MAX = 512
 
 
 # Wire-protocol command codes — Firmware sync: firestarter.h
 # cmd values carried in the header of each binary command frame.
-# The ladder now reaches 16 (COMMAND_LOCK_STATUS). Per
-# CLAUDE.md's constants-are-duplicated rule, this ladder and firmware's
-# CMD_* ladder in firestarter.h move together — every addition here must be
-# mirrored there in the same change, and vice versa.
+# This ladder and firmware's CMD_* ladder in firestarter.h move together —
+# every addition here must be mirrored there in the same change, and vice
+# versa.
 COMMAND_READ = 1
 COMMAND_WRITE = 2
 COMMAND_ERASE = 3
 
-# Ordinal 4 -- the standalone blank-check command -- retired in 3.1.0
-# (Phase 204). The firmware side -- firestarter_fw/include/firestarter.h's
-# CMD ladder and its is_memory_cmd arm -- was retired in the same commit
-# pair. This ordinal must NEVER be reused for any new command, flag or
-# reserved meaning: an already-shipped host still composes it, and
-# reassigning the number would make a stale host silently drive a
-# different operation against firmware that has moved on. The region-scoped
-# blank-check machinery on the firmware side survives this retirement --
-# it is reached only from write-init and erase-end now, and leaves in
-# Phase 205.
+# Ordinal 4 is reserved. Do not reuse it for any new command, flag or
+# meaning: a shipped host still sends it, and a new meaning would make that
+# host silently drive a different operation.
 
 COMMAND_CHECK_CHIP_ID = 5
 
-# Ordinal 6 -- the verify command -- retired in 3.1.0 (Phase 204). The
-# firmware side -- firestarter_fw/include/firestarter.h's CMD ladder and its
-# is_memory_cmd arm -- was retired in the same commit pair. This ordinal
-# must NEVER be reused for any new command, flag or reserved meaning: an
-# already-shipped host still composes it, and reassigning the number would
-# make a stale host silently drive a different operation against firmware
-# that has moved on.
+# Ordinal 6 is reserved. Do not reuse it for any new command, flag or
+# meaning: a shipped host still sends it, and a new meaning would make that
+# host silently drive a different operation.
 
 COMMAND_DEV_ADDRESS = 7
 COMMAND_DEV_REGISTERS = 8
 
-# Both SDP commands are unconditional in firmware (firestarter.h:61-62) — never
+# Both SDP commands are unconditional in firmware (firestarter.h) — never
 # DEV_TOOLS-gated, because they are real user-facing operations in every build.
 # Their COMMAND_NAMES entries below are load-bearing, not cosmetic:
-# COMMAND_NAMES[cmd] is dereferenced by _setup_operation (eprom_operations.py:584)
-# and again by _operation_context (eprom_operations.py:693) — a missing entry
-# is a KeyError at operation setup, not a cosmetic display gap. No test pins
-# these two dereferences.
+# COMMAND_NAMES[cmd] is dereferenced by _setup_operation and _operation_context
+# (eprom_operations.py) — a missing entry is a KeyError at operation setup.
 COMMAND_SDP_UNLOCK = 9
 COMMAND_SDP_LOCK = 10
 
@@ -85,7 +70,7 @@ COMMAND_LOCK_STATUS = 16
 # Firmware sync: firestarter.h CMD_DEV_ADC. Dev-gated on BOTH sides -- the
 # firmware defines it only under -D DEV_TOOLS, which the beta channel injects
 # and the stable build does not, so a stable image answers MSG_ERR_UNKNOWN_CMD.
-# 17 is the next unused ordinal; 4 and 6 are retired and never reused.
+# Ordinals 4 and 6 are reserved and never reused.
 COMMAND_DEV_ADC = 17
 
 # Firmware sync: firestarter.h CMD_RAM_TEST. A memory command in every build:
@@ -118,16 +103,11 @@ FLAG_FORCE = 0x01
 FLAG_CAN_ERASE = 0x02
 FLAG_SKIP_ERASE = 0x04
 
-# The skip-blank-check control flag, 0x08 -- retired in 3.1.0 (Phase 205).
-# The firmware side -- firestarter_fw/include/firestarter.h's control-flag
-# ladder -- was retired in the same commit pair. This value must NEVER be
-# reused for any new control flag: an already-shipped host still composes
-# 0x08 on every `write -b` and on `dev test`'s masked UV slot writes, and
-# reassigning the bit would make that stale host silently turn on whatever
-# new behaviour took the number. While it existed, the flag selected
-# whether write-init's blank check ran; that check itself left the
-# firmware in the same phase (FWBLANK-01..03). `write -b` is now accepted
-# and has no effect: the write does no blank check before it starts.
+# Control flag 0x08 is reserved. Do not reuse it for any new control flag: a
+# shipped host still sends 0x08 on every `write -b` and on `dev test`'s
+# masked UV slot writes, and a new meaning would make that host silently
+# turn it on. `write -b` is accepted and has no effect: the write does no
+# blank check before it starts.
 
 FLAG_VPE_AS_VPP = 0x10
 
@@ -136,19 +116,17 @@ FLAG_CHIP_ENABLE = 0x40
 
 FLAG_VERBOSE = 0x80
 
-# Ninth and highest wire flag. Firmware's ctrl_flags is uint32_t, so 0x100 is
-# in range, and firmware's flag block ENDS here (firestarter.h:148) — there is
-# no 0x200 flag, despite older documentation elsewhere claiming one.
+# Firmware's ctrl_flags is uint32_t, so 0x100 is in range.
 # NOTE: CTRL_VPP_VPE_DROP_ENABLE further below also has the value 0x100, but
 # it lives in the separate control-register namespace (mirror of
 # rurp_pinout.h), is documentary only (Python never writes the control
 # register), and has its own separate parity leg. The two 0x100s are
 # unrelated wire vs. control-register values and must not be conflated.
-# SDP auto-unlock tripwire. This bit being OFF by default on every write is
-# what makes the host's SDP auto-unlock effective by default -- the argument
-# that justified deleting the standalone `dev sdp` subcommand. Changing this
-# bit's semantics, or either edit point that sets it, invalidates that
-# argument. See test_dev_sdp_removal_is_safe_only_because_auto_unlock_is_default_on.
+# SDP auto-unlock tripwire. This bit is OFF by default on every write, so
+# the host's SDP auto-unlock is on by default; the CLI has no standalone
+# `dev sdp` subcommand. Do not change this bit's semantics or the edit points
+# that set it. See
+# test_dev_sdp_removal_is_safe_only_because_auto_unlock_is_default_on.
 FLAG_SKIP_SDP_UNLOCK = 0x100
 
 # Firmware sync: firestarter.h FLAG_SKIP_FINAL_VERIFY. Drops the board's final
@@ -159,9 +137,9 @@ FLAG_SKIP_FINAL_VERIFY = 0x200
 # Firmware sync: firestarter.h FLAG_OP_VOLTAGE. Says that `vpp_mv` in this
 # frame is the validated voltage for THIS operation (erase or chip-ID read),
 # not the programming voltage. A DAC-regulated board (MicroPetal Uno with the
-# VPP DAC option, issue #194) refuses a standalone erase or chip-ID command
+# VPP DAC option) refuses a standalone erase or chip-ID command
 # without it. A manual board ignores it. The host sets it only for a chip
-# whose database row names that operation's voltage; no shipped row does yet.
+# whose database row names that operation's voltage.
 FLAG_OP_VOLTAGE = 0x400
 
 # Non-wire hint carried by `convert_to_programmer` output: the database's
@@ -183,24 +161,24 @@ OPERATION_VOLTAGES_KEY = "operation-voltages"
 # RURP Control Register Bits — mirror of firestarter/include/rurp_pinout.h
 # Documentary only — Python does not write the control register directly
 # (firmware owns that). Used by `firestarter dev registers --firestarter`
-# and similar host-side helpers. Keep in sync per CLAUDE.md sync rule.
-CTRL_VPP_VPE_DROP_ENABLE = 0x100  # was VPE_TO_VPP (wide layout)
-CTRL_VPP_REGULATOR_ENABLE = 0x080  # was REGULATOR
-CTRL_READ_WRITE = 0x040  # was READ_WRITE
+# and similar host-side helpers. Keep in sync with rurp_pinout.h.
+CTRL_VPP_VPE_DROP_ENABLE = 0x100
+CTRL_VPP_REGULATOR_ENABLE = 0x080
+CTRL_READ_WRITE = 0x040
 CTRL_ADDRESS_LINE_18 = 0x020
 CTRL_ADDRESS_LINE_17 = 0x010
-CTRL_VPP_P1_ENABLE = 0x008  # was P1_VPP_ENABLE
-CTRL_VPE_ENABLE = 0x004  # was VPE_ENABLE
-CTRL_VPP_A9_ENABLE = 0x002  # was A9_VPP_ENABLE
+CTRL_VPP_P1_ENABLE = 0x008
+CTRL_VPE_ENABLE = 0x004
+CTRL_VPP_A9_ENABLE = 0x002
 CTRL_ADDRESS_LINE_16 = 0x001
 
 # RURP Hardware Revisions — mirror of firestarter/include/rurp_shield.h
 # REVISION_* enum. Documentary only — Python does not perform the ADC
 # band-detect (firmware owns that). Used by host-side mapping of the
 # MSG_OK_REV physical-u8 byte to a silkscreen-version string for log /
-# CLI output. Keep in sync per CLAUDE.md sync rule.
+# CLI output. Keep in sync with rurp_shield.h.
 # 0xFF is reserved as the EEPROM-override-absent sentinel (see
-# rurp_config_utils.cpp:37 + serial_comm.py _format_message).
+# rurp_config_utils.cpp).
 REVISION_0 = 0x00
 REVISION_1 = 0x01
 REVISION_2_0 = 0x02  # broad bucket: covers Rev 2.0 / 2.1 / 2.2 (R41=4k7)

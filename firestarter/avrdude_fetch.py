@@ -37,7 +37,7 @@ _TOOLS_DIR = Path.home() / ".firestarter" / "tools" / f"avrdude-{AVRDUDE_VERSION
 _DOWNLOAD_TIMEOUT_S = 60
 
 # (platform.system().lower(), platform.machine().lower()) -> (asset, sha256).
-# The SHA-256 values are of the v8.3 release assets, recorded 2026-12-13. Each
+# The SHA-256 values are of the v8.3 release assets. Each
 # build links only the system libraries (glibc on Linux, the system frameworks
 # on macOS). The macOS build is x86-64; an Apple-silicon Mac runs it in Rosetta.
 _LINUX_X64 = (

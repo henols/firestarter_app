@@ -1,6 +1,6 @@
 """
-DB invariant for the AT28C SDP `0x0D` identity gate (Phase 116 TRACE-05) and
-the anti-narrowing partition gate (Phase 131 Plan 03, GATE-08).
+DB invariant for the AT28C SDP `0x0D` identity gate and the anti-narrowing
+partition gate.
 
 Reads firestarter/data/chip_database.json directly (not through EpromDatabase),
 so this measures the shipped data rather than the loader's interpretation.
@@ -14,36 +14,23 @@ Coverage:
      programming.chip_id_value == "0x00000000" -- the field that actually
      determines firmware behaviour (eeprom_28c.cpp's identity branch only
      fires when handle->chip_id > 0).
-  4. (retired: a synthetic check of the test's own helper.)
-  5. Anti-narrowing element-wise parity: the measured 0x0D ALLOW set (via
+  4. Anti-narrowing element-wise parity: the measured 0x0D ALLOW set (via
      `sdp_capability_for_entry`) equals the committed
      `_COMMITTED_SDP_ALLOW_ENTRIES` snapshot exactly, element for element --
-     naming any chip that moved in either direction. This is GATE-08 / D-06 /
-     correction F-01's replacement for the (not implementable in this repo,
-     see the constant's comment) independently-derived leg.
-  6. Partition completeness: ALLOW and REFUSE are both non-empty and sum
+     naming any chip that moved in either direction.
+  5. Partition completeness: ALLOW and REFUSE are both non-empty and sum
      back to the whole 0x0D bucket, so `_partition_0x0d` dropped no entry.
-  7. (retired: the token-rename proof; test 9 proves the gate with a field
-     flip.)
-  8. GATE-08 leg 1 (Phase 136.1 Plan 02, PROV-02/03): the production
-     transcription (`_partition_0x0d`, through `sdp_capability_for_entry`) is now
-     ALSO compared, element-wise, against a genuinely infoic.xml-derived
-     source -- chip_database.json's own `programming.protect_on_after`
-     field, shipped by Plan 136.1-01 -- via
-     `test_sdp_partition_matches_infoic_derived_field_element_wise`. This
-     does NOT replace test 5's hand-curated snapshot; both are kept, because
-     two independent proofs are strictly stronger than replacing one with
-     the other, and the snapshot is cheap insurance that costs nothing to
-     keep. `_COMMITTED_SDP_ALLOW_ENTRIES`'s own comment block has said since
-     Phase 131 that leg 1 was "not implementable" because chip_database.json
-     contained ZERO `flags`-derived fields; Plan 136.1-01 changed that
-     measurement -- this is leg 1, implemented for the first time.
-  9. Non-vacuous proof for leg 1's own narrowing gate: a synthetic chip's
+  6. Independent source: the production transcription (`_partition_0x0d`,
+     through `sdp_capability_for_entry`) is compared, element-wise, against
+     an infoic.xml-derived source -- chip_database.json's own
+     `programming.protect_on_after` field -- via
+     `test_sdp_partition_matches_infoic_derived_field_element_wise`. Test 4's
+     snapshot and this comparison are two independent proofs.
+  7. Non-vacuous proof for test 6's narrowing gate: a synthetic chip's
      `protect_on_after` field flipped `True` -> `False` between "before"/
-     "after" in-memory DBs (a field flip, not test 7's part-number-token
-     rename trick, since leg 1 doesn't read tokens at all) MUST make
-     `_assert_two_partitions_match` raise, naming the moved chip and not an
-     untouched control -- `test_partition_flags_a_moved_chip_via_db_field_non_vacuous`.
+     "after" in-memory DBs MUST make `_assert_two_partitions_match` raise,
+     naming the moved chip and not an untouched control --
+     `test_partition_flags_a_moved_chip_via_db_field_non_vacuous`.
 
 This module carries no skip marker: it reads only the packaged
 chip_database.json, which is always present in host-only CI.
@@ -90,7 +77,7 @@ def _assert_chip_id_check_false(selected: list[tuple[str, dict]]) -> None:
         if chip["programming"]["chip_id_check"] is not False
     ]
     assert not offenders, (
-        "TRACE-05: every algorithm==13 (0x0D) chip must carry "
+        "every algorithm==13 (0x0D) chip must carry "
         "chip_id_check: false -- the identity gate must be provably dead "
         f"across the whole 0x0D bucket. Offending chips: {offenders}"
     )
@@ -109,13 +96,13 @@ def _partition_0x0d(db: dict) -> tuple[list[str], list[str]]:
 
     Bridges the DB-file shape to the predicate's shape: `chip_database.json`
     carries `part_number` and `programming.algorithm`; `sdp_capability_for_entry`
-    reads `name` and `protocol-id`. This module deliberately reads the shipped
-    JSON directly rather than through `EpromDatabase` (see the module
-    docstring), so the synthesis below is the bridge -- and it is faithful:
-    `EpromDatabase.get_eprom("AT28C256")` was measured (2026-08-03) to return
-    `name` equal to the raw `part_number` string and `protocol-id` equal to
-    `programming.algorithm`, so the synthesized entry matches the production
-    path for both fields the predicate reads.
+    reads `name` and `protocol-id`. This module reads the shipped JSON
+    directly rather than through `EpromDatabase` (see the module docstring),
+    so the synthesis below is the bridge -- and it is faithful:
+    `EpromDatabase.get_eprom("AT28C256")` returns `name` equal to the raw
+    `part_number` string and `protocol-id` equal to `programming.algorithm`,
+    so the synthesized entry matches the production path for both fields
+    the predicate reads.
 
     Both returned lists are sorted.
     """
@@ -141,11 +128,11 @@ def _assert_partition_matches_committed(
     """Raise AssertionError naming both directions of the symmetric
     difference between `measured_allow` and `committed_allow`.
 
-    Direction matters (P-10): a chip present in `committed_allow` but absent
+    Direction matters: a chip present in `committed_allow` but absent
     from `measured_allow` LEFT the allow-set -- the narrowing signal this
     gate exists to catch. A chip present in `measured_allow` but absent from
-    `committed_allow` ENTERED it -- the widening signal, which nothing gates
-    today. Named separately so a reader can tell which happened at a glance.
+    `committed_allow` ENTERED it -- the widening signal. Named separately so
+    a reader can tell which happened at a glance.
     """
     measured_set = set(measured_allow)
     committed_set = set(committed_allow)
@@ -153,7 +140,7 @@ def _assert_partition_matches_committed(
     entered_allow = sorted(measured_set - committed_set)
     offenders = left_allow or entered_allow
     assert not offenders, (
-        "GATE-08: the measured 0x0D ALLOW partition no longer matches the "
+        "the measured 0x0D ALLOW partition no longer matches the "
         "committed snapshot. A chip may move ALLOW->REFUSE only with a "
         "decode reason (its flags bit changed, or the decode was wrong) -- "
         "NEVER with a test-outcome reason (narrowing the allow-set to green "
@@ -230,7 +217,7 @@ def test_0x0d_selector_reaches_database_entries() -> None:
 
 
 def test_all_0x0d_chips_have_chip_id_check_false() -> None:
-    """TRACE-05: every algorithm==13 entry has chip_id_check is False.
+    """Every algorithm==13 entry has chip_id_check is False.
 
     Identity comparison (is False), not merely falsy -- a missing key or a
     None value must not silently satisfy this check.
@@ -260,7 +247,7 @@ def test_all_0x0d_chips_have_chip_id_value_zero_sentinel() -> None:
         if chip["programming"]["chip_id_value"] != "0x00000000"
     ]
     assert not offenders, (
-        "TRACE-05: every algorithm==13 (0x0D) chip must carry "
+        "every algorithm==13 (0x0D) chip must carry "
         "chip_id_value: '0x00000000' -- firmware only skips the identity "
         "branch when handle->chip_id > 0 (eeprom_28c.cpp:eeprom28c_write_init). "
         f"Offending chips: {offenders}"
@@ -268,15 +255,13 @@ def test_all_0x0d_chips_have_chip_id_value_zero_sentinel() -> None:
 
 
 def test_sdp_partition_matches_committed_allow_list_element_wise() -> None:
-    """GATE-08 / D-06 leg 1 (as amended by correction F-01): the measured
-    0x0D ALLOW partition must equal `_COMMITTED_SDP_ALLOW_ENTRIES` exactly,
-    element for element.
+    """The measured 0x0D ALLOW partition must equal
+    `_COMMITTED_SDP_ALLOW_ENTRIES` exactly, element for element.
 
-    A chip moving ALLOW->REFUSE (P-10's narrowing-for-convenience hole)
-    reddens this leg; the only diff that greens it is a visible edit to the
-    named committed constant, governed by the change protocol on it.
-    Element-wise is what catches a single chip moving -- a count-only
-    assertion (test 6 below) does not.
+    A chip moving ALLOW->REFUSE reddens this test; the only diff that
+    greens it is a visible edit to the named committed constant, governed
+    by the change protocol on it. Element-wise is what catches a single chip
+    moving -- a count-only assertion (test 5 below) does not.
     """
     db = json.loads(_DB_FILE.read_text(encoding="utf-8"))
     allow, _refuse = _partition_0x0d(db)
@@ -284,16 +269,16 @@ def test_sdp_partition_matches_committed_allow_list_element_wise() -> None:
 
 
 def test_sdp_partition_covers_the_whole_0x0d_bucket() -> None:
-    """GATE-08 / D-06 leg 2: ALLOW and REFUSE are both non-empty and sum
-    back to the 0x0D bucket -- a divergence means `_partition_0x0d` dropped
-    an entry. Which chip sits on which side is leg 1's element-wise check.
+    """ALLOW and REFUSE are both non-empty and sum back to the 0x0D bucket
+    -- a divergence means `_partition_0x0d` dropped an entry. Which chip
+    sits on which side is test 4's element-wise check.
     """
     db = json.loads(_DB_FILE.read_text(encoding="utf-8"))
     allow, refuse = _partition_0x0d(db)
-    assert allow, "GATE-08: the ALLOW partition is empty"
-    assert refuse, "GATE-08: the REFUSE partition is empty"
+    assert allow, "the ALLOW partition is empty"
+    assert refuse, "the REFUSE partition is empty"
     assert len(allow) + len(refuse) == len(_select_0x0d_chips(db)), (
-        "GATE-08: ALLOW + REFUSE does not sum back to the 0x0D bucket -- "
+        "ALLOW + REFUSE does not sum back to the 0x0D bucket -- "
         "_partition_0x0d dropped an entry."
     )
 
@@ -305,16 +290,13 @@ def _partition_from_protect_on_after_field(db: dict) -> tuple[list[str], list[st
 
     This mirrors `_partition_0x0d`'s selection and key convention exactly,
     but the ALLOW/REFUSE decision comes from the committed, infoic.xml-decoded
-    DB field (Plan 136.1-01) rather than the production predicate, making
-    this an independent second measurement of the same partition -- GATE-08
-    leg 1, previously "not implementable" per `_COMMITTED_SDP_ALLOW_ENTRIES`'s
-    own comment (chip_database.json carried zero `flags`-derived fields until
-    Plan 136.1-01 shipped).
+    DB field rather than the production predicate, making this an
+    independent second measurement of the same partition.
 
-    Deliberately no `.get()` default: a chip missing `protect_on_after` must
-    raise `KeyError` rather than silently reading as REFUSE, so a future
-    regeneration that regresses and drops the field fails loudly instead of
-    quietly narrowing the measured ALLOW set.
+    No `.get()` default: a chip missing `protect_on_after` must raise
+    `KeyError` rather than silently reading as REFUSE, so a regeneration
+    that drops the field fails loudly instead of quietly narrowing the
+    measured ALLOW set.
 
     Both returned lists are sorted.
     """
@@ -344,23 +326,17 @@ def _assert_two_partitions_match(
     only_in_b = sorted(set_b - set_a)
     offenders = only_in_a or only_in_b
     assert not offenders, (
-        f"GATE-08 leg 1: the '{label_a}' and '{label_b}' ALLOW partitions "
+        f"the '{label_a}' and '{label_b}' ALLOW partitions "
         f"disagree. Only in '{label_a}': {only_in_a}. Only in '{label_b}': "
         f"{only_in_b}."
     )
 
 
 def test_sdp_partition_matches_infoic_derived_field_element_wise() -> None:
-    """GATE-08 leg 1 (Phase 136.1 Plan 02, PROV-02/03): the production
-    transcription (`_partition_0x0d`, through `sdp_capability_for_entry`) must equal,
-    element-wise, the partition derived directly from chip_database.json's
-    own `protect_on_after` field (Plan 136.1-01) -- a genuinely
-    infoic.xml-derived source, not a hand-curated snapshot.
-
-    Closes the gap `_COMMITTED_SDP_ALLOW_ENTRIES`'s own comment has named
-    since Phase 131: leg 1 was "not implementable" because chip_database.json
-    contained ZERO `flags`-derived fields at that time. Plan 136.1-01 changed
-    that measurement; this is leg 1, implemented for the first time.
+    """The production transcription (`_partition_0x0d`, through
+    `sdp_capability_for_entry`) must equal, element-wise, the partition
+    derived directly from chip_database.json's own `protect_on_after` field
+    -- an infoic.xml-derived source, not a hand-curated snapshot.
     """
     db = json.loads(_DB_FILE.read_text(encoding="utf-8"))
     allow_transcription, refuse_transcription = _partition_0x0d(db)
@@ -383,25 +359,23 @@ def test_sdp_partition_matches_infoic_derived_field_element_wise() -> None:
         ("protect_on_after field", allow_field, refuse_field),
     ):
         assert len(allow) + len(refuse) == bucket, (
-            f"GATE-08 leg 1: '{label}' ALLOW+REFUSE does not sum to the "
-            f"{bucket}-entry 0x0D bucket."
+            f"'{label}' ALLOW+REFUSE does not sum to the {bucket}-entry 0x0D bucket."
         )
 
 
-# Test 9: non-vacuous proof for leg 1's own narrowing gate
+# Test 7: non-vacuous proof for test 6's narrowing gate
 
 
 def test_partition_flags_a_moved_chip_via_db_field_non_vacuous() -> None:
-    """Non-vacuous proof for leg 1: flipping a synthetic chip's
+    """Non-vacuous proof for test 6: flipping a synthetic chip's
     `protect_on_after` field from `True` to `False` between "before"/"after"
     in-memory DBs MUST make `_assert_two_partitions_match` raise, naming the
     moved chip and not an untouched control.
 
-    Mirrors test 7's synthetic-DB shape (`AT28C256` as the ALLOW chip that
-    moves, the `AT28C16,AT28HC16,AT28HC16L` control that does not), but this
-    time the synthetic dicts carry an explicit `protect_on_after` field
-    directly -- not a part-number-token rename trick -- since
-    `_partition_from_protect_on_after_field` never reads tokens at all.
+    `AT28C256` is the ALLOW chip that moves; the `AT28C16,AT28HC16,AT28HC16L`
+    control does not. The synthetic dicts carry an explicit
+    `protect_on_after` field, since `_partition_from_protect_on_after_field`
+    reads only that field, never part-number tokens.
     """
     synthetic_db_before = {
         "SYNTHETIC_MFR": [
@@ -462,5 +436,5 @@ def test_partition_flags_a_moved_chip_via_db_field_non_vacuous() -> None:
         raise AssertionError(
             "Non-vacuity failure: flipping a synthetic chip's "
             "protect_on_after field did not make _assert_two_partitions_match "
-            "raise -- the GATE-08 leg 1 narrowing gate is vacuous."
+            "raise -- the narrowing gate is vacuous."
         )

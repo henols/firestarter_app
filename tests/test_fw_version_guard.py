@@ -1,16 +1,11 @@
-"""SERIAL-02 / D-05 / D-01 — Pure-policy unit tests for
-SerialCommunicator._validate_firmware_version.
+"""Pure-policy unit tests for SerialCommunicator._validate_firmware_version.
 
-The staticmethod takes a version_str + bool and never reads os.environ
-(D-02). These tests exercise the policy directly — no serial mock, no
+The staticmethod takes a version_str + bool and never reads os.environ.
+These tests exercise the policy directly — no serial mock, no
 _probe_port involvement, no patching of expect_ack/send_command/
 consume_remaining_input/disconnect/__init__. The complementary file
 test_fwguard.py covers the integration path through _probe_port; both
 coexist.
-
-Matrix is the corrected D-05 set per RESEARCH §1 (the
-'"2.9.9" + allow_pre_v12=True -> passes' row) and RESEARCH §7 Option A
-(the '"3.0.0-dev" -> passes' row — alpha-suffix strip).
 """
 
 import pytest
@@ -37,50 +32,47 @@ class TestValidateFirmwareVersion:
         SerialCommunicator._validate_firmware_version("3")
 
     def test_alpha_suffix_passes(self):
-        """'3.0.0-dev' -> None. RESEARCH §7 Option A: trailing alpha suffix
-        is stripped before parsing. INTENTIONAL BEHAVIOR FIX flagged in
-        Task 40-01-01 commit; production wire behavior unchanged because
-        the _probe_port regex r'FW:\\s*([\\d.x]+)' already strips '-dev'."""
+        """'3.0.0-dev' -> None. A trailing alpha suffix is stripped before
+        parsing. The _probe_port regex r'FW:\\s*([\\d.x]+)' also strips '-dev'."""
         SerialCommunicator._validate_firmware_version("3.0.0-dev")
 
     def test_v29_with_allow_passes(self):
         """'2.9.9' + allow_pre_v12=True -> None.
 
-        CORRECTION from CONTEXT.md D-05 per RESEARCH §1 — passes (not raises).
-        major=2 < 3 but allow_pre_v12=True skips Branch A;
+        Passes (not raises): major=2 < 3 but allow_pre_v12=True skips Branch A;
         _is_version_sufficient('2.9.9', '2.0.0') is True so Branch B also
         skipped.
         """
         SerialCommunicator._validate_firmware_version("2.9.9", allow_pre_v12=True)
 
-    # ---- Branch A — pre-v1.2 refuse ----
+    # ---- Branch A — too-old firmware refuse ----
 
     def test_v29_raises(self):
         """'2.9.9' -> Branch A. major=2 < 3 AND not allow_pre_v12 -> raise."""
-        with pytest.raises(FirmwareOutdatedError, match="pre-v1.2") as exc_info:
+        with pytest.raises(FirmwareOutdatedError, match="too old for this CLI") as exc_info:
             SerialCommunicator._validate_firmware_version("2.9.9")
-        assert "v3.0.0 or later" in str(exc_info.value)
+        assert "3.0.0 or later" in str(exc_info.value)
         assert "firestarter fw --install" in str(exc_info.value)
 
     def test_pre_v12_raises(self):
         """'1.0.0' -> Branch A. major=1 < 3 -> raise."""
-        with pytest.raises(FirmwareOutdatedError, match="pre-v1.2") as exc_info:
+        with pytest.raises(FirmwareOutdatedError, match="too old for this CLI") as exc_info:
             SerialCommunicator._validate_firmware_version("1.0.0")
-        assert "v3.0.0 or later" in str(exc_info.value)
+        assert "3.0.0 or later" in str(exc_info.value)
         assert "firestarter fw --install" in str(exc_info.value)
 
     def test_unparseable_raises(self):
         """'abc' -> Branch A. int('abc') -> ValueError -> major=0 -> raise."""
-        with pytest.raises(FirmwareOutdatedError, match="pre-v1.2") as exc_info:
+        with pytest.raises(FirmwareOutdatedError, match="too old for this CLI") as exc_info:
             SerialCommunicator._validate_firmware_version("abc")
-        assert "v3.0.0 or later" in str(exc_info.value)
+        assert "3.0.0 or later" in str(exc_info.value)
         assert "firestarter fw --install" in str(exc_info.value)
 
     def test_empty_string_raises(self):
         """'' -> Branch A. int('') -> ValueError -> major=0 -> raise."""
-        with pytest.raises(FirmwareOutdatedError, match="pre-v1.2") as exc_info:
+        with pytest.raises(FirmwareOutdatedError, match="too old for this CLI") as exc_info:
             SerialCommunicator._validate_firmware_version("")
-        assert "v3.0.0 or later" in str(exc_info.value)
+        assert "3.0.0 or later" in str(exc_info.value)
         assert "firestarter fw --install" in str(exc_info.value)
 
     # ---- Branch B — 2.0.0 floor (allow_pre_v12 bypasses Branch A only) ----
@@ -88,7 +80,7 @@ class TestValidateFirmwareVersion:
     def test_pre_v12_bypass_floor(self):
         """'1.0.0' + allow_pre_v12=True -> Branch B.
 
-        D-02 / D-05 invariant: allow_pre_v12 bypasses ONLY the major<3 check,
+        Invariant: allow_pre_v12 bypasses ONLY the major<3 check,
         NOT the 2.0.0 floor. _is_version_sufficient('1.0.0', '2.0.0') is
         False so Branch B raises.
         """
@@ -98,7 +90,7 @@ class TestValidateFirmwareVersion:
         assert "firestarter fw --install" in str(exc_info.value)
 
     def test_no_env_read(self, monkeypatch):
-        """D-02: the staticmethod NEVER reads FIRESTARTER_DEV_ALLOW_PRE_V12.
+        """The staticmethod NEVER reads FIRESTARTER_DEV_ALLOW_PRE_V12.
 
         Set FIRESTARTER_DEV_ALLOW_PRE_V12=1 (conftest clears it for every
         other test) and call with allow_pre_v12 defaulted to False — the
@@ -106,5 +98,5 @@ class TestValidateFirmwareVersion:
         effect on the pure policy. Env-var I/O lives in _probe_port only.
         """
         monkeypatch.setenv("FIRESTARTER_DEV_ALLOW_PRE_V12", "1")
-        with pytest.raises(FirmwareOutdatedError, match="pre-v1.2"):
+        with pytest.raises(FirmwareOutdatedError, match="too old for this CLI"):
             SerialCommunicator._validate_firmware_version("1.0.0")

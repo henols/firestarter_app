@@ -1,9 +1,8 @@
-"""Phase 42 / ERR-03 fallback coverage lift for ``codec.format_message``
-sentinel-aware rendering branches (D-14 fallback).
+"""Coverage for the sentinel-aware rendering branches of
+``codec.format_message``.
 
-The branches covered here are the load-bearing P-02/P-03 silkscreen renderers
-plus the MSG_DATA_CHUNK summary and MSG_INFO_CMD fallback. Pure-data: no
-serial I/O.
+The branches covered here are the silkscreen renderers plus the
+MSG_DATA_CHUNK summary and MSG_INFO_CMD fallback. Pure-data: no serial I/O.
 """
 
 from firestarter.codec import format_message
@@ -128,8 +127,8 @@ def test_decode_msg_ok_cfg_other_lengths_rejected() -> None:
 
 
 def test_format_registers_dev_reg_draws_three_tables() -> None:
-    """MSG_INFO_REGISTERS view 0 (`dev reg`): MSB, LSB and an 8-bit CTRL, in
-    the layout the firmware used to print, value first then D7..D0."""
+    """MSG_INFO_REGISTERS view 0 (`dev reg`): MSB, LSB and an 8-bit CTRL,
+    each as the value first, then D7..D0."""
     out = format_message(
         MSG_INFO_REGISTERS, [0x12, 0x34, 0x0A5, 0x5A, 0], CATALOG[MSG_INFO_REGISTERS]
     )
@@ -172,8 +171,7 @@ def test_format_registers_dev_addr_view_names_the_top_address() -> None:
 
 
 def test_format_vpp_reports_show_volts_from_millivolts() -> None:
-    """The firmware sends mV; the host shows every millivolt, where the old
-    frames could only carry tenths."""
+    """The firmware sends mV; the host shows every millivolt."""
     high = format_message(
         MSG_ERR_VPP_HIGH_MV, [14449, 13000], CATALOG[MSG_ERR_VPP_HIGH_MV]
     )

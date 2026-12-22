@@ -1,20 +1,16 @@
 """
-Tests for tools/build_db.py::interpret_timing (Phase 148 Plan 03 -- DATA-02 (D-08)).
+Tests for tools/build_db.py::interpret_timing.
 
-Defect class this closes: after the string/int schema collapse (this same
-plan), a returned `0` from `interpret_timing` would otherwise carry two
-different meanings -- "algorithm-controlled" (a protocol that never consumes
-pulse-delay, 417 chips in the packaged DB) or "decode fault on a
-0x07/0x08/0x0B chip whose pulse_delay could not be parsed as hex". D-08
-closes that ambiguity by making the decode-fault path fatal (`ValueError`,
-naming both the protocol and the offending raw value) instead of silently
-defaulting to `0` -- so a returned `0` has exactly one meaning going forward.
+A returned `0` from `interpret_timing` has one meaning only:
+"algorithm-controlled" (a protocol that never consumes pulse-delay, 417 chips
+in the packaged DB). A 0x07/0x08/0x0B chip whose pulse_delay cannot be parsed
+as hex is a decode fault: it raises `ValueError`, naming both the protocol and
+the offending raw value.
 
-Per 148-RESEARCH.md's "D-08 reachability" finding, the fatal branch is
-PROVABLY DEAD against the reference infoic.xml commit (a8efaedc): an exhaustive
-scan of all 27,862 `<ic>` elements found 0 missing and 0 unparseable
-`pulse_delay` values. That means a green `python3 tools/build_db.py` run
-proves NOTHING about this branch -- this module is its ONLY coverage.
+The reference infoic.xml commit (a8efaedc) never reaches the fatal branch: all
+27,862 `<ic>` elements have a present, parseable `pulse_delay` value. A green
+`python3 tools/build_db.py` run therefore proves NOTHING about this branch --
+this module is its ONLY coverage.
 
 Coverage:
   1. `test_fatal_leg_none_raises_naming_protocol_and_value` -- `raw_hex=None`
@@ -22,7 +18,7 @@ Coverage:
   2. `test_fatal_leg_unparseable_string_raises_naming_protocol_and_value` --
      `raw_hex="zz"` on protocol 0x0B raises ValueError naming both `0x0b`
      and `'zz'`.
-  3. `test_control_valid_hex_returns_parsed_int` (Property C / S-5) --
+  3. `test_control_valid_hex_returns_parsed_int` --
      `interpret_timing("64", 0x07)` returns the int `100` (0x64 decimal),
      proving the fatal legs above are not passing merely because the
      function raises unconditionally.
@@ -32,8 +28,7 @@ Coverage:
      pulse-delay, even though the raw value itself parses cleanly.
   5. `test_return_type_is_always_int` (control) -- every non-raising return,
      across a protocol that consumes pulse-delay and one that does not, is
-     of type `int`, never a string (`"100 us"` / `"Algorithm Controlled"`
-     are the pre-migration shapes this test proves are gone).
+     of type `int`, never a string.
 """
 
 import pytest
@@ -63,7 +58,7 @@ def test_fatal_leg_unparseable_string_raises_naming_protocol_and_value():
 
 
 def test_control_valid_hex_returns_parsed_int():
-    """Property C / S-5: proves the fatal legs above are not passing merely
+    """Proves the fatal legs above are not passing merely
     because interpret_timing raises unconditionally -- a valid hex string on
     a pulse-delay-consuming protocol must still decode and return cleanly."""
     result = build_db.interpret_timing(_VALID_HEX, _FATAL_LEG_PROTOCOL_NONE)

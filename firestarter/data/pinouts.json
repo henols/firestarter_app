@@ -43,7 +43,7 @@
     },
     "DIP28_27011": {
         "name": "27011 page-addressed EPROM",
-        "comment": "infoic.xml pin map 22 with pin_map 0x90000c16, which only the 27011 rows carry. Connectivity is <maps> index 22. The pin functions are the 27128 functions these rows had before the split; no 27011 datasheet was found to confirm them. Page selection is not implemented (henols/firestarter#136).",
+        "comment": "infoic.xml pin map 22 with pin_map 0x90000c16, which only the 27011 rows carry. Connectivity is <maps> index 22. The pin functions are the 27128 functions; no 27011 datasheet confirms them. Page selection is not implemented.",
         "pins": {
             "vcc-pin": [28], "gnd-pin": [14], "vpp-pin": [1],
             "pgm-pin": [27],
@@ -66,7 +66,7 @@
     },
     "DIP28_NVRAM_8K": {
         "name": "JEDEC 28-pin NVRAM/FRAM, 8 KB (pin 26 not held high)",
-        "comment": "The 13-bit SRAM rows of infoic.xml variant_lo 0x26: DS1225(RW), BQ4010YMA(RW), FM1608, FM16W08 and the M48T59/M48Z59 TIMEKEEPER. The pins of DIP28_6264, but pin 26 is not held high. Pin 26 is NC on DS1225AB, BQ4010, FM1608 and FM16W08 (datasheets/Memory_Datasheets/40/DS1225AB.pdf p.1, 40/BQ4010.pdf p.1, 40/FM1608.pdf p.1, datasheets/FM16W08.pdf p.1). On the M48T59 it is IRQ/FT, an open-drain output (Memory_Datasheets/39/M48T59.pdf p.2, p.12), so a static-high pin drives against the part (henols/firestarter#286). The bus line of pin 26 stays low: an open-drain output only pulls low, so a low line does not drive against it. Pin 1 is NC, or RST (open drain) on the M48T59; its line also stays low.",
+        "comment": "The 13-bit SRAM rows of infoic.xml variant_lo 0x26: DS1225(RW), BQ4010YMA(RW), FM1608, FM16W08 and the M48T59/M48Z59 TIMEKEEPER. The pins of DIP28_6264, but pin 26 is not held high. Pin 26 is NC on DS1225AB, BQ4010, FM1608 and FM16W08 (datasheets/Memory_Datasheets/40/DS1225AB.pdf p.1, 40/BQ4010.pdf p.1, 40/FM1608.pdf p.1, datasheets/FM16W08.pdf p.1). On the M48T59 it is IRQ/FT, an open-drain output (Memory_Datasheets/39/M48T59.pdf p.2, p.12), so a static-high pin drives against the part. The bus line of pin 26 stays low: an open-drain output only pulls low, so a low line does not drive against it. Pin 1 is NC, or RST (open drain) on the M48T59; its line also stays low.",
         "pins": {
             "vcc-pin": [28], "gnd-pin": [14],
             "rw-pin": [27], "nc-pin": [1],
@@ -116,7 +116,7 @@
     },
     "DIP32_29F002": {
         "name": "JEDEC 32-pin 5V flash with /RESET on pin 1 (29F002/49F002 family)",
-        "comment": "The 0x05/0x06 rows whose infoic.xml map bonds pin 1 and that have 18 address lines or fewer: Am29F002B/BT, AT49F002(T), AT49F002A(T), AT49F001(T), AT49BV001/002, A29001, A29002, AS29F002, HY29F002T, M29F002, MBM29F002, MX29F002, MX29F022, W49F002U, EN29F002A and others. Pin 1 is /RESET: while it is low the part ignores reads and writes and its outputs are off (datasheets/AM29F002B.pdf p.10, Memory_Datasheets/12/AT49F002A.pdf p.4, 13/W49F002U.pdf p.3). It is held high. The other pins are those of DIP32_SST39SF040 without A18 (henols/firestarter#279). The N parts (pin 1 NC) are not bonded on pin 1 and stay on DIP32_SST39SF040.",
+        "comment": "The 0x05/0x06 rows whose infoic.xml map bonds pin 1 and that have 18 address lines or fewer: Am29F002B/BT, AT49F002(T), AT49F002A(T), AT49F001(T), AT49BV001/002, A29001, A29002, AS29F002, HY29F002T, M29F002, MBM29F002, MX29F002, MX29F022, W49F002U, EN29F002A and others. Pin 1 is /RESET: while it is low the part ignores reads and writes and its outputs are off (datasheets/AM29F002B.pdf p.10, Memory_Datasheets/12/AT49F002A.pdf p.4, 13/W49F002U.pdf p.3). It is held high. The other pins are those of DIP32_SST39SF040 without A18. The N parts (pin 1 NC) are not bonded on pin 1 and stay on DIP32_SST39SF040.",
         "pins": {
             "vcc-pin": [32], "gnd-pin": [16],
             "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 29, 3, 2, 30],
@@ -127,7 +127,7 @@
     },
     "DIP32_SRAM": {
         "name": "JEDEC 32-pin SRAM/NVRAM, 256 KB and 512 KB (WE on pin 29)",
-        "comment": "32-pin SRAM and NVRAM (infoic.xml pin map 0) with 18 or 19 address lines: 628256, 628512, W24020, W24040, DS1249, DS1250, BQ4014, BQ4015, M48T512. A JEDEC 32-pin SRAM has A14 on pin 3, WE on pin 29, A17 on pin 30 and A15 on pin 31. A 32-pin flash (DIP32_SST39SF040) has A15 on pin 3, A14 on pin 29 and WE on pin 31 (datasheets/Memory_Datasheets/03/HM628128D.pdf p.3, 02/DS1245Y-AB.pdf p.1, 39/M48T128Y.pdf Figure 1). Pin 1 is A18 on a 19-line part and NC on an 18-line part (henols/firestarter#314).",
+        "comment": "32-pin SRAM and NVRAM (infoic.xml pin map 0) with 18 or 19 address lines: 628256, 628512, W24020, W24040, DS1249, DS1250, BQ4014, BQ4015, M48T512. A JEDEC 32-pin SRAM has A14 on pin 3, WE on pin 29, A17 on pin 30 and A15 on pin 31. A 32-pin flash (DIP32_SST39SF040) has A15 on pin 3, A14 on pin 29 and WE on pin 31 (datasheets/Memory_Datasheets/03/HM628128D.pdf p.3, 02/DS1245Y-AB.pdf p.1, 39/M48T128Y.pdf Figure 1). Pin 1 is A18 on a 19-line part and NC on an 18-line part.",
         "pins": {
             "vcc-pin": [32], "gnd-pin": [16],
             "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 3, 31, 2, 30, 1],
@@ -137,7 +137,7 @@
     },
     "DIP32_SRAM_CS2": {
         "name": "JEDEC 32-pin SRAM/NVRAM, 128 KB or less (CS2 on pin 30)",
-        "comment": "32-pin SRAM and NVRAM (infoic.xml pin map 0) with 17 address lines or fewer: 628128, 61512/62512, W24010, W24512, DS1245, BQ4013, M48T128. The pins of DIP32_SRAM. Pin 30 is CS2 (active high) on the HM628128D: while CS2 is low the part is in standby (Memory_Datasheets/03/HM628128D.pdf p.3, p.5). Pin 30 is NC on the DS1245 and the M48T128 (02/DS1245Y-AB.pdf p.1, 39/M48T128Y.pdf Figure 1). So pin 30 is held high (henols/firestarter#287). Pin 1 is NC on these parts.",
+        "comment": "32-pin SRAM and NVRAM (infoic.xml pin map 0) with 17 address lines or fewer: 628128, 61512/62512, W24010, W24512, DS1245, BQ4013, M48T128. The pins of DIP32_SRAM. Pin 30 is CS2 (active high) on the HM628128D: while CS2 is low the part is in standby (Memory_Datasheets/03/HM628128D.pdf p.3, p.5). Pin 30 is NC on the DS1245 and the M48T128 (02/DS1245Y-AB.pdf p.1, 39/M48T128Y.pdf Figure 1). So pin 30 is held high. Pin 1 is NC on these parts.",
         "pins": {
             "vcc-pin": [32], "gnd-pin": [16],
             "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 3, 31, 2],
@@ -148,7 +148,7 @@
     },
     "DIP32_27C020": {
         "name": "JEDEC 32-pin UV-EPROM ≤256K (27C010/27C020 family — PGM on pin 31)",
-        "comment": "Scoped pinout for 0x08 protocol chips with mem_size ≤ 262144 (≤256K — A18 bit 18 = mask 0x40000 unused). Per AM27C020.pdf: pin 1 = VPP (12.75V programming voltage), pin 31 = PGM (active-LOW program enable, NOT A18). On 256K and smaller parts, address bit 18 is never set, so pin 31 is always the PGM control, never an address line. Scope: ONLY assigned by resolve_pinout_key to proto_id=0x08 && mem_size<=262144 (D-02/D-04 alias guard). The 512K AM27C040 and 1M AM27C080 legitimately use pin 31 = A18 and MUST stay on DIP32_STD. CR-01 CORRECTED FIX (2026-07-01, operator schematic study): pin 31 is the distinct RW line — CTRL_READ_WRITE (physical bit 0x40) — DISTINCT from P1/VPP (CTRL_VPP_P1_ENABLE, physical bit 0x08) on BOTH legacy Rev 0/1 AND Rev 2 layouts (revision-invariant; the earlier CR-01 fork worry about a Rev-2 P1/PGM alias was a misdiagnosis — that alias is CTRL_ADDRESS_LINE_18_REV2/CTRL_VPP_P1_ENABLE_REV2 sharing 0x08, which this fix never touches). pgm-pin:[31] goes on the wire as rw-pin, because get_bus_config sends the pgm-pin of a map that has no rw-pin as its rw line. That is the SAME rw_line mechanism as the DIP32_SST39SF040 WE on pin 31: the host resolves pin 31 -> pin_conversions[32][31] = 22 -> config.rw_line = 22, and the firmware's mem_util_remap_address_bus / mem_util_calculate_top_address_register fold bus line 22 into the CONTROL register's CTRL_READ_WRITE (0x40) bit, held at the program-active VIL level for the full write (WRITE_FLAG=0) pulse. Static-high-pins is RULED OUT as the PGM vehicle (Q1, 2026-06-30) — static_high_mask ORs HIGH into the bus line with no inversion in the RURP latch path, but PGM program-active is VIL (LOW). The rw line is the correct mechanism: it is the missing assignment that makes pin 31 a DELIBERATELY-driven /PGM (=/WE) write strobe instead of merely unassigned/floating. Whether this flips bits on the seated AM27C020 remains the Phase-99 empirical gate; this pinout delivers the corrected host bus-config, not a silicon proof.",
+        "comment": "Protocol 0x08 chips with mem_size ≤ 262144 (≤256K — A18 bit 18 = mask 0x40000 unused). Per AM27C020.pdf: pin 1 = VPP (12.75V programming voltage), pin 31 = PGM (active-LOW program enable, NOT A18). On 256K and smaller parts, address bit 18 is never set, so pin 31 is always the PGM control, never an address line. The 512K AM27C040 uses pin 31 = A18 and MUST stay on DIP32_STD. Pin 31 is the RW line — CTRL_READ_WRITE (physical bit 0x40) — not P1/VPP (CTRL_VPP_P1_ENABLE, physical bit 0x08), on Rev 0/1 and on Rev 2 shields. pgm-pin:[31] goes on the wire as rw-pin, because get_bus_config sends the pgm-pin of a map that has no rw-pin as its rw line. That is the SAME rw_line mechanism as the DIP32_SST39SF040 WE on pin 31: the host resolves pin 31 -> pin_conversions[32][31] = 22 -> config.rw_line = 22, and the firmware's mem_util_remap_address_bus / mem_util_calculate_top_address_register fold bus line 22 into the CONTROL register's CTRL_READ_WRITE (0x40) bit, held at the program-active VIL level for the full write (WRITE_FLAG=0) pulse. A static-high pin cannot be PGM: static_high_mask ORs HIGH into the bus line with no inversion in the RURP latch path, and PGM program-active is VIL (LOW).",
         "pins": {
             "vcc-pin": [32], "gnd-pin": [16], "vpp-pin": [1],
             "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 29, 3, 2, 30],
@@ -158,7 +158,7 @@
     },
     "DIP32_28F020": {
         "name": "JEDEC 32-pin 12V flash (28F256 to 28F020 family — VPP on pin 1, WE on pin 31)",
-        "comment": "The Intel 28F command-set flash of protocol 0x10 on infoic.xml pin maps 5, 7, 9, 10, 11 and 12: 28F256, 28F512, 28F010, 28F020, 28F001 and their second sources. Pin 1 is VPP (12V for program and erase), pin 30 is A17 (NC below 28F020) and pin 31 is WE. The parts have 18 address lines or fewer, so pin 31 is never an address line. rw-pin [31] makes the firmware hold WE high for every read and status poll and low only for a command write. On DIP32_STD, pin 31 was the unused A18 line and stayed low. The SST28SF040/LF040/VF040 rows (map 13) are not on this layout: see DIP32_SST39SF040. The 28F001BX-class rows (variant_lo 0x10/0x11) use DIP32_28F001BX (RP# on pin 30).",
+        "comment": "The Intel 28F command-set flash of protocol 0x10 on infoic.xml pin maps 5, 7, 9, 10, 11 and 12: 28F256, 28F512, 28F010, 28F020, 28F001 and their second sources. Pin 1 is VPP (12V for program and erase), pin 30 is A17 (NC below 28F020) and pin 31 is WE. The parts have 18 address lines or fewer, so pin 31 is never an address line. rw-pin [31] makes the firmware hold WE high for every read and status poll and low only for a command write. On DIP32_STD, pin 31 is A18, which these parts do not use, so it stays low. The SST28SF040/LF040/VF040 rows (map 13) are not on this layout: see DIP32_SST39SF040. The 28F001BX-class rows (variant_lo 0x10/0x11) use DIP32_28F001BX (RP# on pin 30).",
         "pins": {
             "vcc-pin": [32], "gnd-pin": [16], "vpp-pin": [1],
             "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 29, 3, 2, 30],
@@ -168,7 +168,7 @@
     },
     "DIP32_28F001BX": {
         "name": "JEDEC 32-pin 12V boot-block flash (28F001BX: RP# on pin 30)",
-        "comment": "The protocol 0x10 rows of infoic.xml variant_lo 0x10 (top boot block) and 0x11 (bottom boot block): P28F001BX-T/-B and CAT28F001P-T/-B. Pin 30 is RP#: while it is low the part is in deep power-down and does not answer (datasheets/28F001BX.pdf p.7, p.8; Memory_Datasheets/37/CAT28F001P.pdf p.7, p.10). It is held high. The other pins are those of DIP32_28F020, with 17 address lines (henols/firestarter#267).",
+        "comment": "The protocol 0x10 rows of infoic.xml variant_lo 0x10 (top boot block) and 0x11 (bottom boot block): P28F001BX-T/-B and CAT28F001P-T/-B. Pin 30 is RP#: while it is low the part is in deep power-down and does not answer (datasheets/28F001BX.pdf p.7, p.8; Memory_Datasheets/37/CAT28F001P.pdf p.7, p.10). It is held high. The other pins are those of DIP32_28F020, with 17 address lines.",
         "pins": {
             "vcc-pin": [32], "gnd-pin": [16], "vpp-pin": [1],
             "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 29, 3, 2],
@@ -179,7 +179,7 @@
     },
     "DIP32_27C301": {
         "name": "Mask-ROM-compatible 32-pin UV-EPROM (27C301 / 27C1000 — OE on pin 2, A16 on pin 24)",
-        "comment": "infoic.xml pin map 12 with protocol 0x08 and variant_lo 0x00. Only MBM27C1000, MBM27C2000, HN27C301G, HN27C301AG and M27C1000 carry it; variant_lo 0x01 in the same map is the JEDEC 27C020 layout. Pin functions are from datasheets/MBM27C1000.pdf (page 4-61 pin assignment, page 4-63 pin description): pin 1 VPP, pin 2 OE, pin 22 CE, pin 24 A16, pin 31 PGM, pin 30 NC. one-rom chip-types.json type 27C301 (aliases 27C1000, 27C100) gives the same OE and A16 pins. JEDEC 27C010/27C020 swap pins 2 and 24, so on DIP32_27C020 these parts drive OE high whenever A16 is 1 (henols/firestarter#70). Pin 30 is A17 for the 256K MBM27C2000 row: <maps> index 12 bonds it, and it is the only bonded pin that has no other function on this layout. No MBM27C2000 datasheet is vendored to confirm it.",
+        "comment": "infoic.xml pin map 12 with protocol 0x08 and variant_lo 0x00. Only MBM27C1000, MBM27C2000, HN27C301G, HN27C301AG and M27C1000 carry it; variant_lo 0x01 in the same map is the JEDEC 27C020 layout. Pin functions are from datasheets/MBM27C1000.pdf (page 4-61 pin assignment, page 4-63 pin description): pin 1 VPP, pin 2 OE, pin 22 CE, pin 24 A16, pin 31 PGM, pin 30 NC. one-rom chip-types.json type 27C301 (aliases 27C1000, 27C100) gives the same OE and A16 pins. JEDEC 27C010/27C020 swap pins 2 and 24, so on DIP32_27C020 these parts drive OE high whenever A16 is 1. Pin 30 is A17 for the 256K MBM27C2000 row: <maps> index 12 bonds it, and it is the only bonded pin that has no other function on this layout. No MBM27C2000 datasheet is vendored to confirm it.",
         "pins": {
             "vcc-pin": [32], "gnd-pin": [16], "vpp-pin": [1],
             "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 29, 3, 24, 30],
@@ -200,7 +200,7 @@
     },
     "DIP28_28C256": {
         "name": "JEDEC 28-pin 5V parallel EEPROM (28C256 family)",
-        "comment": "Per piersfinlayson/one-rom (datasheet-verified): 28C256 family has 15 address pins (A0-A14), with A14 at pin 1 (NOT VPP) and WE at pin 27 (NOT PGM). 5V single-supply, no programming voltage. Distinct from DIP28_2764 (UV-EPROM layout) which has VPP at pin 1 and PGM at pin 27. Covers ~8 chips at (pin_count=28, pm_idx=20, protocol_id=0x07): AT28C256, AT28C256E/F, HN58C256, HN58C256AP, etc. Routes through configure_eeprom28c after WARNING-5 algo override OR directly via pm_idx-based pinout selection.",
+        "comment": "Per piersfinlayson/one-rom (datasheet-verified): 28C256 family has 15 address pins (A0-A14), with A14 at pin 1 (NOT VPP) and WE at pin 27 (NOT PGM). 5V single-supply, no programming voltage. Distinct from DIP28_2764 (UV-EPROM layout) which has VPP at pin 1 and PGM at pin 27. Covers ~8 chips at (pin_count=28, pm_idx=20, protocol_id=0x07): AT28C256, AT28C256E/F, HN58C256, HN58C256AP, etc. classify() routes these rows to configure_eeprom28c (algorithm 0x0D).",
         "pins": {
             "vcc-pin": [28], "gnd-pin": [14],
             "address-bus-pins": [10, 9, 8, 7, 6, 5, 4, 3, 25, 24, 21, 23, 2, 26, 1],
@@ -210,7 +210,7 @@
     },
     "DIP28_AT29C256": {
         "name": "Atmel AT29C256 28-pin 5V flash (WE on pin 1, A14 on pin 27)",
-        "comment": "The 28-pin protocol 0x05 rows (infoic.xml pin map 0): AT29C256 and AT29LV256. The DIP has WE on pin 1 and A14 on pin 27, the reverse of the AT28C256 on DIP28_28C256 (datasheets/Memory_Datasheets/08/AT29C256.pdf p.1, DIP Top View). The AT29LV256 datasheet shows the PLCC and TSOP pins only; they are the AT29C256 pins (henols/firestarter#277).",
+        "comment": "The 28-pin protocol 0x05 rows (infoic.xml pin map 0): AT29C256 and AT29LV256. The DIP has WE on pin 1 and A14 on pin 27, the reverse of the AT28C256 on DIP28_28C256 (datasheets/Memory_Datasheets/08/AT29C256.pdf p.1, DIP Top View). The AT29LV256 datasheet shows the PLCC and TSOP pins only; they are the AT29C256 pins.",
         "pins": {
             "vcc-pin": [28], "gnd-pin": [14],
             "address-bus-pins": [10, 9, 8, 7, 6, 5, 4, 3, 25, 24, 21, 23, 2, 26, 27],
@@ -230,7 +230,7 @@
     },
     "DIP24_2532": {
         "name": "TI 2532 (4KB) — non-JEDEC 24-pin UV-EPROM",
-        "comment": "TI/Motorola 2532 is a 4KB (4096x8) 24-pin UV-EPROM with a NON-JEDEC pinout that differs from the JEDEC 2732 (DIP24_2732). On the 2532: VPP=pin 21, A11=pin 18, !PD/PGM=pin 20 (chip-enable / power-down-program), VCC=pin 24, GND=pin 12. The JEDEC 2732 instead puts OE/VPP on pin 20, A11 on pin 21, and CE on pin 18 — so the two layouts must NOT be conflated (VPP on pin 21 vs pin 20 is a 12-25V-to-wrong-pin hardware-damage path). Source: TI 2532 datasheet pin assignment (committed 2516/2532-family scan under datasheets/0x0B-EPROM-LEGACY/2516_EPROM.pdf, which is the TI 2500-series UV-EPROM family doc covering the 2516/2532 lineage). vpp-pin=21 satisfies the GATE-03 structural VPP guard for the 0x0B legacy EPROM handler. Tentative leaf layout — bench-validation required (carries the same UNVERIFIED posture as the 2516 supplement row).",
+        "comment": "TI/Motorola 2532 is a 4KB (4096x8) 24-pin UV-EPROM with a NON-JEDEC pinout that differs from the JEDEC 2732 (DIP24_2732). On the 2532: VPP=pin 21, A11=pin 18, !PD/PGM=pin 20 (chip-enable / power-down-program), VCC=pin 24, GND=pin 12. The JEDEC 2732 instead puts OE/VPP on pin 20, A11 on pin 21, and CE on pin 18 — so the two layouts must NOT be conflated (VPP on pin 21 vs pin 20 is a 12-25V-to-wrong-pin hardware-damage path). Source: TI 2532 datasheet pin assignment (committed 2516/2532-family scan under datasheets/0x0B-EPROM-LEGACY/2516_EPROM.pdf, which is the TI 2500-series UV-EPROM family doc covering the 2516/2532 lineage). vpp-pin=21 satisfies the structural VPP guard for the 0x0B legacy EPROM handler. This layout is not validated on hardware, the same as the 2516 supplement row.",
         "pins": {
             "vcc-pin": [24], "gnd-pin": [12], "vpp-pin": [21],
             "VCC_READ": 5.0, "VCC_PROG": 25.0,
@@ -251,7 +251,7 @@
     },
     "DIP28_28C64": {
         "name": "JEDEC 28-pin 5V parallel EEPROM 8K (28C64 family)",
-        "comment": "Per piersfinlayson/one-rom (datasheet-verified): 28C64 has 13 address pins (A0-A12, same as 2764 EPROM), CE=20, OE=22, WE=27, pin 1=NC (or /busy on some variants). 5V single-supply, no programming voltage. Distinct from DIP28_2764 (UV-EPROM layout) — pin 27 is WE (not PGM), pin 1 is NC (not VPP). Covers (pin_count=28, pm_idx=19, protocol_id=0x07) group: AM28C64A/B/E, etc. Routes through configure_eeprom28c via WARNING-5 algo flip.",
+        "comment": "Per piersfinlayson/one-rom (datasheet-verified): 28C64 has 13 address pins (A0-A12, same as 2764 EPROM), CE=20, OE=22, WE=27, pin 1=NC (or /busy on some variants). 5V single-supply, no programming voltage. Distinct from DIP28_2764 (UV-EPROM layout) — pin 27 is WE (not PGM), pin 1 is NC (not VPP). Covers (pin_count=28, pm_idx=19, protocol_id=0x07) group: AM28C64A/B/E, etc. classify() routes these rows to configure_eeprom28c (algorithm 0x0D).",
         "pins": {
             "vcc-pin": [28], "gnd-pin": [14], "nc-pin": [1, 26],
             "address-bus-pins": [10, 9, 8, 7, 6, 5, 4, 3, 25, 24, 21, 23, 2],
@@ -261,7 +261,7 @@
     },
     "DIP32_28C040": {
         "name": "JEDEC 32-pin 5V parallel EEPROM (28C512/28C010/28C020/28C040 family)",
-        "comment": "infoic.xml <maps> 9, 11 and 13, which every 32-pin protocol 0x0D row uses, bond pin 31 and never pin 30 on the 28C512/28C010 maps, so WE is pin 31. A16 is pin 2, A17 pin 30 and A18 pin 1, as on DIP32_SST39SF040. Each row's nc_pins (from <maps>) removes the address pins its chip does not bond. one-rom chip-types.json gives its 28C512 write = 30, but its own SST39SF040 on the same layout gives 31, so it is not used here.",
+        "comment": "infoic.xml <maps> 9, 11 and 13, which every 32-pin protocol 0x0D row uses, bond pin 31 and never pin 30 on the 28C512/28C010 maps, so WE is pin 31. A16 is pin 2, A17 pin 30 and A18 pin 1, as on DIP32_SST39SF040. Each row's nc_pins (from <maps>) removes the address pins its chip does not bond. one-rom chip-types.json gives 28C512 write = 30, which does not agree with these maps or with its own SST39SF040 on the same layout (write = 31).",
         "pins": {
             "vcc-pin": [32], "gnd-pin": [16],
             "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 29, 3, 2, 30, 1],

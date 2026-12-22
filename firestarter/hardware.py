@@ -136,7 +136,7 @@ def _warn_if_vcc_implausible(vcc_mv: int, firmware_identity: str | None = None) 
 
 
 class ProgrammerIdentity(NamedTuple):
-    """The two identity values the CAP-02 `MSG_OK_READY` ack carries: the
+    """The two identity values the `MSG_OK_READY` ack carries: the
     human hardware-revision bucket string (ACK #2, `CMD_HW_VERSION`) and the
     raw `"<version>:<board>"` firmware/board tail (ACK #1, set on
     `comm.firmware_identity` during the setup-ack decode). Fields are named
@@ -160,9 +160,8 @@ def _scrub_identity(raw: str | None) -> str | None:
     converted to unknown. Truncates to a defensive maximum of 64 characters
     (the firmware caps its tail at 32 in firestarter.cpp, so this is slack,
     not a functional limit). An identity with no printable content at all
-    collapses to None because there is no evidence to preserve and PROV-05
-    forbids a blank rendering (RESEARCH Open Question 3, resolved in favour
-    of collapsing).
+    collapses to None because there is no evidence to preserve and a blank
+    rendering is not allowed.
     """
     if raw is None or raw == "":
         return None
@@ -263,7 +262,7 @@ class HardwareManager:
 
     def read_programmer_identity(self, flags: int = 0) -> ProgrammerIdentity:
         """Value-returning sibling of get_hardware_revision: returns both
-        identity values the CAP-02 setup ack carries -- the coarse
+        identity values the setup ack carries -- the coarse
         revision-bucket string (or None on any transport error / a
         non-ready ack) and the raw firmware/board identity tail -- instead
         of only logging the former.
@@ -275,16 +274,16 @@ class HardwareManager:
         AutoCapture.hw_revision and AutoCapture.fw_board_identity -- a coarse
         bucket or an honest None is an accepted outcome
         for either field, never a fabricated value. Opens ONE serial read
-        (energize/query only) -- no VPP-set, no wire-dict, no --force
-        Does NOT change get_hardware_revision's existing
-        bool contract -- the `dev hw` CLI command depends on that.
+        (energize/query only) -- no VPP-set, no wire-dict, no --force.
+        get_hardware_revision keeps its bool contract: the `dev hw` CLI
+        command depends on it.
 
         `comm.firmware_identity` is read before `comm.expect_ack()`:
         it is populated by the setup ack that already happened inside
         find_and_connect, and reading it early means the ack-failure branch
         can still return it -- the two values fail independently. A board
         built without HARDWARE_REVISION answers MSG_ERR_UNKNOWN_CMD here and
-        is exactly the board a triager most needs to identify (F-16).
+        is exactly the board a triager most needs to identify.
         """
         try:
             return self.identify_programmer(flags)
@@ -681,13 +680,12 @@ class HardwareManager:
         instead of looping forever, and returns a value instead of printing.
 
         Unlike the standalone read loop (which runs until the OPERATOR hits
-        Ctrl+C), this method deliberately stops acking after `n` frames.
-        The firmware's hw_read_voltage handler now recognizes an explicit
+        Ctrl+C), this method stops acking after `n` frames.
+        The firmware's hw_read_voltage handler recognizes an explicit
         `DONE` message (mirrors eprom_write's OP_MSG_DONE handling) and ends
         the command immediately on receipt, so we send one here -- before
-        disconnecting -- instead of leaving the command dangling for the
-        firmware's watchdog to reap (dev-test-vpp-vpe-timeout debug session,
-        2026-07-03; firmware fix in hardware_operations.cpp).
+        disconnecting -- instead of leaving the command active until the
+        firmware's watchdog ends it.
 
         Returns None on any transport error, a non-ready ack, a non-DATA
         response, or when no sample could be parsed (honest fallback, never

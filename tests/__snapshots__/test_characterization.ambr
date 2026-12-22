@@ -162,7 +162,7 @@
     ``-b``/``--blank-check`` requests a blank check performed **after** the
     erase, through the same host-side engine ``blank`` uses. Note the inverted
     sense against ``write``, whose ``-b``/``--no-blank-check`` skips a check
-    performed before it -- that inversion is unchanged.
+    performed before it.
   
     Without ``-b``, ``erase`` exits 0 when the erase succeeds and 1 when it does
     not. With ``-b``, the exit code widens to three outcomes: 0 erased and
@@ -376,7 +376,7 @@
   
     --verify changes THIS INVOCATION's exit-code contract to 0/1/2 (see
     --verify's own --help text for the full three-way split); plain write,
-    without the flag, keeps its existing 0/1 contract unchanged.
+    without the flag, exits 0 on success and 1 on any failure.
   
   Options:
     -b, --no-blank-check      Accepted for compatibility. The write does no
@@ -412,7 +412,7 @@
                               failed in ANY phase of the run -- the guard read,
                               the write itself, or the read-back. Without
                               --verify, write exits 0 on success and 1 on any
-                              failure, exactly as before.
+                              failure.
     --full                    With --verify, report every coalesced mismatching
                               range in the read-back comparison, not just the
                               first. Has no meaning and is refused without
@@ -1478,7 +1478,7 @@
   
     --verify changes THIS INVOCATION's exit-code contract to 0/1/2 (see
     --verify's own --help text for the full three-way split); plain write,
-    without the flag, keeps its existing 0/1 contract unchanged.
+    without the flag, exits 0 on success and 1 on any failure.
   
   Options:
     -b, --no-blank-check      Accepted for compatibility. The write does no
@@ -1514,7 +1514,7 @@
                               failed in ANY phase of the run -- the guard read,
                               the write itself, or the read-back. Without
                               --verify, write exits 0 on success and 1 on any
-                              failure, exactly as before.
+                              failure.
     --full                    With --verify, report every coalesced mismatching
                               range in the read-back comparison, not just the
                               first. Has no meaning and is refused without

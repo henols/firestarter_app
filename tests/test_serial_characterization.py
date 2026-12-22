@@ -4,20 +4,19 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 36 Plan 02 — Serial frame-parse characterization suite (TEST-02).
+Serial frame-parse characterization suite.
 
 Pins _read_and_parse_lines preamble->body->terminator sequence and the
-sliding-window timeout-reset invariant. _read_and_parse_lines is
-RING-FENCED for v1.9 RCA (GATE-1.8d) — tests observe only via
-get_response() and external generator yields. Do NOT modify serial_comm.py.
+sliding-window timeout-reset invariant. Tests observe _read_and_parse_lines
+only via get_response() and external generator yields.
 
-Covers requirements:
-  - TEST-02: _read_and_parse_lines preamble->body->terminator sequence
-             (INIT->MAIN->END ack flow via the generator yield surface).
-  - TEST-02: Sliding-window timeout resets on every yield — the second
-             response still arrives after the original window has ended.
-  - TEST-02: get_response(timeout=tiny) raises SerialTimeoutError quickly on
-             an empty fake serial (tiny real-clock technique, RESEARCH Pattern 5).
+Covers:
+  - _read_and_parse_lines preamble->body->terminator sequence
+    (INIT->MAIN->END ack flow via the generator yield surface).
+  - Sliding-window timeout resets on every yield — the second
+    response still arrives after the original window has ended.
+  - get_response(timeout=tiny) raises SerialTimeoutError quickly on
+    an empty fake serial (tiny real-clock technique).
 """
 
 import time
@@ -40,7 +39,7 @@ def _drive_one_response(comm, timeout: float = 1.0):
 
 class TestSerialFrameParse:
     """Characterization tests pinning the INIT->MAIN->END ack sequence
-    through _read_and_parse_lines (observed externally only — GATE-1.8d)."""
+    through _read_and_parse_lines (observed externally only)."""
 
     def test_preamble_body_terminator_sequence(self, fake_serial, make_comm):
         """Pin: INIT->MAIN->END ack sequence flows through _read_and_parse_lines
@@ -106,10 +105,9 @@ def test_timeout_raises_on_empty(make_comm, fake_serial):
     """Pin: with no data fed, get_response(timeout=0.02) raises SerialTimeoutError
     and completes in well under 0.5 seconds.
 
-    Uses the tiny-real-clock technique (RESEARCH Pattern 5): a 20 ms timeout is
-    long enough for the generator loop to spin through several empty reads, short
-    enough that the test completes in < 25 ms total. No time.time monkeypatching
-    (per binding constraint 7 / RESEARCH anti-pattern).
+    Uses the tiny-real-clock technique: a 20 ms timeout is long enough for the
+    generator loop to spin through several empty reads, short enough that the
+    test completes in < 25 ms total. No time.time monkeypatching.
     """
     comm = make_comm()
     # No data fed — get_response must raise SerialTimeoutError quickly

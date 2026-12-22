@@ -1,13 +1,13 @@
-"""Per-step timing capture (schema 1.5, 2026-08-21).
+"""Per-step timing capture.
 
-The operator asked for `dev test` timings to be captured, presented and
-filed. `tests/test_diagnostic_report.py` pins the presentation half (JSON
+`dev test` captures, presents and files per-step timings.
+`tests/test_diagnostic_report.py` pins the presentation half (JSON
 key, console cell, `steps total` row, fingerprint immunity); this module
 pins the CAPTURE half in `chip_test._run_step`.
 
 These tests pin the stamping rules: which steps carry a duration, and
 that `_aggregate_cycle_results` folds the per-cycle durations to their
-mean (RPT-D1). No test reads a real clock or sleeps.
+mean. No test reads a real clock or sleeps.
 """
 
 from __future__ import annotations

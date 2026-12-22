@@ -8,12 +8,11 @@ Process-lifetime transport-health counter sink -- the only mutable
 module-level state in this package.
 
 Per-instance state cannot serve this purpose: `EpromOperator.comm` is set to
-`None` after every operator call (see 112-02-SUMMARY.md), so a counter living
+`None` after every operator call, so a counter living
 on a `SerialCommunicator` is destroyed before `firestarter dev test` ever
 reads the report back. The counters here instead live for the whole host
-process, exactly the lifetime `ConfigManager` (`firestarter/config.py:84-97`)
-already demonstrates is safe from deep inside the connect path
-(`serial_comm.py:913` writes into it from `_probe_port`). Unlike
+process, the same lifetime as `ConfigManager`, which the connect path also
+writes into. Unlike
 `ConfigManager`, nothing here is ever persisted to disk; it is reset
 explicitly by the caller that owns a measurement window, never read across
 process restarts.
@@ -25,10 +24,10 @@ intact.
 
 `record_response_timeout()` routes a single `get_response` timeout to one of
 two counters depending on whether the sink is currently inside `probe_scope()`:
-`probe_timeouts` while scoped, `timeouts` otherwise. The routing exists because
+`probe_timeouts` while scoped, `timeouts` otherwise, because
 `get_response`'s timeout fires once per wrong candidate port on every ordinary
 connect that has to walk past one -- at the 32 connects a single at28c256 run
-costs, an unscoped global counter would cross a threshold of 5 by the sixth
+makes, one global counter would cross a threshold of 5 by the sixth
 wrong-port probe and report a healthy multi-board rig as transport-suspect.
 `probe_scope()` wraps only the single `_probe_port` call inside
 `find_and_connect`, so the scope exits the instant probing succeeds and every
@@ -40,7 +39,7 @@ routed by `probe_scope()`. A re-sync inside `_read_and_parse_lines` is a
 wire-level event whose meaning does not depend on whether a probe is in
 progress: a magic preamble with no valid frame behind it is exactly as
 abnormal during port discovery as on an established connection, so both
-counters are wired to fire the same way in either context.
+counters fire the same way in either context.
 """
 
 from __future__ import annotations

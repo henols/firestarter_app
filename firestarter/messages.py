@@ -4,7 +4,7 @@ Copyright (c) 2026 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Firestarter -- v1.2 log-message catalog (host side)
+Firestarter -- log-message catalog (host side)
 
 DO NOT EDIT, and do not regenerate from this repository.
 Generated in the henols/firestarter meta repo by its

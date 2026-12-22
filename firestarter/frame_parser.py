@@ -13,7 +13,7 @@ from collections import namedtuple
 from typing import Any
 
 # Define a structured object for responses to improve clarity over tuples.
-# `payload` carries raw bytes for MSG_DATA_CHUNK frames (W-04); None otherwise.
+# `payload` carries raw bytes for MSG_DATA_CHUNK frames; None otherwise.
 # `params` is the tuple of decoded catalog values of an id frame, in catalog
 # order; None for a text line.
 Response = namedtuple(
@@ -71,14 +71,14 @@ def cobs_encode(payload: bytes) -> bytes:
 
         b"#" + cobs_encode(payload + bytes([crc8])) + b"\\x00"
 
-    Algorithm (ADR §4.1):
+    Algorithm:
     - Scan for runs of ≤ 254 non-zero bytes.
     - Emit a run-length+1 code byte followed by the run bytes.
     - A zero byte in the input is represented by a code byte of ``0x01``
       (zero-length run) with no subsequent data byte.
     - A run of exactly 254 non-zero bytes emits code ``0xFF`` and the
-      254 bytes but does NOT consume an implicit zero (Pitfall 2 /
-      254-run phantom-zero edge).
+      254 bytes but does NOT consume an implicit zero (the 254-run
+      phantom-zero edge).
 
     The output contains no ``0x00`` byte by construction.
     """
@@ -123,8 +123,7 @@ def cobs_decode(encoded: bytes) -> bytes:
     - A ``0x00`` byte inside the body (the delimiter must not appear in the body).
     - A run length that would read beyond the end of the encoded buffer.
 
-    This implements the bounded-decode control (ADR §4.1 / T-50-02):
-    callers should treat any ``ValueError`` as a resync signal — drain to
+    Callers should treat any ``ValueError`` as a resync signal — drain to
     the next ``0x00`` delimiter and attempt the next frame.
     """
     out = bytearray()
@@ -190,7 +189,7 @@ def _decode_param(ptype: str, buf: bytes, cursor: int) -> tuple[Any, int]:
             )
         return buf[start:end].decode("ascii", errors="replace"), end
     if ptype == "bytes":
-        # Variable-length raw payload (W-04 MSG_DATA_CHUNK): consume all
+        # Variable-length raw payload (MSG_DATA_CHUNK): consume all
         # remaining bytes from cursor to end of params_bytes. No length-prefix
         # wire encoding — the frame's u16 len field already delimits the body.
         raw = buf[cursor:]

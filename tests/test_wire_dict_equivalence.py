@@ -7,7 +7,7 @@ Permission is hereby granted under MIT license.
 Wire-dict regression gate: what `convert_to_programmer` sends to the firmware
 for every row of the shipped database.
 
-Defect class this closes: a decode or `_map_data` change that silently alters
+Defect class this guards: a decode or `_map_data` change that silently alters
 what reaches the firmware over the wire -- a wrong `vpp_mv`, `pulse-delay`,
 `bus-config`, `page-size` or `flags` value energizes a rail against real
 silicon, or silently changes timing. `tools/check_dispatch.py` only checks

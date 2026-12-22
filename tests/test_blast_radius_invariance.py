@@ -1,68 +1,34 @@
 """
 Blast-radius invariance harness -- absolute-hash, ladder, schema-key-list
-and snapshot-drift gates for the frozen report-shape corpus (Phase 174,
-GATE-01, GATE-02, GATE-03, GATE-05, D-07, D-10).
+and snapshot-drift gates for the frozen report-shape corpus.
 
-Anti-vacuity rule, stated up front: a relational comparison of two computed
-fingerprints -- asserting `dedup_fingerprint(a)` agrees with
-`dedup_fingerprint(b)` rather than pinning either one to a literal -- passes
-vacuously through ANY change to the hash function itself, since both sides
-move together. Eleven such relational comparisons already ship in
-`tests/test_diagnostic_report.py`, and that is exactly why this module
-exists: every assertion below compares a real `dedup_fingerprint` output
-against an ABSOLUTE, pre-declared literal, never against a second computed
-value, so a re-key is visible here instead of silently forking every
-historical `count_agreeing` promotion group a maintainer has already
-promoted a chip through.
+Anti-vacuity rule: a relational comparison of two computed fingerprints --
+asserting `dedup_fingerprint(a)` agrees with `dedup_fingerprint(b)` instead
+of pinning either one to a literal -- passes vacuously through ANY change to
+the hash function itself, since both sides move together. Every assertion
+below compares a real `dedup_fingerprint` output against an ABSOLUTE,
+pre-declared literal, never against a second computed value, so a re-key is
+visible here instead of silently forking every `count_agreeing` promotion
+group of the reports already filed.
 
-Reachability: every gate in this module was observed to fail against a
-deliberate, temporary planted mutation before it was trusted -- see
-`.planning/phases/174-blast-radius-invariance-harness/evidence/
-174-01-anti-vacuity-red-green.txt` for the transcribed RED output and
-174-01-SUMMARY.md for the recorded proof. Concretely: clearing the write
-step's `fingerprint` on `sst27sf512-six-step` (below,
-`test_planted_mutation_clearing_write_fingerprint_reddens_the_gate`) was
-observed to move `dedup_fingerprint`'s output away from `4dc282a5d596`
-before this test was trusted, and lowering the same shape's `auto_capture`
-chip name to `sst27sf512` (below,
-`test_planted_mutation_lowering_chip_name_reddens_the_gate`) was
-independently observed to move it too -- proving the gate is sensitive on
-both axes `dedup_fingerprint` reads, not merely coincidentally correct on
-the frozen shape as built. The meta-side cross-tree re-key checker whose
-fail-closed legs this paragraph used to cite was retired on 2026-09-08
-along with `tests/test_rekey_ledger.py`: it policed a `.planning` record
-from CI, and its coupling to the meta tree both reddened this repository's
-own CI on a bare checkout and made three of its fail-closed proofs
-tautological, since `python3` on a missing script exits `2` exactly as the
-checker's fail-closed path did.
+Reachability: clearing the write step's `fingerprint` on
+`sst27sf512-six-step`
+(`test_planted_mutation_clearing_write_fingerprint_reddens_the_gate`) moves
+`dedup_fingerprint`'s output away from `4dc282a5d596`, and lowering the same
+shape's `auto_capture` chip name to `sst27sf512`
+(`test_planted_mutation_lowering_chip_name_reddens_the_gate`) moves it too.
+The gate is sensitive on both axes `dedup_fingerprint` reads, not merely
+coincidentally correct on the frozen shape as built.
 
-D-07's seven element-wise `to_dict()` key-list pins and D-10's four-way
-`shape_id` closure (plan 174-03) are list/set equality checks against
-the real `to_dict()` output and registry; they need no separate
-anti-vacuity leg.
+The seven element-wise `to_dict()` key-list pins and the four-way
+`shape_id` closure are list/set equality checks against the real
+`to_dict()` output and registry; they need no separate anti-vacuity leg.
 
-CR-01's two regression legs
-(`test_build_shape_never_shares_results_or_plan_between_shape_ids`,
-`test_mutation_through_a_derived_shape_does_not_move_the_base_shapes_frozen_hash`,
-plan 174-06) were likewise observed RED against the pinned pre-fix
-`report_shapes.py` blob `dc7e40a` before being trusted: the aliasing
-comparison read `True` and a poke through `m27c512-full-canonical-name`
-moved `m27c512-full-all-ok`'s fingerprint from `6d3afbc52315` to
-`e9df6ca4627c` -- transcribed verbatim in
-`.planning/phases/174-blast-radius-invariance-harness/evidence/
-174-06-shape-aliasing-red-green.txt`.
-
-RPT-E3 re-anchoring (D-15, Phase 181 plan 01): GATE-06's `RK-174-` ledger
-table, its app-side fixture, its checker and its CI workflow were all
-retired on 2026-09-08, so RPT-E3's phrase "the re-keys declared under
-GATE-06" has no table left to point at. RPT-E3's anchor is now the 19
-absolute `FROZEN_HASHES` literals in `tests/fixtures/report_shapes.py`
-plus the two-commit review rule carried verbatim in
-`test_dedup_fingerprint_is_frozen`'s own failure message: "If deliberate,
-land the behaviour change and the re-key of this literal as SEPARATE
-commits, so the re-key stays a reviewable unit." Phase 181 declares
-ZERO re-keys, so RPT-E3's exception clause discharges as empty and that
-rule never fires in this phase.
+The re-key anchor is the 19 absolute `FROZEN_HASHES` literals in
+`tests/fixtures/report_shapes.py` plus the two-commit review rule in
+`test_dedup_fingerprint_is_frozen`'s own failure message: land the
+behaviour change and the re-key of a literal as SEPARATE commits, so the
+re-key stays a reviewable unit.
 """
 
 from __future__ import annotations
@@ -85,13 +51,8 @@ from .fixtures.report_shapes import (
 
 _HEX12_RE = re.compile(r"^[0-9a-f]{12}$")
 
-"""D-07's first pin: `DiagnosticReport.to_dict()`
-(`firestarter/diagnostic_report.py:771-790`) emits sixteen top-level keys
-today (Phase 178 plan 01 added `run_status`, schema 1.8; Phase 178 plan 04
-adds `rail_reading_disclosure`, the ATTR-06 sentence; Phase 181 plan 01
-adds `is_uv`, RPT-A4's carry-through of `Plan.is_uv`; Phase 181 plan 06
-adds `elapsed`, RPT-D2's stored whole-command wall-clock measurement; quick
-task 260916-nbb adds `log_capture`, the captured-warning/error-line block)."""
+"""The first key-list pin: `DiagnosticReport.to_dict()`
+(`firestarter/diagnostic_report.py:771-790`) emits sixteen top-level keys."""
 _TO_DICT_KEYS = [
     "auto_capture",
     "banner",
@@ -111,22 +72,7 @@ _TO_DICT_KEYS = [
     "voltage",
 ]
 
-"""D-07's second pin: `_voltage_dict()` emits four keys (plan 181-09,
-RPT-B1). `vpp_mv` and `vpe_mv`, the two standalone non-destructive slots,
-are deleted -- the deletion argued with this gate rather than landing in
-the same phase as its own gate, exactly as Phase 174 intended.
-`_VOLTAGE_KEYS` was SIX entries from its creation (`5693bf7
-test(174-03)`) through plan `181-08`, confirmed by diffing this list's own
-defining lines across every intervening commit -- not by `git log
--S'_VOLTAGE_KEYS'`, which also matches nearby prose that merely NAMES this
-pin (plans `181-01` and `181-04` both edited docstring text mentioning
-`_VOLTAGE_KEYS` by name without touching the list itself, so that search
-returns three commits and is not a content-change measurement here).
-`_BANNER_KEYS` (`locked_steps`, plan `181-04`) was the first Phase-174
-key-list pin this milestone ever shrank; this is the second, and the first
-shrink of `_VOLTAGE_KEYS` specifically. `ec1db5c` (`feat(178-01)`) remains
-an additive precedent only -- no name in this list was ever removed before
-today."""
+"""The second key-list pin: `_voltage_dict()` emits four keys."""
 _VOLTAGE_KEYS = [
     "vpe_after_mv",
     "vpe_before_mv",
@@ -134,19 +80,14 @@ _VOLTAGE_KEYS = [
     "vpp_before_mv",
 ]
 
-"""D-07's third pin: `_banner_dict()` emits two keys, `locked_steps`
-deleted (RPT-B2, Phase 181 plan 04). This was the first Phase-174
-key-list pin this milestone ever shrank -- `_VOLTAGE_KEYS`'s own
-deletion (plan 181-09, RPT-B1) followed it; see that pin's docstring
-above for the measured `git log -S` caveat. `ec1db5c` (`feat(178-01)`)
-is an additive precedent only."""
+"""The third key-list pin: `_banner_dict()` emits two keys."""
 _BANNER_KEYS = [
     "m_applicable",
     "n_ran",
 ]
 
-"""D-07's fourth pin: `_auto_capture_dict()` (`:592-603`) emits nine keys
-today (Phase 181 plan 05 adds `canonical_part_number`, RPT-F1)."""
+"""The fourth key-list pin: `_auto_capture_dict()` (`:592-603`) emits nine
+keys."""
 _AUTO_CAPTURE_KEYS = [
     "canonical_part_number",
     "chip",
@@ -159,9 +100,8 @@ _AUTO_CAPTURE_KEYS = [
     "protocol",
 ]
 
-"""D-07's fifth pin: `_transport_dict()` (`:605-617`) emits nine keys today
-(Phase 176 plans 01-03 wired `decode_failures`, `timeouts`, `probe_timeouts`,
-`resync_length_missing` and `resync_body_truncated`)."""
+"""The fifth key-list pin: `_transport_dict()` (`:605-617`) emits nine
+keys."""
 _TRANSPORT_HEALTH_KEYS = [
     "cobs_errors",
     "crc_failures",
@@ -174,10 +114,9 @@ _TRANSPORT_HEALTH_KEYS = [
     "transport_suspect",
 ]
 
-"""D-07's sixth pin: `_db_diff_dict()` emits two keys today (schema 2.3
-removed `current_support_status`: the chip database holds facts only),
-populated only after `build_db_diff` is composed onto a report -- `None`
-on a bare `build_shape()` result. The paired test below composes it, so there is
+"""The sixth key-list pin: `_db_diff_dict()` emits two keys, populated
+only after `build_db_diff` is composed onto a report -- `None` on a bare
+`build_shape()` result. The paired test below composes it, so there is
 exactly one place that composition happens, not two independently
 maintained copies."""
 _DB_DIFF_KEYS = [
@@ -185,15 +124,8 @@ _DB_DIFF_KEYS = [
     "proposed_disposition",
 ]
 
-"""D-07's seventh pin: `_step_dict()` (`:667-729`) emits twenty-three keys
-per step, UNCONDITIONALLY (Phase 178 plan 01 adds `status`, schema 1.8;
-Phase 181 plan 07 adds the four `fingerprint_*` siblings (RPT-A2) and
-`divergence` (RPT-A3); Phase 181 plan 08 adds `chip_id_detected` (RPT-A5);
-quick task 260916-nb9 adds `error_name` (schema 2.1), the catalog-resolved
-name beside the existing `error_code` integer; Phase 206 Task 1 adds
-`compare_evidence`, the blank-check step's own compare evidence
-(DEVTEST-01); Phase 206 Task 3 adds `compare_path`, which comparison engine
-the step's compare ran through (DEVTEST-02)) -- taken from
+"""The seventh key-list pin: `_step_dict()` (`:667-729`) emits
+twenty-three keys per step, UNCONDITIONALLY -- taken from
 `sst27sf512-six-step`'s first (`id`) step, whose five `write_*` fields, four
 `fingerprint_*` siblings, `divergence` and `compare_evidence` all stay
 `None`, and whose `compare_path` stays `""`, because `id` carries no write
@@ -247,33 +179,19 @@ _DISPOSITION_CANDIDATE_LITERAL = "suggests: candidate for community-reported (ad
 _DISPOSITION_INCONCLUSIVE_LITERAL = "inconclusive -- needs N>=2 agreement (advisory)"
 _DISPOSITION_NO_CHANGE_LITERAL = "no change suggested (advisory)"
 
-"""GATE-03/D-08: `build_db_diff`'s (proposed_disposition, ladder_state) pair
-for every one of the nineteen frozen shapes, re-measured after Phase
-177's D-4/D-6 match-bucket-and-read-back-gating flip. All four
-`build_db_diff` arms appear -- the coverage sentinel below asserts exactly
-four distinct pairs, so neither a shape addition that widens the table
-nor a deletion that empties an arm can pass silently (D-08, D-10's
-element-wise idiom applied to arm coverage). The flip moves
-`at28c256-full-all-ok-sdp` and `sst27sf512-six-step` off the INCONCLUSIVE
-arm onto the CANDIDATE arm; the re-pointed
-`sst27sf512-six-step-readback-gated` (D-177-3) re-populates INCONCLUSIVE
-alongside the still-unmoved `gh47-sst27sf512-pass`, so the arm is never
-empty. Phase 179 moves `m27c512-full-blank-check-bad` a second time: its
-pre-write UV blank-check now adjudicates to `SKIPPED` instead of `BAD`, so
-the row no longer spends a chip `BAD` and clears `build_db_diff`'s
-`"BAD" in verdicts` arm identically to `NA`/`SKIPPED`, landing on the same
-CANDIDATE/community-reported pair as `uv-slot-write-pass`, the new shape
-this phase registers.
+"""`build_db_diff`'s (proposed_disposition, ladder_state) pair for every
+one of the nineteen frozen shapes. All four `build_db_diff` arms appear --
+the coverage sentinel below asserts exactly four distinct pairs, so neither
+a shape addition that widens the table nor a deletion that empties an arm
+can pass silently. `sst27sf512-six-step-readback-gated` and
+`gh47-sst27sf512-pass` populate INCONCLUSIVE, so that arm is never empty.
+The pre-write UV blank-check of `m27c512-full-blank-check-bad` adjudicates
+to `SKIPPED`, not `BAD`, so the row does not spend a chip `BAD`.
 
-Phase 181 plan 08 (D-20/D-21, T-179-05) moves all five `m27c512-*` shapes
-a third time, off CANDIDATE/community-reported onto NO_CHANGE/"": each
-one's own `write` step is SKIPPED (every UV slot exhausted -- measured,
-not asserted), so the fourth arm's new write-refusal disqualifier now
-correctly withholds the disposition a verified PASS proposes for a run
-that wrote nothing. This is the exhausted-slots ladder-flip bug closing,
-not a regression -- the full 19-shape before/after census (every shape,
-both dispositions) is recorded in
-`.planning/phases/181-.../evidence/181-08-write-refused-predicate.txt`."""
+All five `m27c512-*` shapes land on NO_CHANGE/"": each one's own `write`
+step is SKIPPED (every UV slot exhausted -- measured, not asserted), so the
+fourth arm's write-refusal disqualifier withholds the disposition a
+verified PASS proposes for a run that wrote nothing."""
 LADDER_PINS: dict[str, tuple[str, str]] = {
     "at28c256-full-all-ok-sdp": (_DISPOSITION_CANDIDATE_LITERAL, "community-reported"),
     "attr01-status-axis-transport-fault": (_DISPOSITION_INCONCLUSIVE_LITERAL, ""),
@@ -317,7 +235,7 @@ def test_dedup_fingerprint_is_frozen(shape_id: str, expected: str) -> None:
 
 
 def test_schema_bump_rekeys_no_frozen_hash() -> None:
-    """The 2.0 -> 2.1 bump (`error_name`, quick task 260916-nb9) adds a key
+    """The 2.0 -> 2.1 schema bump (`error_name`) adds a key
     `dedup_fingerprint` never reads (its allow-list is explicit and does
     not reflect over `to_dict()`), so every one of the 19 `FROZEN_HASHES`
     literals above must still agree. `test_dedup_fingerprint_is_frozen` is
@@ -339,24 +257,23 @@ def test_schema_bump_rekeys_no_frozen_hash() -> None:
 
 
 def test_compare_evidence_does_not_move_any_frozen_hash() -> None:
-    """DEVTEST-01/T-206-08: the blank-check step's new additive
-    `compare_evidence` field is outside `dedup_fingerprint`'s five-entry
-    allow-list. Pins `len(FROZEN_HASHES) == 19` and asserts the tracer
-    shape's hash is unmoved when its blank-check step carries populated
-    evidence -- against the frozen literal, never a second computed
-    value, so a future allow-list widening that DID reach this field would
-    show up here rather than silently forking every filed report."""
+    """The blank-check step's additive `compare_evidence` field is outside
+    `dedup_fingerprint`'s five-entry allow-list. Pins
+    `len(FROZEN_HASHES) == 19` and asserts the tracer shape's hash is
+    unmoved when its blank-check step carries populated evidence -- against
+    the frozen literal, never a second computed value, so a future
+    allow-list widening that DID reach this field would show up here instead
+    of silently forking every filed report."""
     from firestarter.diagnostic_report import dedup_fingerprint
 
     assert len(FROZEN_HASHES) == 19
     report = build_shape(_TRACER_SHAPE_ID)
     blank_result = next(r for r in report.results if r.op == "blank-check")
     idx = report.results.index(blank_result)
-    # `_dataclass_replace` reconstructs through `StepResult.__init__`, so
-    # this raises TypeError (unknown keyword) on unmodified source rather
-    # than silently succeeding via a bare attribute assignment that a
-    # slots-less dataclass would accept whether or not the field is
-    # declared -- the RED must fail because the field does not exist yet.
+    # `_dataclass_replace` reconstructs through `StepResult.__init__`, so an
+    # undeclared field raises TypeError (unknown keyword) instead of
+    # silently succeeding via a bare attribute assignment that a slots-less
+    # dataclass would accept whether or not the field is declared.
     report.results[idx] = _dataclass_replace(
         blank_result,
         compare_evidence={
@@ -378,11 +295,10 @@ def test_compare_evidence_does_not_move_any_frozen_hash() -> None:
 
 
 def test_default_step_result_is_untagged_by_compare_path_tag() -> None:
-    """DEVTEST-02 empty case 1: a `StepResult` at the field's default
+    """Empty case 1: a `StepResult` at the field's default
     (`compare_path=""`) takes the untagged branch -- the property that
-    makes every hand-built `StepResult` in the frozen corpus, and every
-    pre-206 JSON-reconstructed one, provably immobile rather than hopefully
-    immobile."""
+    keeps every hand-built `StepResult` in the frozen corpus, and every
+    JSON-reconstructed one without the field, provably immobile."""
     from firestarter.chip_test import StepResult, compare_path_tag
 
     results = [StepResult(op="verify", verdict="OK")]
@@ -390,7 +306,7 @@ def test_default_step_result_is_untagged_by_compare_path_tag() -> None:
 
 
 def test_empty_results_list_is_untagged_by_compare_path_tag() -> None:
-    """DEVTEST-02 empty case 2: an empty results list takes the untagged
+    """Empty case 2: an empty results list takes the untagged
     branch -- pins `synthetic-arm4-empty-results`'s own zero-results shape
     at the discriminator-function level, not only at the frozen-hash
     level."""
@@ -400,8 +316,8 @@ def test_empty_results_list_is_untagged_by_compare_path_tag() -> None:
 
 
 def test_planted_compare_path_host_reddens_the_gate() -> None:
-    """Leg 3 of the anti-vacuity contract, matching the two shipped
-    planted-mutation legs above: setting the tracer shape's compare step's
+    """Leg 3 of the anti-vacuity contract, matching the two
+    planted-mutation legs below: setting the tracer shape's compare step's
     `compare_path` to the host value must move `dedup_fingerprint` away
     from the frozen literal. Asserts inequality against the frozen literal,
     never against a second computed value -- without this leg the tag
@@ -424,11 +340,11 @@ def test_planted_compare_path_host_reddens_the_gate() -> None:
 
 
 def test_two_runs_differing_only_in_compare_path_do_not_merge() -> None:
-    """DEVTEST-02 adjacency, direction 1: two reports identical in every
+    """Adjacency, direction 1: two reports identical in every
     hashed component EXCEPT that one carries a host-path compare step must
     NOT dedup to the same fingerprint -- a firmware-path report and a
     host-path report of the same chip are mechanically different
-    measurements (Phase 202) and must never silently merge into one
+    measurements and must never silently merge into one
     `count_agreeing` group."""
     from firestarter.chip_test import COMPARE_PATH_HOST
     from firestarter.diagnostic_report import dedup_fingerprint
@@ -453,7 +369,7 @@ def test_two_runs_differing_only_in_compare_path_do_not_merge() -> None:
 
 
 def test_two_runs_identical_in_every_hashed_component_do_not_separate() -> None:
-    """DEVTEST-02 adjacency, direction 2: two reports identical in every
+    """Adjacency, direction 2: two reports identical in every
     HASHED component, but differing in a non-hashed field
     (`compare_evidence`, a volatile field `dedup_fingerprint` never reads),
     must still dedup to the SAME fingerprint -- the tag must not
@@ -547,7 +463,7 @@ def test_dedup_fingerprint_moves_one_step_either_side_of_the_frozen_shape() -> N
 
 
 def test_run_count_2_and_3_hash_identically_while_1_differs() -> None:
-    """The CLI default moved from 2 to 3; `repeat_policy_tag` fires only at
+    """The CLI default run count is 3; `repeat_policy_tag` fires only at
     `run_count == 1`, so `dedup_fingerprint` must be byte-identical between
     a run_count of 2 and 3 -- no already-filed community report's group
     changes -- while a run_count of 1 still carries the degraded marker and
@@ -588,12 +504,10 @@ def test_run_count_2_and_3_hash_identically_while_1_differs() -> None:
 
 
 def test_build_db_diff_ladder_pin_for_tracer_shape() -> None:
-    """Post-Phase-177 arm: D-4/D-6's match bucket moves the tracer's own
-    `write`/`verify` classification from `indeterminate` to `match`
-    (`RK-174-01-p177-readback-gating`), which moves it off the
-    INCONCLUSIVE arm onto CANDIDATE. The paired
-    `sst27sf512-six-step-readback-gated` shape (D-177-3) now carries the
-    INCONCLUSIVE pin this test asserted before the re-key."""
+    """The match bucket classifies the tracer's own `write`/`verify` steps
+    as `match`, which puts it on the CANDIDATE arm. The paired
+    `sst27sf512-six-step-readback-gated` shape carries the INCONCLUSIVE
+    pin."""
     from firestarter.database import EpromDatabase
     from firestarter.diagnostic_report import _DISPOSITION_CANDIDATE, build_db_diff
 
@@ -611,12 +525,11 @@ def test_build_db_diff_ladder_pin_for_tracer_shape() -> None:
 def test_build_db_diff_ladder_pin_for_all_shapes(
     shape_id: str, expected: tuple[str, str]
 ) -> None:
-    """GATE-03/D-08's new work beside the pre-existing
-    `test_ladder_state_verdict_mapping` (`tests/test_diagnostic_report.py:715`,
-    which already pins all four `ladder_state` values absolutely against
-    the module constants): the `proposed_disposition` TEXT, bound to a
-    `shape_id`. Never restates the ladder-state-only assertions that test
-    already makes."""
+    """Beside `test_ladder_state_verdict_mapping`
+    (`tests/test_diagnostic_report.py:715`, which pins all four
+    `ladder_state` values absolutely against the module constants): the
+    `proposed_disposition` TEXT, bound to a `shape_id`. Never restates the
+    ladder-state-only assertions that test already makes."""
     from firestarter.database import EpromDatabase
     from firestarter.diagnostic_report import (
         _DISPOSITION_CANDIDATE,
@@ -666,14 +579,14 @@ def test_to_dict_top_level_key_list_is_pinned() -> None:
     report = build_shape(_TRACER_SHAPE_ID)
     keys = sorted(report.to_dict())
     assert keys == _TO_DICT_KEYS, (
-        f"to_dict() top-level keys drifted from the pinned D-07 shape; "
+        f"to_dict() top-level keys drifted from the pinned shape; "
         f"expected {_TO_DICT_KEYS}, got {keys}"
     )
 
 
 def _to_dict_with_db_diff(shape_id: str) -> dict:
     """`db_diff` is `None` on a bare `build_shape()` report -- populated
-    only after `build_db_diff` is composed onto it. The D-07 db_diff
+    only after `build_db_diff` is composed onto it. The db_diff
     key-list pin needs a populated `db_diff`, so this helper mirrors that
     composition rather than maintaining a second copy of it."""
     from firestarter.database import EpromDatabase
@@ -692,7 +605,7 @@ def test_to_dict_voltage_key_list_is_pinned() -> None:
     d = build_shape(_TRACER_SHAPE_ID).to_dict()
     keys = sorted(d["voltage"])
     assert keys == _VOLTAGE_KEYS, (
-        f"to_dict()['voltage'] keys drifted from the pinned D-07 shape; "
+        f"to_dict()['voltage'] keys drifted from the pinned shape; "
         f"expected {_VOLTAGE_KEYS}, got {keys}"
     )
 
@@ -701,20 +614,16 @@ def test_to_dict_banner_key_list_is_pinned() -> None:
     d = build_shape(_TRACER_SHAPE_ID).to_dict()
     keys = sorted(d["banner"])
     assert keys == _BANNER_KEYS, (
-        f"to_dict()['banner'] keys drifted from the pinned D-07 shape; "
+        f"to_dict()['banner'] keys drifted from the pinned shape; "
         f"expected {_BANNER_KEYS}, got {keys}"
     )
 
 
 def test_to_dict_auto_capture_key_list_is_pinned() -> None:
-    """The positive `"canonical_part_number" not in keys` absence assertion
-    this test used to carry was discharged deliberately by RPT-F1 (Phase
-    181 plan 05), in the same commit as `_AUTO_CAPTURE_KEYS` gaining the
-    key -- not deleted for convenience."""
     d = build_shape(_TRACER_SHAPE_ID).to_dict()
     keys = sorted(d["auto_capture"])
     assert keys == _AUTO_CAPTURE_KEYS, (
-        f"to_dict()['auto_capture'] keys drifted from the pinned D-07 shape; "
+        f"to_dict()['auto_capture'] keys drifted from the pinned shape; "
         f"expected {_AUTO_CAPTURE_KEYS}, got {keys}"
     )
 
@@ -723,7 +632,7 @@ def test_to_dict_transport_health_key_list_is_pinned() -> None:
     d = build_shape(_TRACER_SHAPE_ID).to_dict()
     keys = sorted(d["transport_health"])
     assert keys == _TRANSPORT_HEALTH_KEYS, (
-        f"to_dict()['transport_health'] keys drifted from the pinned D-07 "
+        f"to_dict()['transport_health'] keys drifted from the pinned "
         f"shape; expected {_TRANSPORT_HEALTH_KEYS}, got {keys}"
     )
     assert len(_TRANSPORT_HEALTH_KEYS) == 9, (
@@ -736,7 +645,7 @@ def test_to_dict_db_diff_key_list_is_pinned() -> None:
     d = _to_dict_with_db_diff(_TRACER_SHAPE_ID)
     keys = sorted(d["db_diff"])
     assert keys == _DB_DIFF_KEYS, (
-        f"to_dict()['db_diff'] keys drifted from the pinned D-07 shape; "
+        f"to_dict()['db_diff'] keys drifted from the pinned shape; "
         f"expected {_DB_DIFF_KEYS}, got {keys}"
     )
 
@@ -745,7 +654,7 @@ def test_to_dict_steps_element_0_key_list_is_pinned() -> None:
     d = build_shape(_TRACER_SHAPE_ID).to_dict()
     keys = sorted(d["steps"][0])
     assert keys == _STEPS_ELEMENT_0_KEYS, (
-        f"to_dict()['steps'][0] keys drifted from the pinned D-07 shape; "
+        f"to_dict()['steps'][0] keys drifted from the pinned shape; "
         f"expected {_STEPS_ELEMENT_0_KEYS}, got {keys}"
     )
 
@@ -754,13 +663,7 @@ def test_schema_version_is_pinned() -> None:
     """The triple-equality idiom (`tests/test_diagnostic_report.py:734`):
     the imported constant, the literal, and the value `to_dict()` actually
     bakes in, all in one expression, so a constant rename and a value
-    change are both caught. Phase 178 plan 01 moved this to `1.8` (D-07,
-    the `run_status` export). Phase 181 plan 01 moved this to `2.0`
-    (D-3/RPT-E1). Quick task 260916-nb9 moved this to `2.1` for the
-    additive per-step `error_name` key. Quick task 260916-nbb moved this to
-    `2.2` for the additive top-level `log_capture` key. The facts-only
-    database change moved it to `2.3` (db_diff lost
-    `current_support_status`)."""
+    change are both caught."""
     from firestarter.diagnostic_report import SCHEMA_VERSION
 
     report = build_shape(_TRACER_SHAPE_ID)
@@ -798,7 +701,7 @@ _PINNED_SHAPE_ID_SET = [
 
 def test_shape_id_set_is_pinned_and_disjoint_from_reserved() -> None:
     assert sorted(SHAPE_IDS) == _PINNED_SHAPE_ID_SET, (
-        f"SHAPE_IDS drifted from the D-10 pinned set; expected "
+        f"SHAPE_IDS drifted from the pinned set; expected "
         f"{_PINNED_SHAPE_ID_SET}, got {sorted(SHAPE_IDS)}"
     )
     assert not (set(SHAPE_IDS) & RESERVED_SHAPE_IDS)
@@ -806,12 +709,11 @@ def test_shape_id_set_is_pinned_and_disjoint_from_reserved() -> None:
 
 def test_gh20_shape_reproduces_the_shared_three_issue_fingerprint() -> None:
     """`00e121446ceb` is a REAL three-member dedup group in the wild --
-    gh#20, gh#21 and gh#32, all at28c256 -- and `count_agreeing`
+    three filed at28c256 reports -- and `count_agreeing`
     (`tools/parse_devtest_issue.py:164`) reads the embedded hash and NEVER
     re-hashes. A re-key of `gh20-at28c256-fail` therefore does not merely
     change a string; it resets that group's promotion count permanently.
-    This deserves to fail by name rather than as one row of the frozen
-    table."""
+    This test fails by name, not only as one row of the frozen table."""
     from firestarter.diagnostic_report import dedup_fingerprint
 
     report = build_shape("gh20-at28c256-fail")
@@ -821,17 +723,16 @@ def test_gh20_shape_reproduces_the_shared_three_issue_fingerprint() -> None:
         == FROZEN_HASHES["gh20-at28c256-fail"]
     ), (
         "gh20-at28c256-fail no longer reproduces the fingerprint shared by "
-        "gh#20, gh#21 and gh#32 -- a re-key here resets that three-member "
+        "three filed at28c256 reports -- a re-key here resets that three-member "
         "dedup group's count_agreeing promotion count permanently"
     )
 
 
 def test_planted_mutation_clearing_write_fingerprint_reddens_the_gate() -> None:
-    """Leg 2 of the anti-vacuity contract, in-process axis 1: clearing the
-    write step's fingerprint is the exact change Phase 177 will make when it
-    gates the read-back on failure, so this is a rehearsal of the declared
-    re-key, not a synthetic poke. Asserts inequality against the frozen
-    literal, never against a second computed value."""
+    """Leg 2 of the anti-vacuity contract, in-process axis 1: clear the
+    write step's fingerprint, as read-back gating does on a failure.
+    Asserts inequality against the frozen literal, never against a second
+    computed value."""
     from firestarter.diagnostic_report import dedup_fingerprint
 
     report = build_shape(_TRACER_SHAPE_ID)
@@ -860,8 +761,8 @@ _ALIASED_SHAPE_IDS = (
 
 
 def test_build_shape_never_shares_results_or_plan_between_shape_ids() -> None:
-    """CR-01: `_clone_with_chip_override` (used by the two D-2
-    canonical-naming alternatives) must not hand two different
+    """`_clone_with_chip_override` (used by the two canonical-naming
+    shapes) must not hand two different
     `shape_id`s the same `results` or `plan` object -- a mutation leg on
     one shape must not be silently writing to another. Swept over every
     ordered pair of the three affected shape_ids on both attributes."""
@@ -881,7 +782,7 @@ def test_build_shape_never_shares_results_or_plan_between_shape_ids() -> None:
 def test_mutation_through_a_derived_shape_does_not_move_the_base_shapes_frozen_hash() -> (
     None
 ):
-    """CR-01's collateral false-RED risk: mutating a freshly built
+    """Collateral false-RED risk: mutating a freshly built
     `m27c512-full-canonical-name` clone's first `StepResult.verdict` must
     not move `m27c512-full-all-ok`'s frozen hash. Mutates only through the
     UNCACHED derivative, never through the cached base builder itself, and
@@ -905,7 +806,7 @@ def _committed_shape_ids() -> list[str]:
 
 
 def test_shape_ids_committed_anchor_matches_the_registry() -> None:
-    """D-10's element-wise pin against the committed sorted anchor in
+    """Element-wise pin against the committed sorted anchor in
     `tests/fixtures/shape_ids.json` -- LIST equality, not set equality, so
     a DUPLICATE entry in the committed list is also caught, the same
     reason `test_to_dict_top_level_key_list_is_pinned` never uses a
@@ -918,14 +819,10 @@ def test_shape_ids_committed_anchor_matches_the_registry() -> None:
 
 
 def test_shape_ids_frozen_hashes_ladder_pins_and_snapshots_agree() -> None:
-    """D-10's four-way closure, modelled on
-    `tests/test_chip_test_sdp_leg.py:827`
-    (`test_shipped_ops_never_reach_sdp_arm`): the committed anchor pinned
-    above is the hand-written enumeration half; these three set-equality
-    checks are the derivations -- copying BOTH halves of that idiom,
-    since either alone is escapable. Seven of this milestone's eight
-    phases re-key something, which makes deleting a row the cheapest
-    route past a RED; this test is what makes that route closed. Each
+    """Four-way closure: the committed anchor pinned above is the
+    hand-written enumeration half; these three set-equality checks are the
+    derivations -- both halves, since either alone is escapable. Deleting a
+    row is the cheapest route past a RED re-key; this test closes it. Each
     assertion's message names the symmetric difference in both
     directions, so it says which names were added and which were
     dropped, not merely that the sets differ."""
@@ -950,19 +847,15 @@ def test_shape_ids_frozen_hashes_ladder_pins_and_snapshots_agree() -> None:
 
 def test_build_shape_raises_for_every_reserved_shape_id() -> None:
     """A reserved name must not silently return an empty report -- that is
-    how a placeholder becomes a frozen value by accident (D-04). Phases
-    177, 178 and 179 registered all three names `RESERVED_SHAPE_IDS` ever
-    held (`prune03-synthesized-fingerprint-match`,
-    `attr01-status-axis-transport-fault`, `uv-slot-write-pass`), so the set
-    is now EMPTY -- asserted explicitly here rather than left to the loop
-    below, which would otherwise pass over zero iterations and assert
-    nothing, a pre-authored gate leg silently gone unreachable. The loop
-    stays so a future phase re-populating the set is still probed
-    automatically, and an explicit unregistered sentinel keeps
-    `build_shape`'s `KeyError` property alive in the meantime."""
+    how a placeholder becomes a frozen value by accident.
+    `RESERVED_SHAPE_IDS` is EMPTY -- asserted explicitly here, because the
+    loop below would otherwise pass over zero iterations and assert
+    nothing. The loop still probes any name added to the set, and an
+    explicit unregistered sentinel keeps `build_shape`'s `KeyError`
+    property alive."""
     assert RESERVED_SHAPE_IDS == frozenset(), (
-        "RESERVED_SHAPE_IDS is no longer empty -- a new name was reserved "
-        "without updating this test's docstring"
+        "RESERVED_SHAPE_IDS is not empty -- a name was reserved; update "
+        "this assertion to expect it so the loop below checks it"
     )
     for reserved_id in sorted(RESERVED_SHAPE_IDS):
         with pytest.raises(KeyError):

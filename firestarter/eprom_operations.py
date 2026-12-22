@@ -4,7 +4,7 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-EPROM Operations Module (Refactored)
+EPROM Operations Module
 """
 
 import hashlib
@@ -108,25 +108,23 @@ CONNECT_COST_STRUCTURAL_FLOOR_S = (
     CONNECTION_STABILIZE_DELAY + _CONSUME_REMAINING_INPUT_WINDOW_S
 )
 
-# 202-04 D-08: bounded acceptance window for the read-abort discrimination in
-# `verify_eprom`. Derived, not picked: the firmware's own ack wait
-# (`op_wait_for_ack`, firestarter_fw/src/operation_utils.cpp:94-108) times out
-# after 1 s, polled at 10 ms, and the resulting MSG_ERR_TIMEOUT frame then has
-# to traverse the link at 250000 baud -- a few milliseconds at most for a
-# single short frame. 3.0 s is roughly three times that worst-case latency and
-# far below any plausible gap between two unrelated operations, so a genuine
-# timeout that arrives outside this window is never mistaken for this host's
-# own deliberate stop.
-# 207.1 D-05 (202-REVIEW WR-01): the window is derived, not measured under
-# host scheduling or USB latency, and it stays 3.0 s and non-configurable.
+# Bounded acceptance window for the read-abort discrimination in
+# `verify_eprom`. The firmware's own ack wait (`op_wait_for_ack`,
+# firestarter_fw/src/operation_utils.cpp) times out after 1 s, polled at
+# 10 ms, and the resulting MSG_ERR_TIMEOUT frame then has to traverse the link
+# at 250000 baud -- a few milliseconds at most for a single short frame. 3.0 s
+# is roughly three times that worst-case latency and far below any plausible
+# gap between two unrelated operations, so a genuine timeout that arrives
+# outside this window is never mistaken for this host's own deliberate stop.
+# The window is not configurable.
 # Its one consumer is `_drive_region_compare`, so it governs every caller:
 # verify, blank, the write blank guard and write --verify. A deliberate stop
 # whose frame arrives later than this -- extreme host load, a stalled USB
 # stack -- is reported as exit 2, a hardware or transport failure, instead of
-# the abort's own verdict. That false exit 2 is a known, accepted outcome:
-# for a report of "verify says hardware error but the chip only mismatches",
-# check host load before suspecting the hardware. On the write-guard path a
-# false 2 refuses the write as a guard-read failure, which is fail-closed.
+# the abort's own verdict. For a report of "verify says hardware error but the
+# chip only mismatches", check host load before suspecting the hardware. On
+# the write-guard path a false 2 refuses the write as a guard-read failure,
+# which is fail-closed.
 # `TestVerifyEpromReadAbort` pins both sides of the boundary.
 READ_ABORT_ACCEPTANCE_WINDOW_S = 3.0
 
@@ -193,19 +191,12 @@ _BOOT_BLOCK_SIZE = 0x4000  # 16 KiB
 # program a block in well under a second, so this is a generous ceiling.
 WRITE_BLOCK_TIMEOUT_FALLBACK_S = 120.0
 
-# the three per-byte program-budget ids _budget_failure_hint_
-# message keys on -- MSG_ERR_MAX_PULSES (0xBD), MSG_ERR_ENERGY_CAP (0xBE),
-# MSG_ERR_PULSE_TOO_WIDE (0xAE). Defined as raw ints (not imported names)
-# because this tuple lives in this module-level constant block, while
-# firestarter.messages is imported LOCALLY inside functions elsewhere in
-# this module (see _boot_block_hint_message below) to avoid an import
-# cycle -- a module-level import here would break that established
-# discipline, so each id is named in this comment instead. Deliberately
-# excludes MSG_ERR_WRITE_FAILED (0xB1): F-141-06 confirms (a whole-tree grep
-# of the firmware repo's src/ for "MSG_ERR_WRITE_FAILED" returns zero
-# matches) that id is the OLD, now-retired per-block loop's failure id and
-# is emitted by nothing on the 27C write path any more -- a hint keyed on
-# it would never fire.
+# The three per-byte program-budget ids _budget_failure_hint_message keys on:
+# MSG_ERR_MAX_PULSES (0xBD), MSG_ERR_ENERGY_CAP (0xBE) and
+# MSG_ERR_PULSE_TOO_WIDE (0xAE). Raw ints, because firestarter.messages is
+# imported locally inside functions in this module to avoid an import cycle.
+# MSG_ERR_WRITE_FAILED (0xB1) is not in the set: nothing on the 27C write
+# path emits it.
 _BUDGET_FAILURE_IDS = (0xBD, 0xBE, 0xAE)
 
 
@@ -321,17 +312,13 @@ def build_flags(
     skip_sdp_unlock: bool = False,
     skip_final_verify: bool = False,
 ):
-    # skip_sdp_unlock is keyword-only BY REQUIREMENT, not by style: both
-    # production callers (cli_handlers.py build_arg_flags / _build_op_flags)
-    # pass the first four parameters positionally, so a positional insertion
-    # here would silently shift `verbose` and `skip_erase` for every command.
-    # tests/test_bug_characterization.py's BUG-1 contract pins this signature
-    # shape (a PlainArgs bag with no __contains__ must not raise TypeError) —
-    # it is re-run as named task work in this same plan, unmodified.
+    # skip_sdp_unlock is keyword-only: both production callers
+    # (cli_handlers.py build_arg_flags / _build_op_flags) pass the first four
+    # parameters positionally, so a positional insertion here would silently
+    # shift `verbose` and `skip_erase` for every command.
     #
-    # `blank_check` composes no wire bit: the flag it used to set (0x08) is
-    # retired. The parameter stays in its position because both production
-    # callers pass it positionally, alongside `verbose`/`skip_erase`.
+    # `blank_check` composes no wire bit. The parameter keeps its position
+    # because both production callers pass it positionally.
     flags = 0
     if skip_erase:
         flags |= FLAG_SKIP_ERASE
@@ -341,14 +328,10 @@ def build_flags(
         flags |= FLAG_VPE_AS_VPP
     if verbose:
         flags |= FLAG_VERBOSE
-    # The FLAG_SKIP_SDP_UNLOCK bit is mapped HERE, inside build_flags, rather
-    # than OR-ed in afterwards by a caller the way FLAG_OUTPUT_ENABLE /
-    # FLAG_CHIP_ENABLE are in cli_handlers._build_op_flags -- every wire
-    # flag bit stays mapped in the one function that maps wire flags.
-    # Emitted unconditionally when requested: firmware never reads this bit on
-    # a protocol other than 0x0D, so no per-protocol branch belongs in a
-    # flag-mapping function. The "warn and proceed" path for a non-0x0D chip is
-    # the handler's job, not this function's.
+    # The FLAG_SKIP_SDP_UNLOCK bit is mapped HERE, inside build_flags: every wire
+    # flag bit is mapped in this one function. Emitted unconditionally when
+    # requested: firmware never reads this bit on a protocol other than 0x0D. The
+    # "warn and proceed" path for a non-0x0D chip is the handler's job.
     if skip_sdp_unlock:
         flags |= FLAG_SKIP_SDP_UNLOCK
     # Set for `write --verify` only: the host reads the region back, so the
@@ -360,7 +343,7 @@ def build_flags(
 
 
 def _blank_expected_bytes(_offset: int, length: int) -> bytes:
-    """`check_eprom_blank`'s D-04 pull callback: the constant blank byte,
+    """`check_eprom_blank`'s pull callback: the constant blank byte,
     exactly `length` bytes -- never a device-sized buffer, no matter how
     large a single chunk's `length` is. `_offset` is unused; the blank
     constant does not depend on address. Module-level (not a closure inside
@@ -476,23 +459,18 @@ class EpromOperator:
         self.comm: SerialCommunicator | None = None
         self.config = config
         self.progress_callback = progress_callback
-        # The firmware's own explanation of a failure -- its message id and rendered
-        # text -- had no route out of this class: the state machine returns
-        # `(False, str(e))` and the four mutation methods discard the string and return
-        # a bare bool, so every failing step in a report carried a null error_code and
-        # an empty reason.
-        #
-        # These two attributes are that route. Deliberately NOT a signature change: the
-        # `-> bool` contract is relied on by four CLI commands, chip_test, and a large
-        # body of test doubles.
+        # The firmware's own explanation of the last failure: its message id, text
+        # and params. The state machine returns `(False, str(e))` and the mutation
+        # methods return a bare bool, so these attributes carry the firmware's
+        # reason out to a report.
         #
         # Lifetime: the operation context's finally tears down `self.comm` but never
         # the operator, so these survive the call that set them. `_run_state_machine`
         # CLEARS them on entry, so a value can never be stale from an earlier op.
         #
-        # Scope, deliberately narrow: only the EpromOperationError arm sets these -- a
-        # real firmware ERROR frame. The transport arm does not; its text can carry a
-        # host device path and it has no firmware message id to report.
+        # Scope: only the EpromOperationError arm sets these -- a real firmware ERROR
+        # frame. The transport arm does not; its text can carry a host device path
+        # and it has no firmware message id to report.
         self.last_firmware_error_code: int | None = None
         self.last_firmware_error_message: str | None = None
         self.last_firmware_error_params: tuple = ()
@@ -501,55 +479,46 @@ class EpromOperator:
         # library caller (`firestarter.api`) raises this one instead of
         # reading the log. Cleared at the start of each operation.
         self.last_error: Exception | None = None
-        # WRITE-04/WRITE-05 (Phase 203): the write phase's OWN cause channel.
-        # The read-back returns its cause as an int (`verify_eprom`), and this
-        # is the write phase's. States: `0` the
+        # The write phase's OWN cause channel. The read-back returns its cause as an
+        # int (`verify_eprom`), and this is the write phase's. States: `0` the
         # write completed on the wire, `1` the write failed for a reason the
         # host or the firmware decided (a firmware ERROR frame, or a
         # malformed `-a` that never reached the wire), `2` the write failed
         # for a transport, connection, or setup reason, `None` when the
-        # write phase was never attempted at all -- a pure gate raised. Reset to `None` at the very
-        # top of `write_eprom`, before any gate can raise, so a prior
-        # invocation's verdict can never leak into this one. The CLI tier
-        # reads this immediately after the `write_eprom` call. It is what
-        # lets `write_eprom` keep its `-> bool` return type instead of
-        # forcing a bool-to-int migration across the roughly forty
-        # bool-valued test sites and `chip_test.py`'s documented
-        # PRECONDITION contract.
+        # write phase was never attempted at all -- a pure gate raised. Reset to
+        # `None` at the very top of `write_eprom`, before any gate can raise, so a
+        # prior invocation's verdict can never leak into this one. The CLI tier
+        # reads this immediately after the `write_eprom` call; `write_eprom` itself
+        # returns a bool.
         self.last_write_attempt_verdict: int | None = None
-        # 203-CR-01: the physical port `write_eprom`'s own COMMAND_WRITE
-        # connect actually reached, captured inside that connect's own
-        # `_operation_context` block (before its `finally` tears `self.comm`
-        # down). `None` until a write's own connect succeeds; reset to
-        # `None` at the very top of `write_eprom`, in the same breath as
-        # `last_write_attempt_verdict`, so a prior invocation's port can
-        # never leak into this one's reporting. `cli_handlers.write` reads
-        # this (via `getattr(..., None)`, so an operator double that
-        # predates this attribute degrades to "no pin" rather than raising)
-        # to pin `--verify`'s own read-back connect to the SAME port the
-        # write itself just used -- the guard read, the write, and the
-        # read-back must never be allowed to silently land on three
-        # different boards.
+        # The physical port `write_eprom`'s own COMMAND_WRITE connect reached,
+        # captured inside that connect's own `_operation_context` block (before its
+        # `finally` tears `self.comm` down). `None` until a write's own connect
+        # succeeds; reset to `None` at the very top of `write_eprom`, with
+        # `last_write_attempt_verdict`, so a prior invocation's port can never leak
+        # into this one's reporting. `cli_handlers.write` reads this (via
+        # `getattr(..., None)`, so an operator double without it gives "no pin")
+        # to pin `--verify`'s own read-back connect to the SAME port the write
+        # used -- the guard read, the write, and the read-back must never land on
+        # three different boards.
         self.last_write_port: str | None = None
         # Timing of the last write and verify, read by `cli_handlers.write`
         # for the combined `--verify` verdict line. Each is a
         # `format_timing` string, or `None` when that phase did not finish.
         self.last_write_timing: str | None = None
         self.last_verify_timing: str | None = None
-        # 202-04 D-06/D-08: set by `_main_phase_read_data` the moment an
-        # `abort_predicate` fires -- a monotonic timestamp, not a wall clock,
-        # so the bounded acceptance window below is immune to a system clock
-        # step. `None` before any run, and reset to `None` at the top of
-        # `_run_state_machine` alongside the firmware-error fields above, so
-        # a stale value from a previous operation can never leak into a
+        # Set by `_main_phase_read_data` the moment an `abort_predicate` fires -- a
+        # monotonic timestamp, not a wall clock, so the bounded acceptance window is
+        # immune to a system clock step. `None` before any run, and reset to `None`
+        # at the top of `_run_state_machine` alongside the firmware-error fields
+        # above, so a stale value from a previous operation can never leak into a
         # later one's discrimination test.
         self._read_abort_stopped_at: float | None = None
-        # 202-04 D-08: whether THIS call's caller actually requested the
-        # abort mechanism (the default, non-`--full` verify path). Set
-        # explicitly (True or False) by `verify_eprom` before every drive --
-        # never left to a prior call's value -- so a genuine timeout on a
-        # `--full` run, which never sets an abort_predicate, can never be
-        # mistaken for this host's own doing.
+        # Whether THIS call's caller requested the abort mechanism (the default,
+        # non-`--full` verify path). Set explicitly (True or False) by
+        # `verify_eprom` before every drive -- never left to a prior call's value --
+        # so a genuine timeout on a `--full` run, which never sets an
+        # abort_predicate, can never be mistaken for this host's own doing.
         self._read_abort_intended: bool = False
         # Whether the ERROR that ended the last `_run_state_machine` call was
         # this host's own deliberate read stop (see `_is_own_read_abort`).
@@ -557,24 +526,19 @@ class EpromOperator:
         # `_drive_region_compare`'s verdict can never disagree. Reset per
         # operation alongside `_read_abort_stopped_at`.
         self._read_abort_accepted: bool = False
-        # SESS-01 (Phase 206): whether this operator is currently holding one
-        # validated link open across multiple calls instead of connecting
-        # and tearing down per call. Default off -- joins the transient
-        # per-invocation attributes above, but is NOT reset per-invocation:
-        # it is set/cleared only by `lease()` itself, spanning every call
-        # made inside a `with operator.lease():` block. `_setup_operation`
+        # Whether this operator is holding one validated link open across multiple
+        # calls instead of connecting and tearing down per call. Default off. NOT
+        # reset per invocation: only `lease()` sets and clears it, spanning every
+        # call made inside a `with operator.lease():` block. `_setup_operation`
         # reads it to decide whether to reuse `self.comm` or cold-connect;
-        # `_operation_context`'s `finally` reads it to decide whether to
-        # tear `self.comm` down after each call.
+        # `_operation_context`'s `finally` reads it to decide whether to tear
+        # `self.comm` down after each call.
         self._leased: bool = False
 
     def _calculate_buffer_size(self) -> int:
-        # firmware_max_chunk is populated by the
-        # _decode_id_frame MSG_OK_READY ack override in serial_comm.py, not
-        # by parsing the FW identity string (that mechanism was removed).
-        # Reversal: when the field is absent (old firmware
-        # or ack with 0 param bytes), return 512 — the Uno floor, universally
-        # safe minimum — instead of raising FirmwareOutdatedError.
+        # firmware_max_chunk is populated by the _decode_id_frame MSG_OK_READY ack
+        # override in serial_comm.py. When the field is absent (ack with 0 param
+        # bytes), return 512 — the Uno floor, a safe minimum for every board.
         max_chunk = (
             getattr(self.comm, "firmware_max_chunk", None) if self.comm else None
         )
@@ -600,7 +564,7 @@ class EpromOperator:
             return float(budget)
         return WRITE_BLOCK_TIMEOUT_FALLBACK_S
 
-    def _setup_operation(  # Remains largely the same, as it's a prerequisite for the context manager
+    def _setup_operation(
         self,
         eprom_name: str,  # For logging
         eprom_data_dict: dict,  # Pre-fetched EPROM data
@@ -617,11 +581,10 @@ class EpromOperator:
         Prepares for an EPROM operation: uses pre-fetched EPROM data, sets up command, and connects.
         Returns (eprom_data_for_command, buffer_size) or (None, 0) on failure.
 
-        ``preferred_port``/``restrict_to_port`` (203-CR-01): forwarded verbatim
+        ``preferred_port``/``restrict_to_port``: forwarded verbatim
         to ``SerialCommunicator.find_and_connect``. Both default to ``None``,
         which leaves ``find_and_connect``'s own config-driven inference
-        untouched -- every existing single-connect caller (read, erase, a
-        standalone verify/blank, ``dev *``) is byte-identical. A caller that
+        untouched. A caller that
         supplies ``preferred_port`` with ``restrict_to_port=True`` pins this
         connect to exactly that port: `_list_potential_ports` then returns
         only that one candidate, so a later connect that cannot reach it
@@ -632,7 +595,7 @@ class EpromOperator:
         logger.debug(f"Performing {operation} for {eprom_name.upper()}")
 
         start_time = time.time()
-        # eprom_data_dict is assumed to be valid and pre-fetched by the caller (main.py)
+        # eprom_data_dict is assumed to be valid and pre-fetched by the caller
         logger.debug(f"EPROM data: {eprom_data_dict}")
         command_dict = eprom_data_dict.copy()  # Work with a copy for the command
         command_dict["cmd"] = cmd
@@ -672,67 +635,49 @@ class EpromOperator:
                 self.last_error = e
                 return None, 0
 
-        # BLANK-01 / D-05: the write-init blank check on the firmware side must
-        # scope to the region this operation actually touches, not the whole
-        # device. region_length is the payload size in bytes; the wire carries
-        # an absolute EXCLUSIVE end address so the firmware never has to redo
-        # this arithmetic against a scan cursor that moves across chunks (see
-        # RESEARCH.md C-3). Phase 204 retired COMMAND_VERIFY (ordinal 6) --
-        # nothing composes it any more, so the write path is now the ONLY
-        # composer of this key; the guard is an equality against COMMAND_WRITE
-        # rather than a one-member tuple, deliberately, so a later reader does
-        # not read a tuple of one as an invitation to "restore" a second
-        # member. region_length greater than zero is deliberate: a zero-length
-        # payload at address 0 would compute an end of 0, which the firmware
-        # reads as absent (whole device) -- emitting nothing reaches that same
-        # outcome explicitly instead of by numeric coincidence. This block's
-        # own premise expires in Phase 205, which removes the firmware-side
-        # write-init blank check this key exists to scope.
+        # The write-init blank check on the firmware side scopes to the region this
+        # operation touches, not the whole device. region_length is the payload size
+        # in bytes; the wire carries an absolute EXCLUSIVE end address so the
+        # firmware never has to redo this arithmetic against a scan cursor that
+        # moves across chunks. Only the write path composes this key. A zero-length
+        # payload at address 0 would compute an end of 0, which the firmware reads
+        # as absent (whole device), so region_length must be greater than zero.
         if region_length is not None and region_length > 0 and cmd == COMMAND_WRITE:
             command_dict[cf.KEY_REGION_END] = addr + region_length
 
-        # SESS-01 (Phase 206): the lease's second-and-later setup. Taken only
-        # when a lease is active AND the held link is still connected --
-        # every other case (no lease, or a lease whose link died) falls
-        # through to the cold `find_and_connect` below, byte-identical to
-        # today. Deliberately OUTSIDE the cold path's own try/except: a
-        # SerialError here must propagate to `run_plan`'s per-step handling
-        # unchanged (D-06), not be swallowed into a `(None, 0)` return the
-        # way a cold connect failure is -- see `lease()`'s docstring for the
-        # full failure-policy rationale.
+        # The lease's second-and-later setup. Taken only when a lease is active AND
+        # the held link is still connected -- every other case (no lease, or a lease
+        # whose link died) falls through to the cold `find_and_connect` below. It is
+        # OUTSIDE the cold path's own try/except: a SerialError here must propagate
+        # to `run_plan`'s per-step handling unchanged, not be swallowed into a
+        # `(None, 0)` return the way a cold connect failure is -- see `lease()`'s
+        # docstring for the failure policy.
         if self._leased and self.comm is not None and self.comm.is_connected():
-            # The drain is not optional. `disconnect()` is the only caller
-            # of `consume_remaining_input()` today, and a lease skips
-            # `disconnect()` -- so without this explicit call, a straggler
-            # frame from the PREVIOUS step would be parsed as THIS step's
-            # setup ack. It runs INSIDE this `try` (207.1-REVIEW WR-02):
-            # `consume_remaining_input` reaches `_read_and_parse_lines`,
-            # which raises `SerialError` on a transport failure exactly
-            # like `setup_command` does, so a drain failure must drop the
-            # held link the same way -- outside the `try`, that raise
-            # escaped with the link still marked connected, stranding
-            # every later leased step on the same dead port.
+            # The drain is not optional. A lease skips `disconnect()`, which is the
+            # other caller of `consume_remaining_input()` -- so without this explicit
+            # call, a straggler frame from the PREVIOUS step would be parsed as THIS
+            # step's setup ack. It runs INSIDE this `try`: `consume_remaining_input`
+            # reaches `_read_and_parse_lines`, which raises `SerialError` on a transport
+            # failure exactly like `setup_command` does, so a drain failure must drop
+            # the held link the same way. Otherwise the link stays marked connected and
+            # every later leased step lands on the same dead port.
             try:
                 self.comm.consume_remaining_input()
                 setup_ok = self.comm.setup_command(command_dict, self.config)
             except SerialError:
-                # D-06: drop the lease's held link so the NEXT operation
-                # cold-connects, but leave `_leased` set -- the block is
-                # still a lease, only its link died -- and re-raise
-                # unchanged. `_run_step_untimed` already maps a raised
-                # SerialError to its own two-axis transport outcome; a
-                # second mapping here would put that adjudication in two
-                # places.
+                # Drop the lease's held link so the NEXT operation cold-connects, but
+                # leave `_leased` set -- the block is still a lease, only its link died
+                # -- and re-raise unchanged. `_run_step_untimed` maps a raised
+                # SerialError to its own two-axis transport outcome.
                 self._disconnect_programmer()
                 raise
             if not setup_ok:
-                # A leased setup whose ack was rejected (not a raised
-                # error) is a failed setup, treated identically to a cold
-                # connect failure: the caller's existing not-`command_dict`
-                # guard in `_operation_context` handles it unchanged. The
-                # firmware may still be mid-reply, so the held link is not
-                # trusted again: drop it, as the SerialError arm above does,
-                # and the next operation cold-connects.
+                # A leased setup whose ack was rejected (not a raised error) is a failed
+                # setup, treated identically to a cold connect failure: the caller's
+                # not-`command_dict` guard in `_operation_context` handles it. The
+                # firmware may still be mid-reply, so the held link is not trusted
+                # again: drop it, as the SerialError arm above does, and the next
+                # operation cold-connects.
                 self._disconnect_programmer()
                 return None, 0
             buffer_size = self._calculate_buffer_size()
@@ -784,13 +729,12 @@ class EpromOperator:
 
         ``fault_inject_outgoing`` (dev-only) is forwarded to
         ``find_and_connect`` so the setup command frame can be corrupted at connection
-        time. Default None keeps the production path byte-identical.
+        time. Default None leaves the setup frame unchanged.
 
-        ``region_length`` (BLANK-01 / D-05) is forwarded to ``_setup_operation``
-        by keyword, trailing the existing positional six -- it must not be
-        inserted among them.
+        ``region_length`` is forwarded to ``_setup_operation`` by keyword, after
+        the positional six -- it must not be inserted among them.
 
-        ``preferred_port``/``restrict_to_port`` (203-CR-01): forwarded
+        ``preferred_port``/``restrict_to_port``: forwarded
         verbatim to ``_setup_operation``. See that method's docstring.
 
         Clears the ``last_firmware_error_*`` fields first: a setup failure
@@ -822,12 +766,9 @@ class EpromOperator:
             # Yield the necessary data to the 'with' block
             yield command_dict, buffer_size, operation_name
         finally:
-            # SESS-01: under a lease, the link outlives this single call --
-            # `lease()`'s own `finally` is what tears it down, once, when
-            # the `with operator.lease():` block itself exits. Tearing down
-            # here too would defeat the whole point (every call would still
-            # pay the connect cost the lease exists to remove). Unleased,
-            # this is the pre-existing unconditional teardown, unchanged.
+            # Under a lease, the link outlives this single call -- `lease()`'s own
+            # `finally` tears it down, once, when the `with operator.lease():` block
+            # exits. Unleased, every call tears the link down here.
             if not self._leased:
                 self._disconnect_programmer()
 
@@ -839,42 +780,26 @@ class EpromOperator:
     @contextmanager
     def lease(self):
         """Hold one validated serial link open across every `EpromOperator`
-        call made inside this block (SESS-01), instead of connecting and
-        tearing down per call.
+        call made inside this block, instead of connecting and tearing down
+        per call.
 
-        Default off, acquired at exactly ONE call site
-        (`cli_handlers.dev_test`'s `run_plan(...)` call) so that removing
-        the feature is a `git revert` of one commit rather than an unpick
-        -- SESS-02's bench measurement may require exactly that. Every
-        code path that never enters this context manager is byte-for-byte
-        unchanged, mirroring the already-shipped opt-in seam
-        `_drive_region_compare`'s `on_result` parameter documents for
-        itself: default off, behaviour identical until a caller opts in.
+        Default off. `cli_handlers.dev_test`'s `run_plan(...)` call is the
+        only call site. A code path that never enters this context manager
+        connects and tears down per call.
 
-        Failure policy (D-06): a `SerialError` raised while a leased
-        setup is in flight drops the held link -- `_setup_operation`
-        disconnects -- but leaves the lease itself active, so the NEXT
-        operation cold-connects instead of the whole block failing. The
-        exception still propagates to the caller unchanged. The
-        alternative -- failing the whole plan -- would make a performance
-        optimisation weaken `run_plan`'s own invariant that one step's
-        failure never aborts the rest, which is not a trade worth making
-        for a connect-time saving.
+        Failure policy: a `SerialError` raised while a leased setup is in
+        flight drops the held link -- `_setup_operation` disconnects -- but
+        leaves the lease itself active, so the NEXT operation cold-connects
+        instead of the whole block failing. The exception still propagates to
+        the caller unchanged, so `run_plan`'s invariant holds: one step's
+        failure never aborts the rest.
 
-        What a lease removes that is not only time: closing the port
-        de-asserts DTR and resets the attached Leonardo. A lease removes
-        the board reset for every `EpromOperator` call inside the block --
-        on the order of twenty in a default `dev test` plan, a derived
-        count and not a measured one (206-SESSION-COST.md § 3: at most
-        about 17-20 of a plan's roughly 30 connects are `EpromOperator`'s
-        own; `HardwareManager`'s connects stay outside the lease, 206
-        D-05); the measured wall-clock saving is 15.1% (40.709 s of a
-        268.992 s cold-arm median, N=3 per arm, W27C512 on a Leonardo;
-        206-SESSION-COST.md § 5). A step that passes today partly because
-        the PREVIOUS step's teardown reset the board would behave
-        differently under a lease -- that is the fidelity risk SESS-02's
-        bench leg exists to measure, and it belongs here, at the seam,
-        where the next reader will see it.
+        Closing the port de-asserts DTR and resets the attached Leonardo. A
+        lease removes that board reset for every `EpromOperator` call inside
+        the block (about twenty in a default `dev test` plan;
+        `HardwareManager`'s connects stay outside the lease). A step that
+        passes partly because the PREVIOUS step's teardown reset the board
+        can behave differently under a lease.
         """
         self._leased = True
         try:
@@ -951,10 +876,8 @@ class EpromOperator:
             else:
                 logger.error(f"Programmer error during {operation_name}: {e}")
                 self.last_error = e
-            # Debug session w27c512-devtest-all-bad: record the firmware's
-            # own id and text before collapsing this to a bool, so the
-            # diagnostic report can state WHY a step failed instead of
-            # emitting `error_code: null, reason: ""`.
+            # Record the firmware's own id and text before collapsing this to a bool,
+            # so the diagnostic report can state WHY a step failed.
             self.last_firmware_error_code = e.error_code
             self.last_firmware_error_message = str(e)
             self.last_firmware_error_params = e.params
@@ -969,7 +892,7 @@ class EpromOperator:
     def _is_own_read_abort(self, error_code: int | None) -> bool:
         """Whether an ERROR is the consequence of this host's own read stop.
 
-        D-08: the deliberate stop and a genuine timeout both surface as an
+        The deliberate stop and a genuine timeout both surface as an
         ERROR carrying MSG_ERR_TIMEOUT -- the two are wire-identical. Accept
         the error as this host's own doing ONLY when all four hold: the
         default path actually asked for a stop (`_read_abort_intended`), the
@@ -1008,14 +931,13 @@ class EpromOperator:
                     response,
                     f"Programmer error during {phase_name.lower()}: {response.message}",
                 )
-            # INIT/END phases: render DATA progress frames but do NOT ack them.
-            # #write-empty-input-regression (Option C): a multi-step in-progress
-            # INIT/END sub-step (e.g. write-init blank-check) emits one
-            # MSG_DATA_PROGRESS per chunk but the firmware consumes a host ack
-            # only on the first chunk. Acking every DATA frame here piled up N-1
-            # spurious OK acks in the firmware RX buffer, desyncing the MAIN
-            # data-pull handshake -> MSG_ERR_EMPTY_INPUT (0xA4). The firmware keeps
-            # emitting progress (so the bar still moves); the host just skips the ack.
+            # INIT/END phases: render DATA progress frames but do NOT ack them. A
+            # multi-step INIT/END sub-step (e.g. write-init blank-check) emits one
+            # MSG_DATA_PROGRESS per chunk but the firmware consumes a host ack only on
+            # the first chunk. Acking every DATA frame would pile up N-1 spurious OK
+            # acks in the firmware RX buffer and desync the MAIN data-pull handshake ->
+            # MSG_ERR_EMPTY_INPUT (0xA4). The firmware keeps emitting progress (so the
+            # bar still moves); the host skips the ack.
             self._handle_progress_response(response, progress, ack_data=False)
         logger.debug(f"{phase_name.lower()} complete.")
         return final_msg
@@ -1126,14 +1048,11 @@ class EpromOperator:
         """Main phase handler for writing or verifying data.
 
         `eprom_data_dict` is forwarded from the caller so the boot-block hint can
-        be appended to a flash4 verify timeout. None keeps behaviour identical
-        for every other caller.
+        be appended to a flash4 verify timeout.
 
         `response_timeout` is write-only: `write_eprom` passes its computed
-        block timeout from inside its operation context, `verify_eprom` does not
-        pass it at all, so the None default leaves verify byte-identical. This
-        is the ONLY timeout change on the write path -- the reader's own timeout
-        semantics are untouched.
+        block timeout from inside its operation context; `verify_eprom` does not
+        pass it, so verify uses DEFAULT_RESPONSE_TIMEOUT.
         """
         if not os.path.exists(input_file_path):
             raise EpromOperationError(f"Input file {input_file_path} not found.")
@@ -1150,16 +1069,13 @@ class EpromOperator:
             file_size = os.path.getsize(input_file_path)
             progress.start(file_size)
 
-            # _setup_operation sets command_dict["address"]
-            # ONLY when an --address was supplied, so .get("address", 0) is
-            # exactly right for a full-chip write's start address (0) too --
-            # write_eprom already forwards eprom_data_dict=cmd_data.
+            # _setup_operation sets command_dict["address"] ONLY when an --address was
+            # supplied, so .get("address", 0) gives a full-chip write's start address
+            # (0) too.
             start_addr = (eprom_data_dict or {}).get("address", 0)
-            # Latches True on the first successfully
-            # -applied mid-block progress frame (_apply_write_progress
-            # returning True), so the chunk-handoff update() below stops
-            # firing -- see its own comment for why it must not simply be
-            # deleted instead.
+            # Latches True on the first successfully applied mid-block progress frame
+            # (_apply_write_progress returning True), so the chunk-handoff update()
+            # below stops firing -- see its own comment.
             firmware_drives_bar = False
 
             while True:
@@ -1170,26 +1086,22 @@ class EpromOperator:
                     hint = _boot_block_hint_message(response, protocol, mem_size)
                     budget_hint = _budget_failure_hint_message(response)
                     msg = response.message
-                    # the boot-block hint (0xB3, flash4-only)
-                    # and the budget-failure hint (0xBD/0xBE/0xAE) are
-                    # disjoint by id today, but this composition does not
-                    # rely on that -- appending whichever are present still
-                    # produces one readable, " -- "-joined message, exactly
-                    # like the boot-block hint alone already composed.
+                    # The boot-block hint (0xB3, flash4-only) and the budget-failure
+                    # hint (0xBD/0xBE/0xAE) are disjoint by id, but this composition
+                    # does not rely on that: whichever are present are appended into one
+                    # " -- "-joined message.
                     for extra_hint in (hint, budget_hint):
                         if extra_hint:
                             msg = msg + " -- " + extra_hint
                     _raise_for_error_response(response, msg)
                 if response.type == "DATA":
-                    # a mid-block MSG_DATA_PROGRESS frame is
-                    # NEVER acked -- the firmware is mid-block waiting for
-                    # nothing, and on a Leonardo a stray buffered "OK" makes
-                    # op_get_message return OP_MSG_ACK, so
-                    # _process_incoming_data's `default: return false` aborts
-                    # the write with NO error frame at all
-                    # (#write-empty-input-regression, in a new place). Placing
-                    # this arm BEFORE the `!= "OK"` raise below is what keeps
-                    # a mid-block frame from becoming an EpromOperationError.
+                    # A mid-block MSG_DATA_PROGRESS frame is NEVER acked -- the firmware
+                    # is mid-block waiting for nothing, and on a Leonardo a stray
+                    # buffered "OK" makes op_get_message return OP_MSG_ACK, so
+                    # _process_incoming_data's `default: return false` aborts the write
+                    # with NO error frame at all. This arm must stay BEFORE the
+                    # `!= "OK"` raise below, so a mid-block frame does not become an
+                    # EpromOperationError.
                     if self._apply_write_progress(response, progress, start_addr):
                         firmware_drives_bar = True
                     continue
@@ -1205,22 +1117,20 @@ class EpromOperator:
                     # Firmware decodes the COBS frame via rurp_communication_read_data
                     # (rurp_serial_utils.cpp): reads bytes until the 0x00 delimiter,
                     # COBS-decodes in place, verifies CRC8-CCITT over the payload.
-                    # Frame layout (ADR §4.3): b"#" + COBS(payload + CRC8) + b"\x00".
-                    # Assembled as ONE bytes object and sent in a single send_bytes call
-                    # (atomic-write mandate; timing guard).
+                    # Frame layout: b"#" + COBS(payload + CRC8) + b"\x00".
+                    # Assembled as ONE bytes object and sent in a single
+                    # send_bytes call, so the frame's bytes leave the host together.
                     self.comm.send_bytes(frame)
                     if not firmware_drives_bar:
-                        # The two progress sources measure
-                        # different things -- bytes SENT (this handoff) versus
-                        # bytes PROGRAMMED (the firmware's own 0xE0 frames) --
-                        # and this one runs first. Without this latch, the bar
-                        # jumps ahead by a full chunk the instant it is sent,
-                        # then the firmware's frames pull it back down as bytes
-                        # are actually programmed -- a visible rewind (tqdm
-                        # permits pbar.n to move backward). Do NOT simply
-                        # delete this call: a board that never delivers a
-                        # mid-block frame (every uno/uno328pb write, BF-2)
-                        # would then be regressed to a bar that never moves.
+                        # The two progress sources measure different things -- bytes
+                        # SENT (this handoff) versus bytes PROGRAMMED (the firmware's
+                        # own 0xE0 frames) -- and this one runs first. Without this
+                        # latch, the bar jumps ahead by a full chunk the instant it is
+                        # sent, then the firmware's frames pull it back down as bytes
+                        # are programmed -- a visible rewind (tqdm permits pbar.n to
+                        # move backward). Do NOT delete this call: a board that never
+                        # delivers a mid-block frame (every uno/uno328pb write) would
+                        # then show a bar that never moves.
                         progress.update(len(data_chunk))
                 else:
                     self.comm.send_done()
@@ -1242,25 +1152,20 @@ class EpromOperator:
           - DATA response with no payload  → MSG_DATA_SENDING (zero-param batch
             starter, which arrives before the chunk frame); skip and continue.
 
-        202-04 D-06: `abort_predicate`, when given, is consulted after each
-        delivered chunk has been fed to the callback and the address/progress
-        advanced. Defaulted to `None` so the four pre-existing callers
-        (`read_eprom`, both `consistency_check_eprom` drives, and the hexdump
-        drive) are byte-for-byte unchanged -- none of them pass it, and the
-        chunk callback's return value stays ignored exactly as before.
+        `abort_predicate`, when given, is consulted after each delivered chunk has
+        been fed to the callback and the address/progress advanced. With the
+        default `None`, the chunk callback's return value is ignored.
 
         Once the predicate returns true, the loop stops acking -- it does
         NOT raise and does NOT break. Raising here would unwind the loop
         without consuming the ERROR frame the firmware's own ack-wait
-        timeout produces, leaving unread bytes on the port, which is the
-        opposite of what D-06 buys: the firmware's `op_wait_for_ack`
-        (1 s, polled at 10 ms) times out, emits MSG_ERR_TIMEOUT, and the
-        dispatch loop's `command_done()` still runs on that error path to
-        leave the port clean (D-06/D-07). After the stop, no further chunk
-        is fed to the callback, acked, or counted toward progress -- this is
-        what keeps `compared` a well-defined quantity for D-09's honest
-        span reporting: a payload the firmware sent after the host chose to
-        stop must never silently widen what "compared" means.
+        timeout produces, leaving unread bytes on the port. The firmware's
+        `op_wait_for_ack` (1 s, polled at 10 ms) times out, emits
+        MSG_ERR_TIMEOUT, and the dispatch loop's `command_done()` still runs on
+        that error path to leave the port clean. After the stop, no further chunk
+        is fed to the callback, acked, or counted toward progress, so `compared`
+        stays well-defined: a payload the firmware sent after the host chose to
+        stop must never widen what "compared" means.
         """
         from firestarter.messages import (
             MSG_DATA_CHUNK,  # local import avoids circular  # noqa: F401
@@ -1447,18 +1352,13 @@ class EpromOperator:
             1 -- one or more reads diverge (FAIL -- bug detected)
             2 -- hardware / serial / timeout error (could not complete N reads)
 
-        This method pioneered the int-rather-than-bool return on
-        `EpromOperator` for this reason -- a 3-way verdict cannot fit in a
-        bool. `verify_eprom` (202-01) and `check_eprom_blank` (202-05) now
-        share the identical 0/1/2 convention under D-10, for the identical
-        reason: a match/mismatch/transport-failure verdict cannot fit in a
-        bool either. Same exit-code convention as grep(1). Earlier precedent
-        for non-bool return: check_eprom_id() returns Tuple[bool,
-        Optional[int]] above.
+        Returns an int, not a bool: a 3-way verdict cannot fit in a bool.
+        `verify_eprom` and `check_eprom_blank` use the same 0/1/2 convention.
+        Same exit-code convention as grep(1).
 
-        Reuses _run_state_machine + _main_phase_read_data verbatim, so the
-        diagnostic exercises the same code path the read bug lives in. Do NOT
-        refactor into a parallel read implementation.
+        Uses _run_state_machine + _main_phase_read_data, so the diagnostic
+        exercises the same code path as a normal read. Do NOT refactor into a
+        parallel read implementation.
         """
         # Reject runs < 2 BEFORE any state-machine invocation
         if runs < 2:
@@ -1476,12 +1376,9 @@ class EpromOperator:
             self.progress_callback = lambda *a, **kw: None
 
         try:
-            # Default output_dir naming uses datetime + chip name.
-            # Board name is optional; if firmware handshake hasn't run we
-            # render "unknown-board" rather than blocking on an extra round-
-            # trip (per RESEARCH Pitfall 2 Option a, the cleanest production
-            # path is to use the actual board name -- but the unit-test
-            # surface doesn't have a serial connection, so we fall back).
+            # Default output_dir naming uses datetime + chip name. The board name is
+            # not known before the firmware handshake, so the name says
+            # "unknown-board" instead of paying for an extra round-trip.
             if output_dir is None:
                 timestamp = iso_cet_basic()
                 output_dir = str(
@@ -1532,10 +1429,9 @@ class EpromOperator:
                                     _fh=fh,
                                     _start=cmd_data.get("address", 0),
                                 ):
-                                    # Mirror read_eprom's _write_to_file inner closure
-                                    # (eprom_operations.py:408-411). Use relative-from-start
-                                    # offset so the file fills from byte 0 regardless of
-                                    # absolute start_addr.
+                                    # Like read_eprom's _write_to_file inner closure.
+                                    # Use relative-from-start offset so the file fills
+                                    # from byte 0 regardless of absolute start_addr.
                                     _fh.seek(address - _start)
                                     _fh.write(data_chunk)
 
@@ -1550,10 +1446,9 @@ class EpromOperator:
                             logger.error(f"Run {i}: file I/O error on {run_path}: {e}")
                             return 2
 
-                    # Map _run_state_machine (False, msg) -> exit 2 (per
-                    # RESEARCH Pitfall 4: state machine catches serial
-                    # exceptions and returns (False, str(e)) rather than
-                    # propagating).
+                    # Map _run_state_machine (False, msg) -> exit 2: the state machine
+                    # catches serial exceptions and returns (False, str(e)) instead of
+                    # propagating them.
                     if not is_ok:
                         logger.error(
                             f"Run {i}: hardware/serial error -- read incomplete."
@@ -1653,8 +1548,8 @@ class EpromOperator:
         The 3-way verdict (PASS / FAIL / hw-error) mirrors consistency_check_eprom.
         hw-error is NEVER collapsed to mismatch (verdict 2 != verdict 1).
 
-        Reuses _operation_context + _run_state_machine + _main_phase_read_data
-        verbatim from consistency_check_eprom. Do NOT refactor the read-back
+        Uses _operation_context + _run_state_machine + _main_phase_read_data,
+        like consistency_check_eprom. Do NOT refactor the read-back
         block into a parallel read implementation.
         """
         source_sha = hashlib.sha256(Path(source_image_path).read_bytes()).hexdigest()
@@ -1682,8 +1577,7 @@ class EpromOperator:
                 logger.error(f"Cycle {i}: write failed.")
                 return 2
 
-            # (c) Read-back — verbatim reuse of the consistency_check_eprom read block
-            # (reuse-not-duplicate rule: this block must not be reimplemented separately)
+            # (c) Read-back, through the same read path as consistency_check_eprom
             cycle_path = output_path / f"cycle_{i:02d}_readback.bin"
             logger.info(f"Cycle {i}/{runs}: read-back {eprom_name} -> {cycle_path}")
 
@@ -1720,8 +1614,8 @@ class EpromOperator:
                         logger.error(f"Cycle {i}: file I/O error on {cycle_path}: {e}")
                         return 2
 
-                # Map _run_state_machine (False, msg) -> exit 2 (Pitfall 3:
-                # timeout/serial errors return (False, str(e)), never raise).
+                # Map _run_state_machine (False, msg) -> exit 2: timeout/serial errors
+                # return (False, str(e)), never raise.
                 if not is_ok:
                     logger.error(
                         f"Cycle {i}: hardware/serial error -- read-back incomplete."
@@ -1775,7 +1669,7 @@ class EpromOperator:
             setup -- wiring it after means it never fires, a silent false negative.
         direction="incoming": corrupt fw→host frame via FaultInjectingSerialCommunicator
             on an established connection; the host decoder catches it and the same
-            connection recovers on the clean follow-on (Pitfall 2).
+            connection recovers on the clean follow-on.
 
         Writes fault-inject-<direction>-log.txt with the measured error latency so the
         sub-second clean error can be confirmed.
@@ -1794,10 +1688,10 @@ class EpromOperator:
         # Outgoing: the hook is threaded into _operation_context so it corrupts the
         #   SETUP command frame at connection time. This is the ONLY corruptible
         #   host->fw command frame — a READ's MAIN phase emits plaintext acks
-        #   (send_string), never send_command, so the previous "set the hook
-        #   after setup" wiring never fired -- a false negative. The firmware rejects the
-        #   corrupt frame (CRC8-before-parse / inter-byte timeout) -> connection setup
-        #   fails with a bounded error == the expected outcome.
+        #   (send_string), never send_command, so a hook set after setup never
+        #   fires. The firmware rejects the corrupt frame (CRC8-before-parse /
+        #   inter-byte timeout) -> connection setup fails with a bounded error ==
+        #   the expected outcome.
         # Incoming: connect cleanly, swap to FaultInjectingSerialCommunicator, run the
         #   read; the host decoder catches the mutated fw->host frame.
         # error_latency_s captures wall-clock from corrupted-attempt start to the
@@ -1885,8 +1779,8 @@ class EpromOperator:
             corrupted_ok = True
             corrupted_detail = f"{direction}: {type(e).__name__} (expected): {e}"
 
-        # Persist the latency + verdict so the operator can confirm the sub-second
-        # clean error (no 2 s cascade) the fast-fail bar requires.
+        # Persist the latency + verdict so the operator can confirm a sub-second
+        # clean error (no 2 s cascade).
         self._write_fault_inject_log(
             output_path,
             direction,
@@ -1967,14 +1861,14 @@ class EpromOperator:
     ) -> None:
         """Write the fault-injection log (one per cycle).
 
-        Records the measured error latency so the operator can confirm the
-        sub-second clean error (no 2 s timeout cascade) the acceptance requires.
+        Records the measured error latency, so the operator can confirm a
+        sub-second clean error (no 2 s timeout cascade).
         """
         log_path = output_path / f"fault-inject-{direction}-log.txt"
         latency_str = (
             f"{error_latency_s:.3f}s" if error_latency_s is not None else "unmeasured"
         )
-        # 2.0 s is the historical timeout-cascade threshold the hardening removes.
+        # A latency of 2.0 s or more is a timeout cascade.
         cascade = (
             "UNKNOWN"
             if error_latency_s is None
@@ -2009,7 +1903,7 @@ class EpromOperator:
         port: str | None = None,
     ) -> bool:
         """Outgoing PER-FRAME latency measurement on an ESTABLISHED single-port
-        connection (53-04 harness refinement).
+        connection.
 
         Unlike fault_inject_cycle (which corrupts the connection-SETUP frame and so
         triggers find_and_connect's multi-port retry — inflating the latency), this opens
@@ -2122,7 +2016,7 @@ class EpromOperator:
         nak_latency_s: float | None,
         detail: str,
     ) -> None:
-        """Write the per-frame NAK latency log (53-04 harness refinement)."""
+        """Write the per-frame NAK latency log."""
         log_path = output_path / f"fault-inject-{fault_form}-latency.txt"
         latency_str = (
             f"{nak_latency_s:.3f}s" if nak_latency_s is not None else "unmeasured"
@@ -2154,7 +2048,7 @@ class EpromOperator:
 
     @staticmethod
     def _summarize_connect_samples(samples: list) -> dict[str, str]:
-        """Aggregate a list of observed connect durations (MEAS-01 numeric contract).
+        """Aggregate a list of observed connect durations.
 
         Pure: no clock read, no file I/O, fully testable without a board.
 
@@ -2201,7 +2095,7 @@ class EpromOperator:
         port: str | None = None,
         output_dir: str | None = None,
     ) -> bool:
-        """Per-connect cost measurement harness (MEAS-01 instrument).
+        """Per-connect cost measurement harness.
 
         No serial device is required to build or unit-test this method --
         `_summarize_connect_samples` above is pure and covers the numeric
@@ -2221,9 +2115,7 @@ class EpromOperator:
         reports `unmeasured` in the artifact rather than fabricating a number.
 
         Also records `transport_counters.snapshot()['probe_timeouts']` (and
-        the other eight counters) observed during the run -- MEAS-02's
-        corroborating empirical evidence, which comes free from the counter
-        wiring plans 176-01 to 176-03 already completed.
+        the other eight counters) observed during the run.
         """
         if port is None:
             port = self.config.get_value("port")
@@ -2279,7 +2171,7 @@ class EpromOperator:
         summary: dict[str, str],
         counters: dict[str, int],
     ) -> None:
-        """Write the connect-cost artifact (MEAS-01 bench harness)."""
+        """Write the connect-cost artifact."""
         log_path = output_path / "connect-cost-log.txt"
         sample_lines = "\n".join(f"sample_{i}: {s:.3f}s" for i, s in enumerate(samples))
         counter_lines = "\n".join(f"{k}: {v}" for k, v in sorted(counters.items()))
@@ -2425,7 +2317,7 @@ class EpromOperator:
         try:
             # This command sets the RURP into a mode where it holds a specific address
             # based on the EPROM's pin map.
-            # eprom_data_dict is pre-fetched and validated by the caller (main.py)
+            # eprom_data_dict is pre-fetched and validated by the caller.
             command_eprom_data, _ = self._setup_operation(
                 eprom_name,
                 eprom_data_dict,
@@ -2436,9 +2328,8 @@ class EpromOperator:
             if not command_eprom_data or not self.comm:
                 return False  # Setup failed, error already logged by _setup_operation
 
-            # The _setup_operation already sent the command with the address.
-            # The RURP is now (presumably) holding this address.
-            # The original dev_address function just did setup and cleanup.
+            # _setup_operation already sent the command with the address. The RURP
+            # now holds this address.
             logger.info(
                 f"Setting address to RURP: 0x{command_eprom_data['address']:06x}"
             )
@@ -2580,49 +2471,31 @@ class EpromOperator:
         firmware verifies each byte it writes, so a bit that cannot change
         (a 0 that would have to become 1) is reported as a verify failure.
 
-        `suppress_verdict_line` (Phase 203, WRITE-05): keyword-only,
-        default `False`. When `True`, skip this method's own trailing
-        `Write to X successful (t).` / `Write to X failed.` log line
-        entirely -- both branches, not just a reworded one. The default
-        leaves every existing caller byte-identical. This exists so
-        `write --verify` can print ONE combined verdict line for the whole
-        invocation instead of this method's line followed by a second one
-        from the read-back -- and so the word D-14 forbids from a
-        `--verify` run is absent from this path *structurally*: because the
-        line is never emitted here at all, a later edit to one of the
-        CLI's own verdict lines cannot reintroduce it by drifting this
-        one's wording back in.
+        `suppress_verdict_line`: keyword-only, default `False`. When `True`,
+        skip this method's own trailing `Write to X successful (t).` /
+        `Write to X failed.` log line entirely -- both branches. `write --verify`
+        uses it to print ONE combined verdict line for the whole invocation
+        instead of this method's line followed by a second one from the
+        read-back.
         """
-        # WRITE-04/WRITE-05 (Phase 203): reset the write phase's own cause
-        # channel BEFORE any gate below can raise -- a gate that raises
-        # leaves this call's verdict at `None` ("never attempted"), and a
-        # prior invocation's verdict can never leak into this one.
+        # Reset the write phase's own cause channel BEFORE any gate below can
+        # raise -- a gate that raises leaves this call's verdict at `None` ("never
+        # attempted"), and a prior invocation's verdict can never leak into this one.
         self.last_write_attempt_verdict = None
-        # 203-CR-01: reset the resolved-write-port record BEFORE any gate
-        # below can raise -- same rationale as `last_write_attempt_verdict`
-        # immediately above, so a prior invocation's port can never leak
-        # into this one's `--verify` read-back pin.
+        # Reset the resolved-write-port record BEFORE any gate below can raise, so
+        # a prior invocation's port can never leak into this one's `--verify`
+        # read-back pin.
         self.last_write_port = None
         self.last_write_timing = None
-        # per-run pulse override, riding the existing
-        # "pulse-delay" DB-dict key rather than adding a new wire field or
-        # command. Four recorded points:
-        # (a) this is consistency_check_eprom's read_settling_us/
-        #     read_strobe_us shape verbatim -- that function's own comment
-        #     says the pattern is "consistent with how pulse-delay already
-        #     travels via the DB dict."
-        # (b) the key ALREADY EXISTS -- database.py's convert_to_programmer
-        #     emits "pulse-delay" unconditionally -- so this REPLACES a
-        #     value rather than adding a field, which is how "no new wire
-        #     field and no new command" is satisfied structurally.
-        # (c) the shallow copy exists so a caller that reuses its programmer
-        #     dict for a second chip (e.g. a batch loop) is unaffected.
-        # (d) the 1..65535 bound is NOT enforced here -- it is Click's
-        #     IntRange at parse time, and the firmware's
-        #     energy_cap_us-keyed pre-flight refusal (MSG_ERR_PULSE_TOO_WIDE)
-        #     is the independent second gate, firing before any high voltage
-        #     is enabled. No host-side check and no energy_cap_us
-        #     mirror belongs here.
+        # Per-run pulse override. It replaces the value of the "pulse-delay"
+        # DB-dict key, which database.py's convert_to_programmer always emits, so
+        # it needs no new wire field and no new command.
+        # The shallow copy keeps a caller that reuses its programmer dict for a
+        # second chip (e.g. a batch loop) unaffected.
+        # The 1..65535 bound is NOT enforced here: Click's IntRange checks it at
+        # parse time, and the firmware's energy_cap_us-keyed pre-flight refusal
+        # (MSG_ERR_PULSE_TOO_WIDE) is the second gate, firing before any high
+        # voltage is enabled.
         if pulse_us:
             eprom_data_dict = dict(
                 eprom_data_dict
@@ -2630,17 +2503,14 @@ class EpromOperator:
             eprom_data_dict["pulse-delay"] = pulse_us
 
         require_page_size(eprom_name, eprom_data_dict, "write")
-        # Folded todo `2026-09-16-reject-negative-write-start-address.md`,
-        # host half: refuse a signed start address before it can reach
-        # either this write's own region arithmetic or the guard's, on
-        # every write family -- guarded or not. This call now runs between
-        # the page-size gate above and the page-alignment gate below, so a
-        # negative start address that is also misaligned, or paired with a
-        # misaligned length, gets this clearer refusal instead of the
-        # alignment gate's signed-hex wording (203-REVIEW IN-01, 207.1
-        # D-08). `require_non_negative_address` returns silently on an
-        # unparseable address, so the alignment gate below still owns the
-        # could-not-parse error.
+        # Refuse a signed start address before it can reach either this write's own
+        # region arithmetic or the guard's, on every write family. It runs between
+        # the page-size gate above and the page-alignment gate below, so a negative
+        # start address that is also misaligned, or paired with a misaligned length,
+        # gets this refusal instead of the alignment gate's signed-hex wording.
+        # `require_non_negative_address` returns silently on an unparseable
+        # address, so the alignment gate below still owns the could-not-parse
+        # error.
         require_non_negative_address(eprom_name, address_str)
         if self._is_unaligned_page_write(eprom_data_dict, address_str, input_file_path):
             return self._write_unaligned_pages(
@@ -2655,11 +2525,9 @@ class EpromOperator:
             eprom_name, eprom_data_dict, "write", address_str, input_file_path
         )
 
-        # BLANK-01 / D-05: guarded so a missing file keeps surfacing exactly
-        # where it does today (_main_phase_send_data, after connecting, for
-        # non-0x05 parts that require_page_alignment returns early for)
-        # rather than moving earlier. An unguarded getsize would change that
-        # ordering, which this plan is not authorised to do.
+        # Guarded so a missing file surfaces in _main_phase_send_data, after
+        # connecting (for non-0x05 parts, which require_page_alignment returns
+        # early for), not here.
         try:
             region_length = os.path.getsize(input_file_path)
         except OSError:
@@ -2674,19 +2542,16 @@ class EpromOperator:
             region_length=region_length,
         ) as (cmd_data, buf_size, op_name):
             if not cmd_data:
-                # WRITE-04/WRITE-05: classify the cause before returning.
-                # `_setup_operation`'s `(None, 0)` return is reachable here,
-                # for COMMAND_WRITE, exactly two ways (pinned by
+                # Classify the cause before returning. `_setup_operation`'s
+                # `(None, 0)` return is reachable here, for COMMAND_WRITE, exactly
+                # two ways (pinned by
                 # test_setup_operation_has_exactly_three_none_zero_returns,
-                # tests/test_write_verify.py): `parse_address(address_str)`
-                # raising ValueError (reachable only when `address_str` is
-                # truthy -- the operator's own input was the cause), or
-                # `find_and_connect` failing (a transport or setup cause).
-                # The `parse_size` arm is gated on `cmd == COMMAND_READ` and
-                # is not reachable here at all. Re-parse purely to read the
-                # cause -- `_setup_operation` itself is not touched, its log
-                # line is not duplicated, and its return value and ordering
-                # are unchanged.
+                # tests/test_write_verify.py): `parse_address(address_str)` raising
+                # ValueError (reachable only when `address_str` is truthy -- the
+                # operator's own input was the cause), or `find_and_connect` failing (a
+                # transport or setup cause). The `parse_size` arm is gated on
+                # `cmd == COMMAND_READ` and is not reachable here. Re-parse only to read
+                # the cause; `_setup_operation` has already logged it.
                 address_parse_failed = False
                 if address_str:
                     try:
@@ -2696,11 +2561,10 @@ class EpromOperator:
                 self.last_write_attempt_verdict = 1 if address_parse_failed else 2
                 return False
 
-            # 203-CR-01: record the port this write's connect actually
-            # reached -- captured here, inside this `with` block, before its
-            # `finally` disconnects and sets `self.comm` to `None`. This is
-            # what lets `cli_handlers.write`'s `--verify` branch pin the
-            # read-back's own connect to the SAME board the write just used.
+            # Record the port this write's connect reached -- captured here, inside
+            # this `with` block, before its `finally` disconnects and sets `self.comm`
+            # to `None`. `cli_handlers.write`'s `--verify` branch uses it to pin the
+            # read-back's own connect to the SAME board the write used.
             self.last_write_port = self.comm.port_name if self.comm else None
 
             logger.info(f"Writing {input_file_path} to {eprom_name.upper()}")
@@ -2714,23 +2578,18 @@ class EpromOperator:
                 main_phase_handler=self._main_phase_send_data,
                 input_file_path=input_file_path,
                 buffer_size=buf_size,
-                eprom_data_dict=cmd_data,  # FIX-01b: boot-block hint context
+                eprom_data_dict=cmd_data,  # boot-block hint context
                 response_timeout=self._write_block_timeout(cmd_data, buf_size),
             )
 
-            # WRITE-04/WRITE-05 (Phase 203): record the write phase's own
-            # cause HERE -- before the --skip-sdp-unlock ack block below,
-            # which flips `is_ok` to `False` AFTER a run that already
-            # succeeded on the wire. Recording first means that ack failure
-            # surfaces as exit 1 (host-decided), not exit 2: nothing on the
-            # wire actually failed, so calling it a transport failure would
-            # be wrong. `_run_state_machine` clears `last_firmware_error_code`
-            # on entry and sets it ONLY on its `EpromOperationError` arm (a
-            # real firmware ERROR frame); its `(SerialError,
-            # SerialTimeoutError)` arm deliberately leaves it `None` --
-            # `__init__`'s own comment on that field states this scoping,
-            # and this reads that existing, already-narrow contract rather
-            # than inventing or widening one.
+            # Record the write phase's own cause HERE -- before the --skip-sdp-unlock
+            # ack block below, which flips `is_ok` to `False` AFTER a run that
+            # succeeded on the wire. So that ack failure surfaces as exit 1
+            # (host-decided), not exit 2: nothing on the wire failed.
+            # `_run_state_machine` clears `last_firmware_error_code` on entry and sets
+            # it ONLY on its `EpromOperationError` arm (a real firmware ERROR frame);
+            # its `(SerialError, SerialTimeoutError)` arm leaves it `None` (see
+            # `__init__`'s comment on that field).
             if is_ok:
                 self.last_write_attempt_verdict = 0
             else:
@@ -2738,47 +2597,36 @@ class EpromOperator:
                     2 if self.last_firmware_error_code is None else 1
                 )
 
-            # When --skip-sdp-unlock was set,
-            # require firmware's MSG_WARN_SDP_UNLOCK_SKIPPED (0x86) ack that it
-            # actually honoured the opt-out. An unknown *command* produces a
-            # loud error; an unknown *flag bit* produces
-            # silence — old firmware simply ignores 0x100 and runs the unlock
-            # it was told to skip, then reports success. The absence of 0x86
-            # is the only signal available, so its absence converts that
-            # silent failure into a loud one, using machinery (0x86) that
-            # already shipped for a different purpose — zero
-            # firmware change. This check MUST read self.comm.seen_message_ids
-            # here, inside the _operation_context `with` block: that block's
-            # `finally` calls _disconnect_programmer(), which sets self.comm to
-            # None, so a read after the block exits would raise or silently
-            # see nothing.
+            # When --skip-sdp-unlock was set, require firmware's
+            # MSG_WARN_SDP_UNLOCK_SKIPPED (0x86) ack that it honoured the opt-out. An
+            # unknown *command* produces a loud error; an unknown *flag bit* produces
+            # silence — firmware without the flag ignores 0x100 and runs the unlock
+            # it was told to skip, then reports success. The absence of 0x86 is the
+            # only signal available, so its absence turns that silent failure into a
+            # loud one. This check MUST read self.comm.seen_message_ids here, inside
+            # the _operation_context `with` block: that block's `finally` calls
+            # _disconnect_programmer(), which sets self.comm to None, so a read after
+            # the block exits would raise or see nothing.
             #
-            # Honest limitation (state, do not overclaim): this DETECTS after
-            # the fact, it does not PREVENT. On old firmware the unlock has
-            # already been emitted by the time the user is told.
+            # Limitation: this DETECTS after the fact, it does not PREVENT. On such
+            # firmware the unlock has already been emitted by the time the user is
+            # told.
             #
-            # No version floor is used instead: the host structurally
-            # cannot distinguish 3.0.0b11 from a later pre-release because
-            # _probe_port's capture regex truncates the suffix, and widening
-            # it would touch the ring-fenced transport version-capture path.
+            # A version check cannot replace this: _probe_port's capture regex
+            # truncates the pre-release suffix, so the host cannot tell two
+            # pre-releases apart.
             #
-            # Scoped to protocol 0x0D (the is_protocol_0x0d
-            # predicate). firmware ONLY reads FLAG_SKIP_SDP_UNLOCK — and only
-            # emits MSG_WARN_SDP_UNLOCK_SKIPPED — on protocol-0x0D writes. On
-            # any other protocol the bit is emitted on the wire
-            # (warn-and-proceed, unconditional) but firmware never
-            # acts on it and never answers with 0x86, on old AND new firmware
-            # alike — that is not the silent-failure case this check names, so
-            # requiring the ack there would be a false positive on every
-            # non-0x0D --skip-sdp-unlock write.
+            # Scoped to protocol 0x0D (the is_protocol_0x0d predicate). Firmware ONLY
+            # reads FLAG_SKIP_SDP_UNLOCK — and only emits MSG_WARN_SDP_UNLOCK_SKIPPED —
+            # on protocol-0x0D writes. On any other protocol the bit is emitted on the
+            # wire (warn-and-proceed, unconditional) but firmware never acts on it and
+            # never answers with 0x86, so requiring the ack there would be a false
+            # positive on every non-0x0D --skip-sdp-unlock write.
             #
-            # NOTE: eprom_data_dict here is resolve_chip()'s composed
-            # programmer dict (the shape cli_handlers.py actually passes into
-            # write_eprom), which carries the protocol id under "algorithm"
-            # (CLAUDE.md: "the algorithm field carries the upstream
-            # protocol_id integer"), NOT under "protocol-id" — that raw-db-row
-            # key name belongs to app.db.get_eprom()'s entry, a different
-            # dict cli_handlers.py's own protocol check reads instead.
+            # NOTE: eprom_data_dict here is resolve_chip()'s composed programmer dict
+            # (the shape cli_handlers.py passes into write_eprom), which carries the
+            # protocol id under "algorithm", NOT under "protocol-id" — that raw-db-row
+            # key name belongs to app.db.get_eprom()'s entry.
             is_protocol_0x0d = eprom_data_dict.get("algorithm") == SDP_PROTOCOL_ID
             if is_protocol_0x0d and (operation_flags & FLAG_SKIP_SDP_UNLOCK):
                 if MSG_WARN_SDP_UNLOCK_SKIPPED not in self.comm.seen_message_ids:
@@ -2818,32 +2666,26 @@ class EpromOperator:
         on_result: Callable[[CompareResult], None] | None = None,
     ) -> int:
         """The one host-side compare drive `verify_eprom` and
-        `check_eprom_blank` share (202-05 D-02): both callers open a
-        COMMAND_READ and feed `_main_phase_read_data`'s delivered payload
-        into one `CompareAccumulator` through their own D-04 pull callback
-        (`verify_eprom` seeks its input file; `check_eprom_blank` returns a
-        constant blank-byte string) -- everything past that point (the
-        abort predicate, the D-08 abort-vs-fault discrimination, the D-13/
-        D-14 rendering, and the D-10 int verdict) is identical for both, and
-        used to be two copies of the same logic before this plan.
+        `check_eprom_blank` share: both callers open a COMMAND_READ and feed
+        `_main_phase_read_data`'s delivered payload into one
+        `CompareAccumulator` through their own pull callback (`verify_eprom`
+        seeks its input file; `check_eprom_blank` returns a constant
+        blank-byte string) -- everything past that point (the abort
+        predicate, the abort-vs-fault discrimination, the rendering, and the
+        int verdict) is identical for both.
 
         Returns 0 on a match, 1 on a mismatch, 2 on a transport/hardware
-        failure. Deliberately does not log a caller-specific success/failure
-        line -- `verify_eprom` and `check_eprom_blank` each already have
-        their own elapsed-time wording, and duplicating it here would be a
-        second place that wording could drift.
+        failure. Does not log a caller-specific success/failure line:
+        `verify_eprom` and `check_eprom_blank` each have their own
+        elapsed-time wording.
 
-        `on_result` (Phase 203, WRITE-01): keyword-only, default `None`.
-        When `None`, behaviour is byte-identical to before this parameter
-        existed -- the finalised `CompareResult` is rendered via
-        `render_compare_lines` exactly as today. When supplied, it is
-        called with the finalised `CompareResult` INSTEAD of rendering --
-        the caller has taken responsibility for its own output. A caller
-        that aborts at the first non-blank byte uses it, so a rendered range would
-        always be one byte and the bucket would be classified from a
-        one-byte sample, exactly the confident-verdict-from-a-short-prefix
-        trap Phase 202's D-09 already named (D-11). `verify_eprom` and
-        `check_eprom_blank` pass nothing and stay byte-identical.
+        `on_result`: keyword-only, default `None`. When `None`, the finalised
+        `CompareResult` is rendered via `render_compare_lines`. When
+        supplied, it is called with the finalised `CompareResult` INSTEAD of
+        rendering -- the caller takes responsibility for its own output. A
+        caller that aborts at the first non-blank byte uses it: a rendered
+        range would always be one byte and the bucket would be classified
+        from a one-byte sample, a confident verdict from a short prefix.
         """
         region_start = cmd_data.get("address", 0)
         max_ranges = MAX_RETAINED_RANGES if full else 1
@@ -2852,12 +2694,10 @@ class EpromOperator:
         def _process_chunk(address: int, payload: bytes) -> None:
             accumulator.feed(address, expected(address, len(payload)), payload)
 
-        # 202-04 D-06: the default (non-`--full`) path passes
-        # `accumulator.has_mismatch` as the abort predicate, so the read
-        # stops acking the instant the first mismatch is fed. `--full`
-        # passes no predicate at all -- D-16's cap already bounds `--full`'s
-        # output, so its complete scan is a separate code path only in what
-        # it passes here, not a second accumulator or a second cap.
+        # The default (non-`--full`) path passes `accumulator.has_mismatch` as the
+        # abort predicate, so the read stops acking the instant the first mismatch
+        # is fed. `--full` passes no predicate at all -- MAX_RETAINED_RANGES
+        # bounds `--full`'s output, with the same accumulator.
         # `has_mismatch` is a property, not a method -- wrap it so
         # `_main_phase_read_data` gets a zero-arg callable per its
         # `abort_predicate` contract.
@@ -2865,10 +2705,10 @@ class EpromOperator:
         if not full:
             abort_kwargs["abort_predicate"] = lambda: accumulator.has_mismatch
 
-        # D-08: record intent BEFORE the drive, always (True or False) --
-        # never left over from a previous call -- so a genuine timeout on a
-        # `--full` run (which never sets an abort_predicate) can never be
-        # attributed to a stop that was never requested.
+        # Record intent BEFORE the drive, always (True or False) -- never left over
+        # from a previous call -- so a genuine timeout on a `--full` run (which
+        # never sets an abort_predicate) can never be attributed to a stop that was
+        # never requested.
         self._read_abort_intended = not full
 
         is_ok, _ = self._run_state_machine(
@@ -2882,10 +2722,9 @@ class EpromOperator:
 
         aborted = False
         if not is_ok:
-            # D-08: `_run_state_machine` already decided, with
-            # `_is_own_read_abort`, whether the error that ended the read was
-            # this host's own stop. Anything else is a real fault: take the
-            # exit-2 path exactly as before.
+            # `_run_state_machine` already decided, with `_is_own_read_abort`, whether
+            # the error that ended the read was this host's own stop. Anything else is
+            # a real fault: exit 2.
             aborted = self._read_abort_accepted
             if not aborted:
                 return 2
@@ -2899,15 +2738,12 @@ class EpromOperator:
             for line in render_compare_lines(result):
                 logger.info(line)
 
-        # Standing prohibition this plan carries: a compare that did not
-        # cover the whole declared region is never reported as a match.
-        # CMP-04 "empty" edge (202-04): a zero-length region is a degenerate
-        # case of the same trap, not a separate one -- a zero-length
-        # read-back compares byte-for-byte as PERFECT equality (`compared`
-        # trivially equals `total` at 0), so without this explicit
-        # `result.total > 0` guard an empty input file (or a `--size 0`
-        # region) would silently report a clean pass despite nothing having
-        # actually been compared.
+        # A compare that did not cover the whole declared region is never reported
+        # as a match. A zero-length region is a case of the same rule: a
+        # zero-length read-back compares as PERFECT equality (`compared` trivially
+        # equals `total` at 0), so without this explicit `result.total > 0` guard
+        # an empty input file (or a `--size 0` region) would report a clean pass
+        # although nothing was compared.
         if result.total > 0 and result.bad == 0 and result.compared == result.total:
             return 0
         return 1
@@ -2929,87 +2765,67 @@ class EpromOperator:
     ) -> int:
         """Compare `input_file_path` against a fresh read of the chip.
 
-        `on_result` (Phase 206 Task 3, DEVTEST-02): keyword-only, default
-        `None`, forwarded straight through to `_drive_region_compare`'s own
-        parameter of the same name -- the identical treatment
-        `check_eprom_blank` gained in Task 1. When `None`, behaviour is
-        byte-identical to before this parameter existed. `chip_test.py`'s
-        `dev test` dispatch uses it ONLY to detect, structurally, whether
-        this call's comparison actually reached the host compare engine --
-        it does not change what `verify_eprom` returns, and it does not
-        become this step's `Fingerprint` source (F1: that stays the
-        separate `_read_region` read-back on a failing verify, unchanged by
-        this parameter).
+        `on_result`: keyword-only, default `None`, forwarded straight through to
+        `_drive_region_compare`'s own parameter of the same name.
+        `chip_test.py`'s `dev test` dispatch uses it ONLY to detect whether this
+        call's comparison reached the host compare engine -- it does not change
+        what `verify_eprom` returns, and it does not become this step's
+        `Fingerprint` source (that is the separate `_read_region` read-back on a
+        failing verify).
 
-        `suppress_verdict_line` (Phase 203, WRITE-05): keyword-only, default
-        `False`, the same treatment `write_eprom` gets -- when `True`, skip
-        ONLY this method's own trailing `Verify for X successful (t).` /
-        `Verify for X failed.` line; the compare range lines rendered
-        through `_drive_region_compare` (a `Mismatch 0xSTART-0xEND (N
-        bytes)` line per retained range, plus the bucket summary) are
-        untouched, because those are the report `write --verify` is
-        supposed to produce on a mismatch. The default leaves every
-        existing caller (`verify`, `blank`) byte-identical.
+        `suppress_verdict_line`: keyword-only, default `False`, the same
+        treatment `write_eprom` gets -- when `True`, skip ONLY this method's own
+        trailing `Verify for X successful (t).` / `Verify for X failed.` line;
+        the compare range lines rendered through `_drive_region_compare` (a
+        `Mismatch 0xSTART-0xEND (N bytes)` line per retained range, plus the
+        bucket summary) are still rendered, because those are the report
+        `write --verify` must produce on a mismatch.
 
-        `preferred_port` (203-CR-01): keyword-only, default `None`. When
-        given, forces this call's own COMMAND_READ connect onto exactly
-        that port (`restrict_to_port=True`) -- `cli_handlers.write`'s
-        `--verify` branch passes `write_eprom`'s own `last_write_port` here,
-        so the read-back can never silently land on a different board than
-        the write it is meant to be checking. The default leaves every
-        existing caller (`verify`, `blank`, `dev test`) byte-identical --
-        none of them pass it, so their connect keeps its pre-existing,
-        config-inferred discovery behaviour unchanged.
+        `preferred_port`: keyword-only, default `None`. When given, forces this
+        call's own COMMAND_READ connect onto exactly that port
+        (`restrict_to_port=True`) -- `cli_handlers.write`'s `--verify` branch
+        passes `write_eprom`'s own `last_write_port` here, so the read-back can
+        never land on a different board than the write it checks. Without it,
+        the connect uses the config-inferred port discovery.
 
-        202-01 D-01/D-02/D-04/D-10: this reads the chip with COMMAND_READ and
-        compares chunk by chunk on the host through `compare.py`'s streaming
-        accumulator -- it no longer pushes the file to the firmware's own
-        verify ordinal. Phase 204 retired that ordinal (COMMAND_VERIFY) from
-        both the host and the firmware entirely; nothing on this path, or
-        anywhere else in this repository, composes it any more. Returns 0 on
-        a match, 1 on a mismatch, 2 on a setup, transport, or I/O failure
-        (D-10, confirmed).
+        This reads the chip with COMMAND_READ and compares chunk by chunk on the
+        host through `compare.py`'s streaming accumulator. Returns 0 on a match,
+        1 on a mismatch, 2 on a setup, transport, or I/O failure.
 
-        202-04 D-06/D-08/D-09: unless `full` is true, the drive passes
-        `accumulator.has_mismatch` as `_main_phase_read_data`'s
-        `abort_predicate`, so the read stops acking the moment the first
-        mismatching byte is fed -- the host breaks the read in flight rather
-        than draining the rest of the chip. `full=True` passes no predicate,
-        so a full scan always reads (and reports) the whole region. The
-        deliberate stop yields a `MSG_ERR_TIMEOUT` frame wire-identical to a
+        Unless `full` is true, the drive passes `accumulator.has_mismatch` as
+        `_main_phase_read_data`'s `abort_predicate`, so the read stops acking the
+        moment the first mismatching byte is fed -- the host breaks the read in
+        flight instead of draining the rest of the chip. `full=True` passes no
+        predicate, so a full scan always reads (and reports) the whole region.
+        The deliberate stop yields a `MSG_ERR_TIMEOUT` frame wire-identical to a
         genuine timeout; the four-condition discrimination in
-        `_drive_region_compare` is what keeps that abort from ever being
-        reported as exit-2 hardware trouble, and keeps a genuine fault from
-        ever being reported as a clean-looking abort. Progress-bar choice
-        (left to discretion by CONTEXT.md): on an abort the bar simply stops
-        advancing at the compared byte count (the loop in
-        `_main_phase_read_data` stops calling `progress.update()` once
-        stopped) and is closed there by `_run_state_machine`'s `finally` --
-        it is never advanced to the region total, since a bar that completes
-        after a stop would claim progress the compare did not make (the same
-        dishonesty D-09 guards against at the summary line).
+        `_drive_region_compare` keeps that abort from being reported as exit-2
+        hardware trouble, and keeps a genuine fault from being reported as a
+        clean-looking abort. On an abort the progress bar stops advancing at the
+        compared byte count (the loop in `_main_phase_read_data` stops calling
+        `progress.update()` once stopped) and `_run_state_machine`'s `finally`
+        closes it there -- it is never advanced to the region total, since a bar
+        that completes after a stop would claim progress the compare did not
+        make.
 
-        202-05 D-02: the compare drive itself (accumulator, abort predicate,
-        D-08 discrimination, rendering, D-10 verdict) lives in
-        `_drive_region_compare`, shared verbatim with `check_eprom_blank`.
+        The compare drive itself (accumulator, abort predicate, discrimination,
+        rendering, verdict) is `_drive_region_compare`, shared with
+        `check_eprom_blank`.
 
-        202-05 D-17: `size_str`, when given, wins over the input file's own
-        length as the declared region. The two region refusals (an explicit
-        size shorter than the file; a region running past the chip's end)
-        are the CLI tier's job (`cli_handlers.verify`), fired before this
-        method -- and before the serial port -- are ever reached.
+        `size_str`, when given, wins over the input file's own length as the
+        declared region. The two region refusals (an explicit size shorter than
+        the file; a region running past the chip's end) are the CLI tier's job
+        (`cli_handlers.verify`), fired before this method -- and before the
+        serial port -- are reached.
         """
-        # 202-01 D-01/D-02: unlike write_eprom, verify_eprom computes its own
-        # region_length here -- it does not call require_page_alignment,
-        # which is where that computation already lives on the write path.
-        # This value is NOT forwarded to _operation_context as region_length
-        # below: that kwarg only reaches the wire as cf.KEY_REGION_END for
-        # cmd == COMMAND_WRITE (_setup_operation's guard, an equality since
-        # Phase 204 retired COMMAND_VERIFY -- the write path is now the only
-        # composer of that key), and this path composes COMMAND_READ, so
-        # passing it there would be silently discarded. It is used locally
-        # instead, for the resolved size string (below) and for
-        # `result.total` (D-10's incomplete-compare prohibition).
+        # Unlike write_eprom, verify_eprom computes its own region_length here --
+        # it does not call require_page_alignment, which is where that computation
+        # lives on the write path. This value is NOT forwarded to
+        # _operation_context as region_length below: that kwarg only reaches the
+        # wire as cf.KEY_REGION_END for cmd == COMMAND_WRITE, and this path
+        # composes COMMAND_READ, so it would be discarded. It is used locally
+        # instead, for the resolved size string (below) and for `result.total`
+        # (an incomplete compare is never a match).
         # `expected_data` (firestarter.api): compare against these bytes in
         # place of `input_file_path`.
         if expected_data is not None:
@@ -3020,15 +2836,13 @@ class EpromOperator:
             except OSError:
                 file_length = None
 
-        # 202-05 D-17: an explicit --size wins when given; without one,
-        # verify's region is the input file's length, as before. The
-        # CLI tier (cli_handlers.verify) has already refused, before this
-        # call and before the port opens, an explicit --size shorter than
-        # the file or a region running past the chip's end -- this method
-        # trusts that and simply resolves the region it was asked for. A
-        # malformed --size string is not this method's job either: the
-        # existing `_setup_operation`/`parse_size` ValueError handling
-        # below still refuses it (cmd_data comes back falsy, exit 2).
+        # An explicit --size wins when given; without one, verify's region is the
+        # input file's length. The CLI tier (cli_handlers.verify) has already
+        # refused, before this call and before the port opens, an explicit --size
+        # shorter than the file or a region running past the chip's end -- this
+        # method resolves the region it was asked for. A malformed --size string
+        # is refused by the `_setup_operation`/`parse_size` ValueError handling
+        # below (cmd_data comes back falsy, exit 2).
         if size_str is not None:
             try:
                 region_length = parse_size(size_str)
@@ -3043,10 +2857,9 @@ class EpromOperator:
         )
         self.last_verify_timing = None
 
-        # 203-CR-01: pin this connect to `preferred_port` when the caller
-        # supplied one (see this method's own docstring). Omitted entirely
-        # when absent, so `find_and_connect`'s own config-inferred discovery
-        # is untouched for every caller that does not pass it.
+        # Pin this connect to `preferred_port` when the caller supplied one (see
+        # this method's own docstring). Omitted when absent, so
+        # `find_and_connect`'s own config-inferred discovery applies.
         verify_connect_kwargs: dict = {}
         if preferred_port:
             verify_connect_kwargs = {
@@ -3145,8 +2958,8 @@ class EpromOperator:
 
         This operation is **payload-free**: firmware leaves ``init``/``end``
         NULL for CMD_SDP_UNLOCK, so no ``#`` data
-        frame is written and there is no host ``DONE`` round-trip. The firmware's
-        correction still applies here: NULL ``init``/``end`` does NOT skip the
+        frame is written and there is no host ``DONE`` round-trip. NULL
+        ``init``/``end`` does NOT skip the
         INIT and END frame pairs themselves — both ``_execute_phase("INIT", ...)``
         and ``_execute_phase("END", ...)`` still run and both ack; only the
         ``DONE`` round-trip and the data frame are absent (no
@@ -3163,8 +2976,7 @@ class EpromOperator:
         The capability refusal deciding *which* parts may reach this method at
         all lives in ``firestarter/sdp_capability.py`` and is enforced by the
         caller before the serial port is even opened. This method is a thin
-        transport wrapper and deliberately does not re-check that capability
-        itself, so there is exactly one place that decision is made.
+        transport wrapper and does not re-check that capability itself.
         """
         with self._operation_context(
             eprom_name,
@@ -3193,8 +3005,8 @@ class EpromOperator:
 
         This operation is **payload-free**: firmware leaves ``init``/``end``
         NULL for CMD_SDP_LOCK, so no ``#`` data
-        frame is written and there is no host ``DONE`` round-trip. The firmware's
-        correction still applies here: NULL ``init``/``end`` does NOT skip the
+        frame is written and there is no host ``DONE`` round-trip. NULL
+        ``init``/``end`` does NOT skip the
         INIT and END frame pairs themselves — both ``_execute_phase("INIT", ...)``
         and ``_execute_phase("END", ...)`` still run and both ack; only the
         ``DONE`` round-trip and the data frame are absent (no
@@ -3211,8 +3023,7 @@ class EpromOperator:
         The capability refusal deciding *which* parts may reach this method at
         all lives in ``firestarter/sdp_capability.py`` and is enforced by the
         caller before the serial port is even opened. This method is a thin
-        transport wrapper and deliberately does not re-check that capability
-        itself, so there is exactly one place that decision is made.
+        transport wrapper and does not re-check that capability itself.
         """
         with self._operation_context(
             eprom_name,
@@ -3243,51 +3054,40 @@ class EpromOperator:
         on_result: Callable[[CompareResult], None] | None = None,
     ) -> int:
         """Compare the chip against a constant blank byte through the same
-        engine `verify_eprom` uses (202-05 D-02/D-04/D-10/D-12).
+        engine `verify_eprom` uses.
 
         This reads the chip with COMMAND_READ and compares it, chunk by
-        chunk, against an all-0xFF expected side supplied by a D-04 pull
-        callback (`_blank_expected_bytes` below) -- it no longer composes
-        the blank-check command's own wire ordinal, which Phase 204 retired
-        from both the host and firmware ladders entirely; nothing anywhere
-        composes it any more. Returns 0 on an all-blank chip, 1 on at least
-        one non-blank byte, 2 on a setup/transport failure or a refusal.
+        chunk, against an all-0xFF expected side supplied by a pull
+        callback (`_blank_expected_bytes` below). Returns 0 on an all-blank
+        chip, 1 on at least one non-blank byte, 2 on a setup/transport failure
+        or a refusal.
 
         A part with no factory-blank state (SRAM/FRAM) has no blank verdict
         to report -- reporting it as "not blank" answers a question the
-        part does not have. D-12 keeps the pre-wire short-circuit
-        exactly where it was, before any command is composed, and changes
-        only its return value: 2, an honest refusal, in place of the old
-        false "not blank" verdict. `derive_plan` (chip_test.py) marks these
+        part does not have. The pre-wire short-circuit returns 2, a refusal,
+        before any command is composed. `derive_plan` (chip_test.py) marks these
         parts' blank-check step unsupported up front and never dispatches to
-        this method for them, so `dev test` is unaffected by this change.
+        this method for them.
 
-        202-05 D-17: `size_str`, when given, wins over the whole-chip
-        default the same way it does for `verify_eprom`. The region-past-
-        the-chip's-end refusal is the CLI tier's job (`cli_handlers.blank`),
-        fired before this method -- and before the serial port -- is ever
-        reached; blank has no input file, so it carries no
-        file-shorter-than-size refusal at all.
+        `size_str`, when given, wins over the whole-chip default the same way it
+        does for `verify_eprom`. The region-past-the-chip's-end refusal is the
+        CLI tier's job (`cli_handlers.blank`), fired before this method -- and
+        before the serial port -- is reached; blank has no input file, so it
+        carries no file-shorter-than-size refusal at all.
 
-        `on_result` (Phase 206, DEVTEST-01): keyword-only, default `None`,
-        forwarded straight through to `_drive_region_compare`'s own
-        parameter of the same name. When `None`, behaviour is byte-identical
-        to before this parameter existed. When supplied, it is called with
-        the finalised `CompareResult` INSTEAD of `_drive_region_compare`
-        rendering it -- `chip_test.py`'s `dev test` dispatch uses this to
-        recover the address-and-value evidence a blank-check failure used
-        to throw away, at zero extra device I/O. The SRAM/FRAM pre-wire
-        short-circuit above returns before `_drive_region_compare` is ever
-        called, so `on_result` is never invoked for that population either.
+        `on_result`: keyword-only, default `None`, forwarded straight through to
+        `_drive_region_compare`'s own parameter of the same name. When supplied,
+        it is called with the finalised `CompareResult` INSTEAD of
+        `_drive_region_compare` rendering it -- `chip_test.py`'s `dev test`
+        dispatch uses this to keep the address-and-value evidence of a
+        blank-check failure, at zero extra device I/O. The SRAM/FRAM pre-wire
+        short-circuit above returns before `_drive_region_compare` is called,
+        so `on_result` is never invoked for that population.
         """
         # SRAM/FRAM blank-check short-circuit — detect before issuing any
-        # firmware command.  configure_sram() leaves a NULL main-op for the
-        # blank-check command's now-retired wire ordinal (as does every
-        # other protocol handler now, after Phase 204); on pre-3.1.0
-        # firmware this produced 0xA4 MSG_ERR_EMPTY_INPUT.
-        # SRAM/FRAM are volatile or byte-rewritable; "blank" has no meaningful
-        # concept for them.  Short-circuit with a clear message; do NOT touch the
-        # wire protocol or firmware.
+        # firmware command. SRAM/FRAM are volatile or byte-rewritable; "blank" has
+        # no meaningful concept for them. Short-circuit with a clear message; do
+        # NOT touch the wire protocol or firmware.
         proto = eprom_data_dict.get("algorithm", 0)
         if proto in SRAM_PROTOCOL_IDS:
             logger.warning(
@@ -3408,7 +3208,7 @@ class EpromOperator:
             ):
                 raw, decode = response.params
                 captured[0] = bytes([raw, decode])
-            # MAIN phase: DATA frames are flow-control; ack them (unchanged).
+            # MAIN phase: DATA frames are flow-control; ack them.
             self._handle_progress_response(response, progress, ack_data=True)
         return final_msg
 
@@ -3419,31 +3219,25 @@ class EpromOperator:
         accepted command, `(False, None)` otherwise.
 
         A `True` return means only that the command was **accepted** and a
-        two-byte payload was returned -- exactly the same "sequence was
-        emitted / accepted" honesty floor `sdp_lock`'s docstring states for
-        its own operation, extended here to a query rather than a mutating
-        command. It is never a claim that the payload's decode is a
-        correct or even a *definite* state -- classification of the raw
+        two-byte payload was returned, like `sdp_lock`'s "sequence was emitted"
+        return, here for a query. It is never a claim that the payload's decode
+        is a correct or even a *definite* state -- classification of the raw
         byte and the decode byte into one of the eight answer classes is
         `firestarter.lock_status.classify_protection_response`'s job
-        entirely; this method makes no claim whatsoever about the chip's
-        protection state.
+        entirely; this method makes no claim about the chip's protection state.
 
         The payload is captured **inside** `_operation_context`'s `with`
-        block via `_main_phase_capture_lock_status` above: `EpromOperator.
-        comm` is torn down after every operator call (a measured property
-        of this class, not a style preference -- see `check_eprom_id`'s own
-        value-returning shape for the established precedent), so a value
-        not captured before the context exits is unreadable afterwards.
+        block via `_main_phase_capture_lock_status` above: `EpromOperator.comm`
+        is torn down after every operator call (see `check_eprom_id`'s
+        value-returning shape), so a value not captured before the context
+        exits is unreadable afterwards.
 
-        Deliberately does **not** set the 0x01 force-control flag bit in
-        `operation_flags`. Per `151-DESIGN.md` §6 / C-16, that firmware bit
-        means one specific thing -- downgrade a chip-ID mismatch from
-        error to warning -- and this command performs no chip-ID check at
-        all, so the bit would have no firmware-visible meaning here.
+        Does **not** set the 0x01 force-control flag bit in `operation_flags`.
+        That firmware bit means one specific thing -- downgrade a chip-ID
+        mismatch from error to warning -- and this command performs no chip-ID
+        check at all, so the bit would have no firmware-visible meaning here.
         `--force` on `dev lock-status` is a host-side-only bypass of the
-        readability table's refusal; it never reaches the wire on
-        this command.
+        readability table's refusal; it never reaches the wire on this command.
         """
         captured: list = [None]
         with self._operation_context(

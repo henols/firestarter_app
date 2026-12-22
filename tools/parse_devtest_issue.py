@@ -19,8 +19,7 @@ block anywhere else in an issue: the `[dev test]` title marker
 (`submit.py:build_title`) AND a fenced ```json block whose parsed object
 carries a `schema_version` key (`diagnostic_report.py:to_json_block`).
 `schema_version` is accepted by PRESENCE (any value), not an exact
-string match, so this parser survives a future schema bump (e.g. a
-1.0 -> 1.1 `ladder_state` addition) without a code change.
+string match, so a new schema version needs no code change here.
 
 Untrusted input: every issue body is community-authored and MUST be
 treated as hostile. This module never
@@ -56,7 +55,7 @@ _DEV_TEST_MARKER = "[dev test]"
 # identical fence when it appends the JSON block.
 _FENCE = re.compile(r"```json\s*\n(.*?)\n```", re.DOTALL)
 
-# Defensive size bound (T-114-03): well above a real report's JSON payload,
+# Defensive size bound: well above a real report's JSON payload,
 # comfortably below a pathological/oversized hostile body. GitHub's own
 # issue-body character cap is ~65536; this generously doubles it in bytes.
 _MAX_BODY_BYTES = 131_072
@@ -98,7 +97,7 @@ def parse_devtest_body(title: str | None, body: str | None) -> dict[str, Any] | 
 
     Returns the parsed report dict, or `None` when either marker is
     absent, the body is oversized, or the JSON is malformed/not a dict.
-    Never raises on hostile input (T-114-03/T-114-04).
+    Never raises on hostile input.
     """
     if not title or _DEV_TEST_MARKER not in title:
         return None
@@ -114,9 +113,9 @@ def extract_db_diff(report_obj: dict[str, Any]) -> dict[str, Any]:
 
     Tolerant of a missing `db_diff` (`None`, an older/degenerate report)
     and of a missing `ladder_state` key (schema 1.0) --
-    both default to `""` rather than raising `KeyError`. An older report's
-    `current_support_status` key is ignored: the chip database holds facts
-    only.
+    both default to `""` rather than raising `KeyError`. A
+    `current_support_status` key in the report is ignored: the chip database
+    holds facts only.
     """
     db_diff = report_obj.get("db_diff") or {}
     return {
@@ -154,27 +153,15 @@ def count_agreeing(bodies: list[str]) -> dict[str, int]:
 
 # Rendering (plain-text; no third-party dependency)
 
-# Literal #2 of three. Identical in
-# VALUE to `firestarter/diagnostic_report.py`'s `NOT_REPORTED`, but defined
-# separately here rather than imported: this module is a stdlib-only CLI
-# (module docstring above, `:9-11`) whose module-level imports are exactly
-# `__future__`, `argparse`, `json`, `re`, `sys`, `pathlib`, `typing` -- a
-# module-level import naming that package would make the default
-# triage path depend on the app package, and `tools/` is outside both ruff
-# and mypy scope, so nothing else would catch that drift. The
-# substitute for an import-time guarantee is a value-parity assert in
-# `tests/test_parse_devtest_issue.py::test_unknown_marker_string_matches_the_report_model`,
-# the only module in this repo that legitimately imports both worlds.
+# The same value as `firestarter/diagnostic_report.py`'s `NOT_REPORTED`.
+# This module is a stdlib-only CLI, so it does not import the app package.
+# `tests/test_parse_devtest_issue.py::test_unknown_marker_string_matches_the_report_model`
+# checks that the two values are equal.
 NOT_REPORTED = "not reported"
 
-# One action-oriented clause, true under EITHER reading of a
-# `None` identity (an old report whose host build never captured it, or a
-# post-bump report where capture failed) -- so no schema-version ordering
-# logic is needed here or anywhere else (both parsers accept
-# `schema_version` by presence only, and a live fixture carries
-# `schema_version: "9.9-future"` that any ordering comparison would have to
-# survive). Pre-checked against `check_diagnostic_report_claims.py`'s
-# 14-entry `FORBIDDEN_PATTERNS` table and clean.
+# One action-oriented clause, true for both causes of a `None` identity (a
+# host build that did not capture it, or a capture that failed), so no
+# schema-version comparison is needed.
 _NOT_ATTRIBUTABLE = (
     "NOT attributable to a firmware version -- ask the reporter for a "
     "fresh dev test run on a current host build"
@@ -185,8 +172,8 @@ def _steps_total_cell(report_obj: dict) -> str:
     """Summed per-step `duration_s` for triage -- spots an abnormally slow
     part at a glance.
 
-    Schema 1.5 added `duration_s`; a pre-1.5 report has no such key on any
-    step and renders `(not reported)` rather than a misleading `0.00s`.
+    A report with no `duration_s` key on any step renders `(not reported)`,
+    not a misleading `0.00s`.
     Non-numeric or negative values are ignored rather than raising -- this
     tool parses UNTRUSTED issue bodies, so a hostile payload must not be
     able to crash triage.
@@ -228,22 +215,16 @@ def render_diff(
     Also carries the provenance identity a triager needs before any
     firmware-version claim can rest on this report: a labelled
     `host_version` row and a labelled `fw_board_identity` row that folds in
-    the `_NOT_ATTRIBUTABLE` clause when the identity is absent. No
-    `hw_revision` row -- a write-path finding is attributable only
-    when host AND firmware are both known, and `hw_revision` is a coarse
-    silkscreen bucket that cannot discriminate the operator's Rev 2.2 /
-    Rev 2.0 / modified Rev 0 boards, so a line naming it would look
-    authoritative while answering nothing. No derived `attributable`
-    boolean either -- dead data with no consumer.
+    the `_NOT_ATTRIBUTABLE` clause when the identity is absent. A
+    write-path finding is attributable only when host AND firmware are
+    both known.
     """
     auto_capture = report_obj.get("auto_capture") or {}
     chip = auto_capture.get("chip", "?")
 
-    # Explicit two-clause condition, never a single `value or FALLBACK`
-    # coalescing expression -- such an expression also fires on other falsy
-    # values with no decision behind them, and a community-authored body can
-    # genuinely carry `""`, which must render the marker, never a blank
-    # (mirrors `diagnostic_report.py`'s `_identity_cell`).
+    # Only `None` and `""` render the marker; any other value, falsy or not,
+    # renders as text. Do not use `value or FALLBACK`, which also catches
+    # other falsy values (mirrors `diagnostic_report.py`'s `_identity_cell`).
     host_version = auto_capture.get("host_version")
     host_version_cell = (
         NOT_REPORTED

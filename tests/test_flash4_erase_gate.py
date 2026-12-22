@@ -162,14 +162,12 @@ def test_is_flash4_true_only_for_algorithm_5_over_shipped_values(algorithm):
     [None, {}, {"bus-config": NO_PIN1_BUS_CONFIG}, {"algorithm": None}],
 )
 def test_is_flash4_fails_open_on_absent_evidence(programmer_data):
-    """FAIL-OPEN, deliberately inverted against `jp5_gate.is_affected` and
-    `sdp_capability`, which both fail CLOSED on absent evidence.
+    """FAIL-OPEN, unlike `jp5_gate.is_affected` and `sdp_capability`, which
+    both fail CLOSED on absent evidence.
 
     Refusing every wire dict this predicate cannot classify would break
-    `erase` for every chip whose wire dict happens to lack `algorithm` --
-    an availability regression this predicate must never cause. This is
-    the single most likely thing a later reader will "fix" back to
-    fail-closed; this test is the place that survives to argue with them.
+    `erase` for every chip whose wire dict happens to lack `algorithm`.
+    The predicate must never cause that.
     """
     assert is_flash4(programmer_data) is False
 

@@ -4,22 +4,19 @@ Copyright (c) 2026 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 136 Plan 136-01 Task 3 -- `channel.py`'s dev-tools bench-override
-vocabulary (CHAN-06 mechanism) and a file-scoped no-firmware-read proof
-(CHAN-07 partial; the comprehensive cross-file proof is plan 136-03's).
+Tests for `channel.py`'s dev-tools bench-override vocabulary and a
+file-scoped no-firmware-read proof.
 
-**D-03's asymmetry, restated as the thing this module actually measures.**
-The firmware-side analogue `-D DEV_TOOLS=${sysenv.VAR}` is on record as
+**The asymmetry this module measures.**
+The firmware-side analogue `-D DEV_TOOLS=${sysenv.VAR}` is
 fail-**OPEN**: an unset variable still *defines* the macro, so every
 `#ifdef DEV_TOOLS` stays true regardless of what the variable was set to, or
 whether it was set at all. `dev_tools_enabled_by_env()` must be the opposite
 shape: presence is never enough, and the only value that enables anything is
 the exact string `"1"`. Every other string -- including ones a naive
 `bool(...)` coercion would treat as truthy, like `"0"` and `"false"` -- must
-read `False`. This module's parametrized fail-closed matrix exists
-specifically to catch a regression back to that `bool(...)` shape; see this
-plan's SUMMARY.md for the verbatim RED output captured when that exact
-mutation was planted and observed (the non-vacuity obligation).
+read `False`. This module's parametrized fail-closed matrix catches a
+change to that `bool(...)` shape.
 
 `monkeypatch.delenv(..., raising=False)` is used before every "unset" case in
 case the ambient shell already has `FIRESTARTER_DEV_TOOLS` set.
@@ -134,8 +131,7 @@ def test_dev_command_gate_message_varies_by_name() -> None:
 
 
 def test_beta_only_dev_commands_matches_measured_baseline() -> None:
-    """Phase 151 / D-01 appended "lock-status" as the seventh gated name;
-    this pins the exact 7-tuple, never relaxed to a membership check."""
+    """Pins the exact 7-tuple of gated names, not only membership."""
     assert channel.BETA_ONLY_DEV_COMMANDS == (
         "reg",
         "addr",
@@ -148,7 +144,7 @@ def test_beta_only_dev_commands_matches_measured_baseline() -> None:
 
 
 def test_channel_decisions_open_no_file(monkeypatch) -> None:
-    """CHAN-07: the channel gate decides from the build and the environment
+    """The channel gate decides from the build and the environment
     alone. Every file open fails here, and every decision still answers."""
     import builtins
     import io

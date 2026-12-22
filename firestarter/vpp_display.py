@@ -16,8 +16,8 @@ A row on a VPP protocol shows a VPP only when its pin map has a `vpp-pin`. The S
 are protocol 0x10, but their pin map has no VPP pin, so the generator writes their `vpp_mv` as 0.
 
 Polarity: fail closed. Only the protocols in `PROGRAMMING_VPP_PROTOCOL_IDS` show a VPP. An unknown
-protocol shows no VPP. The worst case of that choice is a missing line in `info`. The worst case of
-the other choice is a wrong voltage that the operator can set on the potentiometer.
+protocol shows no VPP, so `info` never shows a wrong voltage that the operator could set on the
+potentiometer.
 """
 
 from __future__ import annotations

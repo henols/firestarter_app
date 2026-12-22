@@ -1,27 +1,14 @@
-"""The D-12 invariant: `protection_gate_for_entry` walked over every row of
-the committed `chip_database.json` (LOCK-04, plan 151-12).
+"""`protection_gate_for_entry` walked over every row of the committed
+`chip_database.json`.
 
-D-12's whole argument is that LOCK-04 cannot be enforced by careful
-authoring -- a prose-level guarantee rots the first time someone edits a
-sentence. This file asserts on **class tokens** over the whole database,
-never on message text, so it goes red when a new row lands in no class and
-is indifferent to wording.
+The class partition cannot be enforced by careful authoring -- a
+prose-level guarantee rots the first time someone edits a sentence. This
+file asserts on **class tokens** over the whole database, never on message
+text, so it goes red when a new row lands in no class and is indifferent to
+wording.
 
-Two legs here are the ones most easily authored vacuously, and both have a
-specific non-vacuous form:
-
-  - The exhaustiveness leg (below) was **red by construction** before plan
-    `151-06` assigned the `XICOR/X88C64P,X88C64S` row (`algorithm: 52`,
-    `0x34`) a class: at that time D-09's seven named no-mechanism
-    algorithms summed to one row short of the database, so that row landed
-    in no class under D-09's literal enumeration. The red-then-green transcript for this is recorded
-    verbatim in `151-12-SUMMARY.md`, produced by temporarily removing `52`
-    from `protection_readability.NOT_IMPLEMENTED_PROTOCOL_IDS`, observing
-    this leg fail naming that row, then restoring the set and observing it
-    pass again. That temporary edit is never committed.
-
-Coverage (task numbering matches `151-12-PLAN.md`):
-  Task 1 (this file's first half):
+Coverage:
+  First half:
     1. Exhaustiveness -- every database row resolves into the frozen token
        set.
     2. Disjointness / determinism -- (vendor, part_number) unique in the
@@ -29,30 +16,21 @@ Coverage (task numbering matches `151-12-PLAN.md`):
     3. The census, pinned as literals: `no_mechanism` by per-algorithm
        count, `not_implemented` as a key set (the `0x10` rows), the `0x0D` / curation split
        of `not_readable`, the `0x05`+`0x06` curation surface split by token
-       (matching `151-06-SUMMARY.md`'s measured distribution), and the
-       total arithmetic over all of them.
+       (the measured distribution), and the total arithmetic over all of
+       them.
 
        Each count is written once, as a literal below. The totals are
        computed from those literals, so a new database row changes one
        number and no test name or docstring.
-  Task 2 (this file's second half):
+  Second half:
     4. Structural unreachability of `protected`/`unprotected`.
     6. Robustness: the two key-less TEXAS INSTRUMENTS rows, the ten
        non-`"supported"` rows, and a synthetic novel-algorithm control.
     7. `AMBIGUOUS_DOC_CITATIONS` is live over the real corpus.
 
-**168-09 note (2026-08-31):** this file originally also carried a "Leg 5"
-citation-presence gate asserting that a `DOCUMENTED_READABLE_TOKENS`
-citation's quoted row-key fragment resolved verbatim in the app repository's
-own copy of the Lockable PROMs reference
-(`test_every_readable_token_has_a_citation_that_resolves_in_the_doc`). That
-leg is deleted here, since the file it read is deleted as part of
-MIGRATE-02; the doc-resolution half of the property it proved is not
-replaced in this phase -- see 168-09-SUMMARY.md. The citation-presence half
-of leg 5 (every documented-readable token has SOME citation comment) is
-still covered by `tests/test_protection_table_citations.py`'s own
-`test_every_curated_token_has_a_citation_comment`, which asserts the same
-property over both curated frozensets.
+`tests/test_protection_table_citations.py`'s
+`test_every_curated_token_has_a_citation_comment` checks that every
+documented-readable token has a citation comment.
 """
 
 from __future__ import annotations
@@ -164,7 +142,7 @@ def _resolve_database_or_raise(db: dict) -> list[_RowResolution]:
     return the full resolution list."""
     resolutions, failures = _walk_database_for_class_tokens(db)
     assert not failures, (
-        "D-12 leg 1: the following rows did not resolve into the frozen "
+        "leg 1: the following rows did not resolve into the frozen "
         f"class-token set: {failures}"
     )
     return resolutions
@@ -177,24 +155,19 @@ def test_every_row_resolves_exhaustively() -> None:
     """Every committed database row resolves into the frozen gate-token
     set, and the walk raises for none of them.
 
-    Non-vacuity: this leg was **observed red** on the `XICOR/X88C64P,X88C64S`
-    row before plan `151-06` classed `algorithm: 52`. The red-then-green
-    transcript (temporarily removing `52` from `NOT_IMPLEMENTED_PROTOCOL_IDS`,
-    observing this leg fail naming that row, then restoring the set and
-    observing it pass) is recorded verbatim in `151-12-SUMMARY.md`, per the
-    plan's explicit acceptance condition -- "the leg exists" does not
-    satisfy it.
+    Non-vacuity: removing `52` from `NOT_IMPLEMENTED_PROTOCOL_IDS` makes
+    this leg fail, naming the `XICOR/X88C64P,X88C64S` row.
     """
     db = _load_db()
     resolutions = _resolve_database_or_raise(db)
     database_rows = len(_all_rows(db))
     assert len(resolutions) == database_rows, (
-        f"D-12 leg 1: expected all {database_rows} database rows to resolve, "
+        f"leg 1: expected all {database_rows} database rows to resolve, "
         f"measured {len(resolutions)}"
     )
     unknown_tokens = {r.token for r in resolutions} - _ALL_GATE_TOKENS
     assert not unknown_tokens, (
-        f"D-12 leg 1: rows resolved to tokens outside the frozen gate-token "
+        f"leg 1: rows resolved to tokens outside the frozen gate-token "
         f"set: {sorted(unknown_tokens)}"
     )
 
@@ -209,7 +182,7 @@ def test_vendor_and_part_number_are_unique_in_the_database() -> None:
     resolutions = _resolve_database_or_raise(db)
     keys = [_key(r.vendor, r.part_number) for r in resolutions]
     assert len(keys) == len(set(keys)), (
-        "D-12 leg 2: the walk produced duplicate vendor/part_number keys, "
+        "leg 2: the walk produced duplicate vendor/part_number keys, "
         "meaning some row was resolved more than once."
     )
 
@@ -223,7 +196,7 @@ def test_two_consecutive_walks_are_byte_equal() -> None:
     first = _resolve_database_or_raise(db)
     second = _resolve_database_or_raise(db)
     assert first == second, (
-        "D-12 leg 2: two consecutive walks over the same database produced "
+        "leg 2: two consecutive walks over the same database produced "
         "different results -- protection_gate_for_entry is not provably "
         "pure over the real corpus."
     )
@@ -288,8 +261,8 @@ _NOT_IMPLEMENTED_KEYS: frozenset[str] = frozenset(
 )
 
 # The rows at algorithm 0x05 (Winbond/Atmel/SST 5V boot-block family) --
-# pinned as a SET, per the plan's instruction that this bucket ("the 0x05
-# surface") is small enough to name directly, unlike no_mechanism.
+# pinned as a SET: this bucket ("the 0x05 surface") is small enough to name
+# directly, unlike no_mechanism.
 _ALGORITHM_0X05_KEYS: frozenset[str] = frozenset(
     {
         "ASD/AE29F1008",
@@ -341,22 +314,21 @@ _GRAND_TOTAL = (
 
 def test_no_mechanism_census_with_per_algorithm_decomposition() -> None:
     """`no_mechanism` resolves for exactly `_NO_MECHANISM_TOTAL` rows,
-    decomposed by algorithm into the seven algorithms D-09 names, with the
-    counts in `_NO_MECHANISM_ALGORITHM_COUNTS`. The bucket is too large to
-    pin as a set (per the plan's instruction), so this pins the
-    per-algorithm decomposition instead."""
+    decomposed by algorithm into seven algorithms, with the counts in
+    `_NO_MECHANISM_ALGORITHM_COUNTS`. The bucket is too large to pin as a
+    set, so this pins the per-algorithm decomposition instead."""
     db = _load_db()
     resolutions = _resolve_database_or_raise(db)
     no_mechanism = [r for r in resolutions if r.token == GATE_TOKEN_NO_MECHANISM]
     assert len(no_mechanism) == _NO_MECHANISM_TOTAL, (
-        f"D-12 leg 3: no_mechanism measured {len(no_mechanism)}, expected "
+        f"leg 3: no_mechanism measured {len(no_mechanism)}, expected "
         f"{_NO_MECHANISM_TOTAL}"
     )
     per_algorithm: dict[int, int] = {}
     for r in no_mechanism:
         per_algorithm[r.algorithm] = per_algorithm.get(r.algorithm, 0) + 1
     assert per_algorithm == _NO_MECHANISM_ALGORITHM_COUNTS, (
-        f"D-12 leg 3: no_mechanism per-algorithm decomposition measured "
+        f"leg 3: no_mechanism per-algorithm decomposition measured "
         f"{per_algorithm}, expected {_NO_MECHANISM_ALGORITHM_COUNTS}"
     )
 
@@ -375,7 +347,7 @@ def test_not_implemented_census_pinned_as_a_set() -> None:
     }
     symmetric_difference = measured_keys ^ _NOT_IMPLEMENTED_KEYS
     assert not symmetric_difference, (
-        "D-12 leg 3: measured not_implemented rows disagree with the pinned "
+        "leg 3: measured not_implemented rows disagree with the pinned "
         f"set. Symmetric difference: {sorted(symmetric_difference)}"
     )
 
@@ -383,13 +355,13 @@ def test_not_implemented_census_pinned_as_a_set() -> None:
 def test_algorithm_0x05_surface_pinned_as_a_set() -> None:
     """The rows at algorithm 0x05 are pinned as a set, independent of
     which gate token each one individually resolves to -- this checks DB
-    population stability for the bucket the plan names as small enough to
-    pin directly ("the 0x05 surface")."""
+    population stability for "the 0x05 surface", which is small enough to
+    pin directly."""
     db = _load_db()
     measured_keys = {_key(v, p) for v, p, alg in _all_rows(db) if alg == 0x05}
     symmetric_difference = measured_keys ^ _ALGORITHM_0X05_KEYS
     assert not symmetric_difference, (
-        "D-12 leg 3: the measured algorithm-0x05 population disagrees with "
+        "leg 3: the measured algorithm-0x05 population disagrees with "
         f"the pinned set. Symmetric difference: "
         f"{sorted(symmetric_difference)}"
     )
@@ -405,11 +377,11 @@ def test_not_readable_from_0x0d_plus_curation_additions() -> None:
     from_0x0d = [r for r in not_readable if r.algorithm == 0x0D]
     from_curation = [r for r in not_readable if r.algorithm in (0x05, 0x06)]
     assert len(from_0x0d) == _NOT_READABLE_0X0D_TOTAL, (
-        f"D-12 leg 3: not_readable rows at algorithm 0x0D measured "
+        f"leg 3: not_readable rows at algorithm 0x0D measured "
         f"{len(from_0x0d)}, expected {_NOT_READABLE_0X0D_TOTAL}"
     )
     assert len(from_curation) == _CURATION_NOT_READABLE, (
-        f"D-12 leg 3: not_readable rows from 0x05/0x06 curation measured "
+        f"leg 3: not_readable rows from 0x05/0x06 curation measured "
         f"{len(from_curation)}, expected {_CURATION_NOT_READABLE}"
     )
     assert len(not_readable) == _NOT_READABLE_0X0D_TOTAL + _CURATION_NOT_READABLE
@@ -417,31 +389,29 @@ def test_not_readable_from_0x0d_plus_curation_additions() -> None:
 
 def test_0x05_0x06_curation_surface_matches_151_06_measurement() -> None:
     """The `0x05`+`0x06` surface splits into `read_permitted` /
-    `not_readable` / `undocumented_alias` exactly matching the distribution
-    `151-06-SUMMARY.md` measured, pinned in the three `_CURATION_*`
-    literals. Per
-    orchestrator constraint 4, a disagreement here is a stop-and-report
-    condition, never adjusted to fit."""
+    `not_readable` / `undocumented_alias` exactly matching the measured
+    distribution pinned in the three `_CURATION_*` literals. A disagreement
+    here is a stop-and-report condition, never adjusted to fit."""
     db = _load_db()
     resolutions = _resolve_database_or_raise(db)
     curation = [r for r in resolutions if r.algorithm in (0x05, 0x06)]
     assert len(curation) == _CURATION_SURFACE_TOTAL, (
-        f"D-12 leg 3: 0x05+0x06 row count measured {len(curation)}, expected "
+        f"leg 3: 0x05+0x06 row count measured {len(curation)}, expected "
         f"{_CURATION_SURFACE_TOTAL}"
     )
     read_permitted = [r for r in curation if r.token == GATE_TOKEN_READ_PERMITTED]
     not_readable = [r for r in curation if r.token == GATE_TOKEN_NOT_READABLE]
     undocumented = [r for r in curation if r.token == GATE_TOKEN_UNDOCUMENTED_ALIAS]
     assert len(read_permitted) == _CURATION_READ_PERMITTED, (
-        f"D-12 leg 3: read_permitted measured {len(read_permitted)}, "
+        f"leg 3: read_permitted measured {len(read_permitted)}, "
         f"expected {_CURATION_READ_PERMITTED}"
     )
     assert len(not_readable) == _CURATION_NOT_READABLE, (
-        f"D-12 leg 3: not_readable-from-curation measured {len(not_readable)}, "
+        f"leg 3: not_readable-from-curation measured {len(not_readable)}, "
         f"expected {_CURATION_NOT_READABLE}"
     )
     assert len(undocumented) == _CURATION_UNDOCUMENTED_ALIAS, (
-        f"D-12 leg 3: undocumented_alias measured {len(undocumented)}, "
+        f"leg 3: undocumented_alias measured {len(undocumented)}, "
         f"expected {_CURATION_UNDOCUMENTED_ALIAS}"
     )
     assert (
@@ -458,8 +428,7 @@ def test_0x05_0x06_curation_surface_matches_151_06_measurement() -> None:
         GATE_TOKEN_UNDOCUMENTED_ALIAS,
     }
     assert not stray_tokens, (
-        f"D-12 leg 3: 0x05/0x06 rows resolved to unexpected tokens: "
-        f"{sorted(stray_tokens)}"
+        f"leg 3: 0x05/0x06 rows resolved to unexpected tokens: {sorted(stray_tokens)}"
     )
 
 
@@ -487,11 +456,11 @@ def test_total_arithmetic_sums_to_the_database_row_count() -> None:
         + undocumented_alias
     )
     assert measured_total == len(_all_rows(db)), (
-        f"D-12 leg 3: measured token counts sum to {measured_total}, but the "
+        f"leg 3: measured token counts sum to {measured_total}, but the "
         f"database holds {len(_all_rows(db))} rows"
     )
     assert measured_total == _GRAND_TOTAL, (
-        f"D-12 leg 3: measured token counts sum to {measured_total}, "
+        f"leg 3: measured token counts sum to {measured_total}, "
         f"expected {_GRAND_TOTAL}. no_mechanism={no_mechanism} "
         f"not_implemented={not_implemented} not_readable={not_readable} "
         f"read_permitted={read_permitted} undocumented_alias={undocumented_alias}"
@@ -507,12 +476,12 @@ def test_no_row_resolves_to_a_silicon_only_token() -> None:
     """No row, anywhere in the real database, resolves to
     `protected` or `unprotected` -- the two `SILICON_ONLY_TOKENS`, which
     `protection_gate_for_entry`'s signature is structurally incapable of
-    returning (T-151-58)."""
+    returning."""
     db = _load_db()
     resolutions = _resolve_database_or_raise(db)
     stray = {r.token for r in resolutions} & SILICON_ONLY_TOKENS
     assert not stray, (
-        f"D-12 leg 3: the following silicon-only tokens were reachable from "
+        f"leg 3: the following silicon-only tokens were reachable from "
         f"the pure database walk: {sorted(stray)}"
     )
 
@@ -525,7 +494,7 @@ def test_no_row_resolves_to_a_silicon_only_token() -> None:
 
 
 def test_ti_key_less_rows_resolve_to_no_mechanism_without_raising() -> None:
-    """D-12 leg 6(a): the two TEXAS INSTRUMENTS rows (`2516`, `2532`) carry
+    """Leg 6(a): the two TEXAS INSTRUMENTS rows (`2516`, `2532`) carry
     NEITHER `protect_on_after` nor `protect_off_before` at all -- the only
     rows without them. `protection_gate_for_entry` never reads either
     field (per its own docstring), so this asserts both rows resolve
@@ -536,13 +505,13 @@ def test_ti_key_less_rows_resolve_to_no_mechanism_without_raising() -> None:
             {"name": part_number, "protocol-id": 0x0B}, part_number
         )
         assert token == GATE_TOKEN_NO_MECHANISM, (
-            f"D-12 leg 6(a): TEXAS INSTRUMENTS/{part_number} expected "
+            f"leg 6(a): TEXAS INSTRUMENTS/{part_number} expected "
             f"no_mechanism, measured {token!r}"
         )
 
 
 def test_every_row_resolves() -> None:
-    """D-12 leg 6(b): every row of the committed database -- including the
+    """Leg 6(b): every row of the committed database -- including the
     rows resolve_chip refuses (the 27011 rows, the 27C301-layout and 2532
     rows, and the parts whose operating VCC is below the shield's 5V) --
     resolves to a class token through the walk without raising."""
@@ -555,19 +524,18 @@ def test_every_row_resolves() -> None:
     resolved_keys = {_key(r.vendor, r.part_number) for r in resolutions}
     for vendor, part_number in rows:
         assert _key(vendor, part_number) in resolved_keys, (
-            f"D-12 leg 6(b): row {_key(vendor, part_number)} did not resolve"
+            f"leg 6(b): row {_key(vendor, part_number)} did not resolve"
         )
 
 
 def test_synthetic_novel_algorithm_control_raises_naming_only_itself() -> None:
-    """D-12 leg 6(c), the plan's required synthetic-novel-algorithm control:
-    a synthetic two-row database, one control row carrying a real,
-    already-classed algorithm (`0x10` / `not_implemented`) and one row
-    carrying algorithm `999` -- an id genuinely absent from BOTH the
-    committed database and every classified protocol-id set (orchestrator
-    constraint 5: the control must be genuinely novel, proving the
-    partition fails closed on an id nobody has ever classified, not merely
-    on a hand-picked bad one).
+    """Leg 6(c), the synthetic-novel-algorithm control: a synthetic two-row
+    database, one control row carrying a real, already-classed algorithm
+    (`0x10` / `not_implemented`) and one row carrying algorithm `999` -- an
+    id genuinely absent from BOTH the committed database and every
+    classified protocol-id set (the control must be genuinely novel, proving
+    the partition fails closed on an id nobody has ever classified, not
+    merely on a hand-picked bad one).
 
     Mirrors `test_sdp_db_invariant.py::
     test_partition_flags_a_moved_chip_via_db_field_non_vacuous`'s shape:
@@ -619,14 +587,14 @@ def test_synthetic_novel_algorithm_control_raises_naming_only_itself() -> None:
 
 
 def test_ambiguous_doc_citation_reaches_a_real_refusal_reason() -> None:
-    """D-12 leg 7: the C-17 `AMBIGUOUS_DOC_CITATIONS` record is live over
+    """Leg 7: the `AMBIGUOUS_DOC_CITATIONS` record is live over
     the real corpus, not sitting inert in the module. For every database
     entry containing a token that is a key of `AMBIGUOUS_DOC_CITATIONS`
     (bare `"W29C020"`), the entry must resolve to a refusal token, and the
     refusal's reason must contain a distinctive substring of the recorded
     ambiguity note."""
     assert AMBIGUOUS_DOC_CITATIONS, (
-        "D-12 leg 7: AMBIGUOUS_DOC_CITATIONS must be non-empty for this leg "
+        "leg 7: AMBIGUOUS_DOC_CITATIONS must be non-empty for this leg "
         "to exercise anything real."
     )
     db = _load_db()
@@ -642,7 +610,7 @@ def test_ambiguous_doc_citation_reaches_a_real_refusal_reason() -> None:
             continue
         matched_any = True
         assert r.token != GATE_TOKEN_READ_PERMITTED, (
-            f"D-12 leg 7: {_key(r.vendor, r.part_number)} carries an "
+            f"leg 7: {_key(r.vendor, r.part_number)} carries an "
             f"AMBIGUOUS_DOC_CITATIONS token {sorted(offending)} but resolved "
             f"to {GATE_TOKEN_READ_PERMITTED!r}, not a refusal."
         )
@@ -654,13 +622,13 @@ def test_ambiguous_doc_citation_reaches_a_real_refusal_reason() -> None:
                 f"fragment {distinctive_fragment!r}: {note!r}"
             )
             assert distinctive_fragment in r.reason, (
-                f"D-12 leg 7: the refusal reason for "
+                f"leg 7: the refusal reason for "
                 f"{_key(r.vendor, r.part_number)} does not surface the "
                 f"recorded ambiguity note's distinctive fragment "
                 f"{distinctive_fragment!r}. Reason was: {r.reason!r}"
             )
 
     assert matched_any, (
-        "D-12 leg 7: no real database entry contains an "
+        "leg 7: no real database entry contains an "
         "AMBIGUOUS_DOC_CITATIONS token -- this leg would be vacuous."
     )

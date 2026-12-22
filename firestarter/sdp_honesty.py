@@ -1,13 +1,12 @@
-"""Shared honesty carrier for SDP (Software Data Protection) wording.
+"""Shared SDP (Software Data Protection) wording.
 
 Holds the unreadable-state caveat and the unknown-command-to-outdated-firmware
 mapping. Neither can live in the operation layer: `serial_comm.get_response()`
 filters the entire INFO band, so that layer never sees the firmware duration
 frame the caveat exists to disclaim.
 
-`unreadable_state_caveat()`'s TEXT is load-bearing at seven call sites and is
-pinned by tests -- extend this module additively rather than re-authoring what
-is here.
+`unreadable_state_caveat()`'s TEXT is used at several call sites and is
+pinned by tests.
 """
 
 from __future__ import annotations
@@ -24,10 +23,9 @@ from firestarter.messages import MSG_ERR_UNKNOWN_CMD
 
 
 def unreadable_state_caveat() -> str:
-    """Return the caveat clause alone, byte-identical to the wording
-    formerly composed inline in `cli_handlers.py`'s retired `dev sdp`
-    subcommand. Exposed separately from `emission_summary` because
-    Report rows need the clause without the emission preamble.
+    """Return the caveat clause alone. Exposed separately from
+    `emission_summary` because Report rows need the clause without the
+    emission preamble.
     """
     return (
         "The resulting protection state cannot be read back on this chip "
@@ -38,13 +36,12 @@ def unreadable_state_caveat() -> str:
 def emission_summary(mode: str, chip_name: str) -> str:
     """Return the full single-line summary for an emitted SDP sequence.
 
-    Honest and symmetric on both directions: the claim is that the
+    Symmetric on both directions: the claim is that the
     sequence was EMITTED, never that the resulting state was verified. No
-    duration figure appears here -- this is mechanically enforced, not
-    merely a discipline: `get_response()` filters the entire INFO band out
-    at `serial_comm.py:424`, so the operation layer literally cannot see the
-    firmware's `0x5F`/`0x61` duration frame to plumb one through. No
-    lock/unlock state boolean appears either -- the honesty floor.
+    duration figure appears here: `serial_comm.get_response()` filters the
+    entire INFO band out, so the operation layer cannot see the
+    firmware's `0x5F`/`0x61` duration frame. No lock/unlock state boolean
+    appears either.
 
     Composed by calling `unreadable_state_caveat()` rather than duplicating
     its wording, so the two can never drift. `chip_name` is uppercased here
@@ -90,18 +87,11 @@ def map_unknown_cmd_to_outdated_for_operation(
 ) -> FirmwareOutdatedError | None:
     """Generalised sibling of `map_unknown_cmd_to_outdated`: same contract, but
     the message names whatever `operation_label`
-    it is given instead of the hard-coded literal `"SDP"`.
-
-    Added rather than folding into `map_unknown_cmd_to_outdated` itself,
-    because that function's returned message is byte-identical-pinned at
-    multiple call sites and this module's own extension discipline (C-4)
-    is strictly additive -- no existing function's signature or wording
-    changes here. `dev lock-status` is this sibling's first caller;
-    it is not itself SDP, so wording the message around a caller-supplied
-    label rather than a fixed protocol name is the honest generalisation.
+    it is given instead of the hard-coded literal `"SDP"` (for example
+    `dev lock-status`, which is not SDP).
 
     Same keying, same return-not-raise contract, same closing sentence as
-    the sibling this generalises: keyed on `exc.error_code !=
+    `map_unknown_cmd_to_outdated`: keyed on `exc.error_code !=
     MSG_ERR_UNKNOWN_CMD` (the message **id**, never its text); returns a
     constructed (not raised) `FirmwareOutdatedError` when the firmware
     reported an unknown command, and `None` for any other `error_code`

@@ -1,9 +1,5 @@
-"""The repeat CYCLE's per-family payload recipes (D-2).
-
-Separate file, mirroring how `test_chip_test_sdp_leg.py` carries the SDP leg:
-this is one coherent mechanism -- how successive cycles differ so that each
-cycle's write has real work to do -- and it is easier to reason about away
-from `test_chip_test.py`'s 2000-line plan-derivation suite.
+"""The repeat CYCLE's per-family payload recipes: how successive cycles
+differ so that each cycle's write has real work to do.
 
 The claim these tests exist to protect: **a verify only proves the write
 worked if the write had to change something.** Each family reaches that
@@ -51,12 +47,10 @@ def _cycle_operator(name: str, *, blank: bool = False):
     writes: list[tuple[str | None, bytes]] = []
     operator = Mock(spec=OPERATOR_METHODS)
     operator.check_eprom_id.return_value = (True, eprom_data.get("chip-id") or 0)
-    # 202-05 D-10: check_eprom_blank now returns an int too (0 == blank),
-    # the same convention verify_eprom adopted in 202-01.
+    # check_eprom_blank returns an int (0 == blank), like verify_eprom.
     operator.check_eprom_blank.return_value = 0 if blank else 1
-    # 202-01 D-10: verify_eprom now returns an int (0 == match), unlike the
-    # remaining bare-bool methods (write_eprom/erase_eprom/sdp_lock/
-    # sdp_unlock).
+    # verify_eprom returns an int (0 == match), unlike the bare-bool
+    # methods (write_eprom/erase_eprom/sdp_lock/sdp_unlock).
     operator.verify_eprom.return_value = 0
     for method in ("erase_eprom", "sdp_lock", "sdp_unlock"):
         getattr(operator, method).return_value = True
@@ -83,7 +77,7 @@ def _run(name: str, *, runs: int = 2):
     operator, writes = _cycle_operator(name)
     plan = ct.derive_plan(name, REAL_DB, write_scope="full")
     # `allow_single_run` mirrors what `dev test --fast` passes: `runs=1` alone
-    # still fails the whole plan fail-closed, deliberately.
+    # still fails the whole plan fail-closed.
     results = ct.run_plan(plan, operator, REAL_DB, runs=runs, allow_single_run=runs < 2)
     write_result = next(
         r for r in results if r.op in (ct.OP_WRITE, ct.OP_WRITE_PARTIAL)
@@ -115,9 +109,8 @@ def test_each_family_gets_its_own_recipe(chip: str, expected: str) -> None:
 
 
 def test_every_other_step_keeps_the_default_recipe() -> None:
-    """Only write/verify carry a recipe. Everything else keeps `same`, which is
-    also the pre-cycle behaviour, so no step outside the pair can be given a
-    payload it has no use for."""
+    """Only write/verify carry a recipe. Everything else keeps `same`, so no
+    step outside the pair can be given a payload it has no use for."""
     plan = ct.derive_plan(_UV, REAL_DB, write_scope="full")
     for step in plan.steps:
         if step.op in (ct.OP_WRITE, ct.OP_WRITE_PARTIAL, ct.OP_VERIFY):
@@ -126,11 +119,10 @@ def test_every_other_step_keeps_the_default_recipe() -> None:
 
 
 def test_tranches_cost_no_extra_bits() -> None:
-    """THE property that makes staging affordable, and the one the design note
-    got wrong before it was measured: the last image equals `current & desired`
-    exactly, so N cycles consume the SAME total bits as today's single masked
-    write. A UV part is a finite regression rig -- staging must not shorten its
-    life."""
+    """THE property that makes staging affordable: the last image equals
+    `current & desired` exactly, so N cycles consume the SAME total bits as a
+    single masked write. A UV part is a finite regression rig -- staging must
+    not shorten its life."""
     current = b"\xff" * 256
     desired = ct.generate_pattern(0, 256)
     images = ct.uv_tranche_images(current, desired, 2)
@@ -214,7 +206,7 @@ def test_tranche_images_reject_a_length_disagreement() -> None:
 
 
 def test_uv_cycles_write_different_images_to_the_SAME_slot() -> None:
-    """The defect this whole task exists to fix, on the 301 UV rows.
+    """Successive UV cycles write different images to one slot (301 UV rows).
 
     Same slot -- so the two cycles still isolate the write path from a cell
     defect, which is the entire point of comparing them. Different bytes -- so
@@ -237,7 +229,7 @@ def test_uv_cycles_write_different_images_to_the_SAME_slot() -> None:
 
 
 def test_uv_final_state_matches_the_single_write_it_replaces() -> None:
-    """Staging changed WHEN bits are cleared, not HOW MANY. The device ends
+    """Staging changes WHEN bits are cleared, not HOW MANY. The device ends
     exactly where one unstaged masked write would have left it."""
     writes, _write_result = _run(_UV)
     final_payload = writes[-1][1]
@@ -304,10 +296,9 @@ def test_uv_write_target_reports_the_per_cycle_tranche_not_the_slot_total() -> N
 
 
 def test_uv_write_is_always_one_slot_never_the_whole_device() -> None:
-    """D-4. A UV part receives one 256-byte slot at both scopes, blank or not.
+    """A UV part receives one 256-byte slot at both scopes, blank or not.
     `uv_slot_starts` is top-down, so that slot is the HIGHEST address on the
-    device and every address line is exercised from run 1 -- which is the
-    coverage the retired full-device branch was thought to provide."""
+    device and every address line is exercised from run 1."""
     _writes, write_result = _run(_UV)
     target = write_result.write_target
     assert target is not None
@@ -319,11 +310,9 @@ def test_uv_write_is_always_one_slot_never_the_whole_device() -> None:
 
 
 def test_uv_target_carries_rig_life_all_the_way_to_the_report() -> None:
-    """D-9, and the bug that shipped it: the counts were originally dropped on
-    the staged tranche copies, which are the ONLY targets that reach the
-    report -- so the rig-life line was invisible on exactly the family it
-    exists for. Caught by running the command, not by the suite, hence this
-    test."""
+    """The staged tranche copies carry the slot counts. They are the ONLY
+    targets that reach the report, so without the counts the rig-life line is
+    invisible on exactly the family it exists for."""
     _writes, write_result = _run(_UV)
     target = write_result.write_target
     assert target is not None
@@ -353,7 +342,7 @@ def test_rig_life_is_rendered_in_the_write_coverage_line() -> None:
 
 
 def test_slots_remaining_line_reports_after_this_run_when_the_write_ran() -> None:
-    """D-20: the operator-facing number is slots left AFTER this run. The
+    """The operator-facing number is slots left AFTER this run. The
     resolver's own `slots_remaining` is the resolve-time (before-this-run)
     count -- `_write_coverage_line` subtracts one when the write actually
     ran (an OK/BAD/marginal verdict), because the run this line is about
@@ -384,7 +373,7 @@ def test_slots_remaining_line_reports_after_this_run_when_the_write_ran() -> Non
 def test_slots_remaining_line_reports_the_resolved_count_when_the_write_was_refused() -> (
     None
 ):
-    """D-21's flip side of the same predicate: a refused write (SKIPPED,
+    """The flip side of the same predicate: a refused write (SKIPPED,
     the write step was applicable and did not run) has not spent the slot
     the resolver counted, so the reported number stays the resolved count
     unreduced."""
@@ -425,7 +414,7 @@ def test_non_uv_target_reports_no_rig_life() -> None:
 
 
 def test_a_failing_first_cycle_keeps_the_fingerprint_read_back() -> None:
-    """Evidence-gated fingerprint read-back across cycles (PRUNE-02).
+    """Evidence-gated fingerprint read-back across cycles.
 
     Cycle 1 fails, cycle 2 passes -- the gate still consults `per_step[i]`
     across ALL prior cycles, not just the final cycle's own one-element
@@ -481,7 +470,7 @@ def _probe_shaped_target(*, current_is_probe_read: bool) -> ct.WriteTarget:
 
 def test_uv_cycle_tranches_carry_the_probe_read_witness() -> None:
     """The staged tranches are the ONLY targets that ever reach
-    `write_eprom` or the report (Phase 179, UV-03) -- a witness not carried
+    `write_eprom` or the report -- a witness not carried
     through here is invisible on exactly the family it exists for."""
     target = _probe_shaped_target(current_is_probe_read=True)
     staged = ct._uv_cycle_targets(target, 2)
@@ -520,13 +509,12 @@ def test_sram_complement_carries_no_probe_read_witness() -> None:
 @pytest.mark.parametrize("chip", ["M27C512", "AM27C020", "TMS27C512"])
 def test_uv_plan_blank_check_sits_outside_the_cycle_block(chip: str) -> None:
     """The structural fact that makes a non-`None` `error_code` on a
-    `SKIPPED` blank-check step safe (Phase 179, UV-02/Q7): `_dispatch_step`
-    now returns a non-`None` `error_code` on a step whose verdict is
-    `SKIPPED`, and that is only safe while the step sits OUTSIDE the block
-    where `_run_cycle_block` breaks on `result.error_code is not None`
-    (`chip_test.py:1648-1652`). A future phase that moves the UV blank-
-    check inside the block would silently reintroduce the cycle-2 abort
-    this phase exists to remove; this test would go red instead."""
+    `SKIPPED` blank-check step safe: `_dispatch_step` returns a non-`None`
+    `error_code` on a step whose verdict is `SKIPPED`, and that is only safe
+    while the step sits OUTSIDE the block where `_run_cycle_block` breaks on
+    `result.error_code is not None` (`chip_test.py:1648-1652`). A UV
+    blank-check inside the block would abort cycle 2; this test then goes
+    red."""
     plan = ct.derive_plan(chip, REAL_DB, write_scope="full")
     ops = [s.op for s in plan.steps]
     blank_check_index = ops.index(ct.OP_BLANK_CHECK)
@@ -537,14 +525,13 @@ def test_uv_plan_blank_check_sits_outside_the_cycle_block(chip: str) -> None:
 
 
 def test_a_transport_failed_cycle_keeps_the_run_status_error() -> None:
-    """Phase 206 Task 1 (T-206-06): `_aggregate_cycle_results`'s terminal
-    `StepResult` passes none of its nine keywords named `status=`, so the
-    dataclass default `STATUS_COMPLETE` silently wins even when one cycle
-    transport-failed. Three cycles -- two `VERDICT_OK`/`STATUS_COMPLETE`
-    and one `VERDICT_SKIPPED`/`STATUS_ERROR` (the exact shape
+    """`_aggregate_cycle_results`'s terminal `StepResult` must not keep the
+    dataclass default `STATUS_COMPLETE` when one cycle transport-failed.
+    Three cycles -- two `VERDICT_OK`/`STATUS_COMPLETE` and one
+    `VERDICT_SKIPPED`/`STATUS_ERROR` (the exact shape
     `_run_step_untimed`'s `(SerialError, HardwareOperationError)` arm
-    produces) -- fold to a `VERDICT_OK` verdict (2-of-3 `ran` majority,
-    unaffected by this task) but MUST fold to `STATUS_ERROR`: the
+    produces) -- fold to a `VERDICT_OK` verdict (2-of-3 `ran` majority)
+    but MUST fold to `STATUS_ERROR`: the
     transport-failed cycle is not in `ran` (`VERDICT_SKIPPED` is excluded
     from `_RAN_VERDICTS`), so the fold has to scan the full `results` list
     or it silently drops the one cycle it exists to catch."""
@@ -568,13 +555,10 @@ def test_a_transport_failed_cycle_keeps_the_run_status_error() -> None:
 
 def test_fast_and_default_runs_agree_on_a_transport_failed_step_status() -> None:
     """The one-cycle (`--fast`) path takes `_aggregate_cycle_results`'s
-    `len(results) == 1` early return, which has ALWAYS preserved a lone
-    `STATUS_ERROR` result untouched -- that path is not this task's
-    defect. The three-cycle default run must agree with it: today it does
-    not, because the fold silently discards `STATUS_ERROR` the instant two
-    OTHER cycles are `OK`. Pinning the two paths equal keeps that asymmetry
-    from coming back once the fold learns to read `status` (RESEARCH
-    Pitfall 5)."""
+    `len(results) == 1` early return, which preserves a lone
+    `STATUS_ERROR` result untouched. The three-cycle default run must agree
+    with it: the fold must not discard `STATUS_ERROR` when two OTHER cycles
+    are `OK`."""
     transport_failed = ct.StepResult(
         op=ct.OP_WRITE,
         verdict=ct.VERDICT_SKIPPED,
@@ -597,17 +581,16 @@ def test_fast_and_default_runs_agree_on_a_transport_failed_step_status() -> None
 
 
 def test_cycle_fold_propagates_compare_path_and_compare_evidence() -> None:
-    """Phase 206 Task 1 (compare_evidence half) and Task 3 (compare_path
-    half): `_aggregate_cycle_results`'s terminal `StepResult` must
-    propagate BOTH fields through the fold using the same `next(...)`
-    reversed-scan idiom `fingerprint` and `write_target` already use -- the
-    LAST cycle that produced one, because the device's final state is the
-    one a reader can still verify. Without this propagation the
-    blank-check step's evidence, and the verify step's host-path marker,
-    would be erased for every erasable part (a `--fast` single-cycle run
-    bypasses the fold entirely via the `len(results) == 1` early return,
-    so this three-cycle case is the one that actually exercises the
-    fold)."""
+    """`_aggregate_cycle_results`'s terminal `StepResult` must propagate
+    BOTH `compare_evidence` and `compare_path` through the fold using the
+    same `next(...)` reversed-scan idiom `fingerprint` and `write_target`
+    already use -- the LAST cycle that produced one, because the device's
+    final state is the one a reader can still verify. Without this
+    propagation the blank-check step's evidence, and the verify step's
+    host-path marker, would be erased for every erasable part (a `--fast`
+    single-cycle run bypasses the fold entirely via the `len(results) == 1`
+    early return, so this three-cycle case is the one that actually
+    exercises the fold)."""
     first_evidence = {
         "bad": 1,
         "compared": 512,
@@ -648,9 +631,8 @@ def test_cycle_fold_propagates_compare_path_and_compare_evidence() -> None:
     assert folded.compare_evidence == last_evidence
     assert folded.compare_path == ct.COMPARE_PATH_HOST
 
-    # The specific case the acceptance criteria name: a three-cycle verify
-    # step whose cycles ALL recorded the host path folds to a result that
-    # still records it.
+    # A three-cycle verify step whose cycles ALL recorded the host path
+    # folds to a result that still records it.
     all_host_path = [
         ct.StepResult(
             op=ct.OP_VERIFY,

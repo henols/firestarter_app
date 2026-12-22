@@ -6,57 +6,21 @@ Permission is hereby granted under MIT license.
 
 Standalone invariant pin: every FIRESTARTER_*_URL endpoint constant in
 `firestarter/constants.py` must address `henols/firestarter_fw/`, the
-firmware repository's renamed slug, independently of any other test in
-this suite.
+firmware repository's slug, independently of any other test in this suite.
 
-This module exists because the derived fixtures at
-`tests/test_firmware_install.py:383,494` cannot, on their own, catch a
-constant that regresses back to the pre-rename slug. Those two sites are
-mock pagination `next_url` values fed back into `mock_releases_factory`
-and never asserted by anything downstream; an f-string built from the
-constant merely tracks whatever the constant currently says, so it stays
-green on exactly the drift this pin exists to catch. This module is the
-only mechanism in the repository that fails when one of the three
-constants is edited alone.
+The derived fixtures in `tests/test_firmware_install.py` build their
+pagination `next_url` values from the constants, so they track whatever the
+constants say and cannot catch a wrong slug. A live network check is no
+substitute either: GitHub redirects a renamed repository's earlier slug and
+returns the same release data.
 
-No live network check can substitute for this pin either. The
-pre-rename repository slug still answers with a transparent HTTP
-redirect to the renamed one and returns byte-identical release data, so
-a request against a stale constant succeeds today and will keep
-succeeding until the day the redirect is retired. A test that exercises
-the wire would stay green on a regression this pin catches immediately.
-
-Each assertion below is positive-only: it checks that the constant
-contains the renamed slug with a trailing slash, so a value that merely
-ends at the bare repository name cannot satisfy it. None of them checks
-that the pre-rename slug is absent. The pre-rename slug is a proper
-prefix of the renamed one, so a negative assertion of that shape either
-passes on every value handed to it (rendering the check inert) or
-rejects the correct, already-renamed value (rendering the check wrong).
-The only sound instrument for separating the two slugs is a
-boundary-aware pattern, and that pattern belongs to the repository-wide
-sweep built in a later phase, not to this per-constant pin.
-
-Each assertion also checks the slug rather than the full URL. Any of the
-three constants may legitimately grow a new path segment — the
-`{tag}` template on `FIRESTARTER_RELEASE_BY_TAG_URL` is exactly that
-kind of legitimate variation — and a pin written against the full URL
-would need editing for a change that has nothing to do with which
-repository is addressed.
-
-The three constants are imported individually by name, at module scope,
-rather than discovered by scanning `firestarter.constants` for anything
-whose name matches a pattern. A future branch may carry only some of
-these names — the very reason this module exists as a standalone unit
-rather than as an addition to an existing suite — and a scan-based
-import would let a removed or renamed constant vanish from this pin
-silently, passing over an empty collection instead of failing to
-collect.
-
-Each of the three assertions below is written as its own test function
-carrying the constant's name, so that a failure names exactly which of
-the three has regressed rather than reporting only that one of three
-is wrong.
+Each assertion checks that the constant contains the slug with a trailing
+slash, so a value that ends at the bare repository name cannot satisfy it.
+Each checks the slug, not the full URL, so a new path segment (such as the
+`{tag}` template on `FIRESTARTER_RELEASE_BY_TAG_URL`) does not break it.
+The three constants are imported by name, so a removed or renamed constant
+fails collection. Each constant has its own test function, so a failure
+names the constant.
 """
 
 from firestarter.constants import (

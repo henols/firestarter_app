@@ -55,6 +55,14 @@ selection has no effect.
 **`mypy` is strict on some modules only.** An override in `pyproject.toml` lists the modules that
 `mypy` checks strictly.
 
+## Comments and messages
+
+Comments, docstrings and messages say what the code does now, and the hardware, datasheet or
+protocol facts that it depends on. Do not put decision logs in them: no planning, decision or
+phase tags, no references to planning documents, no change history ("no longer", "previously",
+"moved from"), no rejected alternatives, and no issue numbers. That history belongs in the commit
+message and the pull request. A reserved ID gets a rule, not its history: "Do not reuse this ID."
+
 ## Architecture
 
 ### Key Files

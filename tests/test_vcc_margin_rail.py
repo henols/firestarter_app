@@ -4,39 +4,34 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 148 Plan 06 -- DATA-01, DATA-04 (D-01/D-02/D-03).
+Tests for the VCC margin-rail substitution in `tools/build_db.py`.
 
-Defect class this closes: `infoic.xml`'s VCC nibble `2` decodes FAITHFULLY to
-4000 mV (`VCC_VOLTAGES[0x02]`, [VERIFIED: upstream database.c#L182-L190 @
-a8efaedc -- xg_vcc_voltages[]]) -- that decode is not the defect. The
-defect is semantic: 4000 mV is the TL866's low-margin VCC *verify* rail, not
-any part's operating supply, and firestarter surfaced it as though it were.
-`build_db.py`'s post-construction margin-rail substitution
-(`_VCC_MARGIN_RAIL_MV`) corrects this by substituting the chip's own
-already-decoded `vdd_mv` wherever `vcc_mv` lands on the rail -- keyed on the
-DECODED VALUE alone, never a part number, type, or algorithm.
+`infoic.xml`'s VCC nibble `2` decodes FAITHFULLY to 4000 mV
+(`VCC_VOLTAGES[0x02]`, [VERIFIED: upstream database.c#L182-L190 @
+a8efaedc -- xg_vcc_voltages[]]). But 4000 mV is the TL866's low-margin VCC
+*verify* rail, not any part's operating supply. `build_db.py`'s
+post-construction margin-rail substitution (`_VCC_MARGIN_RAIL_MV`) substitutes
+the chip's own already-decoded `vdd_mv` wherever `vcc_mv` lands on the rail --
+keyed on the DECODED VALUE alone, never a part number, type, or algorithm.
 
 Coverage:
   1. Zero-at-rail: no chip in the regenerated database has
      `electrical.vcc_mv == 4000`.
   2. Exactly 55 movers: exactly 55 chips moved off `4000` relative to the
-     (un-re-pinned, D-11) baseline. 49 landed on their own `vdd_mv`. 7 are 3V
+     baseline. 49 landed on their own `vdd_mv`. 7 are 3V
      parts (AT28LV64, FM28V020 ...) whose VPP byte names a 3.3V VCC; they
      are refused (DECODE-NOTES.md §9.6).
   3. No-decrease guard: no supported chip's `vcc_mv` is lower than its own
-     baseline value -- the property the rejected type-keyed and
-     algorithm-keyed rules (measured at 85 / 84 movers, each setting 16
-     genuinely-5V EEPROMs to 3.3V) would have violated. A chip whose VPP byte
-     names a VCC below 4.5V may decrease, but only if it is refused.
-  4. DATA-04: `VCC_VOLTAGES[0x02]` still decodes to 4000 -- the decode table
+     baseline value. A chip whose VPP byte names a VCC below 4.5V may
+     decrease, but only if it is refused.
+  4. `VCC_VOLTAGES[0x02]` decodes to 4000 -- the decode table
      itself is never edited, only the value read from it afterward; and
      the generator carries no `_PAGE_SIZE_BY_PART` attribute at all -- no
-     part-number-keyed page-size table exists, curated or otherwise
-     (Phase 194 D-01).
+     part-number-keyed page-size table exists, curated or otherwise.
 
-Criterion 1 (`firestarter info AT28C256` renders `VCC: 5.0v`) has its only
-test in `tests/test_characterization.py::test_info_at28c256` -- a new pinned
-snapshot, not duplicated here.
+`firestarter info AT28C256` renders `VCC: 5.0v`. Its only test is the pinned
+snapshot `tests/test_characterization.py::test_info_at28c256`, not duplicated
+here.
 """
 
 import json
@@ -53,10 +48,7 @@ _BASELINE_FILE = Path(
     )
 )
 
-# The margin rail value itself, mirrored here (not imported) because the
-# comparison helper below needs to canonicalize the OLD-schema baseline's
-# string voltages -- duplicating three lines of parsing is preferable to
-# importing a gate tool (diff_db.py) into a test.
+# The 4000 mV VCC margin rail (VCC_VOLTAGES[0x02]).
 _VCC_MARGIN_RAIL_MV = 4000
 
 # Below this resolve_chip refuses the row without --force: the shield
@@ -75,11 +67,9 @@ def _refused_low_vcc(chip: dict) -> bool:
 def _mv(value) -> int:
     """Canonicalize a voltage value to integer millivolts.
 
-    The current (post-Phase-148) chip_database.json already carries int
-    millivolts. The baseline (tools/baseline/chip_database.baseline.json) is
-    on the OLD string schema (deliberately never re-pinned, D-11) and carries
-    strings like "4V" / "5.5V". This local `_mv` handles both shapes rather
-    than importing diff_db.py's canonicalizer into a test.
+    chip_database.json carries int millivolts. The baseline
+    (tools/baseline/chip_database.baseline.json) is on the string schema and
+    carries strings like "4V" / "5.5V". This local `_mv` handles both shapes.
     """
     if isinstance(value, (int, float)):
         return int(value)
@@ -147,8 +137,8 @@ def test_zero_chips_at_margin_rail():
     db = _load_db(_DB_FILE)
     offenders = _collect_margin_rail_offenders(db)
     assert not offenders, (
-        "Expected zero chips at the 4000 mV VCC margin rail after the "
-        f"Phase 148 DATA-01 substitution; found {len(offenders)}: {offenders}"
+        "Expected zero chips at the 4000 mV VCC margin rail; "
+        f"found {len(offenders)}: {offenders}"
     )
 
 
@@ -163,8 +153,7 @@ def test_exactly_55_chips_moved_4000_to_5000_onto_their_own_vdd():
     The 7 refused 3V parts carry the VCC of their VPP byte instead.
 
     A different mover count means the margin-rail condition in build_db.py
-    was widened or narrowed and must be re-measured against the four-way
-    split table in 148-CONTEXT.md D-03 (55 / 16 / 12 / 1), never argued.
+    was widened or narrowed and must be measured again, never argued.
     """
     current_db = _load_db(_DB_FILE)
     baseline_db = _load_db(_BASELINE_FILE)
@@ -195,10 +184,9 @@ def test_exactly_55_chips_moved_4000_to_5000_onto_their_own_vdd():
     )
     assert len(movers) == 55, (
         "Expected exactly 55 chips to move vcc_mv 4000 -> 5000 (measured "
-        "blast radius, 148-CONTEXT.md D-03). A different count means the "
-        "margin-rail condition was widened or narrowed and must be "
-        f"re-measured against the four-way split table (55/16/12/1), never "
-        f"argued. Found {len(movers)}: {sorted(movers)}"
+        "blast radius). A different count means the margin-rail condition "
+        "was widened or narrowed and must be re-measured, never argued. "
+        f"Found {len(movers)}: {sorted(movers)}"
     )
     assert len(low_vcc_movers) == 7, sorted(low_vcc_movers)
 
@@ -210,13 +198,9 @@ def test_no_chip_vcc_ever_decreases():
     """No chip's vcc_mv is lower than its own baseline value, except a 3V
     part that the generator refuses (DECODE-NOTES.md §9.6).
 
-    This is the property the rejected type-keyed (85 movers) and
-    algorithm-keyed (84 movers) alternatives would have violated on 16
-    chips each, setting genuinely-5V Microchip EEPROMs to 3.3V. The
-    margin-rail rule cannot violate this by construction (it only ever
+    The margin-rail rule cannot violate this by construction (it only ever
     substitutes the higher vdd_mv for the 4000 mV rail), but this test
-    pins that invariant directly against the measured data rather than
-    trusting the construction argument alone.
+    pins that invariant directly against the measured data.
     """
     current_db = _load_db(_DB_FILE)
     baseline_db = _load_db(_BASELINE_FILE)
@@ -243,10 +227,9 @@ def test_no_chip_vcc_ever_decreases():
 
 def test_vcc_voltages_table_unedited_and_no_new_part_keyed_dict():
     """VCC_VOLTAGES[0x02] still decodes to 4000 -- the margin-rail
-    substitution sits AFTER the decode table, never inside it (D-01). And
+    substitution sits AFTER the decode table, never inside it. And
     the generator carries no _PAGE_SIZE_BY_PART attribute at all -- the
-    page size is generated from upstream provenance, never curated
-    (Phase 194 D-01, DATA-04)."""
+    page size is generated from upstream provenance, never curated."""
     from tools import build_db
 
     assert build_db.VCC_VOLTAGES[0x02] == 4000, (

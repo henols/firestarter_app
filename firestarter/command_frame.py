@@ -80,7 +80,7 @@ REFUSALS = {
     10: "a memory command lacks memory-size, algorithm or pin-count, or a high-voltage step has no vpp_mv",
     11: "the start address is past the end of the device or the write region",
     12: "vpp_mv is above 25000 mV, the highest VPP in the chip database",
-    13: "the calibration supply voltage is above 10000 mV (no longer sent)",
+    13: "the calibration supply voltage is above 10000 mV",
     14: "the hardware revision is not 0 to 5, or 255 to clear it",
 }
 

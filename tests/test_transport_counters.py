@@ -4,8 +4,7 @@ Copyright (c) 2026 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Pytest unit tests for `firestarter/transport_counters.py` (Phase 176 plan 01,
-RPT-C1/RPT-C2).
+Pytest unit tests for `firestarter/transport_counters.py`.
 
 The sink is process-lifetime, module-level state, so every test resets it
 first with `transport_counters.reset()` -- matching the module's own
@@ -37,8 +36,8 @@ Test taxonomy:
         assigned onto transport.decode_failures round-trips through
         to_dict()
 
-  Ring-fenced re-sync sites (Phase 176 plan 03, the plus-one-and-nothing-
-  else-moved leg applied to the two sites inside the v1.9 ring fence)
+  Re-sync sites (the plus-one-and-nothing-else-moved leg applied to the
+  two re-sync sites)
     test_magic_preamble_with_no_length_bytes_raises_resync_length_missing_and_nothing_else
         -> a bare magic preamble, driven directly through
            _read_and_parse_lines
@@ -49,12 +48,6 @@ Test taxonomy:
         -> the adjacency case: the same truncated-frame byte sequence
            driven through get_response, where BOTH the re-sync and the
            timeout fire on a single call
-
-References:
-  - .planning/phases/176-transport-instrumentation-connect-cost-measurement-partially/176-01-PLAN.md
-  - .planning/phases/176-transport-instrumentation-connect-cost-measurement-partially/176-03-PLAN.md
-  - .planning/phases/176-transport-instrumentation-connect-cost-measurement-partially/176-RESEARCH.md
-  - .planning/phases/176-transport-instrumentation-connect-cost-measurement-partially/176-PATTERNS.md
 """
 
 from __future__ import annotations
@@ -85,8 +78,7 @@ def _others(snapshot: dict[str, int], target: str) -> int:
 def _corrupted_ok_ready_body() -> bytes:
     """A valid MSG_OK_READY body with its trailing CRC byte XOR'd by one.
 
-    Same construction as `tests/test_serial_comm.py`'s CAP-01 CRC-flip
-    trigger: a 2-byte param region, a correct CRC, then one flipped bit in
+    Same construction as `tests/test_serial_comm.py`'s CRC-flip trigger: a 2-byte param region, a correct CRC, then one flipped bit in
     the CRC byte -- guaranteed to fail `codec.decode_id_frame`'s CRC check
     without touching any other field.
     """

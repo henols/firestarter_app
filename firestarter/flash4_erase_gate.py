@@ -6,9 +6,9 @@ Permission is hereby granted under MIT license.
 
 Flash4 (protocol 0x05) erase policy.
 
-Firmware 3.2.2 added a software chip erase for protocol 0x05 (the six-cycle
-AA/55/80/AA/55/10 sequence, 5 V only). Older firmware is not safe to send
-that erase to:
+Firmware 3.2.2 and later erase a protocol 0x05 part with a software chip
+erase (the six-cycle AA/55/80/AA/55/10 sequence, 5 V only). Older firmware is
+not safe to send that erase to:
 
 - 3.0.0b8 to 3.0.0b26 erase a 0x05 part with the VPP regulator and VPE
   switched on: 12 V on a 5 V part.
