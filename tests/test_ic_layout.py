@@ -401,9 +401,10 @@ def _expected_names(pins: dict, pin_count: int, nc_pins: list) -> list[str]:
     ):
         for p in as_list(pins.get(key)):
             funcs.setdefault(p, []).append(name)
+    static_high_names = pins.get("static-high-names", {})
     for p in as_list(pins.get("static-high-pins")):
         if p not in vcc:
-            funcs.setdefault(p, []).append("CE2")
+            funcs.setdefault(p, []).append(static_high_names.get(str(p), "CE2"))
     for i, p in enumerate(as_list(pins.get("address-bus-pins"))):
         if p not in funcs and p not in nc_pins:
             funcs[p] = [f"A{i}"]
@@ -440,8 +441,17 @@ def test_every_chip_drawing_matches_its_pin_map(
         ("AM27C080", 1, "A19"),
         ("2532", 20, "CE"),  # DIP24_2532 has no OE
         ("2532", 18, "A11"),
-        ("DS1225(RW)", 26, "CE2"),  # DIP28_6264: static-high pin 26
+        ("6264", 26, "CE2"),  # DIP28_6264: static-high pin 26
+        ("DS1225(RW)", 26, "NC"),  # DIP28_NVRAM_8K: pin 26 not held high
         ("AT28C256", 27, "WE"),
+        ("AT29C256", 1, "WE"),  # DIP28_AT29C256
+        ("AT29C256", 27, "A14"),
+        ("AT49F002", 1, "RST"),  # DIP32_29F002: static-high pin 1 (/RESET)
+        ("P28F001BX-T", 30, "RP"),  # DIP32_28F001BX: static-high pin 30
+        ("628128", 30, "CE2"),  # DIP32_SRAM_CS2
+        ("628128", 29, "WE"),
+        ("628512", 3, "A14"),  # DIP32_SRAM
+        ("628512", 31, "A15"),
     ],
 )
 def test_shared_and_special_pins_are_named_from_the_pin_map(

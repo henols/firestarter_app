@@ -32,7 +32,7 @@
         "vdd_mv": 5000
       },
       "part_number": "AS29F002T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -52,7 +52,7 @@
         "vdd_mv": 5000
       },
       "part_number": "AS29F002B",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -751,7 +751,7 @@
         "vdd_mv": 5000
       },
       "part_number": "AM29F002B,AM29F002BB",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -771,7 +771,7 @@
         "vdd_mv": 5000
       },
       "part_number": "AM29F002BT,AM29F002T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -991,7 +991,7 @@
         30
       ],
       "part_number": "A29001T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -1014,7 +1014,7 @@
         30
       ],
       "part_number": "A29001U",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -1082,7 +1082,7 @@
         "vdd_mv": 5000
       },
       "part_number": "A29002T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -1102,7 +1102,7 @@
         "vdd_mv": 5000
       },
       "part_number": "A29002U",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -1401,7 +1401,7 @@
         "vdd_mv": 5000
       },
       "part_number": "AE49F2008",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -2462,7 +2462,7 @@
         "vdd_mv": 5000
       },
       "part_number": "AT29C256",
-      "pinout": "DIP28_28C256",
+      "pinout": "DIP28_AT29C256",
       "programming": {
         "algorithm": 5,
         "chip_id_check": true,
@@ -2626,7 +2626,7 @@
         "vdd_mv": 5000
       },
       "part_number": "AT29LV256",
-      "pinout": "DIP28_28C256",
+      "pinout": "DIP28_AT29C256",
       "programming": {
         "algorithm": 5,
         "chip_id_check": true,
@@ -2676,7 +2676,7 @@
         30
       ],
       "part_number": "AT49BV001,AT49BV001A,AT49LV001",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -2747,7 +2747,7 @@
         30
       ],
       "part_number": "AT49BV001AT,AT49BV001T,AT49LV001T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -2767,7 +2767,7 @@
         "vdd_mv": 5000
       },
       "part_number": "AT49BV002,AT49BV002A,AT49LV002",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -2833,7 +2833,7 @@
         "vdd_mv": 5000
       },
       "part_number": "AT49BV002AT,AT49BV002T,AT49LV002T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -2968,7 +2968,7 @@
         30
       ],
       "part_number": "AT49F001,AT49F001A",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -3039,7 +3039,7 @@
         30
       ],
       "part_number": "AT49F001AT,AT49F001T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -3059,7 +3059,7 @@
         "vdd_mv": 5000
       },
       "part_number": "AT49F002,AT49F002A",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -3125,7 +3125,7 @@
         "vdd_mv": 5000
       },
       "part_number": "AT49F002AT,AT49F002T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -3650,11 +3650,8 @@
         "vdd_mv": 5000,
         "vpp_mv": 12000
       },
-      "nc_pins": [
-        30
-      ],
       "part_number": "CAT28F001P-B",
-      "pinout": "DIP32_28F020",
+      "pinout": "DIP32_28F001BX",
       "programming": {
         "algorithm": 16,
         "chip_id_check": true,
@@ -3674,11 +3671,8 @@
         "vdd_mv": 5000,
         "vpp_mv": 12000
       },
-      "nc_pins": [
-        30
-      ],
       "part_number": "CAT28F001P-T",
-      "pinout": "DIP32_28F020",
+      "pinout": "DIP32_28F001BX",
       "programming": {
         "algorithm": 16,
         "chip_id_check": true,
@@ -3796,7 +3790,7 @@
         "vdd_mv": 5000
       },
       "part_number": "EN29F002AB,EN29F002B",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": false,
@@ -3862,7 +3856,7 @@
         "vdd_mv": 5000
       },
       "part_number": "EN29F002AT,EN29F002T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": false,
@@ -4364,7 +4358,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1225(RW)",
-      "pinout": "DIP28_6264",
+      "pinout": "DIP28_NVRAM_8K",
       "programming": {
         "algorithm": 40,
         "chip_id_check": false,
@@ -4490,7 +4484,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1245AB(RW),DS1245Y(RW)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -4511,7 +4505,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1245AB(TEST),DS1245Y(TEST)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -4532,7 +4526,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1245W(RW3.3V)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -4553,7 +4547,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1245W(TEST3.3V)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -4574,7 +4568,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1249AB(RW),DS1249Y(RW)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -4595,7 +4589,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1249AB(TEST),DS1249Y(TEST)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -4616,7 +4610,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1249W(RW3.3V)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -4637,7 +4631,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1249W(TEST3.3V)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -4658,7 +4652,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1250AB(RW),DS1250Y(RW)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -4679,7 +4673,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1250AB(TEST),DS1250Y(TEST)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -4700,7 +4694,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1250W(RW3.3V)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -4721,7 +4715,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1250W(TEST3.3V)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -4881,7 +4875,7 @@
         "vdd_mv": 5000
       },
       "part_number": "EN29F002AB,EN29F002ANB,EN29F002B,EN29F002NB",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": false,
@@ -4901,7 +4895,7 @@
         "vdd_mv": 5000
       },
       "part_number": "EN29F002ANT,EN29F002AT,EN29F002NT,EN29F002T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": false,
@@ -5821,7 +5815,7 @@
         "vdd_mv": 5000
       },
       "part_number": "MBM29F002B",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -5841,7 +5835,7 @@
         "vdd_mv": 5000
       },
       "part_number": "MBM29F002T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -6488,7 +6482,7 @@
         "vdd_mv": 5000
       },
       "part_number": "HY29F002T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -6571,7 +6565,7 @@
         "vdd_mv": 5000
       },
       "part_number": "HY29F002T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -7338,11 +7332,8 @@
         "vdd_mv": 5000,
         "vpp_mv": 12000
       },
-      "nc_pins": [
-        30
-      ],
       "part_number": "P28F001BX-T",
-      "pinout": "DIP32_28F020",
+      "pinout": "DIP32_28F001BX",
       "programming": {
         "algorithm": 16,
         "chip_id_check": true,
@@ -7362,11 +7353,8 @@
         "vdd_mv": 5000,
         "vpp_mv": 12000
       },
-      "nc_pins": [
-        30
-      ],
       "part_number": "P28F001BX-B",
-      "pinout": "DIP32_28F020",
+      "pinout": "DIP32_28F001BX",
       "programming": {
         "algorithm": 16,
         "chip_id_check": true,
@@ -8406,7 +8394,7 @@
         "vdd_mv": 5000
       },
       "part_number": "MX29F002B",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -8472,7 +8460,7 @@
         "vdd_mv": 5000
       },
       "part_number": "MX29F002T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -8532,7 +8520,7 @@
         "vdd_mv": 5000
       },
       "part_number": "MX29F022B",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -8598,7 +8586,7 @@
         "vdd_mv": 5000
       },
       "part_number": "MX29F022T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -8638,7 +8626,7 @@
         "vdd_mv": 5000
       },
       "part_number": "MX29LV002CB",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -8704,7 +8692,7 @@
         "vdd_mv": 5000
       },
       "part_number": "MX29LV002CT",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -10892,7 +10880,7 @@
         "vdd_mv": 5000
       },
       "part_number": "FM1608",
-      "pinout": "DIP28_6264",
+      "pinout": "DIP28_NVRAM_8K",
       "programming": {
         "algorithm": 40,
         "chip_id_check": false,
@@ -10913,7 +10901,7 @@
         "vdd_mv": 5000
       },
       "part_number": "FM16W08",
-      "pinout": "DIP28_6264",
+      "pinout": "DIP28_NVRAM_8K",
       "programming": {
         "algorithm": 40,
         "chip_id_check": false,
@@ -11564,7 +11552,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M29F002B,M29F002BB",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -11584,7 +11572,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M29F002BT,M29F002T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -11951,7 +11939,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T59,M48T59Y,M48Z59,M48Z59Y",
-      "pinout": "DIP28_6264",
+      "pinout": "DIP28_NVRAM_8K",
       "programming": {
         "algorithm": 40,
         "chip_id_check": false,
@@ -11972,7 +11960,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T59V,M48Z59V",
-      "pinout": "DIP28_6264",
+      "pinout": "DIP28_NVRAM_8K",
       "programming": {
         "algorithm": 40,
         "chip_id_check": false,
@@ -11993,7 +11981,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T128Y,M48T129Y,M48Z128Y,M48Z129Y",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -12014,7 +12002,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T128V,M48T129V,M48Z128V,M48Z129V",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -12035,7 +12023,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T512Y,M48T513Y,M48Z512Y",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -12056,7 +12044,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T512V,M48T513V,M48Z512V",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -12078,7 +12066,7 @@
         "vdd_mv": 5000
       },
       "part_number": "AM29F002B,AM29F002BB",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -12098,7 +12086,7 @@
         "vdd_mv": 5000
       },
       "part_number": "AM29F002BT,AM29F002T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -12208,7 +12196,7 @@
         "vdd_mv": 5000
       },
       "part_number": "MBM29F002B",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -12228,7 +12216,7 @@
         "vdd_mv": 5000
       },
       "part_number": "MBM29F002T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -13634,7 +13622,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M29F002B,M29F002BB",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -13654,7 +13642,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M29F002BT,M29F002T",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -14042,7 +14030,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T59,M48T59Y",
-      "pinout": "DIP28_6264",
+      "pinout": "DIP28_NVRAM_8K",
       "programming": {
         "algorithm": 40,
         "chip_id_check": false,
@@ -14063,7 +14051,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T59V",
-      "pinout": "DIP28_6264",
+      "pinout": "DIP28_NVRAM_8K",
       "programming": {
         "algorithm": 40,
         "chip_id_check": false,
@@ -14084,7 +14072,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T128Y,M48T129Y",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -14105,7 +14093,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T128V,M48T129V",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -14126,7 +14114,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T512Y,M48T513Y",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -14147,7 +14135,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T512V,M48T513V",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -14575,7 +14563,7 @@
         "vdd_mv": 5000
       },
       "part_number": "61512,62512",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -14596,7 +14584,7 @@
         "vdd_mv": 5000
       },
       "part_number": "628128",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -14617,7 +14605,7 @@
         "vdd_mv": 5000
       },
       "part_number": "628256",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -14638,7 +14626,7 @@
         "vdd_mv": 5000
       },
       "part_number": "628512",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -15002,7 +14990,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4010YMA(RW)",
-      "pinout": "DIP28_6264",
+      "pinout": "DIP28_NVRAM_8K",
       "programming": {
         "algorithm": 40,
         "chip_id_check": false,
@@ -15128,7 +15116,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4013YMA(RW)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -15149,7 +15137,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4013YMA(TEST)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -15170,7 +15158,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4013LYMA(RW3.3V)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -15191,7 +15179,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4013LYMA(TEST3.3V)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -15212,7 +15200,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4014YMA(RW)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -15233,7 +15221,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4014YMA(TEST)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -15254,7 +15242,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4014LYMA(RW3.3V)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -15275,7 +15263,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4014LYMA(TEST3.3V)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -15296,7 +15284,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4015YMA(RW)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -15317,7 +15305,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4015YMA(TEST)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -15338,7 +15326,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4015LYMA(RW3.3V)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -15359,7 +15347,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4015LYMA(TEST3.3V)",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -15858,7 +15846,7 @@
         "vdd_mv": 5000
       },
       "part_number": "W49F002,W49F002A,W49F002B,W49F002U",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_29F002",
       "programming": {
         "algorithm": 6,
         "chip_id_check": true,
@@ -15902,7 +15890,7 @@
         "vdd_mv": 5000
       },
       "part_number": "W24010",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -15923,7 +15911,7 @@
         "vdd_mv": 5000
       },
       "part_number": "W24020",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -15944,7 +15932,7 @@
         "vdd_mv": 5000
       },
       "part_number": "W24040",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,
@@ -15986,7 +15974,7 @@
         "vdd_mv": 5000
       },
       "part_number": "W24512",
-      "pinout": "DIP32_SST39SF040",
+      "pinout": "DIP32_SRAM_CS2",
       "programming": {
         "algorithm": 41,
         "chip_id_check": false,

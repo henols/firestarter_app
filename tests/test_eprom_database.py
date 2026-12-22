@@ -234,15 +234,67 @@ class TestDipToRurpPinTranslation:
         assert len(chip["bus-config"]["bus"]) == bus_lines
         assert chip["memory-size"] == 1 << bus_lines
 
-    @pytest.mark.parametrize("name", ["6164", "W2464", "M48T08", "FM1608"])
+    @pytest.mark.parametrize("name", ["6164", "W2464", "M48T08"])
     def test_8k_sram_holds_pin_26_high_for_cs2(self, name):
-        """Pin 26 is CS2 (active high) on a 6264 and NC on FM1608; an
-        undriven line would sit low and deselect the 6264."""
+        """Pin 26 is CS2 (active high) on a 6264 and E2 on the M48T08; an
+        undriven line would sit low and deselect the part."""
         db = EpromDatabase(skip_local_override=True)
         chip = db.get_eprom(name)
         assert chip["pin-map"] == "DIP28_6264"
         assert chip["bus-config"]["static-high"] == [pin_conversions[28][26]]
         assert len(chip["bus-config"]["bus"]) == 13
+
+    @pytest.mark.parametrize("name", ["FM1608", "DS1225(RW)", "M48T59"])
+    def test_8k_nvram_does_not_hold_pin_26_high(self, name):
+        """Pin 26 is NC on FM1608 and DS1225, and the open-drain IRQ/FT output
+        on the M48T59: the shield must not drive it high (henols/firestarter#286)."""
+        db = EpromDatabase(skip_local_override=True)
+        chip = db.get_eprom(name)
+        assert chip["pin-map"] == "DIP28_NVRAM_8K"
+        assert "static-high" not in chip["bus-config"]
+        assert len(chip["bus-config"]["bus"]) == 13
+
+    def test_every_24_pin_row_holds_the_vcc_line_high(self):
+        """A 24-pin chip's VCC is socket pin 28, bus line 13. On Rev 2.x the pin
+        has +5 V only while line 13 is high (henols/firestarter#302)."""
+        db = EpromDatabase(skip_local_override=True)
+        rows = [e for e in db.get_eproms() if e.get("pin-count") == 24]
+        assert {e["pin-map"] for e in rows} >= {
+            "DIP24_2816",
+            "DIP24_6116",
+            "DIP24_2716",
+        }
+        for e in rows:
+            chip = db.get_eprom(e["name"])
+            assert chip["bus-config"]["static-high"].count(13) == 1, e["name"]
+
+    @pytest.mark.parametrize(
+        ("name", "pin_map", "line"),
+        [
+            ("AT49F002", "DIP32_29F002", 21),  # /RESET, chip pin 1
+            ("AT49F001", "DIP32_29F002", 21),
+            ("P28F001BX-T", "DIP32_28F001BX", 20),  # RP#, chip pin 30
+            ("CAT28F001P-B", "DIP32_28F001BX", 20),
+            ("628128", "DIP32_SRAM_CS2", 20),  # CS2, chip pin 30
+        ],
+    )
+    def test_a_32_pin_control_input_is_held_high(self, name, pin_map, line):
+        db = EpromDatabase(skip_local_override=True)
+        chip = db.get_eprom(name)
+        assert chip["pin-map"] == pin_map
+        assert chip["bus-config"]["static-high"] == [line]
+        assert line not in chip["bus-config"]["bus"]
+
+    def test_32_pin_sram_has_we_on_chip_pin_29(self):
+        """henols/firestarter#314: WE on pin 29 (line 14), A14 on pin 3
+        (line 15), A15 on pin 31 (line 22)."""
+        db = EpromDatabase(skip_local_override=True)
+        chip = db.get_eprom("628512")
+        assert chip["pin-map"] == "DIP32_SRAM"
+        bus = chip["bus-config"]["bus"]
+        assert chip["bus-config"]["rw-pin"] == pin_conversions[32][29]
+        assert bus[14] == pin_conversions[32][3]
+        assert bus[15] == pin_conversions[32][31]
 
     def test_32k_sram_keeps_pin_26_as_a13(self):
         db = EpromDatabase(skip_local_override=True)

@@ -72,6 +72,9 @@ PAIRINGS = {
     "DIP32_SST39SF040": ("SST39SF040", "circular"),
     "DIP28_28C64": ("28C64", "ambiguous"),
     "DIP28_6264": ("28C64", "ambiguous"),
+    # Copied from DIP28_6264; only the static-high pin differs, and that is
+    # not a One ROM field.
+    "DIP28_NVRAM_8K": ("28C64", "ambiguous"),
 }
 
 # our family -> (One ROM chip type or None, reason, exact set of differing fields)
@@ -104,6 +107,35 @@ EXPECTED_DIVERGENCES = {
         None,
         "no One ROM counterpart for a 28F020 flash",
         set(),
+    ),
+    "DIP32_28F001BX": (
+        None,
+        "no One ROM counterpart for a 28F001BX boot-block flash",
+        set(),
+    ),
+    "DIP28_AT29C256": (
+        "28C256",
+        "the AT29C256 has WE on pin 1 and A14 on pin 27, the reverse of the "
+        "28C256 (Memory_Datasheets/08/AT29C256.pdf p.1)",
+        {"address-bus-pins", "rw-pin"},
+    ),
+    "DIP32_29F002": (
+        "SST39SF040",
+        "pin 1 is /RESET, held high, not A18: the map has 18 address lines",
+        {"address-bus-pins"},
+    ),
+    "DIP32_SRAM": (
+        "SST39SF040",
+        "One ROM has no 32-pin SRAM. A JEDEC SRAM has WE on pin 29, A14 on pin 3 "
+        "and A15 on pin 31; the flash has A14 on 29, A15 on 3 and WE on 31 "
+        "(HM628128D.pdf p.3, DS1245Y-AB.pdf p.1)",
+        {"address-bus-pins", "rw-pin"},
+    ),
+    "DIP32_SRAM_CS2": (
+        "SST39SF040",
+        "the DIP32_SRAM pins with 17 address lines; pin 30 is CS2 or NC and is "
+        "held high",
+        {"address-bus-pins", "rw-pin"},
     ),
 }
 

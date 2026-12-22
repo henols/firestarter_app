@@ -35,7 +35,7 @@ from firestarter.jumper_table import (
 from .plan_corpus import REAL_DB
 
 ROW_COUNT = 748
-PIN_MAP_COUNT = 20
+PIN_MAP_COUNT = 26
 
 
 @pytest.fixture(scope="module")
@@ -144,6 +144,8 @@ def test_a_pin_map_that_moves_vpp_no_longer_matches_its_entry(
     [
         ({"vpp-pin": [1], "address-bus-pins": [10, 9]}, "VPP"),
         ({"nc-pin": [1, 26]}, "NC"),
+        ({"static-high-pins": [1], "address-bus-pins": [12, 11]}, "HIGH"),
+        ({"rw-pin": [1], "address-bus-pins": [10, 9]}, "WE"),
         ({"address-bus-pins": [12, 11, 1]}, "A2"),
         ({"address-bus-pins": [12, 11]}, "UNASSIGNED"),
         ({}, "UNASSIGNED"),
@@ -236,9 +238,16 @@ def test_32pin_vpp_on_pin1_maps_get_jp4_open_and_no_jumper(
     rows = [
         s
         for p, s in rendered
-        if p in ("DIP32_STD", "DIP32_27C020", "DIP32_27C301", "DIP32_28F020")
+        if p
+        in (
+            "DIP32_STD",
+            "DIP32_27C020",
+            "DIP32_27C301",
+            "DIP32_28F020",
+            "DIP32_28F001BX",
+        )
     ]
-    assert len(rows) == 31 + 83 + 5 + 37
+    assert len(rows) == 31 + 83 + 5 + 33 + 4
     for spec in rows:
         rev20 = spec["jumpers"][REV20_KEY]["jumpers"]["jp4"]
         rev22 = spec["jumpers"][REV22_KEY]["jumpers"]["jp4"]
@@ -338,12 +347,18 @@ EXPECTED_REV01 = {
     "DIP28_28C256": (Jp1.A13, Jp2.VCC, Jp3.NO_JUMPER),
     "DIP28_28C64": (Jp1.A13, Jp2.VCC, Jp3.NO_JUMPER),
     "DIP28_6264": (Jp1.A13, Jp2.VCC, Jp3.NO_JUMPER),
+    "DIP28_NVRAM_8K": (Jp1.A13, Jp2.VCC, Jp3.NO_JUMPER),
+    "DIP28_AT29C256": (Jp1.A13, Jp2.VCC, Jp3.NO_JUMPER),
     "DIP32_STD": (Jp1.A13, Jp2.A17, Jp3.PIN32),
     "DIP32_27C020": (Jp1.A13, Jp2.A17, Jp3.PIN32),
     "DIP32_27C301": (Jp1.A13, Jp2.A17, Jp3.PIN32),
     "DIP32_28F020": (Jp1.A13, Jp2.A17, Jp3.PIN32),
+    "DIP32_28F001BX": (Jp1.A13, Jp2.A17, Jp3.PIN32),
     "DIP32_27C801": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
     "DIP32_SST39SF040": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
+    "DIP32_29F002": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
+    "DIP32_SRAM": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
+    "DIP32_SRAM_CS2": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
     "DIP32_28C040": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
 }
 

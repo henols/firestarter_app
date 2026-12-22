@@ -6,8 +6,7 @@
             "VCC_READ": 5.0, "VCC_PROG": 25.0,
             "address-bus-pins": [8, 7, 6, 5, 4, 3, 2, 1, 23, 22, 19],
             "data-bus-pins": [9, 10, 11, 13, 14, 15, 16, 17],
-            "ce-pin": [18], "oe-pin": [20],
-            "static-high-pins": [24]
+            "ce-pin": [18], "oe-pin": [20]
         }
     },
     "DIP24_2732": {
@@ -17,8 +16,7 @@
             "vpp-pin": [20], "oe-pin": [20],
             "address-bus-pins": [8, 7, 6, 5, 4, 3, 2, 1, 23, 22, 19, 21],
             "data-bus-pins": [9, 10, 11, 13, 14, 15, 16, 17],
-            "ce-pin": [18],
-            "static-high-pins": [24]
+            "ce-pin": [18]
         }
     },
     "DIP28_2764": {
@@ -56,7 +54,7 @@
     },
     "DIP28_6264": {
         "name": "JEDEC 28-pin SRAM/FRAM (6264 family)",
-        "comment": "13-bit JEDEC parallel SRAM/FRAM: A0-A12 on the 2764 address pins, WE on pin 27, pin 1 NC. Pin 26 is CS2 (active high) on 6264-class SRAM such as HM6264, W2464 and M48T08 (E2), and NC on FM1608 and DS1225, so it is held high. The generator chooses this map by the infoic address width (13 bits or less); a 15-bit part uses DIP28_28C256, where pin 26 is A13.",
+        "comment": "13-bit JEDEC parallel SRAM/FRAM: A0-A12 on the 2764 address pins, WE on pin 27, pin 1 NC. Pin 26 is CS2 (active high) on 6264-class SRAM such as HM6264, W2464 and M48T08 (E2), and NC on the DS1225(TEST) and BQ4010YMA(TEST) rows, so it is held high. The generator chooses this map by the infoic address width (13 bits or less); a 15-bit part uses DIP28_28C256, where pin 26 is A13. The 13-bit SRAM rows of infoic.xml variant_lo 0x26 use DIP28_NVRAM_8K, which does not hold pin 26 high.",
         "pins": {
             "vcc-pin": [28], "gnd-pin": [14],
             "rw-pin": [27], "nc-pin": [1],
@@ -64,6 +62,17 @@
             "data-bus-pins": [11, 12, 13, 15, 16, 17, 18, 19],
             "ce-pin": [20], "oe-pin": [22],
             "static-high-pins": [26]
+        }
+    },
+    "DIP28_NVRAM_8K": {
+        "name": "JEDEC 28-pin NVRAM/FRAM, 8 KB (pin 26 not held high)",
+        "comment": "The 13-bit SRAM rows of infoic.xml variant_lo 0x26: DS1225(RW), BQ4010YMA(RW), FM1608, FM16W08 and the M48T59/M48Z59 TIMEKEEPER. The pins of DIP28_6264, but pin 26 is not held high. Pin 26 is NC on DS1225AB, BQ4010, FM1608 and FM16W08 (datasheets/Memory_Datasheets/40/DS1225AB.pdf p.1, 40/BQ4010.pdf p.1, 40/FM1608.pdf p.1, datasheets/FM16W08.pdf p.1). On the M48T59 it is IRQ/FT, an open-drain output (Memory_Datasheets/39/M48T59.pdf p.2, p.12), so a static-high pin drives against the part (henols/firestarter#286). The bus line of pin 26 stays low: an open-drain output only pulls low, so a low line does not drive against it. Pin 1 is NC, or RST (open drain) on the M48T59; its line also stays low.",
+        "pins": {
+            "vcc-pin": [28], "gnd-pin": [14],
+            "rw-pin": [27], "nc-pin": [1],
+            "address-bus-pins": [10, 9, 8, 7, 6, 5, 4, 3, 25, 24, 21, 23, 2],
+            "data-bus-pins": [11, 12, 13, 15, 16, 17, 18, 19],
+            "ce-pin": [20], "oe-pin": [22]
         }
     },
     "DIP28_27256": {
@@ -97,12 +106,44 @@
     },
     "DIP32_SST39SF040": {
         "name": "JEDEC 32-pin 5V Flash (SST39SF040/AM29F040 family)",
-        "comment": "Per piersfinlayson/one-rom (datasheet-verified): SST39SF040 and same-family 4Mbit/8Mbit 5V flash chips have A18 at pin 1 (NOT VPP) and WE at pin 31 (NOT address bus). Distinct from DIP32_STD (UV-EPROM 27C040 layout) where pins 1 and 31 are swapped. Covers ~47 chips at (pin_count=32, pm_idx=13, protocol_id=0x06): AM29F040, SST39SF040, A29040, EN29F040, MX29F040, etc. — all 5V single-supply flash. The SST28SF040/LF040/VF040 SuperFlash rows (pm_idx=13, protocol_id=0x10) also use this layout.",
+        "comment": "Per piersfinlayson/one-rom (datasheet-verified): SST39SF040 and same-family 4Mbit/8Mbit 5V flash chips have A18 at pin 1 (NOT VPP) and WE at pin 31 (NOT address bus). Distinct from DIP32_STD (UV-EPROM 27C040 layout) where pins 1 and 31 are swapped. Covers ~47 chips at (pin_count=32, pm_idx=13, protocol_id=0x06): AM29F040, SST39SF040, A29040, EN29F040, MX29F040, etc. — all 5V single-supply flash. The SST28SF040/LF040/VF040 SuperFlash rows (pm_idx=13, protocol_id=0x10) also use this layout. A 0x05/0x06 row whose infoic.xml map bonds pin 1 with 18 address lines or fewer uses DIP32_29F002 (pin 1 is /RESET). 32-pin SRAM uses DIP32_SRAM or DIP32_SRAM_CS2 (WE on pin 29).",
         "pins": {
             "vcc-pin": [32], "gnd-pin": [16],
             "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 29, 3, 2, 30, 1],
             "data-bus-pins": [13, 14, 15, 17, 18, 19, 20, 21],
             "ce-pin": [22], "oe-pin": [24], "rw-pin": [31]
+        }
+    },
+    "DIP32_29F002": {
+        "name": "JEDEC 32-pin 5V flash with /RESET on pin 1 (29F002/49F002 family)",
+        "comment": "The 0x05/0x06 rows whose infoic.xml map bonds pin 1 and that have 18 address lines or fewer: Am29F002B/BT, AT49F002(T), AT49F002A(T), AT49F001(T), AT49BV001/002, A29001, A29002, AS29F002, HY29F002T, M29F002, MBM29F002, MX29F002, MX29F022, W49F002U, EN29F002A and others. Pin 1 is /RESET: while it is low the part ignores reads and writes and its outputs are off (datasheets/AM29F002B.pdf p.10, Memory_Datasheets/12/AT49F002A.pdf p.4, 13/W49F002U.pdf p.3). It is held high. The other pins are those of DIP32_SST39SF040 without A18 (henols/firestarter#279). The N parts (pin 1 NC) are not bonded on pin 1 and stay on DIP32_SST39SF040.",
+        "pins": {
+            "vcc-pin": [32], "gnd-pin": [16],
+            "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 29, 3, 2, 30],
+            "data-bus-pins": [13, 14, 15, 17, 18, 19, 20, 21],
+            "ce-pin": [22], "oe-pin": [24], "rw-pin": [31],
+            "static-high-pins": [1], "static-high-names": {"1": "RST"}
+        }
+    },
+    "DIP32_SRAM": {
+        "name": "JEDEC 32-pin SRAM/NVRAM, 256 KB and 512 KB (WE on pin 29)",
+        "comment": "32-pin SRAM and NVRAM (infoic.xml pin map 0) with 18 or 19 address lines: 628256, 628512, W24020, W24040, DS1249, DS1250, BQ4014, BQ4015, M48T512. A JEDEC 32-pin SRAM has A14 on pin 3, WE on pin 29, A17 on pin 30 and A15 on pin 31. A 32-pin flash (DIP32_SST39SF040) has A15 on pin 3, A14 on pin 29 and WE on pin 31 (datasheets/Memory_Datasheets/03/HM628128D.pdf p.3, 02/DS1245Y-AB.pdf p.1, 39/M48T128Y.pdf Figure 1). Pin 1 is A18 on a 19-line part and NC on an 18-line part (henols/firestarter#314).",
+        "pins": {
+            "vcc-pin": [32], "gnd-pin": [16],
+            "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 3, 31, 2, 30, 1],
+            "data-bus-pins": [13, 14, 15, 17, 18, 19, 20, 21],
+            "ce-pin": [22], "oe-pin": [24], "rw-pin": [29]
+        }
+    },
+    "DIP32_SRAM_CS2": {
+        "name": "JEDEC 32-pin SRAM/NVRAM, 128 KB or less (CS2 on pin 30)",
+        "comment": "32-pin SRAM and NVRAM (infoic.xml pin map 0) with 17 address lines or fewer: 628128, 61512/62512, W24010, W24512, DS1245, BQ4013, M48T128. The pins of DIP32_SRAM. Pin 30 is CS2 (active high) on the HM628128D: while CS2 is low the part is in standby (Memory_Datasheets/03/HM628128D.pdf p.3, p.5). Pin 30 is NC on the DS1245 and the M48T128 (02/DS1245Y-AB.pdf p.1, 39/M48T128Y.pdf Figure 1). So pin 30 is held high (henols/firestarter#287). Pin 1 is NC on these parts.",
+        "pins": {
+            "vcc-pin": [32], "gnd-pin": [16],
+            "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 3, 31, 2],
+            "data-bus-pins": [13, 14, 15, 17, 18, 19, 20, 21],
+            "ce-pin": [22], "oe-pin": [24], "rw-pin": [29], "nc-pin": [1],
+            "static-high-pins": [30]
         }
     },
     "DIP32_27C020": {
@@ -117,12 +158,23 @@
     },
     "DIP32_28F020": {
         "name": "JEDEC 32-pin 12V flash (28F256 to 28F020 family — VPP on pin 1, WE on pin 31)",
-        "comment": "The Intel 28F command-set flash of protocol 0x10 on infoic.xml pin maps 5, 7, 9, 10, 11 and 12: 28F256, 28F512, 28F010, 28F020, 28F001 and their second sources. Pin 1 is VPP (12V for program and erase), pin 30 is A17 (NC below 28F020) and pin 31 is WE. The parts have 18 address lines or fewer, so pin 31 is never an address line. rw-pin [31] makes the firmware hold WE high for every read and status poll and low only for a command write. On DIP32_STD, pin 31 was the unused A18 line and stayed low. The SST28SF040/LF040/VF040 rows (map 13) are not on this layout: see DIP32_SST39SF040.",
+        "comment": "The Intel 28F command-set flash of protocol 0x10 on infoic.xml pin maps 5, 7, 9, 10, 11 and 12: 28F256, 28F512, 28F010, 28F020, 28F001 and their second sources. Pin 1 is VPP (12V for program and erase), pin 30 is A17 (NC below 28F020) and pin 31 is WE. The parts have 18 address lines or fewer, so pin 31 is never an address line. rw-pin [31] makes the firmware hold WE high for every read and status poll and low only for a command write. On DIP32_STD, pin 31 was the unused A18 line and stayed low. The SST28SF040/LF040/VF040 rows (map 13) are not on this layout: see DIP32_SST39SF040. The 28F001BX-class rows (variant_lo 0x10/0x11) use DIP32_28F001BX (RP# on pin 30).",
         "pins": {
             "vcc-pin": [32], "gnd-pin": [16], "vpp-pin": [1],
             "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 29, 3, 2, 30],
             "data-bus-pins": [13, 14, 15, 17, 18, 19, 20, 21],
             "ce-pin": [22], "oe-pin": [24], "rw-pin": [31]
+        }
+    },
+    "DIP32_28F001BX": {
+        "name": "JEDEC 32-pin 12V boot-block flash (28F001BX: RP# on pin 30)",
+        "comment": "The protocol 0x10 rows of infoic.xml variant_lo 0x10 (top boot block) and 0x11 (bottom boot block): P28F001BX-T/-B and CAT28F001P-T/-B. Pin 30 is RP#: while it is low the part is in deep power-down and does not answer (datasheets/28F001BX.pdf p.7, p.8; Memory_Datasheets/37/CAT28F001P.pdf p.7, p.10). It is held high. The other pins are those of DIP32_28F020, with 17 address lines (henols/firestarter#267).",
+        "pins": {
+            "vcc-pin": [32], "gnd-pin": [16], "vpp-pin": [1],
+            "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 29, 3, 2],
+            "data-bus-pins": [13, 14, 15, 17, 18, 19, 20, 21],
+            "ce-pin": [22], "oe-pin": [24], "rw-pin": [31],
+            "static-high-pins": [30], "static-high-names": {"30": "RP"}
         }
     },
     "DIP32_27C301": {
@@ -156,6 +208,16 @@
             "ce-pin": [20], "oe-pin": [22], "rw-pin": [27]
         }
     },
+    "DIP28_AT29C256": {
+        "name": "Atmel AT29C256 28-pin 5V flash (WE on pin 1, A14 on pin 27)",
+        "comment": "The 28-pin protocol 0x05 rows (infoic.xml pin map 0): AT29C256 and AT29LV256. The DIP has WE on pin 1 and A14 on pin 27, the reverse of the AT28C256 on DIP28_28C256 (datasheets/Memory_Datasheets/08/AT29C256.pdf p.1, DIP Top View). The AT29LV256 datasheet shows the PLCC and TSOP pins only; they are the AT29C256 pins (henols/firestarter#277).",
+        "pins": {
+            "vcc-pin": [28], "gnd-pin": [14],
+            "address-bus-pins": [10, 9, 8, 7, 6, 5, 4, 3, 25, 24, 21, 23, 2, 26, 27],
+            "data-bus-pins": [11, 12, 13, 15, 16, 17, 18, 19],
+            "ce-pin": [20], "oe-pin": [22], "rw-pin": [1]
+        }
+    },
     "DIP24_6116": {
         "name": "JEDEC 24-pin 5V SRAM (6116/6264-style)",
         "comment": "Per piersfinlayson/one-rom (datasheet-verified): 6116 SRAM has 11 address pins (A0-A10) with A10=pin 19, CE=18, OE=20, WE=21. 5V single-supply, no programming voltage. Used by 6116-class 2KB SRAM chips. Covers the (pin_count=24, pm_idx=0, protocol_id=0x27) group + any other JEDEC 24-pin SRAM/FRAM with 6116-compatible pinout.",
@@ -174,8 +236,7 @@
             "VCC_READ": 5.0, "VCC_PROG": 25.0,
             "address-bus-pins": [8, 7, 6, 5, 4, 3, 2, 1, 23, 22, 19, 18],
             "data-bus-pins": [9, 10, 11, 13, 14, 15, 16, 17],
-            "ce-pin": [20],
-            "static-high-pins": [24]
+            "ce-pin": [20]
         }
     },
     "DIP24_2816": {

@@ -55,6 +55,25 @@ These are the `variant_lo` values that `resolve_pinout_key` switches on:
 | 12 (32-pin) | `0x02` | `DIP32_STD` | 512 KB 27C040 class. Pin 1 = VPP, pin 31 = A18. |
 | 12 (32-pin) | `0x00` | `DIP32_27C301` | Mask-ROM-compatible 27C301 / 27C1000 class: MBM27C1000, MBM27C2000, HN27C301G, HN27C301AG, M27C1000. **OE on pin 2, A16 on pin 24**, the JEDEC pins swapped. The shield drives pin 24 as OE, so `resolve_chip` refuses these rows: they need an adapter (henols/firestarter#70, §14). |
 | 12 (32-pin) | else | `DIP32_27C020` through the residual `_PGM_ON_PIN31_MAX_SIZE` size arm | The `0x01` class, and the `0x00` and `0x04` classes of the other maps. The size threshold still separates them (see below). |
+| 10 (32-pin, protocol `0x10`) | `0x10`, `0x11` | `DIP32_28F001BX` | P28F001BX-T/-B and CAT28F001P-T/-B (`0x10` top, `0x11` bottom boot block). **RP# on pin 30** is held high; low is deep power-down (`28F001BX.pdf` p.7, p.8; `CAT28F001P.pdf` p.7, p.10). Map 10 leaves pin 30 unbonded, so the mask cannot find RP# (henols/firestarter#267). |
+| 0 (28-pin SRAM, 13 address lines) | `0x26` | `DIP28_NVRAM_8K` | DS1225(RW), BQ4010YMA(RW), FM1608, FM16W08, M48T59/M48Z59. Pin 26 is **not** held high: NC on these parts, and the open-drain IRQ/FT output on the M48T59 (`M48T59.pdf` p.2, p.12; henols/firestarter#286). Chosen in `sram28_key()`. |
+| 0 (28-pin SRAM, 13 address lines) | else (`0x00`, `0x2E`) | `DIP28_6264` | 6264 class (CS2 on pin 26) and the M48T08 group (`0x2E`, E2 on pin 26): pin 26 is held high. |
+
+The two `variant_lo` values of the last three rows are correlations at `a8efaedc`, not an upstream
+meaning: each selects exactly the rows named, and the datasheets of those rows confirm the pin.
+No pinout rule uses the high byte (§2).
+
+Three other pinout rules need no `variant_lo`:
+
+- **28-pin, `pm_idx` 0, protocol `0x05` → `DIP28_AT29C256`.** The only rows are AT29C256 and
+  AT29LV256. **WE on pin 1, A14 on pin 27**, the reverse of the AT28C256 (`AT29C256.pdf` p.1;
+  henols/firestarter#277).
+- **32-pin, `pm_idx` 0, SRAM → `DIP32_SRAM` / `DIP32_SRAM_CS2`** (`sram32_key()`). A JEDEC
+  32-pin SRAM has **WE on pin 29, A14 on pin 3, A15 on pin 31**; a 32-pin flash has A14 on pin 29,
+  A15 on pin 3 and WE on pin 31 (`HM628128D.pdf` p.3, `DS1245Y-AB.pdf` p.1, `M48T128Y.pdf`
+  Figure 1; henols/firestarter#314). With 17 address lines or fewer, pin 30 is CS2 (628128,
+  W24010) or NC (DS1245, BQ4013, M48T128) and is held high (henols/firestarter#287).
+- **32-pin protocol `0x05`/`0x06` with pin 1 bonded → `DIP32_29F002`** (§11).
 
 **The 32-pin `proto_id == 0x08` cluster.** An earlier rule ignored `variant_lo` in this cluster and
 used a `mem_size` threshold. That rule put every chip above 256 KB on `DIP32_STD` with
@@ -739,7 +758,7 @@ pin and a `<mask>`: the ZIF-40 pins the programmer connects for that map. A part
 in the socket, so ZIF pin `z` in the lower half is chip pin `z - (40 - pin_count)`.
 `bonded_chip_pins()` does this conversion. GND is not in the mask.
 
-The generator uses the mask in three ways:
+The generator uses the mask in these ways:
 
 - **`nc_pins`.** The address pins of the row's pinout key that the mask leaves unbonded. Example:
   map 10 (27C010) leaves pin 30 unbonded, so the 27C010 rows on `DIP32_27C020` carry
@@ -768,6 +787,16 @@ The generator uses the mask in three ways:
   the unused A18 line, so it stayed low for every read and every status-register poll. With the
   rw line, the firmware holds WE# high for a read and low only for a command write. All six maps
   bond pin 31, so the unbonded-pin gate accepts the key.
+
+- **The /RESET pin 1.** A `0x05`/`0x06` row whose map bonds chip pin 1 but whose part has 18
+  address lines or fewer does not use pin 1 as A18. Pin 1 is then /RESET, which holds the part in
+  reset while it is low (`AM29F002B.pdf` p.10, `AT49F002A.pdf` p.4, `W49F002U.pdf` p.3). The
+  generator gives these rows `DIP32_29F002`, which holds pin 1 high (henols/firestarter#279).
+  `resolve_pinout_key()` gets the bonded set from `main()` for this rule. At `a8efaedc` the rule
+  selects exactly the 40 `variant_lo` `0x80` rows (Am29F002B, AT49F001/002, AT49BV001/002,
+  A29001/002, AS29F002, HY29F002T, M29F002, MBM29F002, MX29F002/022, W49F002U, EN29F002A); the N
+  parts (pin 1 NC) leave pin 1 unbonded. A map is an upper bound for its smallest member (below),
+  so the rule could also select a part whose pin 1 is NC. Holding an NC pin high is harmless.
 
 **`vpp-pin` is exempt from the gate.** Maps 5, 7, 9 and 11 omit pin 1, but the 28F256 to 28F020
 rows on those maps use pin 1 for VPP. So the mask does not describe the VPP pin.
