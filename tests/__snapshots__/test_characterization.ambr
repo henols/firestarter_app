@@ -865,8 +865,8 @@
   | CAT28F010           | CATALYST(CSI)    |   32 | 0x31B4     | Flash/EEPROM| 12.0v|
   | CAT28F020           | CATALYST(CSI)    |   32 | 0x31BD     | Flash/EEPROM| 12.0v|
   | EN29F002AB,EN29F002B| CFEON            |   32 |            | Flash/EEPROM| -    |
-  | EN29F002ANT,EN29F00…| CFEON            |   32 |            | Flash/EEPROM| -    |
-  | EN29F002ANB,EN29F00…| CFEON            |   32 |            | Flash/EEPROM| -    |
+  | EN29F002ANT,EN29F0…*| CFEON            |   32 |            | Flash/EEPROM| -    |
+  | EN29F002ANB,EN29F0…*| CFEON            |   32 |            | Flash/EEPROM| -    |
   | EN29F002AT,EN29F002T| CFEON            |   32 |            | Flash/EEPROM| -    |
   | EN29F512            | CFEON            |   32 |            | Flash/EEPROM| -    |
   | EN29F010            | CFEON            |   32 |            | Flash/EEPROM| -    |
@@ -914,8 +914,8 @@
   | F49B002UA           | EFST             |   32 | 0x8C00     | Flash/EEPROM| -    |
   | EN27C010            | EON              |   32 | 0x1C01     | UV-EPROM    | 12.0v|
   | EN27C512            | EON              |   28 | 0x1C83     | UV-EPROM    | 12.0v|
-  | EN29F002AB,EN29F002…| EON              |   32 |            | Flash/EEPROM| -    |
-  | EN29F002ANT,EN29F00…| EON              |   32 |            | Flash/EEPROM| -    |
+  | EN29F002AB,EN29F00…*| EON              |   32 |            | Flash/EEPROM| -    |
+  | EN29F002ANT,EN29F0…*| EON              |   32 |            | Flash/EEPROM| -    |
   | EN29F512            | EON              |   32 |            | Flash/EEPROM| -    |
   | EN29F010            | EON              |   32 |            | Flash/EEPROM| -    |
   | EN29F040,EN29F040A  | EON              |   32 |            | Flash/EEPROM| -    |
@@ -1442,7 +1442,7 @@
   | X28C64,X28HC64      | XICOR            |   28 |            | EEPROM      | -    |
   | X28C64(NonStandard)…| XICOR            |   28 |            | EEPROM      | -    |
   +---------------------+------------------+------+------------+-------------+------+
-  * This name also selects chips that program differently. Add @MANUFACTURER to choose one, e.g. NMC2732@FAIRCHILD
+  * This name also selects chips that program differently. Add @MANUFACTURER to choose one, e.g. EN29F002ANT@CFEON
   
   '''
 # ---
