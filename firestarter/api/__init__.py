@@ -26,6 +26,12 @@ from firestarter.api.jumpers import (
     revision_family,
 )
 from firestarter.api.log import LogLine, capture_log
+from firestarter.api.releases import (
+    default_release_channel,
+    install_needs_empty_socket,
+    is_newer_firmware,
+    newer_release,
+)
 from firestarter.api.session import FIRMWARE_BOARDS, Session, firmware_boards
 from firestarter.api.types import (
     BANDGAP_NOMINAL_MV,
@@ -112,9 +118,13 @@ __all__ = [
     "WriteResult",
     "capture_log",
     "checks",
+    "default_release_channel",
     "firmware_boards",
+    "install_needs_empty_socket",
+    "is_newer_firmware",
     "jumper_settings",
     "list_boards",
+    "newer_release",
     "revision_family",
 ]
 

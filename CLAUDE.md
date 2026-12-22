@@ -106,6 +106,10 @@ desktop UI (`firestarter_ui`).
   (None when not set), the VPE divider R1/R2 and the voltage reference. `REVISION_OVERRIDES`,
   `R1_RANGE` and `R2_RANGE` give the values that `set_hardware_config` accepts, so a UI need
   not copy them.
+- Firmware release helpers (`api/releases.py`, no port, no network): `is_newer_firmware`,
+  `newer_release` (the update for a board), `default_release_channel` (what `releases()` lists
+  by default) and `install_needs_empty_socket` (the Uno and the 328PB board share D0/D1 with the
+  data bus, so the ZIF socket must be empty while their firmware is installed).
 - `jumper_settings(revision, chip)` gives the shield jumper headers (`JumperSettings`) of a chip on
   the revision family of `ProgrammerInfo.revision` (`revision_family`). It opens no port. The data
   is `jumper_table.headers`, the same table that `info` draws.

@@ -19,6 +19,7 @@ from typing import Any
 
 from firestarter.api import checks
 from firestarter.api._config import SessionConfig
+from firestarter.api.releases import default_release_channel
 from firestarter.api.types import (
     BANDGAP_NOMINAL_MV,
     Calibration,
@@ -881,7 +882,7 @@ class Session:
         `OperationFailedError` when the release list cannot be read.
         """
         if channel is None:
-            channel = "all" if is_prerelease_build() else "stable"
+            channel = default_release_channel()
         if channel not in ("stable", "pre", "all"):
             raise ValueError(f"channel must be stable, pre or all, not {channel!r}")
         found = self.firmware.list_releases(
