@@ -25,6 +25,7 @@ from firestarter.api.jumpers import (
     jumper_settings,
     revision_family,
 )
+from firestarter.api.log import LogLine, capture_log
 from firestarter.api.session import FIRMWARE_BOARDS, Session, firmware_boards
 from firestarter.api.types import (
     Calibration,
@@ -83,6 +84,7 @@ __all__ = [
     "HeaderPin",
     "HeaderShape",
     "JumperSettings",
+    "LogLine",
     "MismatchRange",
     "Notice",
     "OperationCancelled",
@@ -98,6 +100,7 @@ __all__ = [
     "Target",
     "VoltageSample",
     "WriteResult",
+    "capture_log",
     "checks",
     "firmware_boards",
     "jumper_settings",
