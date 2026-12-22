@@ -63,7 +63,9 @@ class TestFirmwareVersionGuard:
     def test_refuse_pre_v3_firmware(self):
         """Refuse: v2.0.11 firmware must trip the guard."""
         with _probe_with_identity("2.0.11:uno"):
-            with pytest.raises(FirmwareOutdatedError, match="too old for this CLI") as exc_info:
+            with pytest.raises(
+                FirmwareOutdatedError, match="too old for this CLI"
+            ) as exc_info:
                 _probe()
             # Wording assertions: the exception must name the version it
             # saw and the concrete remedy command.

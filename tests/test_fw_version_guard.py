@@ -49,28 +49,36 @@ class TestValidateFirmwareVersion:
 
     def test_v29_raises(self):
         """'2.9.9' -> Branch A. major=2 < 3 AND not allow_pre_v12 -> raise."""
-        with pytest.raises(FirmwareOutdatedError, match="too old for this CLI") as exc_info:
+        with pytest.raises(
+            FirmwareOutdatedError, match="too old for this CLI"
+        ) as exc_info:
             SerialCommunicator._validate_firmware_version("2.9.9")
         assert "3.0.0 or later" in str(exc_info.value)
         assert "firestarter fw --install" in str(exc_info.value)
 
     def test_pre_v12_raises(self):
         """'1.0.0' -> Branch A. major=1 < 3 -> raise."""
-        with pytest.raises(FirmwareOutdatedError, match="too old for this CLI") as exc_info:
+        with pytest.raises(
+            FirmwareOutdatedError, match="too old for this CLI"
+        ) as exc_info:
             SerialCommunicator._validate_firmware_version("1.0.0")
         assert "3.0.0 or later" in str(exc_info.value)
         assert "firestarter fw --install" in str(exc_info.value)
 
     def test_unparseable_raises(self):
         """'abc' -> Branch A. int('abc') -> ValueError -> major=0 -> raise."""
-        with pytest.raises(FirmwareOutdatedError, match="too old for this CLI") as exc_info:
+        with pytest.raises(
+            FirmwareOutdatedError, match="too old for this CLI"
+        ) as exc_info:
             SerialCommunicator._validate_firmware_version("abc")
         assert "3.0.0 or later" in str(exc_info.value)
         assert "firestarter fw --install" in str(exc_info.value)
 
     def test_empty_string_raises(self):
         """'' -> Branch A. int('') -> ValueError -> major=0 -> raise."""
-        with pytest.raises(FirmwareOutdatedError, match="too old for this CLI") as exc_info:
+        with pytest.raises(
+            FirmwareOutdatedError, match="too old for this CLI"
+        ) as exc_info:
             SerialCommunicator._validate_firmware_version("")
         assert "3.0.0 or later" in str(exc_info.value)
         assert "firestarter fw --install" in str(exc_info.value)
