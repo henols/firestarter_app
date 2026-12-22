@@ -116,6 +116,7 @@ from firestarter.protection_readability import (
     GATE_TOKEN_UNDOCUMENTED_ALIAS,
     protection_gate_for_entry,
 )
+from firestarter.shell_completion import install_user_completion
 from firestarter.timestamps import iso_cet
 
 logger = logging.getLogger("Firestarter")
@@ -483,6 +484,7 @@ def cli(ctx: click.Context, verbose: bool, port: str | None) -> None:
     _setup_logging(verbose, to_stderr=ctx.meta.get(_JSON_STDOUT_META_KEY, False))
     if verbose:
         _log_environment()
+    install_user_completion(ctx.find_root().command)
 
     config_manager = ConfigManager()
     if port:
