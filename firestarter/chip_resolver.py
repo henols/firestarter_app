@@ -167,8 +167,8 @@ def resolve_chip(
     if misdriven:
         raise ChipNotImplementedError(
             f"{name}: its pin map needs CE or OE on chip pins {misdriven}, but "
-            "the shield drives CE and OE on other pins. The chip needs an "
-            "adapter."
+            "the shield drives CE and OE on other pins. The chip is not "
+            "supported."
         )
 
     # The shield wires one socket pin to its CE driver and one to its OE
@@ -179,7 +179,7 @@ def resolve_chip(
         raise ChipNotImplementedError(
             f"{name}: its pin map puts an address line on a socket pin that the "
             "shield drives as CE or OE. The programmer cannot drive that "
-            "address line. The chip needs an adapter."
+            "address line. The chip is not supported."
         )
     if bus and data["memory-size"] > 1 << len(bus):
         raise ChipNotImplementedError(

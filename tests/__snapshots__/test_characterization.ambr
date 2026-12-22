@@ -276,9 +276,8 @@
     EPROM info.
   
   Options:
-    -c, --config   Print the EPROM database entry and pin map as JSON only.
-    -a, --adapter  Show adapter pin wiring table.
-    --help         Show this message and exit.
+    -c, --config  Print the EPROM database entry and pin map as JSON only.
+    --help        Show this message and exit.
   
   '''
 # ---
@@ -554,7 +553,7 @@
   Eprom Info          
   Name:               MBM27C1000P,MBM27C1000
   Manufacturer:       FUJITSU
-  Cannot program:     MBM27C1000: its pin map needs CE or OE on chip pins [2], but the shield drives CE and OE on other pins. The chip needs an adapter.
+  Cannot program:     MBM27C1000: its pin map needs CE or OE on chip pins [2], but the shield drives CE and OE on other pins. The chip is not supported.
   Number of pins:     32
   Memory size         0x20000
   Type:               UV-EPROM

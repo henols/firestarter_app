@@ -53,7 +53,7 @@ These are the `variant_lo` values that `resolve_pinout_key` switches on:
 | 21 (28-pin) | any | `DIP28_2764` | 2764 / 27C64 layout. `<maps>` index 21 leaves pin 26 unbonded. |
 | 12 (32-pin) | `0x03` | `DIP32_27C801` | 1 MB 27C080 / M27C801 class. **A19 on pin 1**, VPP on pin 24 shared with /OE. |
 | 12 (32-pin) | `0x02` | `DIP32_STD` | 512 KB 27C040 class. Pin 1 = VPP, pin 31 = A18. |
-| 12 (32-pin) | `0x00` | `DIP32_27C301` | Mask-ROM-compatible 27C301 / 27C1000 class: MBM27C1000, MBM27C2000, HN27C301G, HN27C301AG, M27C1000. **OE on pin 2, A16 on pin 24**, the JEDEC pins swapped. The shield drives pin 24 as OE, so `resolve_chip` refuses these rows: they need an adapter (henols/firestarter#70, §14). |
+| 12 (32-pin) | `0x00` | `DIP32_27C301` | Mask-ROM-compatible 27C301 / 27C1000 class: MBM27C1000, MBM27C2000, HN27C301G, HN27C301AG, M27C1000. **OE on pin 2, A16 on pin 24**, the JEDEC pins swapped. The shield drives pin 24 as OE, so `resolve_chip` refuses these rows: the chip is not supported (henols/firestarter#70, §14). |
 | 12 (32-pin) | else | `DIP32_27C020` through the residual `_PGM_ON_PIN31_MAX_SIZE` size arm | The `0x01` class, and the `0x00` and `0x04` classes of the other maps. The size threshold still separates them (see below). |
 | 10 (32-pin, protocol `0x10`) | `0x10`, `0x11` | `DIP32_28F001BX` | P28F001BX-T/-B and CAT28F001P-T/-B (`0x10` top, `0x11` bottom boot block). **RP# on pin 30** is held high; low is deep power-down (`28F001BX.pdf` p.7, p.8; `CAT28F001P.pdf` p.7, p.10). Map 10 leaves pin 30 unbonded, so the mask cannot find RP# (henols/firestarter#267). |
 | 0 (28-pin SRAM, 13 address lines) | `0x26` | `DIP28_NVRAM_8K` | DS1225(RW), BQ4010YMA(RW), FM1608, FM16W08, M48T59/M48Z59. Pin 26 is **not** held high: NC on these parts, and the open-drain IRQ/FT output on the M48T59 (`M48T59.pdf` p.2, p.12; henols/firestarter#286). Chosen in `sram28_key()`. |
@@ -912,8 +912,8 @@ the operation, and calculates each refusal from the row:
 |---|---|
 | `algorithm` missing or 0 | no handler to dispatch to |
 | `vpp_mv` above `VPP_MAX_MV` (25000) | the shield cannot make the voltage |
-| CE or OE of `pinout` on another pin than the shield's CE/OE driver | the chip needs an adapter (27C301, TI 2532) |
-| an address line inside the chip's width on the shield's CE/OE pin | the chip needs an adapter |
+| CE or OE of `pinout` on another pin than the shield's CE/OE driver | the chip is not supported (27C301, TI 2532) |
+| an address line inside the chip's width on the shield's CE/OE pin | the chip is not supported |
 | fewer address lines in `pinout` than the size needs | the rest of the chip cannot be reached (27011) |
 | `vcc_mv` below 4500 | refused unless `--force`; with it, a warning (§9.6) |
 

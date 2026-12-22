@@ -123,7 +123,6 @@ class EpromConsolePresenter:
         raw_config_data: dict | None,
         manufacturer: str | None,  # Pre-fetched from db.get_eprom_config()
         include_export_config: bool = False,
-        include_adapter: bool = False,
     ) -> dict | None:
         """
         Prepares a comprehensive data structure for a specific EPROM,
@@ -188,20 +187,6 @@ class EpromConsolePresenter:
                 eprom_data_for_programmer
             )
 
-        if include_adapter:
-            pin_count = eprom_details.get("pin-count")
-            pinout_key = eprom_details.get("pin-map")
-            if pin_count and pinout_key:
-                table = self.db.get_adapter_table(
-                    pin_count, pinout_key, eprom_details.get("nc-pins", [])
-                )
-                if table:
-                    combined_data["adapter_table"] = {
-                        "pinout_name": pinout_key,
-                        "pin_count": pin_count,
-                        "rows": table,
-                    }
-
         if include_export_config:
             export_details = self._prepare_export_configuration_data(
                 raw_config_data, manufacturer, eprom_name
@@ -250,7 +235,6 @@ class EpromConsolePresenter:
     def present_eprom_details(
         self,
         chip_data: dict | None,
-        show_adapter: bool = False,
     ):
         """
         Formats and prints the structured chip data to the console.
@@ -355,22 +339,6 @@ class EpromConsolePresenter:
             logger.debug(
                 f"\nProgrammer Config JSON:\n{chip_data['programmer_config_json_str']}"
             )
-
-        if show_adapter and chip_data.get("adapter_table"):
-            tbl = chip_data["adapter_table"]
-            rows = tbl["rows"]
-            n = tbl["pin_count"]
-            half = (n + 1) // 2
-            logger.info("")
-            logger.info(f"Adapter pin wiring — {tbl['pinout_name']} ({n}-pin):")
-            logger.info(f"  {'Pin':>4}  {'Signal':<10}    {'Pin':>4}  Signal")
-            logger.info(f"  {'':->4}  {'':->10}    {'':->4}  ----------")
-            for i in range(half):
-                left_pin, left_sig = rows[i]
-                right_pin, right_sig = rows[n - 1 - i]
-                logger.info(
-                    f"  {left_pin:>4}  {left_sig:<10}    {right_pin:>4}  {right_sig}"
-                )
 
 
 # --- Helper function for printing EPROM list (for testing/CLI) ---

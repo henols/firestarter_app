@@ -68,9 +68,9 @@ from firestarter.hardware import HardwareManager, ProgrammerIdentity
 from firestarter.sdp_capability import sdp_capability, sdp_capability_for_entry
 
 from .conftest import (
-    ADAPTER_REQUIRED_TEST_CHIP,
-    adapter_required_db,
+    UNDRIVABLE_PIN_TEST_CHIP,
     make_app_context,
+    undrivable_pin_db,
 )
 from .fixtures.synthetic_nonzero_chip_id import (
     SYNTHETIC_CHIP_NAME,
@@ -1323,17 +1323,17 @@ class TestAbsentChipHardFail:
     def test_dev_test_present_but_unsupported_still_sweeps(
         self, runner: CliRunner
     ) -> None:
-        """The synthetic row that needs an adapter IS in the DB (get_eprom
+        """The synthetic row with CE on an undrivable pin IS in the DB (get_eprom
         truthy) but `resolve_chip` refuses it (ChipNotImplementedError). The
         guard must NOT swallow this -- the sweep still runs (hardware read
         reached, report rendered) and the refusal is recorded as SKIPPED
         findings, never a bare exit -- proving the guard keys off
         `get_eprom` emptiness only."""
-        chip = ADAPTER_REQUIRED_TEST_CHIP
+        chip = UNDRIVABLE_PIN_TEST_CHIP
         operator = make_clean_operator()
         hw = make_hardware_manager()
         app = make_app_context(
-            db=adapter_required_db(), eprom_operator=operator, hardware_manager=hw
+            db=undrivable_pin_db(), eprom_operator=operator, hardware_manager=hw
         )
         result = runner.invoke(cli, ["dev", "test", chip], obj=app)
         assert result.exit_code == 0, result.output
@@ -1343,12 +1343,12 @@ class TestAbsentChipHardFail:
         # MBM27C1000 has a chip ID, so the id step is reached and refused too.
         assert steps["id"]["verdict"] == "SKIPPED"
         assert steps["read"]["verdict"] == "SKIPPED"
-        assert "adapter" in steps["read"]["reason"]
+        assert "is not supported" in steps["read"]["reason"]
         # The synthetic row is a copy of a UV 27C301-layout row, so its
         # blank-check is the UV pre-write step. It reaches resolve_chip and
-        # carries the adapter refusal as SKIPPED.
+        # carries the pin-map refusal as SKIPPED.
         assert steps["blank-check"]["verdict"] == "SKIPPED"
-        assert "adapter" in steps["blank-check"]["reason"]
+        assert "is not supported" in steps["blank-check"]["reason"]
         # The id step did not pass, so the chip-ID gate holds the write.
         assert steps["write-partial"]["verdict"] == "SKIPPED"
 
@@ -2008,7 +2008,7 @@ class TestLaunderingRoutesR3R4:
     def test_r3_resolve_chip_refusal_maps_baseline_steps_to_skipped_notrun(
         self, runner: CliRunner
     ) -> None:
-        """R3: a `resolve_chip` refusal (adapter-required / support-status
+        """R3: a `resolve_chip` refusal (undrivable pin / support-status
         -- the same class of refusal the shipped
         `TestAbsentChipHardFail::test_dev_test_present_but_unsupported_
         still_sweeps` (AT28C16) exercises for the shipped ops) maps
@@ -2028,7 +2028,7 @@ class TestLaunderingRoutesR3R4:
         with patch(
             "firestarter.chip_test.resolve_chip",
             side_effect=ChipNotImplementedError(
-                "simulated: adapter required for this test"
+                "simulated: not supported for this test"
             ),
         ):
             result = runner.invoke(cli, ["dev", "test", _CHIP_ALLOW], obj=app)
@@ -2037,7 +2037,7 @@ class TestLaunderingRoutesR3R4:
         assert steps["write-baseline-b"]["verdict"] == "SKIPPED", steps[
             "write-baseline-b"
         ]
-        assert "adapter required" in steps["write-baseline-b"]["reason"]
+        assert "not supported for this test" in steps["write-baseline-b"]["reason"]
         assert steps["write-inhibited"]["verdict"] == "SKIPPED", steps[
             "write-inhibited"
         ]

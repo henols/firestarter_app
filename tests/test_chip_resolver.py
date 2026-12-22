@@ -27,7 +27,7 @@ from firestarter.command_frame import VPP_MAX_MV
 from firestarter.database import ROM_OE, EpromDatabase, pin_conversions
 from firestarter.exceptions import ChipNotFoundError, ChipNotImplementedError
 
-from .conftest import ADAPTER_REQUIRED_TEST_CHIP, adapter_required_db
+from .conftest import UNDRIVABLE_PIN_TEST_CHIP, undrivable_pin_db
 
 
 @pytest.fixture
@@ -95,11 +95,11 @@ def test_resolve_chip_vpp_refusal_is_not_lifted_by_force(db):
         resolve_chip("M2716@INTEL", db=db, force=True)
 
 
-def test_resolve_chip_adapter_required_raises_not_implemented():
+def test_resolve_chip_undrivable_ce_pin_raises_not_implemented():
     """A row whose pin map puts CE on a pin the shield does not drive as CE is
     refused. The synthetic row is a copy of a real 27C301-layout row."""
-    with pytest.raises(ChipNotImplementedError, match="needs an adapter"):
-        resolve_chip(ADAPTER_REQUIRED_TEST_CHIP, db=adapter_required_db())
+    with pytest.raises(ChipNotImplementedError, match="The chip is not supported."):
+        resolve_chip(UNDRIVABLE_PIN_TEST_CHIP, db=undrivable_pin_db())
 
 
 def test_the_27c301_rows_are_refused_even_with_force(db):
@@ -168,7 +168,7 @@ def test_the_27011_rows_are_refused(db):
 def test_resolve_chip_refuses_a_ce_or_oe_pin_the_shield_does_not_drive(db, name):
     """2532 has CE on pin 20 where the 2716 layout has it on pin 18, and the
     27C301 layout has CE on pin 2. The shield drives CE and OE on fixed pins."""
-    with pytest.raises(ChipNotImplementedError, match="needs an adapter"):
+    with pytest.raises(ChipNotImplementedError, match="The chip is not supported."):
         resolve_chip(name, db)
 
 

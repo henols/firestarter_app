@@ -371,8 +371,8 @@ class EpromDatabase:
     ) -> list[str] | None:
         """Return the signal name of each DIP pin 1..pin_count, from pinouts.json only.
 
-        This is the one source of the pin names. The `info` DIP drawing and the
-        `info --adapter` table both use it. Returns None if the pinout key is unknown.
+        This is the one source of the pin names. The `info` DIP drawing uses it.
+        Returns None if the pinout key is unknown.
 
         - A pin with two functions gets both names, for example "OE/VPP".
         - A static-high pin that is not VCC gets its name from the map's
@@ -421,17 +421,6 @@ class EpromDatabase:
                 pin_signals[p] = f"D{i}"
 
         return [pin_signals.get(p, "NC") for p in range(1, pin_count + 1)]
-
-    def get_adapter_table(self, pin_count: int, pinout_key: str, nc_pins=()) -> list:
-        """
-        Returns [(pin_number, signal_name), ...] for every physical DIP pin 1..pin_count.
-        Derived directly from pinouts.json (`get_pin_signals`). Returns [] if the pinout
-        key is unknown. Used to display adapter wiring via `firestarter info --adapter`.
-        """
-        signals = self.get_pin_signals(pin_count, pinout_key, nc_pins)
-        if signals is None:
-            return []
-        return list(enumerate(signals, start=1))
 
     def map_chip_record(self, ic: dict, manufacturer: str) -> dict:
         """Public alias for `_map_data` — stable surface for callers outside this module.

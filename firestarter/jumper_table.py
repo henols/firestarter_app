@@ -200,7 +200,7 @@ JP4_SILKSCREEN_RULE = '"Only for ROMs with VPP on P1"'
 # Rev 2.2 and later have no JP4 silkscreen rule. The choices are the three header positions.
 JP4_REV22_CHOICES = "board edge, ZIF socket or no jumper"
 
-VPP_UNREACHABLE_TEXT = "Adapter required."
+VPP_UNREACHABLE_TEXT = "Not supported on this revision."
 JP5_A19_TEXT = "Cut JP5."
 NO_ENTRY_FORMAT = (
     "No jumper data for pin map {pin_map}. "
@@ -247,7 +247,7 @@ def notes_for(entry: JumperEntry) -> dict[str, tuple[Note, ...]]:
     """Return the notes of each revision family, from `vpp_lands` and `pin1_signal` only.
 
     - VPP on socket pin 25 (24-pin chip pin 21): only the Rev 2.2 and later JP4 reaches that pin.
-      Rev 0/1 and Rev 2.0/2.1 need an adapter that moves VPP to a pin they can switch.
+      Rev 0/1 and Rev 2.0/2.1 cannot switch VPP on that pin.
     - An address line at or above A19 on pin 1 (`GATED_ADDRESS_BIT`): on Rev 2.x, that bus line
       is the pin-1 VPP switch, which reaches socket pin 1
       through the bridged JP5. Rev 0/1 drives the line as a logic level through D33. Only a 32-pin

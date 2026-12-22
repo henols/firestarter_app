@@ -56,7 +56,7 @@ from firestarter.sdp_honesty import (
 # Allowed 0x0D chip (AT28C256) -- the survivors below use this one to
 # exercise the helper. Every other chip-name constant this module used to
 # carry (the absent chip, the two capability-refused parts, the wrong-
-# protocol part, and the nine adapter-required parts) was pruned with the
+# protocol part, and the nine formerly refused DIP24_2816 parts) was pruned with the
 # gate-order/consent-matrix cases that only they served -- see
 # 132-PRUNE-LEDGER.md section 2.
 _ALLOWED_CHIP = "AT28C256"
