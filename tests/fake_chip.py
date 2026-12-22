@@ -31,7 +31,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
 
-from firestarter.messages import MSG_ERR_NOT_BLANK
+from firestarter.compare import CompareAccumulator
+from firestarter.messages import MSG_ERR_TIMEOUT
 
 
 def _parse_addr_or_size(s: str | None) -> int | None:
@@ -317,14 +318,19 @@ class WriteInitPreflightChip(FakeChip):
         on_result: Any = None,
     ) -> int:
         """Returns an int -- see `FakeChip.check_eprom_blank`.
-        `on_result`: accepted, never invoked -- same rationale as the parent
-        method."""
+
+        Like the real `EpromOperator`: the host compares the read-back with
+        0xFF and hands the `CompareResult` to `on_result`. On a part that is
+        not blank the host stops the read, so the recorded firmware error is
+        `MSG_ERR_TIMEOUT`, the answer to that stop."""
         self.last_firmware_error_code = None
         self.last_firmware_error_message = None
         verdict = super().check_eprom_blank(name, eprom_data, operation_flags)
+        if on_result is not None:
+            accumulator = CompareAccumulator()
+            accumulator.feed(0, b"\xff" * self.memory_size, bytes(self.data))
+            on_result(accumulator.finalise(aborted=verdict != 0))
         if verdict != 0:
-            self.last_firmware_error_code = MSG_ERR_NOT_BLANK
-            self.last_firmware_error_message = (
-                "Error: EPROM not blank at address 0x000000, value 0xAB"
-            )
+            self.last_firmware_error_code = MSG_ERR_TIMEOUT
+            self.last_firmware_error_message = "Operation timed out"
         return verdict

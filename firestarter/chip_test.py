@@ -2567,16 +2567,19 @@ def _dispatch_step(
                     cr.fingerprint.classification if cr.fingerprint else None
                 ),
             }
-        # A failing blank-check carries the firmware's own id and text when the
-        # failure is a firmware refusal, not a host-side compare mismatch: older
-        # firmware's own blank-check pre-flight emits MSG_ERR_NOT_BLANK with the
-        # offending 3-byte ADDRESS and the byte VALUE it read -- the single most
-        # useful datum in a `dev test` failure.
-        code, message = (None, "") if blank_verdict == 0 else _firmware_error(operator)
+        # Not blank is a host-side compare result. The firmware error recorded
+        # with it is the host's own read stop (MSG_ERR_TIMEOUT), not a finding,
+        # so only a check that did not complete carries the firmware's id and
+        # text. The not-blank reason names the first byte that is not 0xFF.
+        code: int | None = None
+        message = ""
+        if blank_verdict == 1:
+            message = _not_blank_reason(compare_evidence)
         if blank_verdict == 0:
             verdict = VERDICT_OK
             status = STATUS_COMPLETE
         elif blank_verdict == 2:
+            code, message = _firmware_error(operator)
             verdict = VERDICT_SKIPPED
             status = STATUS_ERROR
             # The part's blankness is unknown -- the check itself never completed --
@@ -2958,6 +2961,18 @@ def _resolve_write_target(
         "pattern -- the chip is saturated; a UV erase is required before "
         "writing further"
     )
+
+
+def _not_blank_reason(compare_evidence: dict[str, Any] | None) -> str:
+    """The reason of a not-blank blank-check step: the first offset whose byte
+    is not 0xFF, and the byte read there, when the compare recorded them."""
+    if compare_evidence is None or compare_evidence.get("first_offset") is None:
+        return "not blank"
+    offset = compare_evidence["first_offset"]
+    actual = compare_evidence.get("first_actual")
+    if actual is None:
+        return f"not blank at 0x{offset:06X}"
+    return f"not blank at 0x{offset:06X}, read 0x{actual:02X}"
 
 
 def _firmware_error(operator: Any) -> tuple[int | None, str]:
@@ -3393,7 +3408,7 @@ def _dispatch_sdp_leg(
     the ack was observed internally by `eprom_operations.py`'s own check --
     so `True` proves the experiment ran as designed. `False` NEVER means BAD
     by itself -- it routes to `marginal`, naming both candidate causes (the
-    opt-out not honoured by older firmware, or a transport fault).
+    opt-out not honoured, or a transport fault).
 
     ⚠ The full 2x2 polarity proof holds for `OP_WRITE_INHIBITED`:
     `(True, A) -> OK`, `(True, B) -> BAD` -- these two hold the bool
@@ -3545,18 +3560,16 @@ def _dispatch_sdp_leg(
             )
         else:
             # A failed precondition is marginal in BOTH read-back
-            # directions -- BAD here would manufacture a chip-fault report
-            # for a community member running older firmware.
+            # directions -- BAD here would report a chip fault for a
+            # firmware or transport failure.
             verdict, reason = (
                 VERDICT_MARGINAL,
                 (
                     "write_eprom reported failure on the inhibited-write "
                     "precondition — this is a PRECONDITION signal, not the "
                     "verdict. Most likely causes: (1) the 0x86 opt-out "
-                    "ack was not honoured — the connected firmware may predate "
-                    "FLAG_SKIP_SDP_UNLOCK support, run `firestarter fw "
-                    "--install` to update it and retry; or (2) a transport "
-                    "fault. Neither is a chip finding."
+                    "ack was not honoured; or (2) a transport fault. "
+                    "Neither is a chip finding."
                 ),
             )
     else:

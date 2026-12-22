@@ -111,15 +111,16 @@ def test_uv_slot_write_preserves_the_not_blank_finding() -> None:
     """The same run's `blank-check` result carries `verdict == "SKIPPED"`
     (never `NA`: `_reason_text` suppresses an `NA` row's reason to `-` and
     would destroy the finding this step exists to surface), a non-empty
-    `reason`, `error_code == 176` (`MSG_ERR_NOT_BLANK`), and
+    `reason` that names the first byte that is not 0xFF, no firmware error
+    code (the recorded MSG_ERR_TIMEOUT is the host's own read stop), and
     `submit._reason_text(verdict, reason)` returns the reason VERBATIM."""
     chip, _full = _seeded_m27c512_double()
     plan = ct.derive_plan("m27c512", REAL_DB, write_scope="full")
     results = ct.run_plan(plan, chip, REAL_DB, runs=2)
     blank_check = _result(results, ct.OP_BLANK_CHECK)
     assert blank_check.verdict == ct.VERDICT_SKIPPED
-    assert blank_check.reason
-    assert blank_check.error_code == 176
+    assert blank_check.reason.startswith("not blank at 0x"), blank_check.reason
+    assert blank_check.error_code is None
     assert sub._reason_text(blank_check.verdict, blank_check.reason) == (
         blank_check.reason
     )

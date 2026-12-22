@@ -8,10 +8,9 @@ verdict. None of them raises, so `chip_test._run_step`'s
 `except EpromOperationError: ... error_code=exc.error_code` handler is
 STRUCTURALLY UNREACHABLE for those four ops.
 
-The firmware names the cause: for a blank-check failure
-`mem_util_blank_check` emits `MSG_ERR_NOT_BLANK` (0xB0) with the offending
-three-byte ADDRESS and the byte VALUE it read -- the single most useful
-datum in a `dev test` failure.
+The firmware names the cause: a flash erase that leaves the polled byte
+not erased (`flash_util_wait_erase`) emits `MSG_ERR_NOT_BLANK` (0xB0) with
+the three-byte ADDRESS and the byte VALUE it read.
 
 `EpromOperator` therefore records the id and the text on itself and
 `chip_test` reads them back. The return contracts of the four methods stay
@@ -23,7 +22,8 @@ attributes on entry, so a value can never be stale.
 Coverage:
   1. the state machine records id + text off a real firmware ERROR frame
   2. a SUCCESSFUL operation leaves both cleared (no stale carry-over)
-  3. a failing blank-check step carries the id and the text
+  3. a blank-check step that did not complete carries the id and the
+     text; a not-blank step does not carry the host's own read stop
   4. a failing erase step carries them
   5. a failing write step carries them
   6. an OK step carries neither
@@ -53,6 +53,8 @@ from firestarter.eprom_operations import EpromOperator
 from firestarter.messages import (
     MSG_END_DONE,
     MSG_ERR_NOT_BLANK,
+    MSG_ERR_OP_TIMEOUT,
+    MSG_ERR_TIMEOUT,
     MSG_INIT_DONE,
     MSG_MAIN_DONE,
 )
@@ -146,24 +148,43 @@ def test_a_cleared_slot_cannot_carry_a_previous_operations_failure(
 # 3-7: the consuming seam in chip_test.py
 
 
-def test_failing_blank_check_step_carries_the_firmware_id_and_text() -> None:
-    """Coverage 3 -- the step where it matters most. `MSG_ERR_NOT_BLANK`
-    names the offending address and the byte read there."""
-    text = "Blank check failed at 0x000000, read 0xAB"
-    operator = _failing_operator(failing="check_eprom_blank", text=text)
+def test_incomplete_blank_check_step_carries_the_firmware_id_and_text() -> None:
+    """Coverage 3. A blank check that did not complete (verdict 2) carries
+    the firmware's own id and text after the "did not complete" reason."""
+    text = "Operation timed out"
+    operator = _failing_operator(
+        failing="check_eprom_blank", code=MSG_ERR_OP_TIMEOUT, text=text
+    )
+    operator.check_eprom_blank.return_value = 2
+    step = ct.Step(op=ct.OP_BLANK_CHECK, supported=True, reason="")
+
+    result = ct._dispatch_step(_CHIP, step, _eprom_data(), operator, runs=1)
+
+    assert result.verdict == ct.VERDICT_SKIPPED
+    assert result.status == ct.STATUS_ERROR
+    assert result.error_code == MSG_ERR_OP_TIMEOUT
+    assert result.reason.endswith(f": {text}"), result.reason
+
+
+def test_not_blank_step_does_not_carry_the_read_stop_error() -> None:
+    """A not-blank verdict ends with the host's own read stop, which records
+    MSG_ERR_TIMEOUT. That error is not a finding: the step has no error code,
+    and its reason is the not-blank finding."""
+    operator = _failing_operator(
+        failing="check_eprom_blank", code=MSG_ERR_TIMEOUT, text="Operation timed out"
+    )
     step = ct.Step(op=ct.OP_BLANK_CHECK, supported=True, reason="")
 
     result = ct._dispatch_step(_CHIP, step, _eprom_data(), operator, runs=1)
 
     assert result.verdict == ct.VERDICT_BAD
-    assert result.error_code == MSG_ERR_NOT_BLANK
-    assert result.reason == text
+    assert result.error_code is None
+    assert result.reason == "not blank"
 
 
 def test_failing_erase_step_carries_the_firmware_id_and_text() -> None:
-    """Coverage 4. The firmware's CMD_ERASE END phase is a full-device blank
-    check, so a partial erase surfaces at the erase step as
-    MSG_ERR_NOT_BLANK."""
+    """Coverage 4. A flash erase that leaves the polled byte not erased
+    surfaces at the erase step as MSG_ERR_NOT_BLANK."""
     text = "Blank check failed at 0x000000, read 0xAB"
     operator = _failing_operator(failing="erase_eprom", text=text)
     step = ct.Step(op=ct.OP_ERASE, supported=True, reason="", destructive=True)
@@ -176,9 +197,9 @@ def test_failing_erase_step_carries_the_firmware_id_and_text() -> None:
 
 
 def test_failing_write_step_carries_the_firmware_id_and_text() -> None:
-    """Coverage 5. `eprom_write_init` runs erase-then-blank-check, so the
-    write step fails with the SAME firmware error as the erase step -- the
-    evidence that several BAD verdicts have one cause."""
+    """Coverage 5. A flash write erases first, so the write step fails with
+    the SAME firmware error as the erase step -- the evidence that several
+    BAD verdicts have one cause."""
     text = "Blank check failed at 0x000000, read 0xAB"
     operator = _failing_operator(failing="write_eprom", text=text)
     step = ct.Step(
