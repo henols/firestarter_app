@@ -175,10 +175,152 @@ class TestSram28KeyComesFromAddressWidth:
         assert build_db.sram28_key(mem_size) == key
 
     def test_type4_sram_resolves_by_width(self):
-        def resolve(mem_size):
+        def resolve(variant, mem_size):
             return build_db.resolve_pinout_key(
-                28, 0x4126, 0, pm_idx=0, proto_id=0x07, type_int=4, mem_size=mem_size
+                28, variant, 0, pm_idx=0, proto_id=0x07, type_int=4, mem_size=mem_size
             )
 
-        assert resolve(8192) == "DIP28_6264"
-        assert resolve(32768) == "DIP28_28C256"
+        assert resolve(0x4100, 8192) == "DIP28_6264"
+        assert resolve(0x4126, 8192) == "DIP28_NVRAM_8K"
+        assert resolve(0x4126, 32768) == "DIP28_28C256"
+
+
+class TestNvram8kDoesNotHoldPin26High:
+    """henols/firestarter#286: pin 26 is the open-drain IRQ/FT output of the
+    M48T59 and NC on the other 13-bit variant_lo 0x26 rows (DS1225(RW),
+    BQ4010YMA(RW), FM1608, FM16W08). M48T08 (0x2E, E2 on pin 26) and the 6264
+    class (0x00, CS2 on pin 26) keep the map that holds pin 26 high."""
+
+    @pytest.mark.parametrize(
+        ("variant_lo", "key"),
+        [(0x26, "DIP28_NVRAM_8K"), (0x2E, "DIP28_6264"), (0x00, "DIP28_6264")],
+    )
+    def test_13_bit_sram_by_variant_lo(self, variant_lo, key):
+        assert build_db.sram28_key(8192, variant_lo) == key
+
+    def test_15_bit_sram_ignores_variant_lo(self):
+        assert build_db.sram28_key(32768, 0x26) == "DIP28_28C256"
+
+    def test_classify_reroute_keeps_the_variant(self):
+        """classify() re-routes a 28-pin SRAM row with an EPROM protocol through
+        sram28_key(); it must pass variant_lo on."""
+        _, algorithm, key = build_db.classify(
+            4, 0x07, 0, 0, "DIP28_6264", 8192, variant_lo=0x26
+        )
+        assert (algorithm, key) == (0x28, "DIP28_NVRAM_8K")
+
+
+class TestAt29c256HasWeOnPin1:
+    """henols/firestarter#277: the only 28-pin pin-map-0 protocol 0x05 rows are
+    AT29C256 and AT29LV256, with WE on pin 1 and A14 on pin 27."""
+
+    def test_resolves_to_its_own_map(self):
+        key = build_db.resolve_pinout_key(
+            28, 0x7701, 0, pm_idx=0, proto_id=0x05, type_int=1, mem_size=32768
+        )
+        assert key == "DIP28_AT29C256"
+
+    def test_the_map_has_we_on_pin_1_and_a14_on_pin_27(self):
+        pins = build_db._PINOUTS["DIP28_AT29C256"]["pins"]
+        assert pins["rw-pin"] == [1]
+        assert pins["address-bus-pins"][14] == 27
+
+
+class TestThirtyTwoPinSram:
+    """henols/firestarter#314 and #287: a 32-pin SRAM has WE on pin 29, A14 on
+    pin 3 and A15 on pin 31. Pin 30 is held high at 17 address bits or fewer."""
+
+    @pytest.mark.parametrize(
+        ("mem_size", "key"),
+        [
+            (65536, "DIP32_SRAM_CS2"),
+            (131072, "DIP32_SRAM_CS2"),
+            (262144, "DIP32_SRAM"),
+            (524288, "DIP32_SRAM"),
+        ],
+    )
+    def test_type4_resolves_by_width(self, mem_size, key):
+        resolved = build_db.resolve_pinout_key(
+            32, 0x5100, 0, pm_idx=0, proto_id=0x29, type_int=4, mem_size=mem_size
+        )
+        assert resolved == key
+
+    def test_the_maps_have_the_jedec_sram_pins(self):
+        for key in ("DIP32_SRAM", "DIP32_SRAM_CS2"):
+            pins = build_db._PINOUTS[key]["pins"]
+            assert pins["rw-pin"] == [29], key
+            assert pins["address-bus-pins"][14] == 3, key
+            assert pins["address-bus-pins"][15] == 31, key
+        assert build_db._PINOUTS["DIP32_SRAM_CS2"]["pins"]["static-high-pins"] == [30]
+
+
+class TestResetOnPin1:
+    """henols/firestarter#279: a 0x05/0x06 row whose infoic map bonds pin 1 with
+    18 address lines or fewer has /RESET on pin 1, held high on DIP32_29F002."""
+
+    _MAP = 12
+
+    def _resolve(self, bonded, mem_size):
+        return build_db.resolve_pinout_key(
+            32,
+            0x7180,
+            0,
+            pm_idx=self._MAP,
+            proto_id=0x06,
+            type_int=1,
+            mem_size=mem_size,
+            bonded_pins=bonded,
+        )
+
+    def test_pin_1_bonded_below_19_lines_is_reset(self):
+        assert self._resolve(frozenset({1, 31}), 262144) == "DIP32_29F002"
+        assert self._resolve(frozenset({1, 31}), 131072) == "DIP32_29F002"
+
+    def test_pin_1_unbonded_stays_on_the_flash_map(self):
+        assert self._resolve(frozenset({31}), 262144) == "DIP32_SST39SF040"
+
+    def test_pin_1_as_a18_stays_on_the_flash_map(self):
+        assert self._resolve(frozenset({1, 31}), 524288) == "DIP32_SST39SF040"
+
+    def test_no_mask_keeps_the_flash_map(self):
+        assert self._resolve(None, 262144) == "DIP32_SST39SF040"
+
+    def test_the_map_holds_pin_1_high(self):
+        pins = build_db._PINOUTS["DIP32_29F002"]["pins"]
+        assert pins["static-high-pins"] == [1]
+        assert 1 not in pins["address-bus-pins"]
+
+
+class TestBootBlockRpOnPin30:
+    """henols/firestarter#267: the protocol 0x10 rows of map 10 with variant_lo
+    0x10/0x11 are the 28F001BX class, with RP# on pin 30. The map leaves pin 30
+    unbonded, so only variant_lo finds them."""
+
+    @pytest.mark.parametrize(
+        ("pm_idx", "variant_lo", "key"),
+        [
+            (10, 0x10, "DIP32_28F001BX"),
+            (10, 0x11, "DIP32_28F001BX"),
+            (10, 0x00, "DIP32_28F020"),
+            (10, 0x13, "DIP32_28F020"),
+            (12, 0x10, "DIP32_28F020"),
+        ],
+    )
+    def test_resolves_by_map_and_variant_lo(self, pm_idx, variant_lo, key):
+        resolved = build_db.resolve_pinout_key(
+            32,
+            0x7B00 | variant_lo,
+            0,
+            pm_idx=pm_idx,
+            proto_id=0x10,
+            type_int=1,
+            mem_size=131072,
+        )
+        assert resolved == key
+
+    def test_the_map_holds_pin_30_high(self):
+        pins = build_db._PINOUTS["DIP32_28F001BX"]["pins"]
+        assert pins["static-high-pins"] == [30]
+        assert 30 not in pins["address-bus-pins"]
+        assert pins["vpp-pin"] == [1]
+        assert pins["rw-pin"] == [31]

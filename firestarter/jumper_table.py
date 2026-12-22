@@ -114,11 +114,18 @@ def derive_vpp_landing(pins: Mapping[str, Any], pin_count: int) -> VppLanding | 
 
 
 def derive_pin1_signal(pins: Mapping[str, Any]) -> str:
-    """Return the signal on the chip's pin 1: "VPP", "NC", "A<n>", or "UNASSIGNED"."""
+    """Return the signal on the chip's pin 1: "VPP", "NC", "HIGH", "WE", "A<n>", or "UNASSIGNED".
+
+    "HIGH" is a control input that the map holds high, for example /RESET.
+    """
     if 1 in _pin_list(pins, "vpp-pin"):
         return "VPP"
     if 1 in _pin_list(pins, "nc-pin"):
         return "NC"
+    if 1 in _pin_list(pins, "static-high-pins"):
+        return "HIGH"
+    if 1 in _pin_list(pins, "rw-pin"):
+        return "WE"
     address = _pin_list(pins, "address-bus-pins")
     if 1 in address:
         return f"A{address.index(1)}"
@@ -377,6 +384,16 @@ JUMPER_TABLE: Mapping[str, JumperEntry] = {
         rev20_jp4=Jp4Rev20.OPEN,
         rev22_jp4=Jp4Rev22.NO_JUMPER,
     ),
+    # The DIP28_28C256 settings. Chip pin 1 is WE, on the same socket pin as A14 of the 28C256.
+    "DIP28_AT29C256": JumperEntry(
+        vpp_lands=VppLanding.NONE,
+        pin1_signal="WE",
+        jp1=Jp1.A13,
+        jp2=Jp2.VCC,
+        jp3=Jp3.NO_JUMPER,
+        rev20_jp4=Jp4Rev20.OPEN,
+        rev22_jp4=Jp4Rev22.NO_JUMPER,
+    ),
     # Chip pin 26 is NC on these maps, so JP1 is A13 only to agree with the other 28-pin maps.
     "DIP28_28C64": JumperEntry(
         vpp_lands=VppLanding.NONE,
@@ -388,6 +405,16 @@ JUMPER_TABLE: Mapping[str, JumperEntry] = {
         rev22_jp4=Jp4Rev22.NO_JUMPER,
     ),
     "DIP28_6264": JumperEntry(
+        vpp_lands=VppLanding.NONE,
+        pin1_signal="NC",
+        jp1=Jp1.A13,
+        jp2=Jp2.VCC,
+        jp3=Jp3.NO_JUMPER,
+        rev20_jp4=Jp4Rev20.OPEN,
+        rev22_jp4=Jp4Rev22.NO_JUMPER,
+    ),
+    # The DIP28_6264 settings. Pin 26 is not held high: the A13 net stays low.
+    "DIP28_NVRAM_8K": JumperEntry(
         vpp_lands=VppLanding.NONE,
         pin1_signal="NC",
         jp1=Jp1.A13,
@@ -449,6 +476,46 @@ JUMPER_TABLE: Mapping[str, JumperEntry] = {
     "DIP32_SST39SF040": JumperEntry(
         vpp_lands=VppLanding.NONE,
         pin1_signal="A18",
+        jp1=Jp1.A13,
+        jp2=Jp2.A17,
+        jp3=Jp3.NO_JUMPER,
+        rev20_jp4=Jp4Rev20.OPEN,
+        rev22_jp4=Jp4Rev22.NO_JUMPER,
+    ),
+    # The DIP32_28F020 settings. JP2 gives socket pin 30 the A17 net, which holds RP# high.
+    "DIP32_28F001BX": JumperEntry(
+        vpp_lands=VppLanding.SOCKET_1,
+        pin1_signal="VPP",
+        jp1=Jp1.A13,
+        jp2=Jp2.A17,
+        jp3=Jp3.PIN32,
+        rev20_jp4=Jp4Rev20.OPEN,
+        rev22_jp4=Jp4Rev22.NO_JUMPER,
+    ),
+    # The DIP32_SST39SF040 settings. Chip pin 1 is /RESET, held high on the A18 bus line.
+    "DIP32_29F002": JumperEntry(
+        vpp_lands=VppLanding.NONE,
+        pin1_signal="HIGH",
+        jp1=Jp1.A13,
+        jp2=Jp2.A17,
+        jp3=Jp3.NO_JUMPER,
+        rev20_jp4=Jp4Rev20.OPEN,
+        rev22_jp4=Jp4Rev22.NO_JUMPER,
+    ),
+    # The DIP32_SST39SF040 settings. WE is on chip pin 29, which needs no jumper.
+    "DIP32_SRAM": JumperEntry(
+        vpp_lands=VppLanding.NONE,
+        pin1_signal="A18",
+        jp1=Jp1.A13,
+        jp2=Jp2.A17,
+        jp3=Jp3.NO_JUMPER,
+        rev20_jp4=Jp4Rev20.OPEN,
+        rev22_jp4=Jp4Rev22.NO_JUMPER,
+    ),
+    # The DIP32_SRAM settings. JP2 gives socket pin 30 the A17 net, which holds CS2 high.
+    "DIP32_SRAM_CS2": JumperEntry(
+        vpp_lands=VppLanding.NONE,
+        pin1_signal="NC",
         jp1=Jp1.A13,
         jp2=Jp2.A17,
         jp3=Jp3.NO_JUMPER,

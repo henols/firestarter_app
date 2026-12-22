@@ -102,8 +102,10 @@ class TestVariantDecodeClassification:
                 f"(SRAM single-rail rewrite, no longer bypassed by the relabel), "
                 f"got {vcc_mv!r}"
             )
-            assert pinout == "DIP28_6264", (
-                f"{mfg}/{chip.get('part_number')}: expected pinout='DIP28_6264', "
+            # variant_lo 0x26: pin 26 is NC on the FM1608 and is not held
+            # high (DIP28_NVRAM_8K, henols/firestarter#286).
+            assert pinout == "DIP28_NVRAM_8K", (
+                f"{mfg}/{chip.get('part_number')}: expected pinout='DIP28_NVRAM_8K', "
                 f"got {pinout!r}"
             )
 
@@ -136,6 +138,7 @@ class TestIntel28fVppOnAddressPin:
     them. Their pin map has no VPP pin, so they have no vpp_mv."""
 
     _SST28 = {"SST28SF040", "SST28LF040", "SST28VF040"}
+    _BOOT_BLOCK = {"P28F001BX-T", "P28F001BX-B", "CAT28F001P-T", "CAT28F001P-B"}
 
     def test_the_sst28_rows_keep_algorithm_0x10_and_have_no_vpp(self):
         found = {
@@ -166,12 +169,20 @@ class TestIntel28fVppOnAddressPin:
             assert chip["electrical"]["vpp_mv"] == 12000, f"{mfg}/{chip['part_number']}"
 
     def test_every_other_intel_28f_row_has_we_on_pin_31(self):
-        """DIP32_STD has no WE, so pin 31 stayed low through every read."""
+        """DIP32_STD has no WE, so pin 31 stayed low through every read.
+
+        The 28F001BX-class rows use DIP32_28F001BX, which also holds RP# (pin 30)
+        high (henols/firestarter#267). Both maps have WE on pin 31."""
         for mfg, chip in _all_chips(_load_db()):
             if chip["programming"]["algorithm"] == 0x10 and not (
                 _aliases(chip) & self._SST28
             ):
-                assert chip["pinout"] == "DIP32_28F020", f"{mfg}/{chip['part_number']}"
+                expected = (
+                    "DIP32_28F001BX"
+                    if _aliases(chip) & self._BOOT_BLOCK
+                    else "DIP32_28F020"
+                )
+                assert chip["pinout"] == expected, f"{mfg}/{chip['part_number']}"
 
 
 class TestVppByteVcc:
@@ -618,7 +629,10 @@ class TestThirtyTwoPinVariantLoDispatch:
             (12, 0x11, 0x10, 524288, "DIP32_28F020"),
             (12, 0x12, 0x10, 524288, "DIP32_28F020"),
             (12, 0x13, 0x10, 524288, "DIP32_28F020"),
-            (0, 0x00, 0x0E, 131072, "DIP32_SST39SF040"),
+            (10, 0x10, 0x10, 131072, "DIP32_28F001BX"),
+            (10, 0x11, 0x10, 131072, "DIP32_28F001BX"),
+            (10, 0x13, 0x10, 131072, "DIP32_28F020"),
+            (0, 0x00, 0x0E, 131072, "DIP32_SRAM_CS2"),
         ],
     )
     def test_thirty_two_pin_0x08_dispatch_forks_on_variant_lo(

@@ -163,9 +163,31 @@ _MOVED_PIN_MAPS = {
         "28C512/28C010/28C020/28C040 chips now use DIP32_28C040.",
     ),
     "DIP28_JEDEC_SRAM_8K": (
-        ("DIP28_6264",),
+        ("DIP28_6264", "DIP28_NVRAM_8K"),
         "Your pin-map override for DIP28_JEDEC_SRAM_8K is not used. 8K SRAM and "
-        "FRAM chips now use DIP28_6264.",
+        "FRAM chips now use DIP28_6264 or DIP28_NVRAM_8K.",
+    ),
+    "DIP28_6264": (
+        ("DIP28_NVRAM_8K",),
+        "Your pin-map override for DIP28_6264 no longer applies to the 8K NVRAM "
+        "and FRAM chips (DS1225, BQ4010, FM1608, FM16W08, M48T59). They use "
+        "DIP28_NVRAM_8K, which does not hold pin 26 high.",
+    ),
+    "DIP28_28C256": (
+        ("DIP28_AT29C256",),
+        "Your pin-map override for DIP28_28C256 no longer applies to AT29C256 and "
+        "AT29LV256 (WE on pin 1, A14 on pin 27). They use DIP28_AT29C256.",
+    ),
+    "DIP32_SST39SF040": (
+        ("DIP32_29F002", "DIP32_SRAM", "DIP32_SRAM_CS2"),
+        "Your pin-map override for DIP32_SST39SF040 no longer applies to the flash "
+        "chips with RESET on pin 1 (DIP32_29F002) or to 32-pin SRAM, which has WE "
+        "on pin 29 (DIP32_SRAM, DIP32_SRAM_CS2).",
+    ),
+    "DIP32_28F020": (
+        ("DIP32_28F001BX",),
+        "Your pin-map override for DIP32_28F020 no longer applies to 28F001BX and "
+        "CAT28F001P chips (RP# on pin 30). They use DIP32_28F001BX.",
     ),
 }
 
@@ -319,9 +341,20 @@ class EpromDatabase:
                         f"Pin function '{source}' with pin number {pin_to_check} not in pin_conversions for {pins}-pin EPROM."
                     )
 
-        if "static-high-pins" in pin_map_data and pins in pin_conversions:
+        static_high_pins = list(pin_map_data.get("static-high-pins", []))
+        if pins == 24:
+            # A 24-pin chip's VCC pin is socket pin 28, bus line 13. On Rev 2.x
+            # the socket pin gets +5 V only while line 13 is high (Q11 drives
+            # Q12); while it is low, R27 pulls the pin to 0 V. On Rev 0/1, JP1
+            # gives the pin +5 V and line 13 has no effect. So every 24-pin map
+            # holds its VCC line high (henols/firestarter#302).
+            vcc = pin_map_data.get("vcc-pin", [])
+            for pin in vcc if isinstance(vcc, list) else [vcc]:
+                if pin not in static_high_pins:
+                    static_high_pins.append(pin)
+        if static_high_pins and pins in pin_conversions:
             static_high = []
-            for pin in pin_map_data["static-high-pins"]:
+            for pin in static_high_pins:
                 if pin in pin_conversions[pins]:
                     static_high.append(pin_conversions[pins][pin])
                 else:
@@ -342,7 +375,9 @@ class EpromDatabase:
         `info --adapter` table both use it. Returns None if the pinout key is unknown.
 
         - A pin with two functions gets both names, for example "OE/VPP".
-        - A static-high pin that is not VCC is an active-high chip enable: "CE2".
+        - A static-high pin that is not VCC gets its name from the map's
+          `static-high-names` (for example "RST" or "RP"). With no name it is an
+          active-high chip enable: "CE2".
         - An address pin in `nc_pins` (unbonded on this chip) and a pin with no
           function are "NC".
         """
@@ -372,14 +407,10 @@ class EpromDatabase:
         _assign(pin_map_data.get("pgm-pin"), "PGM")
         _assign(pin_map_data.get("rw-pin"), "WE")
         _assign(pin_map_data.get("vpp-pin"), "VPP")  # "OE/VPP" when shared
-        _assign(
-            [
-                p
-                for p in _pins(pin_map_data.get("static-high-pins"))
-                if p not in vcc_pins
-            ],
-            "CE2",
-        )
+        static_high_names = pin_map_data.get("static-high-names", {})
+        for p in _pins(pin_map_data.get("static-high-pins")):
+            if p not in vcc_pins:
+                _assign(p, static_high_names.get(str(p), "CE2"))
 
         for i, p in enumerate(_pins(pin_map_data.get("address-bus-pins"))):
             if p not in pin_signals and p not in nc_pins:

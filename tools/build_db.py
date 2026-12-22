@@ -281,15 +281,39 @@ def address_width(mem_size):
     return (mem_size - 1).bit_length()
 
 
-def sram28_key(mem_size):
+def sram28_key(mem_size, variant_lo=None):
     """Pin map of a 28-pin JEDEC SRAM/FRAM, chosen by its address width.
 
     Pin 26 is A13 on a 15-bit (62256) part and CS2 or NC on a 13-bit (6264)
     part, and pin 1 is A14 or NC. infoic gives no other field that tells them
     apart: FM1608 and FM1808 share variant 0x4126 and pin_map 0, and map 0
     carries no connectivity.
+
+    A 13-bit part of variant_lo 0x26 gets DIP28_NVRAM_8K, which does not hold
+    pin 26 high: DS1225(RW), BQ4010YMA(RW), FM1608, FM16W08 and M48T59. Pin 26
+    is NC on all but the M48T59, where it is the open-drain IRQ/FT output
+    (henols/firestarter#286). M48T08 (variant_lo 0x2E) has E2 on pin 26 and the
+    6264 class (0x00) has CS2 there, so they keep DIP28_6264.
+    [VERIFIED: infoic.xml @ a8efaedc — the 13-bit 28-pin pin-map-0 SRAM rows
+     are variant_lo 0x00 (6264, W2464, DS1225/BQ4010 TEST), 0x26 (the eight
+     rows above) and 0x2E (M48T08 group); M48T59.pdf p.2, p.12]
     """
-    return "DIP28_6264" if address_width(mem_size) <= 13 else "DIP28_28C256"
+    if address_width(mem_size) > 13:
+        return "DIP28_28C256"
+    return "DIP28_NVRAM_8K" if variant_lo == 0x26 else "DIP28_6264"
+
+
+def sram32_key(mem_size):
+    """Pin map of a 32-pin JEDEC SRAM/NVRAM, chosen by its address width.
+
+    A 32-pin SRAM has WE on pin 29, A14 on pin 3 and A15 on pin 31, not the
+    flash pins of DIP32_SST39SF040 (henols/firestarter#314). Pin 30 is A17 on
+    an 18- or 19-bit part, and CS2 (628128, W24010) or NC (DS1245, BQ4013,
+    M48T128) on a part of 17 bits or fewer, where it is held high
+    (henols/firestarter#287).
+    [VERIFIED: HM628128D.pdf p.3, p.5; DS1245Y-AB.pdf p.1; M48T128Y.pdf Fig. 1]
+    """
+    return "DIP32_SRAM_CS2" if address_width(mem_size) <= 17 else "DIP32_SRAM"
 
 
 # The keys infoic pin maps 21 and 22 (variant_lo 0x13) resolve to.
@@ -305,6 +329,7 @@ def resolve_pinout_key(
     type_int=1,
     mem_size=0,
     pin_map_raw=None,
+    bonded_pins=None,
 ):
     """Resolve the firestarter pinout key for a chip.
 
@@ -313,6 +338,9 @@ def resolve_pinout_key(
     tables. pm_idx is the low byte of infoic.xml's pin_map attribute and
     identifies the layout cluster; variant_lo (variant & 0xFF) sub-discriminates
     within it, and the full pin_map_raw splits a cluster that shares both.
+
+    bonded_pins is the set of chip pins that the row's infoic.xml <maps> mask
+    bonds (bonded_chip_pins()), or None when the map carries no mask.
 
     Returns a key such as "DIP24_2816", or None when the chip cannot be
     classified — None triggers the fail-safe skip in main().
@@ -369,9 +397,14 @@ def resolve_pinout_key(
         elif pm_idx == 0:
             # SRAM/NVRAM (type=4 or SRAM proto) or 5V flash (proto=0x05)
             if type_int == 4 or proto_id in {0x27, 0x28, 0x29}:
-                key = sram28_key(mem_size)
+                key = sram28_key(mem_size, variant_lo)
             elif proto_id == 0x05:
-                key = "DIP28_28C256"  # AT29C256 5V flash; same layout class
+                # AT29C256 / AT29LV256: WE on pin 1 and A14 on pin 27, the
+                # reverse of the AT28C256 (henols/firestarter#277).
+                # [VERIFIED: infoic.xml @ a8efaedc — the only 28-pin pin-map-0
+                #  protocol 0x05 rows are AT29C256 and AT29LV256;
+                #  AT29C256.pdf p.1 DIP Top View]
+                key = "DIP28_AT29C256"
             else:
                 key = None
         else:
@@ -379,12 +412,33 @@ def resolve_pinout_key(
 
     elif pin_count == 32:
         if pm_idx == 0:
-            # SRAM/NVRAM (type=4; proto 0x0E/0x29) — JEDEC 32-pin SRAM layout
-            key = "DIP32_SST39SF040"  # WE=31, no VPP
+            # SRAM/NVRAM (type=4; proto 0x0E/0x29): JEDEC 32-pin SRAM layout,
+            # WE on pin 29 (sram32_key).
+            if type_int == 4 or proto_id in {0x0E, 0x27, 0x28, 0x29}:
+                key = sram32_key(mem_size)
+            else:
+                key = "DIP32_SST39SF040"
         elif pm_idx in {5, 7, 9, 10, 11, 12, 13}:
             # Mixed flash/EPROM families — proto_id discriminates
             if proto_id in {0x05, 0x06}:
-                key = "DIP32_SST39SF040"  # 5V flash; no VPP, WE=31
+                # 5V flash; no VPP, WE=31. A map that bonds pin 1 on a part
+                # with 18 address lines or fewer uses pin 1 as a control
+                # input: /RESET, which must be high (henols/firestarter#279).
+                # The N parts (pin 1 NC) leave pin 1 unbonded.
+                # [VERIFIED: infoic.xml @ a8efaedc — the 0x05/0x06 rows of
+                #  maps 5/7/9-13 that bond pin 1 below 19 address lines are the
+                #  40 variant_lo 0x80 rows (Am29F002B, AT49F001/002, A29001/002,
+                #  AS29F002, HY29F002T, M29F002, MBM29F002, MX29F002/022,
+                #  W49F002U, EN29F002A); AM29F002B.pdf p.10, AT49F002A.pdf p.4,
+                #  W49F002U.pdf p.3]
+                if (
+                    bonded_pins is not None
+                    and 1 in bonded_pins
+                    and address_width(mem_size) <= 18
+                ):
+                    key = "DIP32_29F002"
+                else:
+                    key = "DIP32_SST39SF040"
             elif proto_id == 0x10 and pm_idx == 13:
                 # SST28SF040 / SST28LF040 / SST28VF040 SuperFlash: A18 on pin 1
                 # and WE on pin 31, like the 0x06 rows on the same map.
@@ -397,6 +451,16 @@ def resolve_pinout_key(
                 # [VERIFIED: infoic.xml — proto 0x10 on maps 5/7/9/10/11/12 is
                 #  the 28F256-28F020 family, 18 address lines or fewer]
                 key = "DIP32_28F020"
+                if pm_idx == 10 and variant_lo in (0x10, 0x11):
+                    # 28F001BX boot-block parts (0x10 top, 0x11 bottom):
+                    # RP# on pin 30 must be high (henols/firestarter#267).
+                    # The catalog map leaves pin 30 unbonded, so the bond
+                    # mask cannot find it.
+                    # [VERIFIED: infoic.xml @ a8efaedc — map 10 / variant_lo
+                    #  0x10/0x11 in protocol 0x10 is P28F001BX-T/-B and
+                    #  CAT28F001P-T/-B only; 28F001BX.pdf p.7, p.8;
+                    #  CAT28F001P.pdf p.7, p.10]
+                    key = "DIP32_28F001BX"
             elif proto_id == 0x0D:
                 # 5V EEPROM; WE=31, no VPP.
                 # [VERIFIED: infoic.xml <maps> 9/11/13 bond pin 31, not pin 30]
@@ -430,7 +494,7 @@ def resolve_pinout_key(
     return key
 
 
-def classify(type_int, proto_id, pm_idx, flags, pinout_key, mem_size):
+def classify(type_int, proto_id, pm_idx, flags, pinout_key, mem_size, variant_lo=None):
     """The sole chip-classification path.
 
     Keyed on the fields the upstream implementation classifies by: `type` (MP_MEMORY=0x01 /
@@ -444,6 +508,9 @@ def classify(type_int, proto_id, pm_idx, flags, pinout_key, mem_size):
       - algorithm is the firmware-dispatch protocol_id integer,
       - pinout_key is possibly re-routed. Only the type=4 28-pin SRAM/FRAM arm
         re-routes it; every other arm returns it unchanged.
+
+    variant_lo (variant & 0xFF) goes to sram28_key() for that re-route. It is
+    the pinout sub-discriminator of DECODE-NOTES.md §1, not a classifier.
 
     Arm order:
       1. SRAM/FRAM/NVRAM — type=4 (MP_SRAM) authoritative, or an SRAM-family
@@ -468,7 +535,7 @@ def classify(type_int, proto_id, pm_idx, flags, pinout_key, mem_size):
             # DIP28_28C256). 24-pin SRAM (FM1208) already resolves to DIP24_6116
             # via resolve_pinout_key (pm_idx=0) — leave it.
             if pinout_key is not None and pinout_key.startswith("DIP28"):
-                pinout_key = sram28_key(mem_size)
+                pinout_key = sram28_key(mem_size, variant_lo)
         else:
             algorithm = proto_id
         return "SRAM", algorithm, pinout_key
@@ -792,6 +859,14 @@ def main():
 
                 # --- SYNTHESIZE "COMPLETE" DATA ---
 
+                # The chip pins that the row's infoic map bonds, or None when
+                # the map has no mask (map 0, the SRAM/NVRAM cluster).
+                _bonded = (
+                    bonded_chip_pins(infoic_maps[pm_idx], pin_count)
+                    if pm_idx in infoic_maps
+                    else None
+                )
+
                 # Step 1: Resolve pinout key (principled)
                 pinout_key = resolve_pinout_key(
                     pin_count,
@@ -802,6 +877,7 @@ def main():
                     type_int=type_int,
                     mem_size=mem_size,
                     pin_map_raw=pin_map_raw,
+                    bonded_pins=_bonded,
                 )
 
                 # Step 2: fail-safe — skip unclassifiable chips entirely.
@@ -823,7 +899,13 @@ def main():
                 # upstream protocol_id, so capture it here, before that.
                 _upstream_proto_id = proto_id
                 _etype, proto_id, pinout_key = classify(
-                    type_int, proto_id, pm_idx, flags, pinout_key, mem_size
+                    type_int,
+                    proto_id,
+                    pm_idx,
+                    flags,
+                    pinout_key,
+                    mem_size,
+                    variant_lo=variant & 0xFF,
                 )
 
                 _d_vpp_mv = decode_vpp_mv(voltages)
@@ -866,6 +948,10 @@ def main():
                 )
                 mem_size = _decoded_view["electrical.size_bytes"]
                 pin_count = _decoded_view["electrical.pin_count"]
+                if _bonded is not None:
+                    # An override can change pin_count; the bond check below
+                    # uses the row's final pin count.
+                    _bonded = bonded_chip_pins(infoic_maps[pm_idx], pin_count)
                 _d_vpp_mv = _decoded_view["electrical.vpp_mv"]
                 _d_vcc_mv = _decoded_view["electrical.vcc_mv"]
                 _d_vdd_mv = _decoded_view["electrical.vdd_mv"]
@@ -939,8 +1025,7 @@ def main():
                     },
                     "pinout": pinout_key,
                 }
-                if pm_idx in infoic_maps:
-                    _bonded = bonded_chip_pins(infoic_maps[pm_idx], pin_count)
+                if _bonded is not None:
                     # A line inside the chip's address width must be bonded
                     # too: the host drives A0 .. A(width-1).
                     _unbonded = unbonded_function_pins(pinout_key, _bonded) + [

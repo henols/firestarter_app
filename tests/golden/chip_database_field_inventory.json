@@ -21,7 +21,8 @@
     "intel28f_vpp_pin_update": "top-level unsupported_reason 10 -> 12, re-derived by the same independent traversal: build_db.py marks an algorithm 0x10 row protocol-not-implemented, with a reason, when it needs pin 1 or pin 31 as an address line, because the 0x10 handler puts 12V on pin 1 and uses pin 31 as WE. Only the two SST rows (SST28SF040, SST28LF040/VF040) trip it (henols/firestarter#154). Every other number is unchanged.",
     "low_vcc_update": "top-level unsupported_reason 12 -> 131, re-derived by the same independent traversal: build_db.py decodes the VCC index in the low nibble of the VPP byte and marks a row protocol-not-implemented, with a reason, when its operating VCC is below 4.5V, because the shield supplies 5V. 119 supported rows trip it: the 3V LV/BV/VF/LE/VE parts and the (RW3.3V) SRAM rows. SST28LF040 already had a reason. Every other number is unchanged.",
     "page_size_override_update": "programming.page_size 64 -> 66, re-derived by the same independent traversal: programming.page_size is now an overridable decoded field, and tools/datasheet_overrides.json delivers the vendored-datasheet values for CATALYST(CSI)/CAT28C64B (32 bytes) and XICOR/X2864AP (16 bytes), two promoted DIP28_28C64 rows that previously fell back to the firmware 64-byte floor (henols/firestarter#157). Every other number is unchanged.",
-    "fm16w08_vcc_update": "top-level unsupported_reason 131 -> 130, re-derived by the same independent traversal: the RAMTRON FM16W08 row now has a datasheet-cited electrical.vcc_mv override (3300 -> 5000, datasheet range 2.7-5.5 V), so the 4.5 V gate no longer refuses it (henols/firestarter#171). Every other number is unchanged."
+    "fm16w08_vcc_update": "top-level unsupported_reason 131 -> 130, re-derived by the same independent traversal: the RAMTRON FM16W08 row now has a datasheet-cited electrical.vcc_mv override (3300 -> 5000, datasheet range 2.7-5.5 V), so the 4.5 V gate no longer refuses it (henols/firestarter#171). Every other number is unchanged.",
+    "pin_map_from_catalog_update": "top-level nc_pins 221 -> 217, re-derived by the same independent traversal: build_db.py gives the four 28F001BX-class rows (P28F001BX-T/-B, CAT28F001P-T/-B) the new DIP32_28F001BX pin map, which holds RP# (pin 30) high and has no address line on pin 30, so the rows no longer carry nc_pins [30] (henols/firestarter#267). Every other number is unchanged."
   },
   "totals": {
     "manufacturers": 59,
@@ -30,7 +31,7 @@
   "levels": {
     "top": {
       "electrical": 748,
-      "nc_pins": 221,
+      "nc_pins": 217,
       "part_number": 748,
       "pinout": 748,
       "programming": 748

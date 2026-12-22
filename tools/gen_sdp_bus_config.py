@@ -79,6 +79,10 @@ REPRESENTATIVE_CHIPS = [
 _EXPECTED_MATCHING_LINES = [14, 13, 11, 17, 17]
 _EXPECTED_RW_LINE = [14, 14, 11, 22, 22]
 _EXPECTED_ADDRESS_MASK = [0xBFFF, 0x1FFF, 0x07FF, 0x1FFFF, 0x31FFFF]
+# A 24-pin chip's VCC is socket pin 28, bus line 13, and the host holds that
+# line high on every 24-pin map (henols/firestarter#302). No other 0x0D
+# pinout has a static-high line.
+_EXPECTED_STATIC_HIGH_MASK = [0, 0, 1 << 13, 0, 0]
 
 ADDRESS_LINES_SIZE = 20  # firestarter_fw/include/firestarter.h:176
 # A bus line is a bit position: the firmware shifts `1UL << line` into a
@@ -113,7 +117,7 @@ def derive_row(db, chip_name: str) -> dict:
       address_lines[len(bus)] = 0xFF (sentinel) when len(bus) < ADDRESS_LINES_SIZE
       rw_line from the pinout's rw-pin
       vpp_line = 0xFF (no 0x0D pinout declares vpp-pin)
-      static_high_mask = 0 (no 0x0D pinout declares static-high-pins)
+      static_high_mask |= 1 << line for each static-high line
     """
     full = db.get_eprom(chip_name)
     if not full:
@@ -141,6 +145,10 @@ def derive_row(db, chip_name: str) -> dict:
     if matching_lines is None:
         matching_lines = len(bus)
 
+    static_high_mask = 0
+    for line in static_high or []:
+        static_high_mask |= 1 << line
+
     address_lines = list(bus)
     if len(bus) < ADDRESS_LINES_SIZE:
         address_lines.append(0xFF)  # sentinel: the frame carries 0xFF after the last line
@@ -156,6 +164,7 @@ def derive_row(db, chip_name: str) -> dict:
         "rw_line": rw_pin,
         "vpp_pin": vpp_pin,
         "static_high": static_high,
+        "static_high_mask": static_high_mask,
     }
 
 
@@ -203,10 +212,10 @@ def validate_rows(rows: list) -> None:
     Validates:
     - every chip resolved and yielded a non-empty bus list of at most
       ADDRESS_LINES_SIZE lines, every line a bit position below BUS_LINE_LIMIT
-    - rw-pin present for all five; no vpp-pin and no static-high-pins on any
-      of the four pinouts (SDP-F8's observable -- recorded, not acted on)
-    - derived matching_lines / rw_line / address_mask equal the independently
-      measured reference values, in the fixed REPRESENTATIVE_CHIPS order
+    - rw-pin present for all five; no vpp-pin on any of the four pinouts
+    - derived matching_lines / rw_line / address_mask / static_high_mask equal
+      the independently measured reference values, in the fixed
+      REPRESENTATIVE_CHIPS order
     """
     if len(rows) != len(REPRESENTATIVE_CHIPS):
         raise ValueError(
@@ -236,17 +245,13 @@ def validate_rows(rows: list) -> None:
                 f"{name}: unexpected vpp-pin {row['vpp_pin']!r} on a 0x0D pinout "
                 f"(all four 0x0D pinouts are 5V-only, SDP-F8)"
             )
-        if row["static_high"]:
-            raise ValueError(
-                f"{name}: unexpected static-high-pins {row['static_high']!r} "
-                f"on a 0x0D pinout"
-            )
 
     for i, row in enumerate(rows):
         name = row["chip_name"]
         expected_ml = _EXPECTED_MATCHING_LINES[i]
         expected_rw = _EXPECTED_RW_LINE[i]
         expected_mask = _EXPECTED_ADDRESS_MASK[i]
+        expected_static_high = _EXPECTED_STATIC_HIGH_MASK[i]
         if row["matching_lines"] != expected_ml:
             raise ValueError(
                 f"{name}: derived matching_lines {row['matching_lines']} != "
@@ -262,6 +267,12 @@ def validate_rows(rows: list) -> None:
             raise ValueError(
                 f"{name}: derived address_mask 0x{row['address_mask']:X} != "
                 f"expected 0x{expected_mask:X} (pinouts.json may have moved -- "
+                f"trace goldens would be stale)"
+            )
+        if row["static_high_mask"] != expected_static_high:
+            raise ValueError(
+                f"{name}: derived static_high_mask 0x{row['static_high_mask']:X} != "
+                f"expected 0x{expected_static_high:X} (pinouts.json may have moved -- "
                 f"trace goldens would be stale)"
             )
 
@@ -310,7 +321,7 @@ def emit_cpp_header(rows: list) -> str:
         parts.append(f"            {row['matching_lines']},\n")
         parts.append(f"            {row['rw_line']},\n")
         parts.append("            0xFF,\n")  # vpp_line
-        parts.append("            0x00000000UL\n")  # static_high_mask
+        parts.append(f"            0x{row['static_high_mask']:08X}UL\n")
         parts.append("        }\n")
         parts.append("    },\n")
     parts.append("};\n")
