@@ -234,7 +234,7 @@
   Options:
     -i, --install                   Install the latest firmware without asking
                                     first.
-    -b, --board [uno|uno328pb|leonardo]
+    -b, --board [uno|uno328pb|leonardo|micropetal]
                                     The board. Not needed: the CLI detects it.
                                     Use it to override the detection. A --board
                                     that disagrees with the detected board is
