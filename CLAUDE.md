@@ -198,8 +198,9 @@ Key fields per chip entry:
 
 - `algorithm` — the upstream `protocol_id` integer. The firmware dispatches on it.
 - `vpp_mv` — the VPP voltage in millivolts, decoded from the `voltages` field. Only a row whose
-  protocol drives a programming voltage (`0x07`, `0x08`, `0x0B`, `0x10`) and whose pin map has a
-  `vpp-pin` has it. A chip without it sends `vpp_mv` 0. See `tools/DECODE-NOTES.md` §14.
+  protocol drives a programming voltage (`0x07`, `0x08`, `0x0B`, `0x10`) has it. It is 0 when the
+  pin map has no `vpp-pin`, and the generator warns. A chip without it sends `vpp_mv` 0. See
+  `tools/DECODE-NOTES.md` §14.
 - `pinout` — the DIP pinout key. The key set is in `chip_database.json`.
 - `vcc_mv` — the operating VCC. A 3 V part names it in the low nibble of the VPP byte. The shield
   supplies 5 V, so `resolve_chip` refuses a chip below 4.5 V unless the operator gives `--force`.

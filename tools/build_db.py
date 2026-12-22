@@ -266,13 +266,14 @@ def missing_vpp_reason(proto_id, pins, vpp_mv):
     """Why a high-voltage row has no usable VPP, or None.
 
     A row is high-voltage when its protocol programs with VPP
-    (PROGRAMMING_VPP_PROTOCOL_IDS). The generator writes a warning for each such
-    row that has no vpp_mv or a vpp_mv of 0. See DECODE-NOTES.md §14.
+    (PROGRAMMING_VPP_PROTOCOL_IDS). The generator writes such a row with
+    vpp_mv 0 when its pin map has no vpp-pin, and writes a warning for each such
+    row whose vpp_mv is 0. See DECODE-NOTES.md §14.
     """
     if proto_id not in PROGRAMMING_VPP_PROTOCOL_IDS:
         return None
     if "vpp-pin" not in pins:
-        return "its pin map has no vpp-pin, so the row has no vpp_mv"
+        return "its pin map has no vpp-pin, so its vpp_mv is 0"
     if not vpp_mv:
         return "its VPP is 0"
     return None
@@ -978,13 +979,15 @@ def main():
                 _width = address_width(mem_size)
 
                 # VPP is a fact of a chip only when its protocol drives a
-                # programming voltage and its pin map has a VPP pin. Every
-                # other row decodes VPP index 0x00 (12000), the same value on
-                # every 5V row: it is not a voltage of the chip, so the row
-                # has no vpp_mv. See DECODE-NOTES.md §14.
+                # programming voltage. A row on such a protocol always has
+                # vpp_mv: the decoded value when its pin map has a VPP pin,
+                # else 0 (and a warning). Every other row decodes VPP index
+                # 0x00 (12000), the same value on every 5V row: it is not a
+                # voltage of the chip, so the row has no vpp_mv. See
+                # DECODE-NOTES.md §14.
+                _vpp_protocol = proto_id in PROGRAMMING_VPP_PROTOCOL_IDS
                 _has_vpp = (
-                    proto_id in PROGRAMMING_VPP_PROTOCOL_IDS
-                    and "vpp-pin" in _PINOUTS[pinout_key]["pins"]
+                    _vpp_protocol and "vpp-pin" in _PINOUTS[pinout_key]["pins"]
                 )
                 _vpp_reason = missing_vpp_reason(
                     proto_id, _PINOUTS[pinout_key]["pins"], _d_vpp_mv
@@ -1017,7 +1020,11 @@ def main():
                         "type": _etype,
                         "size_bytes": mem_size,
                         "pin_count": pin_count,
-                        **({"vpp_mv": _d_vpp_mv} if _has_vpp else {}),
+                        **(
+                            {"vpp_mv": _d_vpp_mv if _has_vpp else 0}
+                            if _vpp_protocol
+                            else {}
+                        ),
                         "vcc_mv": _d_vcc_mv,
                         "vdd_mv": _d_vdd_mv,
                     },

@@ -12,8 +12,7 @@ and the firmware never turns on the VPP regulator for these protocols. The retir
 `tools/check_dispatch.py` had the same carve-out (`git show 7ebdef8^:tools/check_dispatch.py`).
 
 A row on a VPP protocol shows a VPP only when its pin map has a `vpp-pin`. The SST28SF040 rows
-are protocol 0x10, but their pin map has no VPP pin: their `vpp_mv` 12000 is VPP index 0x00, the
-same value that every 5 V-only row decodes.
+are protocol 0x10, but their pin map has no VPP pin, so the generator writes their `vpp_mv` as 0.
 
 Polarity: fail closed. Only the protocols in `PROGRAMMING_VPP_PROTOCOL_IDS` show a VPP. An unknown
 protocol shows no VPP. The worst case of that choice is a missing line in `info`. The worst case of
