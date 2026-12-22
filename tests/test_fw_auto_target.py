@@ -115,8 +115,23 @@ class TestLoader:
         assert install["board"] == "micropetal"
         assert install["touch_port"] is None
 
-    def test_stable_cli_ignores_the_loader(self, monkeypatch, caplog):
+    def test_stable_cli_installs_on_the_loader(self, monkeypatch):
+        """The MicroPetal is a stable board: a stable CLI uses the loader too."""
         rig = Rig(monkeypatch, loaders=1)
+        monkeypatch.setattr("firestarter.__version__", "3.3.0")
+        monkeypatch.setattr(
+            rig.fm,
+            "fetch_release_info",
+            lambda board="uno", **kw: ("3.3.0", f"https://x/{board}.hex"),
+        )
+        assert rig.run(install_flag=True) is True
+        assert rig.installed[0]["board"] == "micropetal"
+
+    def test_cli_ignores_the_loader_while_the_board_is_beta_only(
+        self, monkeypatch, caplog
+    ):
+        rig = Rig(monkeypatch, loaders=1)
+        monkeypatch.setattr("firestarter.channel.BETA_ONLY_BOARDS", ("micropetal",))
         monkeypatch.setattr("firestarter.__version__", "3.3.0")
         with caplog.at_level("ERROR"):
             assert rig.run(install_flag=True) is False

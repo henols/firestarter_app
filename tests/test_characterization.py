@@ -28,7 +28,7 @@ D-05a (determinism): All subprocess output is pre-processed by normalize_output(
 
 Phase 127 Plan 04 (approved added scope): ``test_help_fw`` is the ONE exception
      to D-01's "board-independent" premise. ``_ALL_BOARDS`` includes the
-     beta-only ``micropetal`` board, so ``fw --help``'s ``--board`` choices are
+     beta-only boards of ``BETA_ONLY_BOARDS`` (none today), so ``fw --help``'s ``--board`` choices are
      channel-dependent, computed once at import from ``firestarter.__version__``.
      A single golden pinned against whichever channel happens to be
      pip-installed can only ever be correct for one channel — it is fixed here
@@ -269,7 +269,7 @@ def _run_firestarter_at_version(version: str, *args: str) -> tuple[str, str, int
 def test_help_fw(snapshot):
     """Pin `fw --help` on BOTH release channels (HOST-02 / HOST-08).
 
-    `_ALL_BOARDS` includes the beta-only `micropetal` board, so `--board`'s
+    `_ALL_BOARDS` can include a beta-only board (none today), so `--board`'s
     choices are channel-dependent, and a single
     golden pinned against whichever channel happened to be pip-installed can
     only ever be correct for one channel. Both version literals below are
@@ -282,7 +282,7 @@ def test_help_fw(snapshot):
     two assertions goes red -- neither is derived from the other.
     """
     stable = _run_fw_help_at_version("3.0.0")
-    assert "micropetal" not in stable
+    assert "micropetal" in stable
     assert stable == snapshot(name="test_help_fw_stable")
 
     prerelease = _run_fw_help_at_version("3.0.0b1")

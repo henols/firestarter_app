@@ -31,11 +31,10 @@ logger = logging.getLogger("Channel")
 # The PY32F071 boards. The CLI board list and the VCC warning use this tuple.
 PY32_BOARDS: tuple[str, ...] = ("micropetal",)
 
-# Boards that only a pre-release build shows. The MicroPetal is here because its
-# socket operations are not validated on a real board yet. A board graduates to
-# stable when you delete it from this tuple, after a bench validation of that
-# board.
-BETA_ONLY_BOARDS: tuple[str, ...] = ("micropetal",)
+# Boards that only a pre-release build shows. A board graduates to stable when
+# you delete it from this tuple, after a bench validation of that board. The
+# MicroPetal graduated after its bench validation, so no board is beta only now.
+BETA_ONLY_BOARDS: tuple[str, ...] = ()
 
 # The seven `dev` subcommands gated by channel on a stable build: 9 total
 # `dev` subcommands, minus `read`/`test`, which stable keeps. Consulted for the

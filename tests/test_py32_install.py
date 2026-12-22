@@ -132,7 +132,8 @@ class TestBoardRouting:
 
 
 class TestBetaChannelGate:
-    """The MicroPetal install is beta-only: enabled on a pre-release build only.
+    """The beta-only board gate. The MicroPetal graduated to stable, so the
+    gate tests use a stand-in board name in `BETA_ONLY_BOARDS`.
 
     The channel is the app's own version — a PEP 440 pre-release means a beta
     build, the same predicate `_resolve_fw_channel` uses to pick the pre channel.
@@ -155,15 +156,26 @@ class TestBetaChannelGate:
         monkeypatch.setattr(_pkg, "__version__", version)
         assert channel.is_prerelease_build() is expected
 
-    def test_board_hidden_from_choices_on_stable(self, monkeypatch):
+    def test_micropetal_is_offered_on_stable(self, monkeypatch):
+        """The MicroPetal graduated: a stable build offers it."""
         monkeypatch.setattr(channel, "is_prerelease_build", lambda: False)
+        assert "micropetal" not in channel.BETA_ONLY_BOARDS
         assert channel.available_boards(
             ("uno", "uno328pb", "leonardo", "micropetal")
-        ) == [
+        ) == ["uno", "uno328pb", "leonardo", "micropetal"]
+
+    def test_beta_only_board_hidden_from_choices_on_stable(self, monkeypatch):
+        monkeypatch.setattr(channel, "BETA_ONLY_BOARDS", ("newboard",))
+        monkeypatch.setattr(channel, "is_prerelease_build", lambda: False)
+        assert channel.available_boards(("uno", "micropetal", "newboard")) == [
             "uno",
-            "uno328pb",
-            "leonardo",
+            "micropetal",
         ]
+
+    def test_beta_only_board_present_on_beta(self, monkeypatch):
+        monkeypatch.setattr(channel, "BETA_ONLY_BOARDS", ("newboard",))
+        monkeypatch.setattr(channel, "is_prerelease_build", lambda: True)
+        assert "newboard" in channel.available_boards(("uno", "newboard"))
 
     def test_board_present_in_choices_on_beta(self, monkeypatch):
         monkeypatch.setattr(channel, "is_prerelease_build", lambda: True)

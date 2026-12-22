@@ -4,8 +4,8 @@ Copyright (c) 2026 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Channel gating of the MicroPetal board, proven both ways: a stable build does
-not offer `--board micropetal`, a pre-release build does.
+Channel gating of the MicroPetal board. The board graduated to stable, so a
+stable build and a pre-release build both offer `--board micropetal`.
 
 **Why a subprocess.** `firestarter.channel.is_prerelease_build()` imports
 `firestarter` *inside* the function body, so it re-reads
@@ -57,22 +57,21 @@ _PRERELEASE_VERSION = "3.0.0b1"
 
 
 def test_simulated_stable_board_choices() -> None:
-    """Stable: micropetal is not a `--board` choice."""
+    """Stable: micropetal is a `--board` choice."""
     result = run_cli_fresh(_STABLE_VERSION, "fw", "--help")
-    assert result.board_choices == ["uno", "uno328pb", "leonardo"]
+    assert result.board_choices == ["uno", "uno328pb", "leonardo", "micropetal"]
 
 
-def test_simulated_stable_help_omits_micropetal() -> None:
+def test_simulated_stable_help_names_micropetal() -> None:
     result = run_cli_fresh(_STABLE_VERSION, "fw", "--help")
-    assert "micropetal" not in result.output
+    assert "micropetal" in result.output
 
 
-def test_simulated_stable_board_choice_rejects_micropetal() -> None:
-    """Click's own `Choice` rejection -- proves the board is genuinely absent
-    from the choice set, not merely hidden from `--help`."""
-    result = run_cli_fresh(_STABLE_VERSION, "fw", "--board", "micropetal")
-    assert result.exit_code == 2
-    assert "Invalid value for '-b' / '--board'" in result.output
+def test_simulated_stable_board_choice_accepts_micropetal() -> None:
+    """Click accepts the choice: the board is in the stable choice set."""
+    result = run_cli_fresh(_STABLE_VERSION, "fw", "--board", "micropetal", "--help")
+    assert result.exit_code == 0
+    assert "Invalid value for '-b' / '--board'" not in result.output
 
 
 def test_simulated_stable_help_names_no_prerelease_version() -> None:
@@ -111,39 +110,15 @@ def test_retired_dfu_options_do_not_exist(option: str) -> None:
     assert option not in result.output
 
 
-# Import-time by construction -- ROADMAP Criterion 5's explicit assertion
+# Both channels offer the same boards now that no board is beta only
 
 
-def test_board_choices_are_computed_at_import_not_cached_across_a_version_change() -> (
-    None
-):
-    """ROADMAP Criterion 5, quoted verbatim: "...with an explicit assertion
-    that `_BOARD_CHOICES` is computed at import time, not cached stale across
-    a version change."
-
-    Proved *by construction*, not by inspecting `cli_handlers.py`'s source:
-    one process per simulated version, `firestarter.cli_handlers` imported
-    exactly once in each, after `firestarter.__version__` is set, guarded by
-    that child's own `sys.modules` pre-assertion (see `tests/fresh_cli.py`). The
-    two children's `--board` choices are therefore not the same list
-    re-read twice -- they are two independent import-time computations from
-    two independent processes, one per simulated channel.
-
-    A stronger-sounding in-process alternative -- monkeypatch the version,
-    then force `_BOARD_CHOICES` to recompute -- is weaker here: there is no
-    in-process way to force that recomputation without a module-reload
-    approach, which this module's own docstring already rejects, because it
-    would rebuild Click's command objects while `cli.py` still held
-    references to the old ones.
-    """
+def test_both_channels_offer_the_same_boards() -> None:
+    """Two independent import-time computations, one per simulated channel,
+    give the same `--board` choices: no board is beta only."""
     stable = run_cli_fresh(_STABLE_VERSION, "fw", "--help")
     prerelease = run_cli_fresh(_PRERELEASE_VERSION, "fw", "--help")
-
-    assert stable.board_choices != prerelease.board_choices
-    assert len(stable.board_choices) == 3
-    assert "micropetal" not in stable.board_choices
-    assert len(prerelease.board_choices) == 4
-    assert "micropetal" in prerelease.board_choices
+    assert stable.board_choices == prerelease.board_choices
 
 
 # In-process: what `fw --list` asks the firmware manager for, per channel
