@@ -928,9 +928,9 @@ def test_partial_readback_reports_bad():
 def test_inhibited_marginal_reason_names_both_causes():
     """For a `(write_ok=False, ...)` inhibited result, the
     `reason` string must name BOTH candidate causes -- the `0x86` opt-out
-    ack not honoured by the firmware, and a transport fault -- plus the
-    firmware-update instruction, so a future edit that reduces this to one
-    cause fails here."""
+    ack not honoured by the firmware, and a transport fault -- so a future
+    edit that reduces this to one cause fails here. It does not tell the
+    operator to update the firmware: every 3.3 firmware honours the opt-out."""
     region = _DEFAULT_REGION
     a = generate_pattern(*region)
     operator = _readback_operator(a, write_ok=False)
@@ -939,7 +939,7 @@ def test_inhibited_marginal_reason_names_both_causes():
 
     assert "0x86 opt-out ack" in result.reason, result.reason
     assert "transport fault" in result.reason, result.reason
-    assert "firestarter fw --install" in result.reason, result.reason
+    assert "fw --install" not in result.reason, result.reason
 
 
 def test_inhibited_write_sets_flag_skip_sdp_unlock():
