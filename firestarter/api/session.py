@@ -126,8 +126,10 @@ def _str_or_none(value: object) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _flags(*, force: bool = False, blank_check: bool = True) -> int:
-    return int(build_flags(blank_check, force, False, False))
+def _flags(
+    *, force: bool = False, blank_check: bool = True, verbose: bool = False
+) -> int:
+    return int(build_flags(blank_check, force, False, verbose))
 
 
 class Session:
@@ -150,6 +152,10 @@ class Session:
       the next progress step, the link is closed, and `OperationCancelled` is
       raised.
 
+    With `verbose` every chip operation sets the firmware verbose flag, so the
+    firmware sends its detail messages. They go to the package log; use
+    `capture_log` to receive them.
+
     Errors:
 
     - `ChipNotFoundError`, `ChipNotImplementedError`, `RefusedError`: refused
@@ -167,6 +173,7 @@ class Session:
         *,
         persist_port: bool = False,
         db: EpromDatabase | None = None,
+        verbose: bool = False,
     ) -> None:
         config = SessionConfig(ConfigManager(), port, persist_port)
         self._init(
@@ -176,6 +183,7 @@ class Session:
             hardware=HardwareManager(config),
             firmware=FirmwareManager(config),
             progress_bar=False,
+            verbose=verbose,
         )
 
     def _init(
@@ -187,8 +195,10 @@ class Session:
         hardware: HardwareManager,
         firmware: FirmwareManager | None,
         progress_bar: bool,
+        verbose: bool = False,
     ) -> None:
         self.config = config
+        self.verbose = verbose
         self.db = db
         self.operator = operator
         self.hardware = hardware
@@ -205,6 +215,7 @@ class Session:
         hardware: HardwareManager,
         firmware: FirmwareManager | None = None,
         progress_bar: bool = True,
+        verbose: bool = False,
     ) -> Session:
         """A session over parts the caller made (the CLI uses this).
 
@@ -219,6 +230,7 @@ class Session:
             hardware=hardware,
             firmware=firmware,
             progress_bar=progress_bar,
+            verbose=verbose,
         )
         return session
 
@@ -297,7 +309,7 @@ class Session:
         data = self.operator.read_eprom_bytes(
             chip.name,
             dict(chip.data),
-            operation_flags=_flags(force=force),
+            operation_flags=_flags(force=force, verbose=self.verbose),
             address_str=_text(address),
             size_str=_text(size),
         )
@@ -328,7 +340,7 @@ class Session:
             chip.name,
             dict(chip.data),
             path,
-            operation_flags=_flags(force=force),
+            operation_flags=_flags(force=force, verbose=self.verbose),
             address_str=_text(address),
             size_str=_text(size),
         )
@@ -415,7 +427,7 @@ class Session:
             chip.name,
             dict(chip.data),
             path,
-            operation_flags=_flags(force=force),
+            operation_flags=_flags(force=force, verbose=self.verbose),
             address_str=_text(address),
             size_str=_text(size),
             full=full,
@@ -461,7 +473,7 @@ class Session:
         verdict = self.operator.check_eprom_blank(
             chip.name,
             dict(chip.data),
-            operation_flags=_flags(force=force),
+            operation_flags=_flags(force=force, verbose=self.verbose),
             address_str=_text(address),
             size_str=_text(size),
             full=full,
@@ -496,7 +508,9 @@ class Session:
         ok = self.operator.erase_eprom(
             chip.name,
             data,
-            operation_flags=_flags(force=force, blank_check=blank_check),
+            operation_flags=_flags(
+                force=force, blank_check=blank_check, verbose=self.verbose
+            ),
             address_str=_text(sector),
         )
         if not ok:
@@ -518,7 +532,9 @@ class Session:
         chip = self._chip(chip, force)
         self._hooks("chip id", None, None)
         ok, value = self.operator.check_eprom_id(
-            chip.name, dict(chip.data), operation_flags=_flags(force=force)
+            chip.name,
+            dict(chip.data),
+            operation_flags=_flags(force=force, verbose=self.verbose),
         )
         expected = chip.data.get("chip-id")
         if ok:
@@ -609,7 +625,7 @@ class Session:
                     blank_check,
                     force,
                     vpe_as_vpp,
-                    False,
+                    self.verbose,
                     skip_erase=skip_erase,
                     skip_sdp_unlock=skip_sdp,
                     # The read-back compares every byte, so the board's own
@@ -640,7 +656,7 @@ class Session:
             path,
             address_str=_text(address),
             size_str=None,
-            operation_flags=_flags(force=force),
+            operation_flags=_flags(force=force, verbose=self.verbose),
             full=full,
             suppress_verdict_line=True,
             # The read-back uses the board the write used.
@@ -934,7 +950,7 @@ class Session:
                 avrdude_config_override=avrdude_config,
                 port_override=self.config.get_value("port"),
                 board_override=board or "uno",
-                flags=_flags(force=force),
+                flags=_flags(force=force, verbose=self.verbose),
                 channel=channel,
                 pinned_version=version,
                 board_explicit=board is not None,

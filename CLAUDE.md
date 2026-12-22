@@ -107,6 +107,9 @@ desktop UI (`firestarter_ui`).
   is `jumper_table.headers`, the same table that `info` draws.
 - Messages for the operator that are not the result go to `on_notice(Notice)`. The CLI prints
   them on stdout.
+- `Session(verbose=True)` sets the firmware verbose flag on every chip operation. The CLI's `-v`
+  does not: it only sets the log level. `capture_log(on_line)` sends every log record, debug
+  included, to a callback as a `LogLine` (from any thread), until the returned `detach()`.
 - **Nothing in the API may read stdin.** Each question goes to a callback. `FirmwareManager.confirm`
   and `.choose` take the place of the rich prompts. `update_firmware` answers no by default, and
   the CLI passes `confirm=None`, which asks on the console. `manage_firmware_update` records what
