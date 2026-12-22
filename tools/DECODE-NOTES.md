@@ -922,7 +922,8 @@ the operation, and calculates each refusal from the row:
 **`vpp_mv` is a fact only where the chip has a VPP.** A row has `vpp_mv` only when its protocol
 drives a programming voltage (`PROGRAMMING_VPP_PROTOCOL_IDS`: `0x07`, `0x08`, `0x0B`, `0x10`) and
 its pin map has a `vpp-pin`. Every other row decodes VPP index `0x00` (12000 mV), the same value
-on every 5 V row. That is not a voltage of the chip, so the generator omits it. The host sends
+on every 5 V row. That is not a voltage of the chip, so the generator omits it. The generator writes a `WARN:`
+line for each row with a VPP protocol and no `vpp_mv` or a `vpp_mv` of 0 (`missing_vpp_reason`). The host sends
 `vpp_mv` 0 for such a chip, and the frame accepts it. Each firmware high-voltage step refuses a
 `vpp_mv` of 0 (`mem_util_refuse_missing_vpp`). The `0x0D` chip-ID step measures its rail against
 the datasheet A9 identification voltage, 12 V, a firmware constant.

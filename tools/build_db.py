@@ -262,6 +262,22 @@ def decode_vpp_mv(voltages):
     return VPP_MV.get(vpp_byte & 0xF0, 0)
 
 
+def missing_vpp_reason(proto_id, pins, vpp_mv):
+    """Why a high-voltage row has no usable VPP, or None.
+
+    A row is high-voltage when its protocol programs with VPP
+    (PROGRAMMING_VPP_PROTOCOL_IDS). The generator writes a warning for each such
+    row that has no vpp_mv or a vpp_mv of 0. See DECODE-NOTES.md §14.
+    """
+    if proto_id not in PROGRAMMING_VPP_PROTOCOL_IDS:
+        return None
+    if "vpp-pin" not in pins:
+        return "its pin map has no vpp-pin, so the row has no vpp_mv"
+    if not vpp_mv:
+        return "its VPP is 0"
+    return None
+
+
 def vpp_byte_vcc_mv(voltages):
     """The VCC that the low nibble of the VPP byte selects, or None.
 
@@ -970,6 +986,15 @@ def main():
                     proto_id in PROGRAMMING_VPP_PROTOCOL_IDS
                     and "vpp-pin" in _PINOUTS[pinout_key]["pins"]
                 )
+                _vpp_reason = missing_vpp_reason(
+                    proto_id, _PINOUTS[pinout_key]["pins"], _d_vpp_mv
+                )
+                if _vpp_reason:
+                    print(
+                        f"WARN: {mfg_name}/{name}: protocol 0x{proto_id:02X} "
+                        f"programs with VPP, but {_vpp_reason} ({pinout_key})",
+                        file=sys.stderr,
+                    )
 
                 chip_entry = {
                     # Upstream `name` is a comma-separated alias list where each
@@ -1107,6 +1132,19 @@ def main():
                 {key: extra[key] for key in FACT_KEYS if key in extra}
                 for extra in extra_chips
             ]
+            for extra in extra_chips:
+                _vpp_reason = missing_vpp_reason(
+                    extra["programming"]["algorithm"],
+                    _PINOUTS[extra["pinout"]]["pins"],
+                    extra["electrical"].get("vpp_mv"),
+                )
+                if _vpp_reason:
+                    print(
+                        f"WARN: {mfg_name}/{extra['part_number']}: protocol "
+                        f"0x{extra['programming']['algorithm']:02X} programs "
+                        f"with VPP, but {_vpp_reason} ({extra['pinout']})",
+                        file=sys.stderr,
+                    )
             complete_db.setdefault(mfg_name, []).extend(extra_chips)
             supplement_count += len(extra_chips)
         print(
