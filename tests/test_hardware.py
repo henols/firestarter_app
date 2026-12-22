@@ -634,6 +634,22 @@ def test_read_calibration_reads_a_zero_count_from_a_board_without_calibration(
     assert cal is not None and cal["bandgap_adc"] == 0
 
 
+def test_read_hardware_config_returns_the_override(
+    hw_config, make_comm, fake_serial
+) -> None:
+    params = struct.pack(">IIBHH", 270000, 44000, 4, 1083, 206)
+    fake_serial.feed(_cfg_ack(params))
+    with connect_via(make_comm):
+        stored = HardwareManager(hw_config).read_hardware_config()
+    assert stored == {
+        "r1": 270000,
+        "r2": 44000,
+        "override": 4,
+        "bandgap_mv": 1083,
+        "bandgap_adc": 206,
+    }
+
+
 def test_read_calibration_returns_none_for_another_ack(
     hw_config, make_comm, fake_serial
 ) -> None:

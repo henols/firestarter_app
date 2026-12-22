@@ -7,7 +7,19 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from firestarter.compare import CompareResult
-from firestarter.constants import FIXED_VREFINT_MV
+from firestarter.constants import (
+    CONFIG_R1_MAX,
+    CONFIG_R1_MIN,
+    CONFIG_R2_MAX,
+    CONFIG_R2_MIN,
+    FIXED_VREFINT_MV,
+    REVISION_0,
+    REVISION_1,
+    REVISION_2_0,
+    REVISION_2_1,
+    REVISION_2_2,
+    REVISION_2_3,
+)
 from firestarter.ram_test import RamTestFailure
 
 __all__ = [
@@ -18,6 +30,7 @@ __all__ = [
     "ChipIdResult",
     "CompareOutcome",
     "EraseResult",
+    "HardwareConfig",
     "Notice",
     "Progress",
     "ProgrammerInfo",
@@ -28,6 +41,24 @@ __all__ = [
 
 BANDGAP_NOMINAL_MV = 1100
 """The nominal bandgap reference of an AVR board, in mV."""
+
+REVISION_OVERRIDES = {
+    REVISION_0: "Rev 0",
+    REVISION_1: "Rev 1",
+    REVISION_2_0: "Rev 2.0",
+    REVISION_2_1: "Rev 2.1",
+    REVISION_2_2: "Rev 2.2",
+    REVISION_2_3: "Rev 2.3",
+}
+"""The revision codes that `Session.set_hardware_config(revision=...)` stores, by name."""
+
+R1_RANGE = (CONFIG_R1_MIN, CONFIG_R1_MAX)
+"""The VPE divider R1 values the firmware accepts, in ohm (lowest, highest)."""
+
+R2_RANGE = (CONFIG_R2_MIN, CONFIG_R2_MAX)
+"""The VPE divider R2 values the firmware accepts, in ohm (lowest, highest)."""
+
+_NO_OVERRIDE = 0xFF
 
 
 @dataclass(frozen=True)
@@ -232,6 +263,42 @@ class Calibration:
         """How far the readings were off before this calibration: +0.02 means
         2 percent high, -0.02 means 2 percent low."""
         return BANDGAP_NOMINAL_MV / self.bandgap_mv - 1 if self.bandgap_mv else 0.0
+
+
+@dataclass(frozen=True)
+class HardwareConfig:
+    """The configuration stored on the programmer.
+
+    `revision_override` is the shield revision code that the operator set (a key of
+    `REVISION_OVERRIDES`), or None when the board uses the revision it detects.
+    `calibration` holds the VPE divider resistors and the voltage reference.
+    """
+
+    revision_override: int | None
+    calibration: Calibration
+
+    @classmethod
+    def from_stored(cls, stored: Mapping[str, int]) -> HardwareConfig:
+        """Build it from the values the board reports (`override` 0xFF is no override)."""
+        override = stored["override"]
+        return cls(
+            revision_override=None if override == _NO_OVERRIDE else override,
+            calibration=Calibration(
+                r1=stored["r1"],
+                r2=stored["r2"],
+                bandgap_mv=stored["bandgap_mv"],
+                bandgap_adc=stored["bandgap_adc"],
+            ),
+        )
+
+    @property
+    def revision_override_name(self) -> str | None:
+        """The name of the override, for example "Rev 2.2", or None."""
+        if self.revision_override is None:
+            return None
+        return REVISION_OVERRIDES.get(
+            self.revision_override, f"Rev{self.revision_override}"
+        )
 
 
 @dataclass(frozen=True)

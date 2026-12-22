@@ -27,6 +27,7 @@ from firestarter.api.types import (
     ChipIdResult,
     CompareOutcome,
     EraseResult,
+    HardwareConfig,
     Notice,
     ProgrammerInfo,
     Progress,
@@ -733,6 +734,19 @@ class Session:
             raise self._failure(
                 "config", "Hardware configuration failed", source=self.hardware
             )
+
+    def hardware_config(self) -> HardwareConfig:
+        """The configuration stored on the board: the revision override, the VPE
+        divider resistors and the voltage reference. A read-only query."""
+        value = self.hardware.read_hardware_config()
+        if value is None:
+            raise self._failure(
+                "read configuration",
+                "Could not read the hardware configuration from the programmer.",
+                source=self.hardware,
+                append_cause=False,
+            )
+        return HardwareConfig.from_stored(value)
 
     def calibration(self) -> Calibration:
         """The stored calibration: the divider resistors and the reference."""

@@ -546,6 +546,48 @@ def test_a_calibration_that_was_not_stored_raises():
         _hw_session(hardware).calibrate(5.09)
 
 
+@pytest.mark.parametrize(
+    ("override", "code", "name"),
+    [(0xFF, None, None), (4, 4, "Rev 2.2"), (0, 0, "Rev 0")],
+)
+def test_hardware_config_gives_the_override_and_the_calibration(override, code, name):
+    from firestarter.api import Calibration, HardwareConfig
+
+    hardware = Mock(spec=HardwareManager)
+    hardware.read_hardware_config.return_value = {
+        "r1": 270000,
+        "r2": 44000,
+        "override": override,
+        "bandgap_mv": 1083,
+        "bandgap_adc": 206,
+    }
+    config = _hw_session(hardware).hardware_config()
+    assert config == HardwareConfig(code, Calibration(270000, 44000, 1083, 206))
+    assert config.revision_override_name == name
+
+
+def test_hardware_config_that_cannot_be_read_raises():
+    hardware = Mock(spec=HardwareManager)
+    hardware.read_hardware_config.return_value = None
+    hardware.last_error = None
+    with pytest.raises(OperationFailedError, match="hardware configuration"):
+        _hw_session(hardware).hardware_config()
+
+
+def test_the_override_names_and_ranges_match_the_firmware_bands():
+    from firestarter.api import R1_RANGE, R2_RANGE, REVISION_OVERRIDES
+    from firestarter.hardware import _config_value_refusal
+
+    for code in REVISION_OVERRIDES:
+        assert _config_value_refusal(code, None, None) is None
+    assert _config_value_refusal(max(REVISION_OVERRIDES) + 1, None, None)
+    for low, high in (R1_RANGE, R2_RANGE):
+        assert low < high
+    assert _config_value_refusal(None, R1_RANGE[0], R2_RANGE[1]) is None
+    assert _config_value_refusal(None, R1_RANGE[0] - 1, None)
+    assert _config_value_refusal(None, None, R2_RANGE[1] + 1)
+
+
 def test_set_hardware_config_refuses_a_bad_revision():
     hardware = Mock(spec=HardwareManager)
     with pytest.raises(RefusedError):
