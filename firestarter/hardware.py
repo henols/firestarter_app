@@ -381,8 +381,26 @@ class HardwareManager:
 
         `bandgap_adc` is the count that `bandgap_from_measured_vcc` needs. It
         is 0 on a board that takes no calibration (the PY32F071 boards). The revision
-        override is not returned: `firestarter hw` is where to read it.
+        override is not returned: `read_hardware_config` returns it.
 
+        Returns None on any transport error, or when the reply is not a
+        MSG_OK_CFG.
+        """
+        value = self.read_hardware_config(flags)
+        if value is None:
+            return None
+        return Calibration(
+            r1=value["r1"],
+            r2=value["r2"],
+            bandgap_mv=value["bandgap_mv"],
+            bandgap_adc=value["bandgap_adc"],
+        )
+
+    def read_hardware_config(self, flags: int = 0) -> dict[str, int] | None:
+        """Read the stored configuration: r1, r2, the revision override, the
+        calibrated bandgap and the raw bandgap count.
+
+        `override` is the revision code (0-5), or 0xFF when no override is set.
         Returns None on any transport error, or when the reply is not a
         MSG_OK_CFG.
         """
@@ -394,18 +412,19 @@ class HardwareManager:
             response = comm.expect_ack_response()
             if response.type != "OK" or response.id != MSG_OK_CFG:
                 self.last_error = HardwareOperationError(
-                    f"The programmer did not report its calibration: {response.message}"
+                    f"The programmer did not report its configuration: {response.message}"
                 )
                 return None
-            r1, r2, _override, bandgap_mv, bandgap_adc = response.params
+            r1, r2, override, bandgap_mv, bandgap_adc = response.params
             return {
                 "r1": r1,
                 "r2": r2,
+                "override": override,
                 "bandgap_mv": bandgap_mv,
                 "bandgap_adc": bandgap_adc,
             }
         except SerialError as e:
-            logger.debug(f"Failed to read calibration: {e}")
+            logger.debug(f"Failed to read the hardware configuration: {e}")
             self.last_error = e
             return None
         finally:

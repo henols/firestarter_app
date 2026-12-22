@@ -28,12 +28,17 @@ from firestarter.api.jumpers import (
 from firestarter.api.log import LogLine, capture_log
 from firestarter.api.session import FIRMWARE_BOARDS, Session, firmware_boards
 from firestarter.api.types import (
+    BANDGAP_NOMINAL_MV,
+    R1_RANGE,
+    R2_RANGE,
+    REVISION_OVERRIDES,
     Calibration,
     CalibrationChange,
     Chip,
     ChipIdResult,
     CompareOutcome,
     EraseResult,
+    HardwareConfig,
     Notice,
     ProgrammerInfo,
     Progress,
@@ -63,6 +68,7 @@ from firestarter.usb_boards import Target, list_targets
 
 __all__ = [
     "AmbiguousChipNameError",
+    "BANDGAP_NOMINAL_MV",
     "Calibration",
     "CalibrationChange",
     "Chip",
@@ -79,6 +85,7 @@ __all__ = [
     "FirmwareUpdate",
     "FirmwareFrameVersionError",
     "FirmwareOutdatedError",
+    "HardwareConfig",
     "HardwareRevisionUnsupportedError",
     "Header",
     "HeaderPin",
@@ -92,6 +99,9 @@ __all__ = [
     "ProgrammerInfo",
     "ProgrammerNotFoundError",
     "Progress",
+    "R1_RANGE",
+    "R2_RANGE",
+    "REVISION_OVERRIDES",
     "RamTestResult",
     "RefusedError",
     "ReleaseInfo",

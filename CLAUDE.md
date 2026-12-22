@@ -102,6 +102,10 @@ desktop UI (`firestarter_ui`).
   The API also has `identify`, `firmware_status`, `releases`, `set_hardware_config` and
   `read_voltage`. `hw`, `config`, `vpp` and `vpe` call the hardware manager directly; they have no
   checks of their own. The `dev` commands are not in the API.
+- `hardware_config()` reads what the board stores (`HardwareConfig`): the revision override
+  (None when not set), the VPE divider R1/R2 and the voltage reference. `REVISION_OVERRIDES`,
+  `R1_RANGE` and `R2_RANGE` give the values that `set_hardware_config` accepts, so a UI need
+  not copy them.
 - `jumper_settings(revision, chip)` gives the shield jumper headers (`JumperSettings`) of a chip on
   the revision family of `ProgrammerInfo.revision` (`revision_family`). It opens no port. The data
   is `jumper_table.headers`, the same table that `info` draws.
