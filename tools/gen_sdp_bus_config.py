@@ -315,13 +315,19 @@ def emit_cpp_header(rows: list) -> str:
         parts.append(f'        "{row["chip_name"]}",\n')
         parts.append(f'        "{row["pinout_name"]}",\n')
         parts.append(f"        {row['mem_size']}UL,\n")
+        # Designated initializers bind each value to its bus_config_t field
+        # by name, so a field added to the struct cannot shift a value into
+        # the wrong member. The fields not named here are zero, as the
+        # runtime sets them in mem_util_set_read_high_mask().
         parts.append("        {\n")
-        parts.append(f"            {{ {address_lines_str} }},\n")
-        parts.append(f"            0x{row['address_mask']:08X}UL,\n")
-        parts.append(f"            {row['matching_lines']},\n")
-        parts.append(f"            {row['rw_line']},\n")
-        parts.append("            0xFF,\n")  # vpp_line
-        parts.append(f"            0x{row['static_high_mask']:08X}UL\n")
+        parts.append(f"            .address_lines = {{ {address_lines_str} }},\n")
+        parts.append(f"            .address_mask = 0x{row['address_mask']:08X}UL,\n")
+        parts.append(f"            .matching_lines = {row['matching_lines']},\n")
+        parts.append(f"            .rw_line = {row['rw_line']},\n")
+        parts.append("            .vpp_line = 0xFF,\n")
+        parts.append(
+            f"            .static_high_mask = 0x{row['static_high_mask']:08X}UL,\n"
+        )
         parts.append("        }\n")
         parts.append("    },\n")
     parts.append("};\n")
