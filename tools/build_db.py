@@ -13,6 +13,7 @@ from firestarter.protocols import (  # noqa: E402
     PROGRAMMING_VPP_PROTOCOL_IDS,
     SRAM_PROTOCOL_IDS,
 )
+from firestarter.vpp_display import shows_programming_vpp  # noqa: E402
 
 # 1. CONFIGURATION
 # ==========================================
@@ -140,7 +141,7 @@ _BONDED_PIN_FIELDS = ("ce-pin", "oe-pin", "rw-pin", "pgm-pin", "data-bus-pins")
 def is_24pin_we_vpp_hazard(
     pin_count: int, proto_id: int, flags: int, pm_idx: int, variant: int
 ) -> bool:
-    """True when a row has the 24-pin WE hazard: the build stops with a decode error.
+    """True when a 24-pin erasable row under an EPROM algorithm would put 12V on WE (pin 21).
 
     A 24-pin erasable part filed under an EPROM algorithm (0x07/0x08/0x0B)
     would get 12V VPP on pin 21, which is WE on a 5V EEPROM. Rows on the
@@ -262,21 +263,39 @@ def decode_vpp_mv(voltages):
     return VPP_MV.get(vpp_byte & 0xF0, 0)
 
 
-def missing_vpp_reason(proto_id, pins, vpp_mv):
-    """Why a high-voltage row has no usable VPP, or None.
+def missing_vpp_warnings(db):
+    """The WARN lines for the high-voltage rows of db that have no usable VPP.
 
     A row is high-voltage when its protocol programs with VPP
-    (PROGRAMMING_VPP_PROTOCOL_IDS). The generator writes such a row with
-    vpp_mv 0 when its pin map has no vpp-pin, and writes a warning for each such
-    row whose vpp_mv is 0. See DECODE-NOTES.md §14.
+    (PROGRAMMING_VPP_PROTOCOL_IDS). Its VPP is usable when the host shows it
+    (shows_programming_vpp): the pin map has a vpp-pin and vpp_mv is not 0.
+    See DECODE-NOTES.md §14.
     """
-    if proto_id not in PROGRAMMING_VPP_PROTOCOL_IDS:
-        return None
-    if "vpp-pin" not in pins:
-        return "its pin map has no vpp-pin, so its vpp_mv is 0"
-    if not vpp_mv:
-        return "its VPP is 0"
-    return None
+    for mfg_name, chips in db.items():
+        for chip in chips:
+            algorithm = chip["programming"]["algorithm"]
+            if algorithm not in PROGRAMMING_VPP_PROTOCOL_IDS:
+                continue
+            pins = _PINOUTS[chip["pinout"]]["pins"]
+            vpp_mv = chip["electrical"].get("vpp_mv")
+            if shows_programming_vpp(algorithm, vpp_mv, pins):
+                continue
+            why = f"its vpp_mv is {vpp_mv}"
+            if "vpp-pin" not in pins:
+                why += " and its pin map has no vpp-pin"
+            yield (
+                f"WARN: {mfg_name}/{chip['part_number']}: protocol "
+                f"0x{algorithm:02X} programs with VPP, but {why} ({chip['pinout']})"
+            )
+
+
+def _exit_on_failures(heading, failures):
+    """Print the failures under heading and stop the build, if there are any."""
+    if failures:
+        print(f"ERROR: {heading}:", file=sys.stderr)
+        for failure in failures:
+            print(f"  {failure}", file=sys.stderr)
+        sys.exit(1)
 
 
 def vpp_byte_vcc_mv(voltages):
@@ -975,29 +994,9 @@ def main():
                 _d_pulse = _decoded_view["programming.pulse_duration_us"]
                 _d_page_size = _decoded_view["programming.page_size"]
 
-                _address_pins = _PINOUTS[pinout_key]["pins"].get("address-bus-pins", [])
+                _pins = _PINOUTS[pinout_key]["pins"]
+                _address_pins = _pins.get("address-bus-pins", [])
                 _width = address_width(mem_size)
-
-                # VPP is a fact of a chip only when its protocol drives a
-                # programming voltage. A row on such a protocol always has
-                # vpp_mv: the decoded value when its pin map has a VPP pin,
-                # else 0 (and a warning). Every other row decodes VPP index
-                # 0x00 (12000), the same value on every 5V row: it is not a
-                # voltage of the chip, so the row has no vpp_mv. See
-                # DECODE-NOTES.md §14.
-                _vpp_protocol = proto_id in PROGRAMMING_VPP_PROTOCOL_IDS
-                _has_vpp = (
-                    _vpp_protocol and "vpp-pin" in _PINOUTS[pinout_key]["pins"]
-                )
-                _vpp_reason = missing_vpp_reason(
-                    proto_id, _PINOUTS[pinout_key]["pins"], _d_vpp_mv
-                )
-                if _vpp_reason:
-                    print(
-                        f"WARN: {mfg_name}/{name}: protocol 0x{proto_id:02X} "
-                        f"programs with VPP, but {_vpp_reason} ({pinout_key})",
-                        file=sys.stderr,
-                    )
 
                 chip_entry = {
                     # Upstream `name` is a comma-separated alias list where each
@@ -1020,11 +1019,6 @@ def main():
                         "type": _etype,
                         "size_bytes": mem_size,
                         "pin_count": pin_count,
-                        **(
-                            {"vpp_mv": _d_vpp_mv if _has_vpp else 0}
-                            if _vpp_protocol
-                            else {}
-                        ),
                         "vcc_mv": _d_vcc_mv,
                         "vdd_mv": _d_vdd_mv,
                     },
@@ -1057,6 +1051,17 @@ def main():
                     },
                     "pinout": pinout_key,
                 }
+                # VPP is a fact of a chip only when its protocol drives a
+                # programming voltage. A row on such a protocol always has
+                # vpp_mv: the decoded value when its pin map has a VPP pin,
+                # else 0 (missing_vpp_warnings then warns). Every other row
+                # decodes VPP index 0x00 (12000), the same value on every 5V
+                # row: it is not a voltage of the chip, so the row has no
+                # vpp_mv. See DECODE-NOTES.md §14.
+                if proto_id in PROGRAMMING_VPP_PROTOCOL_IDS:
+                    chip_entry["electrical"]["vpp_mv"] = (
+                        _d_vpp_mv if "vpp-pin" in _pins else 0
+                    )
                 if _bonded is not None:
                     # A line inside the chip's address width must be bonded
                     # too: the host drives A0 .. A(width-1).
@@ -1139,19 +1144,6 @@ def main():
                 {key: extra[key] for key in FACT_KEYS if key in extra}
                 for extra in extra_chips
             ]
-            for extra in extra_chips:
-                _vpp_reason = missing_vpp_reason(
-                    extra["programming"]["algorithm"],
-                    _PINOUTS[extra["pinout"]]["pins"],
-                    extra["electrical"].get("vpp_mv"),
-                )
-                if _vpp_reason:
-                    print(
-                        f"WARN: {mfg_name}/{extra['part_number']}: protocol "
-                        f"0x{extra['programming']['algorithm']:02X} programs "
-                        f"with VPP, but {_vpp_reason} ({extra['pinout']})",
-                        file=sys.stderr,
-                    )
             complete_db.setdefault(mfg_name, []).extend(extra_chips)
             supplement_count += len(extra_chips)
         print(
@@ -1175,17 +1167,11 @@ def main():
                     f"of two in [1, 512] — refusing to write {OUTPUT_FILE}"
                 )
 
-    if _decode_failures:
-        print("ERROR: rows that a decode rule rejects:", file=sys.stderr)
-        for failure in _decode_failures:
-            print(f"  {failure}", file=sys.stderr)
-        sys.exit(1)
+    for warning in missing_vpp_warnings(complete_db):
+        print(warning, file=sys.stderr)
 
-    if _unbonded_failures:
-        print("ERROR: pin maps that use unbonded pins:", file=sys.stderr)
-        for failure in _unbonded_failures:
-            print(f"  {failure}", file=sys.stderr)
-        sys.exit(1)
+    _exit_on_failures("rows that a decode rule rejects", _decode_failures)
+    _exit_on_failures("pin maps that use unbonded pins", _unbonded_failures)
 
     with open(OUTPUT_FILE, "w") as f:
         json.dump(complete_db, f, indent=2, sort_keys=True)

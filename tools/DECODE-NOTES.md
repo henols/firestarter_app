@@ -923,7 +923,7 @@ the operation, and calculates each refusal from the row:
 drives a programming voltage (`PROGRAMMING_VPP_PROTOCOL_IDS`: `0x07`, `0x08`, `0x0B`, `0x10`).
 When its pin map has a `vpp-pin`, the value is the decoded VPP. When it has none (the SST28 rows),
 the value is 0, and the generator writes a `WARN:` line for each row with a VPP protocol and a
-`vpp_mv` of 0 (`missing_vpp_reason`). Every other row decodes VPP index `0x00` (12000 mV), the
+`vpp_mv` of 0 (`missing_vpp_warnings`). Every other row decodes VPP index `0x00` (12000 mV), the
 same value on every 5 V row. That is not a voltage of the chip, so the generator omits it. The
 host sends `vpp_mv` 0 for a chip with a 0 or no `vpp_mv`, and the frame accepts it. Each firmware high-voltage step refuses a
 `vpp_mv` of 0 (`mem_util_refuse_missing_vpp`). The `0x0D` chip-ID step measures its rail against

@@ -6,10 +6,11 @@ Permission is hereby granted under MIT license.
 
 Which database rows show `electrical.vpp_mv` as a programming VPP.
 
-Every row in `chip_database.json` has a non-zero `vpp_mv`. On the 5 V-only protocols the value is
-the voltage of the chip's write-protect (WP) pin from the datasheet. It is not a programming VPP,
-and the firmware never turns on the VPP regulator for these protocols. The retired
-`tools/check_dispatch.py` had the same carve-out (`git show 7ebdef8^:tools/check_dispatch.py`).
+The generator writes `vpp_mv` only on the rows of a protocol that programs with VPP
+(`PROGRAMMING_VPP_PROTOCOL_IDS`). A row from a user override can still carry a `vpp_mv` on another
+protocol. It is not a programming VPP, and the firmware never turns on the VPP regulator for these
+protocols. `tools/build_db.py` uses this function to warn about a high-voltage row with no usable
+VPP.
 
 A row on a VPP protocol shows a VPP only when its pin map has a `vpp-pin`. The SST28SF040 rows
 are protocol 0x10, but their pin map has no VPP pin, so the generator writes their `vpp_mv` as 0.
