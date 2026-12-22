@@ -608,7 +608,7 @@ FROZEN_HASHES: dict[str, str] = {
     "w27e257-full-all-ok": "3a9f95aba65e",
     "prune03-synthesized-fingerprint-match": "3b83a55efb3a",
     "attr01-status-axis-transport-fault": "93cef8030c40",
-    "uv-slot-write-pass": "927571e5110f",
+    "uv-slot-write-pass": "bdb2ba0380c9",
 }
 
 RESERVED_SHAPE_IDS: frozenset[str] = frozenset()
