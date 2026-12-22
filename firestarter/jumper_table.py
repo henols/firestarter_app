@@ -657,3 +657,129 @@ def render_blocks(entry: JumperEntry) -> dict[str, dict[str, Any]]:
             "notes": _notes(notes[REV22_KEY]),
         },
     }
+
+
+# ---------------------------------------------------------------------------
+# Structured headers, for a caller that draws the jumpers itself (the desktop UI)
+# ---------------------------------------------------------------------------
+
+
+class HeaderShape(Enum):
+    """How the pins of a header sit on the board. `Header` explains the pin order of each."""
+
+    COLUMN = "column"
+    PAIR = "pair"
+    CORNER = "corner"
+
+
+@dataclass(frozen=True)
+class HeaderPin:
+    """One pin of a jumper header.
+
+    `name` identifies the pin in its header. `label` is the text to show next to the pin (empty
+    when the board has none). `square` is true for the square pad.
+    """
+
+    name: str
+    label: str
+    square: bool = False
+
+
+@dataclass(frozen=True)
+class Header:
+    """One jumper header, as it sits on the board.
+
+    `shape` and the order of `pins`:
+
+    - `COLUMN` (Rev 0/1 JP2, JP1, JP3): three pins from top to bottom. The middle pin is `common`.
+    - `PAIR` (Rev 2.0/2.1 JP4): two pins from left to right. A jumper joins the two.
+    - `CORNER` (Rev 2.2 and later JP4): the square common pad, the pole to its left (toward the
+      board edge) and the pole below it (toward the ZIF socket).
+
+    `bridge` is the name of the pin that the jumper joins to `common`, or None when no jumper is
+    fitted or the position does not matter. `instruction` is the operator text; it is empty when
+    no chip is given.
+    """
+
+    name: str
+    shape: HeaderShape
+    pins: tuple[HeaderPin, ...]
+    common: str
+    bridge: str | None
+    instruction: str
+
+
+_REV20_LEFT = "left"
+_REV20_RIGHT = "right"
+_REV22_COMMON = "common"
+_REV22_EDGE = "board edge"
+_REV22_ZIF = "ZIF socket"
+
+
+def _rev01_header(header: _ThreePinHeader, setting: Enum | None) -> Header:
+    bridge = None
+    if setting is header.top_setting:
+        bridge = header.top
+    elif setting is header.bottom_setting:
+        bridge = header.bottom
+    return Header(
+        name=header.name,
+        shape=HeaderShape.COLUMN,
+        pins=(
+            HeaderPin(header.top, header.top, header.top_pad == _SQUARE_PAD),
+            HeaderPin(header.common, header.common),
+            HeaderPin(header.bottom, header.bottom),
+        ),
+        common=header.common,
+        bridge=bridge,
+        instruction="" if setting is None else _rev01_instruction(header, setting),
+    )
+
+
+def _rev20_header(setting: Jp4Rev20 | None) -> Header:
+    return Header(
+        name="JP4",
+        shape=HeaderShape.PAIR,
+        pins=(HeaderPin(_REV20_LEFT, ""), HeaderPin(_REV20_RIGHT, "", square=True)),
+        common=_REV20_RIGHT,
+        bridge=_REV20_LEFT if setting is Jp4Rev20.CLOSED else None,
+        instruction="" if setting is None else _rev20_instruction(setting),
+    )
+
+
+def _rev22_header(setting: Jp4Rev22 | None) -> Header:
+    bridge = None
+    if setting is Jp4Rev22.POLE_28:
+        bridge = _REV22_EDGE
+    elif setting is Jp4Rev22.POLE_24:
+        bridge = _REV22_ZIF
+    return Header(
+        name="JP4",
+        shape=HeaderShape.CORNER,
+        pins=(
+            HeaderPin(_REV22_COMMON, "", square=True),
+            HeaderPin(_REV22_EDGE, POLE_28_LABEL),
+            HeaderPin(_REV22_ZIF, POLE_24_LABEL),
+        ),
+        common=_REV22_COMMON,
+        bridge=bridge,
+        instruction="" if setting is None else _rev22_instruction(setting),
+    )
+
+
+def headers(family: str, entry: JumperEntry | None) -> tuple[Header, ...]:
+    """Return the headers of one revision family (`REV01_KEY`, `REV20_KEY` or `REV22_KEY`).
+
+    With `entry` None every header has no jumper and no instruction: the empty pins. The headers
+    are in board order, the same order as the `render_blocks` drawing.
+    """
+    if family == REV01_KEY:
+        settings: tuple[Enum | None, ...] = (
+            (entry.jp2, entry.jp1, entry.jp3) if entry else (None, None, None)
+        )
+        return tuple(_rev01_header(h, st) for h, st in zip(_REV01_HEADERS, settings))
+    if family == REV20_KEY:
+        return (_rev20_header(entry.rev20_jp4 if entry else None),)
+    if family == REV22_KEY:
+        return (_rev22_header(entry.rev22_jp4 if entry else None),)
+    raise ValueError(f"unknown revision family {family!r}")

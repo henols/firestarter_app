@@ -17,6 +17,14 @@ caller may show that log.
 """
 
 from firestarter.api import checks
+from firestarter.api.jumpers import (
+    Header,
+    HeaderPin,
+    HeaderShape,
+    JumperSettings,
+    jumper_settings,
+    revision_family,
+)
 from firestarter.api.session import FIRMWARE_BOARDS, Session, firmware_boards
 from firestarter.api.types import (
     Calibration,
@@ -71,6 +79,10 @@ __all__ = [
     "FirmwareFrameVersionError",
     "FirmwareOutdatedError",
     "HardwareRevisionUnsupportedError",
+    "Header",
+    "HeaderPin",
+    "HeaderShape",
+    "JumperSettings",
     "MismatchRange",
     "Notice",
     "OperationCancelled",
@@ -88,7 +100,9 @@ __all__ = [
     "WriteResult",
     "checks",
     "firmware_boards",
+    "jumper_settings",
     "list_boards",
+    "revision_family",
 ]
 
 
