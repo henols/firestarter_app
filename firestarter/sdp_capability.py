@@ -47,9 +47,8 @@ def split_part_number_tokens(part_number: str) -> tuple[str, ...]:
 
     Rule: key on the exact token as it appears in `part_number`; do **not**
     strip parentheticals — stripping collapses `AT28C64B(Non-Standard)` onto
-    the separate `AT28C64B` entry and produces a spurious MIXED verdict
-    (`120-SDP-PARTITION.md` §5), and it makes the key not a function of one
-    entry.
+    the separate `AT28C64B` entry and produces a spurious MIXED verdict, and
+    it makes the key not a function of one entry.
     """
     return tuple(
         token.strip().upper() for token in part_number.split(",") if token.strip()
@@ -95,12 +94,10 @@ def sdp_capability_for_entry(
 def sdp_capability(chip_name: str, db: Any) -> tuple[bool, str]:
     """Name-keyed SDP capability predicate: `sdp_capability_for_entry(db.get_eprom(chip_name), chip_name)`.
 
-    Mechanism correction: an earlier design said "no DB-loader coupling",
-    which is **not achievable** — the predicate needs the part number, and
+    The predicate is **name-keyed** with an injected `db`, because
     `resolve_chip`'s programmer dict carries neither `protocol-id` nor `name`
-    nor any part number (RESEARCH F-06, measured). The predicate is therefore
-    **name-keyed** with an injected `db`; the semantics (pure function, no
-    serial, no Click, `-> (allowed, reason)`) are preserved.
+    nor any part number. It is a pure function: no serial, no Click,
+    `-> (allowed, reason)`.
 
     The entry this function evaluates is the entry `db.get_eprom` **actually
     chose** — never the user's typed string — because `get_eprom_config`

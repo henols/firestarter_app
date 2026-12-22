@@ -1,50 +1,26 @@
-"""HOST-04 transport-half tests for the ``write_eprom`` ``pulse_us`` override
-(Phase 143 Plan 04, `143-04-PLAN.md` Task 3).
+"""Tests for the ``write_eprom`` ``pulse_us`` override and the ``--pulse-us``
+CLI option.
 
-**This module is authored in two halves by two plans, and HOST-04 spans
-both -- neither plan may mark it Complete.** This half (143-04) proves the
-``write_eprom``-level transport: the override rides the existing
-``"pulse-delay"`` DB-dict key onto the wire with no new key and no
-mutation of the caller's dict, driving ``write_eprom`` DIRECTLY (no CLI).
-Plan 143-07 extends this SAME module with the CLI (``--pulse-us``) half:
-the ``IntRange`` bounds (D-15), the D-17 default-visible report line, and
-``click.testing.CliRunner`` cases. ``requirements: []`` in both plans'
-frontmatter is deliberate -- see ``143-04-PLAN.md``'s "Requirement
-ownership" paragraph.
+The first four tests drive ``write_eprom`` directly (no CLI). They prove that
+the override rides the existing ``"pulse-delay"`` DB-dict key onto the wire,
+with no new key and no mutation of the caller's dict. ``database.py``'s
+``convert_to_programmer`` always emits ``"pulse-delay"``, so the override
+replaces a value and adds no wire field. The override goes into a shallow
+copy, so a caller that reuses its programmer dict for a second chip in a
+batch loop is unaffected.
+
+The other tests are ``click.testing.CliRunner`` cases: the end-to-end CLI
+path, the ``click.IntRange(1, 65535)`` bounds that refuse at parse time with
+exit 2, a refusal that opens no port, the mandatory report line, a bare
+``write`` with no flag, and the write-only scope. They use a REAL
+``EpromOperator``, not a ``Mock``, because they prove a value reaches the
+composed wire ``command_dict``, which only a real ``EpromOperator`` composes.
 
 **Real chip used:** ``w27c512`` (``W27C512,W27E512`` in
 ``firestarter/data/chip_database.json``, algorithm 7 / protocol ``0x07``
 EPROM_STD, database ``pulse-delay`` value 100 us) -- the same real 27C
-part ``tests/test_write_response_budget.py`` uses, and already the shared
+part ``tests/test_write_response_budget.py`` uses, and the shared
 "non-0x0D" fixture chip in ``tests/test_write_skip_sdp_unlock.py``.
-
-D-14's four recorded points (mirrored at the implementation site,
-``firestarter/eprom_operations.py``'s ``write_eprom``):
-(a) this is ``consistency_check_eprom``'s ``read_settling_us`` /
-    ``read_strobe_us`` shape verbatim;
-(b) ``"pulse-delay"`` is already emitted unconditionally by
-    ``database.py``'s ``convert_to_programmer``, so the override REPLACES
-    a value rather than adding a field -- structurally how "no new wire
-    field and no new command" (HOST-04) is satisfied;
-(c) the shallow copy exists so a caller that reuses its programmer dict
-    for a second chip in a batch loop is unaffected;
-(d) the ``1..65535`` bound and the D-17 report line are NOT this module's
-    job -- they belong to plan 143-07's CLI half.
-
-**143-07's own half (appended below the four transport tests above):** six
-``click.testing.CliRunner`` cases proving HOST-04's end-to-end CLI path plus
-all of HOST-05 -- the option's ``click.IntRange(1, 65535)`` bounds refusing
-at parse time with exit 2 (D-15, corrected mechanism: nothing in ``cli()``
-or ``AppContext`` construction opens a port, NOT the stated-but-false
-"before ``AppContext`` builds"), the mandatory D-17 report line, the
-Pitfall-3 ``default=None`` regression guard, and the write-only scope
-(D-18). Uses its own CLI-level ``_drive_write_via_cli`` driver (distinct
-from this half's ``write_eprom``-direct ``_drive_write_for_pulse_override``
-above) and its own local ``make_app_context()``, both modelled on
-``tests/test_write_skip_sdp_unlock.py`` per that module's own docstring
-rationale (a REAL ``EpromOperator``, not a ``Mock``, because these tests
-prove a value reaches the composed wire ``command_dict``, which only a real
-``EpromOperator`` composes).
 """
 
 from __future__ import annotations
@@ -91,8 +67,7 @@ def _drive_write_for_pulse_override(
     (``SerialCommunicator.find_and_connect``).
 
     Mirrors ``tests/test_write_skip_sdp_unlock.py``'s ``_drive_write``,
-    adapted to call ``write_eprom`` DIRECTLY -- no ``CliRunner`` here (plan
-    143-07 adds the CLI cases to this same module).
+    but calls ``write_eprom`` DIRECTLY -- no ``CliRunner`` here.
 
     Returns ``(ok, captured)`` where ``captured[0]`` is the dict
     ``SerialCommunicator.find_and_connect`` received.
@@ -115,16 +90,16 @@ def _drive_write_for_pulse_override(
 
 
 def test_override_rides_the_db_dict(tmp_path, make_comm, fake_serial) -> None:
-    """HOST-04 / D-14: ``write_eprom(..., pulse_us=1234)`` rides the
+    """``write_eprom(..., pulse_us=1234)`` rides the
     existing ``"pulse-delay"`` wire key -- the composed ``command_dict``
     carries the override value verbatim.
     """
     ok, captured = _drive_write_for_pulse_override(
         tmp_path, make_comm, fake_serial, _w27c512_programmer_dict(), pulse_us=1234
     )
-    assert ok is True, "HOST-04: the driven write must complete successfully"
+    assert ok is True, "the driven write must complete successfully"
     assert captured[0]["pulse-delay"] == 1234, (
-        "HOST-04/D-14: pulse_us must override the wire 'pulse-delay' value "
+        "pulse_us must override the wire 'pulse-delay' value "
         f"verbatim; got {captured[0].get('pulse-delay')!r}"
     )
 
@@ -132,7 +107,7 @@ def test_override_rides_the_db_dict(tmp_path, make_comm, fake_serial) -> None:
 def test_override_does_not_mutate_the_caller_dict(
     tmp_path, make_comm, fake_serial
 ) -> None:
-    """D-14(c): the override must rebind a SHALLOW COPY, never mutate the
+    """The override must rebind a SHALLOW COPY, never mutate the
     caller's dict -- a mutation would silently change every subsequent
     chip in a batch loop that reuses the same programmer dict.
     """
@@ -142,23 +117,23 @@ def test_override_does_not_mutate_the_caller_dict(
     ok, _captured = _drive_write_for_pulse_override(
         tmp_path, make_comm, fake_serial, programmer_dict, pulse_us=1234
     )
-    assert ok is True, "HOST-04: the driven write must complete successfully"
+    assert ok is True, "the driven write must complete successfully"
 
     assert programmer_dict == snapshot, (
-        "D-14: write_eprom's pulse_us override must not mutate the "
+        "write_eprom's pulse_us override must not mutate the "
         "caller's dict in place -- a batch loop reusing this dict for a "
         f"later chip would silently inherit the override. Before: "
         f"{snapshot!r}; after: {programmer_dict!r}"
     )
     assert programmer_dict["pulse-delay"] == 100, (
-        "D-14: the caller's own dict must still carry the database pulse "
+        "the caller's own dict must still carry the database pulse "
         "value (100 us for w27c512), not the override; got "
         f"{programmer_dict.get('pulse-delay')!r}"
     )
 
 
 def test_no_new_wire_field_is_added(tmp_path, make_comm, fake_serial) -> None:
-    """HOST-04: the override adds ZERO new keys to the composed
+    """The override adds ZERO new keys to the composed
     ``command_dict`` -- ``"pulse-delay"`` already existed. Drives
     ``write_eprom`` TWICE (with and without the override, on independent
     ``(serial, comm)`` pairs -- a successful write closes its fake serial
@@ -167,29 +142,29 @@ def test_no_new_wire_field_is_added(tmp_path, make_comm, fake_serial) -> None:
     without_ok, without_captured = _drive_write_for_pulse_override(
         tmp_path, make_comm, fake_serial, _w27c512_programmer_dict(), pulse_us=0
     )
-    assert without_ok is True, "HOST-04: the driven write must complete successfully"
+    assert without_ok is True, "the driven write must complete successfully"
 
     fresh_serial, fresh_comm = fresh_serial_and_comm()
     with_ok, with_captured = _drive_write_for_pulse_override(
         tmp_path, fresh_comm, fresh_serial, _w27c512_programmer_dict(), pulse_us=1234
     )
-    assert with_ok is True, "HOST-04: the driven write must complete successfully"
+    assert with_ok is True, "the driven write must complete successfully"
 
     without_keys = set(without_captured[0])
     with_keys = set(with_captured[0])
     assert with_keys == without_keys, (
-        "HOST-04: --pulse-us must add NO new wire key -- the override "
+        "--pulse-us must add NO new wire key -- the override "
         f"run's key set {with_keys} must equal the no-override run's key "
         f"set {without_keys}"
     )
     assert "pulse-us" not in with_keys and "pulse_us" not in with_keys, (
-        "HOST-04: neither the CLI spelling ('pulse-us') nor the Python "
+        "neither the CLI spelling ('pulse-us') nor the Python "
         f"spelling ('pulse_us') may ever become a wire key; got {with_keys}"
     )
 
 
 def test_absent_flag_leaves_db_pulse(tmp_path, make_comm, fake_serial) -> None:
-    """HOST-04: with ``pulse_us`` at its default (``0``, "not supplied"),
+    """With ``pulse_us`` at its default (``0``, "not supplied"),
     the wire ``"pulse-delay"`` value is exactly the database's own value --
     unchanged.
     """
@@ -199,9 +174,9 @@ def test_absent_flag_leaves_db_pulse(tmp_path, make_comm, fake_serial) -> None:
     ok, captured = _drive_write_for_pulse_override(
         tmp_path, make_comm, fake_serial, programmer_dict, pulse_us=0
     )
-    assert ok is True, "HOST-04: the driven write must complete successfully"
+    assert ok is True, "the driven write must complete successfully"
     assert captured[0]["pulse-delay"] == db_pulse_delay, (
-        "HOST-04: an absent --pulse-us must leave the database pulse-delay "
+        "an absent --pulse-us must leave the database pulse-delay "
         f"value ({db_pulse_delay}) unchanged; got "
         f"{captured[0].get('pulse-delay')!r}"
     )
@@ -216,9 +191,8 @@ def make_app_context(
     firmware_manager: FirmwareManager | Mock | None = None,
     eprom_presenter: EpromConsolePresenter | Mock | None = None,
 ) -> AppContext:
-    """Typed local delegate onto ``tests/conftest.py``'s shared factory --
-    copied from ``tests/test_write_skip_sdp_unlock.py``'s own module-level
-    helper of the same name (not imported across test modules). Preserves that helper's one non-default behaviour:
+    """Typed local delegate onto ``tests/conftest.py``'s shared factory.
+
     ``eprom_operator`` defaults to a REAL ``EpromOperator``, not a
     ``Mock``, because ``_drive_write_via_cli`` below proves a value reaches
     the composed wire ``command_dict``, which only a real ``EpromOperator``
@@ -250,14 +224,10 @@ def _drive_write_via_cli(
     ``command_dict`` at the transport boundary
     (``SerialCommunicator.find_and_connect``).
 
-    Distinct from this module's ``_drive_write_for_pulse_override`` (143-04
-    half, above): that driver calls ``write_eprom`` DIRECTLY with no CLI in
-    the loop, so it cannot exercise Click's own ``--pulse-us`` option, its
-    ``IntRange`` bounds, or the D-17 report line -- all three are this
-    plan's job. Feeds ``write_success_frames()`` and captures through
-    ``connect_via``. The captured list stays EMPTY if the write is refused
-    before ``find_and_connect`` is ever called -- the ready-made oracle
-    HOST-05's no-port-opened claim needs (case 4, below).
+    Feeds ``write_success_frames()`` and captures through ``connect_via``.
+    The captured list stays EMPTY if the write is refused before
+    ``find_and_connect`` is ever called -- the oracle for the no-port-opened
+    test below.
 
     Always passes ``obj=app`` (a pre-built ``AppContext``): ``cli()``'s own
     group callback special-cases this (``if ctx.obj is not None and
@@ -285,9 +255,8 @@ def _drive_write_via_cli(
 def test_override_reaches_the_wire_through_the_cli(
     runner: CliRunner, tmp_path, make_comm, fake_serial
 ) -> None:
-    """HOST-04, proven end to end through the REAL CLI -- complementing
-    plan 143-04's direct ``write_eprom``-level test (above) with the same
-    claim reached via ``firestarter write <chip> <file> --pulse-us N``.
+    """The override reaches the wire end to end through the REAL CLI, via
+    ``firestarter write <chip> <file> --pulse-us N``.
     """
     result, captured = _drive_write_via_cli(
         runner, tmp_path, make_comm, fake_serial, extra_args=["--pulse-us", "1234"]
@@ -297,7 +266,7 @@ def test_override_reaches_the_wire_through_the_cli(
         f"output:\n{result.output}"
     )
     assert captured[0]["pulse-delay"] == 1234, (
-        "HOST-04: --pulse-us must reach the wire's existing 'pulse-delay' "
+        "--pulse-us must reach the wire's existing 'pulse-delay' "
         f"key verbatim through the real CLI; got "
         f"{captured[0].get('pulse-delay')!r}"
     )
@@ -306,16 +275,13 @@ def test_override_reaches_the_wire_through_the_cli(
 def test_override_always_reports(
     runner: CliRunner, tmp_path, make_comm, fake_serial, caplog
 ) -> None:
-    """D-17: every ``--pulse-us`` invocation prints a MANDATORY,
+    """Every ``--pulse-us`` invocation prints a MANDATORY,
     default-visible provenance line -- no ``-v`` needed -- naming BOTH the
     database pulse it replaced and the override that replaced it, plus the
-    chip. Reason (verbatim intent): a bench artifact or log captured
-    without the command line beside it cannot otherwise tell you the pulse
-    was not the database's, and Phase 145's evidence will be read by
-    strangers. Per-substring assertions, each with its own message, rather
-    than one opaque string compare -- so a future wording tweak that
-    silently drops one required fact fails on exactly that fact, not an
-    unrelated one.
+    chip. A log captured without the command line beside it cannot
+    otherwise tell you the pulse was not the database's. Each required fact
+    has its own assertion, so a wording change that drops one fact fails on
+    exactly that fact.
     """
     caplog.set_level(logging.DEBUG)
     result, _captured = _drive_write_via_cli(
@@ -326,25 +292,23 @@ def test_override_always_reports(
     )
     output = result.output
 
-    assert "W27C512" in output, (
-        f"D-17: the report line must name the chip; output:\n{output}"
-    )
+    assert "W27C512" in output, f"the report line must name the chip; output:\n{output}"
     assert "1234" in output, (
-        f"D-17: the report line must name the override value (1234); output:\n{output}"
+        f"the report line must name the override value (1234); output:\n{output}"
     )
     assert "100" in output, (
-        "D-17: the report line must name the database pulse it replaced "
+        "the report line must name the database pulse it replaced "
         f"(100 us for w27c512); output:\n{output}"
     )
     assert "not the database" in output.lower(), (
-        "D-17: the report line must state plainly that this run's timing "
+        "the report line must state plainly that this run's timing "
         f"is NOT the database's; output:\n{output}"
     )
 
     assert not any(
         "overrides the database" in r.getMessage().lower() for r in caplog.records
     ), (
-        "D-17: the report line must not be emitted via the logging module "
+        "the report line must not be emitted via the logging module "
         f"at all; unexpected log records: {[r.getMessage() for r in caplog.records]}"
     )
 
@@ -359,7 +323,7 @@ _REFUSAL_EXPECTED_SUBSTRINGS = {
 def test_out_of_range_is_refused_at_parse_time(
     runner: CliRunner, tmp_path, make_comm, fake_serial
 ) -> None:
-    """HOST-05: an out-of-range or non-integer ``--pulse-us`` is refused at
+    """An out-of-range or non-integer ``--pulse-us`` is refused at
     CLICK PARSE TIME with exit code 2 -- NOT 1, the app's usual
     ``sys.exit(1)`` failure code. Click's ``IntRange`` refusal is a
     ``click.UsageError``, raised during parameter processing BEFORE
@@ -381,13 +345,13 @@ def test_out_of_range_is_refused_at_parse_time(
             extra_args=["--pulse-us", bad_value],
         )
         assert result.exit_code == 2, (
-            f"HOST-05: --pulse-us {bad_value!r} must be refused at parse "
+            f"--pulse-us {bad_value!r} must be refused at parse "
             f"time with exit 2 (a click.UsageError), not the app's usual "
             f"exit 1; got {result.exit_code}, output:\n{result.output}"
         )
         for substring in _REFUSAL_EXPECTED_SUBSTRINGS[bad_value]:
             assert substring in result.output, (
-                f"HOST-05: refusing --pulse-us {bad_value!r} must mention "
+                f"refusing --pulse-us {bad_value!r} must mention "
                 f"{substring!r} (an actionable message naming the "
                 f"offending value and the accepted range); "
                 f"output:\n{result.output}"
@@ -397,21 +361,17 @@ def test_out_of_range_is_refused_at_parse_time(
 def test_refusal_opens_no_port(
     runner: CliRunner, tmp_path, make_comm, fake_serial
 ) -> None:
-    """HOST-05's wording, verbatim: a refused ``--pulse-us`` value must
-    open NO serial port at all -- ``find_and_connect`` must never be
-    called, so no serial byte is ever sent. Same three sub-cases as
+    """A refused ``--pulse-us`` value must open NO serial port at all --
+    ``find_and_connect`` must never be called, so no serial byte is ever
+    sent. Same three sub-cases as
     ``test_out_of_range_is_refused_at_parse_time``, one test function.
 
-    Corrected mechanism (D-15): the guarantee is NOT "before ``AppContext``
-    builds" -- ``cli()``'s group callback runs FIRST, before ``write()``'s
-    own parameters are type-converted, so ``AppContext`` already exists by
-    the time Click refuses ``--pulse-us``. The guarantee that actually
-    holds is that NOTHING in ``cli()`` or ``AppContext`` construction opens
-    a port -- port-opening is confined to
+    ``cli()``'s group callback runs FIRST, before ``write()``'s own
+    parameters are type-converted, so ``AppContext`` already exists by the
+    time Click refuses ``--pulse-us``. NOTHING in ``cli()`` or
+    ``AppContext`` construction opens a port -- port-opening is confined to
     ``SerialCommunicator.find_and_connect``, called only from inside
     ``write_eprom``'s own body, which a parse-time refusal never reaches.
-    A parse-time refusal is therefore structurally before any serial byte,
-    for this reason, not the stated-but-false one.
     """
     for bad_value in ("0", "65536", "abc"):
         _result, captured = _drive_write_via_cli(
@@ -422,7 +382,7 @@ def test_refusal_opens_no_port(
             extra_args=["--pulse-us", bad_value],
         )
         assert captured == [], (
-            f"HOST-05: --pulse-us {bad_value!r} must be refused before "
+            f"--pulse-us {bad_value!r} must be refused before "
             f"find_and_connect is ever called -- no serial byte may be "
             f"sent; got captured={captured!r}"
         )
@@ -431,8 +391,8 @@ def test_refusal_opens_no_port(
 def test_write_without_pulse_us_still_works(
     runner: CliRunner, tmp_path, make_comm, fake_serial
 ) -> None:
-    """RESEARCH Pitfall 3 regression guard: ``firestarter write CHIP
-    file.bin`` with NO ``--pulse-us`` must still exit 0.
+    """``firestarter write CHIP file.bin`` with NO ``--pulse-us`` must
+    still exit 0.
     ``click.IntRange(1, 65535)`` type-casts the option's DEFAULT, not just
     a user-supplied value -- ``default=0`` would be out of range and would
     raise a ``UsageError`` before ``write()``'s body ever runs, breaking
@@ -443,7 +403,7 @@ def test_write_without_pulse_us_still_works(
     """
     result, captured = _drive_write_via_cli(runner, tmp_path, make_comm, fake_serial)
     assert result.exit_code == 0, (
-        f"Pitfall 3 regression: a bare `write` with no --pulse-us must "
+        f"a bare `write` with no --pulse-us must "
         f"exit 0; got {result.exit_code}, output:\n{result.output}"
     )
     assert captured[0]["pulse-delay"] == 100, (
@@ -454,10 +414,9 @@ def test_write_without_pulse_us_still_works(
 
 
 def test_flag_is_write_only(runner: CliRunner, tmp_path) -> None:
-    """D-18: ``--pulse-us`` is exposed on ``write`` ONLY -- ``read``,
+    """``--pulse-us`` is exposed on ``write`` ONLY -- ``read``,
     ``verify``, ``blank`` and ``erase`` emit no program pulse, so there is
-    nothing to override (mirrors the reasoning that kept
-    ``--skip-sdp-unlock`` on ``write`` alone, v1.22 D-17/D-18).
+    nothing to override.
 
     Two proofs: (a) each of the other four commands with ``--pulse-us``
     exits 2 as an unrecognised option -- no serial fixture needed, since
@@ -474,12 +433,12 @@ def test_flag_is_write_only(runner: CliRunner, tmp_path) -> None:
     for name, base_args in other_commands.items():
         result = runner.invoke(cli, [*base_args, "--pulse-us", "100"], obj=app)
         assert result.exit_code == 2, (
-            f"D-18: `{name} --pulse-us` must be refused as an unrecognised "
+            f"`{name} --pulse-us` must be refused as an unrecognised "
             f"option (exit 2); got {result.exit_code}, "
             f"output:\n{result.output}"
         )
         assert "no such option" in result.output.lower(), (
-            f"D-18: `{name} --pulse-us` refusal must name the unrecognised "
+            f"`{name} --pulse-us` refusal must name the unrecognised "
             f"option; output:\n{result.output}"
         )
 
@@ -487,6 +446,5 @@ def test_flag_is_write_only(runner: CliRunner, tmp_path) -> None:
         help_result = runner.invoke(cli, [name, "--help"])
         assert help_result.exit_code == 0, help_result.output
         assert ("--pulse-us" in help_result.output) is (name == "write"), (
-            f"D-18: only write's --help may list --pulse-us; {name}:\n"
-            f"{help_result.output}"
+            f"only write's --help may list --pulse-us; {name}:\n{help_result.output}"
         )

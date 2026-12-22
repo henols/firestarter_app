@@ -106,10 +106,9 @@ def format_mv(mv: int) -> str:
 
     This is the single definition of the millivolt-to-human render used by every
     display call site (`ic_layout.py`'s `vcc_str`/`vpp_str` and `eprom_info.py`'s
-    `vpp_str`). The one-decimal lowercase-`v` format (`f"{mv / 1000:.1f}v"`) is
-    byte-identical to the pre-Phase-148 string-schema output — it takes an
-    `int` because the numeric convention is enforced upstream in `_map_data`
-    rather than tolerated here.
+    `vpp_str`). The format is one decimal and a lowercase `v`
+    (`f"{mv / 1000:.1f}v"`). It takes an `int` because `_map_data` enforces
+    the numeric convention.
     """
     return f"{mv / 1000:.1f}v"
 
@@ -143,50 +142,50 @@ def chip_address_width(memory_size: int):
     return (memory_size - 1).bit_length() if memory_size > 1 else None
 
 
-# Pin-map keys that a split or a rename moved chips off:
+# Pin-map keys whose chips (all or some) use other keys:
 # {old key: (new keys, warning for a local override of the old key)}.
 _MOVED_PIN_MAPS = {
     "DIP28_2764": (
         ("DIP28_27128", "DIP28_27011"),
-        "Your pin-map override for DIP28_2764 now applies only to 2764/27C64 "
+        "Your pin-map override for DIP28_2764 applies only to 2764/27C64 "
         "chips. 27128/27C128 chips use DIP28_27128 and 27011 chips use "
         "DIP28_27011.",
     ),
     "DIP32_27C020": (
         ("DIP32_27C301",),
-        "Your pin-map override for DIP32_27C020 no longer applies to "
+        "Your pin-map override for DIP32_27C020 does not apply to "
         "27C301/27C1000 chips (OE on pin 2, A16 on pin 24). They use DIP32_27C301.",
     ),
     "DIP32_28C512_EEPROM": (
         ("DIP32_28C040",),
         "Your pin-map override for DIP32_28C512_EEPROM is not used. "
-        "28C512/28C010/28C020/28C040 chips now use DIP32_28C040.",
+        "28C512/28C010/28C020/28C040 chips use DIP32_28C040.",
     ),
     "DIP28_JEDEC_SRAM_8K": (
         ("DIP28_6264", "DIP28_NVRAM_8K"),
         "Your pin-map override for DIP28_JEDEC_SRAM_8K is not used. 8K SRAM and "
-        "FRAM chips now use DIP28_6264 or DIP28_NVRAM_8K.",
+        "FRAM chips use DIP28_6264 or DIP28_NVRAM_8K.",
     ),
     "DIP28_6264": (
         ("DIP28_NVRAM_8K",),
-        "Your pin-map override for DIP28_6264 no longer applies to the 8K NVRAM "
+        "Your pin-map override for DIP28_6264 does not apply to the 8K NVRAM "
         "and FRAM chips (DS1225, BQ4010, FM1608, FM16W08, M48T59). They use "
         "DIP28_NVRAM_8K, which does not hold pin 26 high.",
     ),
     "DIP28_28C256": (
         ("DIP28_AT29C256",),
-        "Your pin-map override for DIP28_28C256 no longer applies to AT29C256 and "
+        "Your pin-map override for DIP28_28C256 does not apply to AT29C256 and "
         "AT29LV256 (WE on pin 1, A14 on pin 27). They use DIP28_AT29C256.",
     ),
     "DIP32_SST39SF040": (
         ("DIP32_29F002", "DIP32_SRAM", "DIP32_SRAM_CS2"),
-        "Your pin-map override for DIP32_SST39SF040 no longer applies to the flash "
+        "Your pin-map override for DIP32_SST39SF040 does not apply to the flash "
         "chips with RESET on pin 1 (DIP32_29F002) or to 32-pin SRAM, which has WE "
         "on pin 29 (DIP32_SRAM, DIP32_SRAM_CS2).",
     ),
     "DIP32_28F020": (
         ("DIP32_28F001BX",),
-        "Your pin-map override for DIP32_28F020 no longer applies to 28F001BX and "
+        "Your pin-map override for DIP32_28F020 does not apply to 28F001BX and "
         "CAT28F001P chips (RP# on pin 30). They use DIP32_28F001BX.",
     ),
 }
@@ -244,8 +243,7 @@ class EpromDatabase:
                 # An override row names the shipped row it replaces with the
                 # shipped part_number string. It can carry that string in
                 # `part_number`, the key that `info -c` exports, or in `name`,
-                # the key that 3.1.0 matched on and the wiki documents. Both
-                # must work, or an existing override file stops working.
+                # the key that the wiki documents. Both keys work.
                 existing = {item["part_number"]: item for item in db[key]}
                 for manual_item in manual_items:
                     target = manual_item.get("part_number")
@@ -297,7 +295,7 @@ class EpromDatabase:
         The bus keeps only that many lines (A0 first), so a smaller chip on a
         wider pin map never drives the pins above its top address line.
         """
-        # The variant is now the pinout key, e.g., "DIP28_27512"
+        # The variant is the pinout key, e.g., "DIP28_27512"
         pin_map_data = self.get_pin_map(pins, variant)
         if not pin_map_data:
             return None
@@ -347,7 +345,7 @@ class EpromDatabase:
             # the socket pin gets +5 V only while line 13 is high (Q11 drives
             # Q12); while it is low, R27 pulls the pin to 0 V. On Rev 0/1, JP1
             # gives the pin +5 V and line 13 has no effect. So every 24-pin map
-            # holds its VCC line high (henols/firestarter#302).
+            # holds its VCC line high.
             vcc = pin_map_data.get("vcc-pin", [])
             for pin in vcc if isinstance(vcc, list) else [vcc]:
                 if pin not in static_high_pins:
@@ -425,11 +423,8 @@ class EpromDatabase:
     def map_chip_record(self, ic: dict, manufacturer: str) -> dict:
         """Public alias for `_map_data` — stable surface for callers outside this module.
 
-        The `id` command in cli_handlers.py previously reached into
-        `db._map_data` directly to render `search_chip_id` results. That coupled the CLI
-        to a private name; this thin wrapper decouples the surface without changing
-        behaviour. Future refactors can rework `_map_data`'s signature freely as long
-        as this public alias keeps the (ic, manufacturer) -> dict contract.
+        It keeps the (ic, manufacturer) -> dict contract when `_map_data`
+        changes.
         """
         return self._map_data(ic, manufacturer)
 
@@ -439,8 +434,7 @@ class EpromDatabase:
         and usable dictionary format for the application.
 
         This includes converting string hex values to integers, determining EPROM type,
-        extracting voltages, and attaching the RURP-specific bus configuration. This now
-        works with the new 'chip_database.json' format.
+        extracting voltages, and attaching the RURP-specific bus configuration.
         """
         electrical = ic.get("electrical", {})
         programming = ic.get("programming", {})
@@ -450,7 +444,7 @@ class EpromDatabase:
         # Read algorithm integer directly — set by build_db.py from upstream protocol_id
         protocol_id = programming.get("algorithm", 0)
 
-        # The new DB doesn't have the raw flags, so we infer what we can
+        # The DB doesn't have the raw flags, so we infer what we can
         info_flags = 0
         if programming.get("chip_id_check"):
             info_flags |= 0x00000020  # Has Readable Chip ID
@@ -461,10 +455,10 @@ class EpromDatabase:
         # list/search view (print_eprom_list_table) can reach the same ground-truth
         # field that the info view (build_specifications) uses, via the shared
         # resolve_type_label helper.  Key "electrical-type" consumed by eprom_info.py.
-        # Direct indexing, never `.get(key, 0)` — a stale string-schema
+        # Direct indexing, never `.get(key, 0)` — a
         # `~/.firestarter/database.json` override missing `vcc_mv` or
-        # `pulse_duration_us` must raise `KeyError` loudly here rather than
-        # silently resolving to `0`. `pulse-delay: 0` now means
+        # `pulse_duration_us` must raise `KeyError` loudly here, not
+        # silently resolve to `0`. `pulse-delay: 0` means
         # "algorithm-controlled", so a silently-defaulted `0` would program a
         # 0x07 chip with no pulse at all. `vpp_mv` is different: a chip with
         # no VPP has no `vpp_mv`, and 0 is what the wire sends for it.
@@ -492,8 +486,8 @@ class EpromDatabase:
             data["non-volatile"] = electrical["non_volatile"]
 
         # Per-operation voltages, only where a datasheet-backed row gives one.
-        # The firmware's DAC regulation needs them for erase and chip-ID
-        # (issue #194). No shipped row has them.
+        # The firmware's DAC regulation needs them for erase and chip-ID.
+        # No shipped row has them.
         operation_voltages = {
             op: int(electrical[key])
             for op, key in (("erase", "erase_mv"), ("chip-id", "chip_id_mv"))
@@ -770,27 +764,20 @@ class EpromDatabase:
         if full_eprom_data.get("page_size"):
             programmer_data["page-size"] = full_eprom_data["page_size"]
 
-        # FLAG_CAN_ERASE is set directly from electrical.type rather than from a
-        # synthetic info-flags round-trip, so the derivation reads the same canonical
-        # field and cannot drift. A missing key degrades to flag-clear.
+        # FLAG_CAN_ERASE is set directly from electrical.type, the same canonical
+        # field that `info` reads. A missing key degrades to flag-clear.
         #
         # Algorithm 5 (flash4) is the ONLY exclusion, and it is a HARDWARE-SAFETY one:
         # flash4 auto-erases per page during the page write, and setting the flag
         # routes the firmware into an erase that asserts the VPP regulator on a
-        # 5V-only chip. 12V on a 5V part. This argument is live, not retired.
+        # 5V-only chip. 12V on a 5V part.
         #
-        # Algorithm 13 was once excluded too, for an unrelated reason -- the firmware
-        # had no 28C erase, so the flag was a false capability claim. It now has one
-        # (the AN-0544B software chip erase), and the standalone `erase` command's
-        # refusal gate does read the flag, so it is not firmware-inert there either.
+        # Algorithm 13 gets the flag: the firmware has a 28C erase (the AN-0544B
+        # software chip erase), and the standalone `erase` command's refusal gate
+        # reads the flag. Clear it for algorithm 13 only if the firmware loses
+        # that erase arm.
         #
-        # READ THIS BEFORE RE-CLEARING THE FLAG for algorithm 13: the old policy was
-        # correct given its premise, and only the premise changed. Re-clearing it
-        # without first showing the firmware erase arm is gone re-reverses a reversal;
-        # it does not fix a bug. The two exclusions were never the same argument and
-        # must not be collapsed into one.
-        #
-        # Restoring the flag does NOT make `write` erase implicitly -- erase stays a
+        # The flag does NOT make `write` erase implicitly -- erase stays a
         # standalone step.
         #
         # The rule is `erase_support.erase_accepted`. The `info` "Can be erased" line uses the

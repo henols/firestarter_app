@@ -4,7 +4,7 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 199 (RAIL-02) -- the VPP-rail classification, as a test.
+The VPP-rail classification, as a test.
 
 Coverage:
   1. ROW TOTAL AND VOLTAGE HISTOGRAM -- filtering the generated database for
@@ -15,9 +15,8 @@ Coverage:
      programming.algorithm through the mirrored path constant below yields
      exactly `_EXPECTED_PATH_HISTOGRAM`, and no row's algorithm falls
      outside the mapping.
-  3. ALL RESOLVE -- every row in the census resolves except the 2532. Nothing
-     in this phase moves a fact that resolve_chip reads; this is the
-     assertion that would catch it if something did.
+  3. ALL RESOLVE -- every row in the census resolves except the 2532. This
+     catches a fact change that makes a high-VPP row unusable.
   4. PER-PATH SHAPE -- every drop-resistor row is algorithm 0x07 with
      pin_count 28, and every direct-VPE row is algorithm 0x0B with
      pin_count 24, true across the whole census regardless of voltage. The
@@ -34,8 +33,8 @@ module. The total, the voltage histogram and the path histogram are computed
 from them, so a database change that moves a row across the floor or between
 buckets edits those two literals and nothing else.
 
-The algorithm-to-VPP-path mapping is a deliberate mirror of the firmware's
-protocol-keyed parameter table. The host has no access to that table -- the
+The algorithm-to-VPP-path mapping mirrors the firmware's protocol-keyed
+parameter table. The host has no access to that table -- the
 concept of a VPP delivery path appears nowhere in the shipped database, the
 wire dictionary, the constants module, or any other test in this package --
 so the mapping below is hand-transcribed once, as a single named constant,
@@ -43,25 +42,21 @@ rather than derived. Because of that, THIS TEST DETECTS A DATABASE-SIDE
 CHANGE ONLY: if a future firmware change repoints an algorithm onto a
 different rail, nothing here will notice.
 
-A firmware-scanning alternative was considered and refused. This project's
 CI checks out only the host repository, with no submodule checkout step, so
-a test that read the firmware source tree would pass in a devcontainer
-where that tree happens to sit as a sibling directory and prove nothing at
-all in CI -- a gate that fails open, which is worse than no gate.
+a test that read the firmware source tree would prove nothing in CI.
 
 No row in the census carries algorithm 0x08. The mirrored mapping's middle
-entry is therefore never exercised by this census; a later reader should
-not read that absence as an omission in the mapping.
+entry is therefore never exercised by this census.
 
 THE DROP-RESISTOR EXCEPTION -- the rows above the 18000 mV floor come from
 two different sources:
 
   - On the direct-VPE path, every above-floor row is either an UNSOURCED
-    NMOS override entry carried over from an earlier phase or a row
-    hardcoded in the non-upstream supplement file. None is
+    NMOS override entry or a row hardcoded in the non-upstream supplement
+    file. None is
     upstream-attested.
   - On the DROP-RESISTOR path, every above-floor row is either a
-    datasheet-backed override that moved a row out of the 18000 bucket or
+    datasheet-backed override that sets a value above 18000 mV or
     a supplement row in tools/extra_chips.json that cites a datasheet. Its
     figure IS datasheet-backed, not unsourced.
 
@@ -197,7 +192,7 @@ def test_path_histogram_has_no_unmapped_algorithm() -> None:
 
 
 def test_every_row_in_the_census_resolves_except_the_2532() -> None:
-    """D-01: every row in the census resolves, except the 2532: its pin map
+    """Every row in the census resolves, except the 2532: its pin map
     puts CE on pin 20, which the shield does not drive as CE. This is what
     catches a fact change that makes a high-VPP row unusable."""
     from firestarter.chip_resolver import resolve_chip

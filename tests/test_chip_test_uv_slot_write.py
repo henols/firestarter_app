@@ -21,7 +21,7 @@ Test taxonomy:
       -- the PASS is produced by the adjudication, not by the run
       happening to contain no BAD for some other reason.
     test_uv_slot_write_preserves_the_not_blank_finding
-      -- the finding survives the verdict change (Q7).
+      -- the finding survives the verdict change.
     test_a_non_uv_blank_check_failure_is_still_bad
       -- the adjudication is not always-on.
 """
@@ -51,9 +51,8 @@ def _result(results, op):
 def _seeded_m27c512_double() -> tuple[WriteInitPreflightChip, dict]:
     """A `WriteInitPreflightChip` at the real `m27c512` memory size, seeded
     with content OUTSIDE `uv_slot_starts`' top-down first slot (the target
-    write slot at the HIGH end of the device stays virgin). This is UV-01's
-    precondition, and the same shape as Phase 83's bench-proven 16-byte
-    write at `0x0000`."""
+    write slot at the HIGH end of the device stays virgin). This is the
+    precondition of a UV slot write."""
     full = REAL_DB.get_eprom("m27c512") or {}
     mem_size = int(full.get("memory-size", 0) or 0)
     chip = WriteInitPreflightChip(mem_size, uv=True)
@@ -62,7 +61,7 @@ def _seeded_m27c512_double() -> tuple[WriteInitPreflightChip, dict]:
 
 
 def test_uv_slot_write_on_a_non_blank_part_reaches_pass_with_run_count_two() -> None:
-    """The criterion-4 core: a UV part holding data outside the target slot
+    """The core claim: a UV part holding data outside the target slot
     accepts the slot write and the two-cycle run folds to
     `submit.overall_verdict(results) == "PASS"` with the write and verify
     steps' `run_count == 2`. `overall_verdict` is asserted directly on
@@ -95,10 +94,10 @@ def test_uv_slot_write_on_a_non_blank_part_reaches_pass_with_run_count_two() -> 
 
 
 def test_the_blank_check_adjudication_is_what_lifts_the_run_to_pass() -> None:
-    """The write step going OK is not the criterion. Deep-copying the same results and forcing only the
-    `blank-check` verdict back to `BAD` must fold to `FAIL` -- proving the
-    `PASS` above was produced by the adjudication, not by the run happening
-    to contain no `BAD` for some other reason."""
+    """The write step going OK is not the criterion. Deep-copying the same
+    results and forcing only the `blank-check` verdict to `BAD` must fold to
+    `FAIL` -- proving the `PASS` above was produced by the adjudication, not
+    by the run happening to contain no `BAD` for some other reason."""
     chip, _full = _seeded_m27c512_double()
     plan = ct.derive_plan("m27c512", REAL_DB, write_scope="full")
     results = ct.run_plan(plan, chip, REAL_DB, runs=2)
@@ -109,11 +108,10 @@ def test_the_blank_check_adjudication_is_what_lifts_the_run_to_pass() -> None:
 
 
 def test_uv_slot_write_preserves_the_not_blank_finding() -> None:
-    """Q1a: the same run's `blank-check` result carries `verdict ==
-    "SKIPPED"` (never `NA`, which was rejected precisely because
-    `_reason_text` suppresses an `NA` row's reason to `-` and would destroy
-    the finding this step exists to surface), a non-empty `reason`,
-    `error_code == 176` (`MSG_ERR_NOT_BLANK`), and
+    """The same run's `blank-check` result carries `verdict == "SKIPPED"`
+    (never `NA`: `_reason_text` suppresses an `NA` row's reason to `-` and
+    would destroy the finding this step exists to surface), a non-empty
+    `reason`, `error_code == 176` (`MSG_ERR_NOT_BLANK`), and
     `submit._reason_text(verdict, reason)` returns the reason VERBATIM."""
     chip, _full = _seeded_m27c512_double()
     plan = ct.derive_plan("m27c512", REAL_DB, write_scope="full")
@@ -135,7 +133,7 @@ def test_a_non_uv_blank_check_failure_is_still_bad() -> None:
     chip state is needed, and `spec=` keeps a typo'd operator method an
     `AttributeError` rather than a silently-truthy `Mock`."""
     operator = Mock(spec=OPERATOR_METHODS)
-    # 202-05 D-10: check_eprom_blank's "not blank" verdict is now 1.
+    # check_eprom_blank's "not blank" verdict is 1.
     operator.check_eprom_blank.return_value = 1
     step = ct.Step(op=ct.OP_BLANK_CHECK, supported=True, reason="")
     ed = ct.resolve_chip("m27c512", db=REAL_DB)

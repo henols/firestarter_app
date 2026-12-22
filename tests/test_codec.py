@@ -4,7 +4,7 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 38 — codec.format_message unit tests (STRUCT-02).
+codec.format_message unit tests.
 
 Covers all catalog message shapes handled by the sentinel-aware renderer:
 MSG_OK_REV, MSG_OK_CFG, MSG_INFO_HW, MSG_INFO_PHYSICAL_HW, MSG_INFO_CMD,

@@ -4,8 +4,7 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Pytest unit tests for `firestarter/diagnostic_report.py` (v1.21 Phase 110
-RPT-01/02, XPORT-01).
+Pytest unit tests for `firestarter/diagnostic_report.py`.
 
 Bench-free: real `EpromDatabase(skip_local_override=True)` DB reads +
 `Mock(spec=[...])` operator (the `dev validate-family` / `test_chip_test.py`
@@ -13,45 +12,35 @@ seam). No serial I/O, no hardware, no `~/.firestarter` overrides.
 
 Test taxonomy:
 
-  Single-source dual-render (RPT-01, D-01)
+  Single-source dual-render
     test_dual_render_single_source   -> render()/to_dict() share step rows
     test_json_block_parseable        -> fenced ```json round-trips, schema_version
 
-  Auto-capture (RPT-02)
+  Auto-capture
     test_auto_capture_fields         -> host_version, fw_board_identity,
                                          hw_revision, chip, protocol, chip-id,
                                          per-step error_code + fingerprint
                                          classification
 
-  Transport-health honest fallback (XPORT-01, D-03)
+  Transport-health fallback
     test_transport_not_measured      -> every counter == NOT_MEASURED (never 0);
                                          transport_suspect is False
 
-  Orchestrator-only structural scan (SAFE-02)
+  Orchestrator-only structural scan
     test_report_module_is_orchestrator_only -> no SerialCommunicator/
                                                 HardwareManager import, no
                                                 VPP-set, no "--force" token
 
-  Auto-capture-only submittability, no human-input gate (Phase 112 Plan 04)
+  Auto-capture-only submittability, no human-input gate
     test_is_submittable_derived_from_auto_capture -> is_submittable is True
         on a complete AutoCapture and False when a required auto-captured
         field is blank -- to_dict() has no "provenance" key at all
 
-  Read-only advisory DB-diff (RPT-05, D-07, Plan 03)
-    test_db_diff_readonly -> build_db_diff reads support_status from a
-        write-method-less Mock DB (no write ever attempted)
+  Read-only advisory DB-diff
+    test_db_diff_readonly -> build_db_diff runs against a write-method-less
+        Mock DB (no write ever attempted)
     test_db_diff_verdict_mapping -> BAD/PASS-only/marginal verdicts map to
         the correct advisory proposed_disposition string
-    test_db_diff_real_db_read -> against the real EpromDatabase, the
-        current_support_status matches the live DB config, read-only
-    test_module_never_writes_support_status -> structural scan: no
-        "support_status =" assignment / ".write" / "set_" DB-mutation call
-        anywhere in the module source
-
-References:
-  - .planning/phases/110-diagnostic-report-model-dual-output-provenance-prompts/110-01-PLAN.md
-  - .planning/phases/110-diagnostic-report-model-dual-output-provenance-prompts/110-RESEARCH.md
-  - .planning/phases/110-diagnostic-report-model-dual-output-provenance-prompts/110-PATTERNS.md
 """
 
 from __future__ import annotations
@@ -65,11 +54,11 @@ import pytest
 
 import firestarter
 from firestarter.chip_test import (
-    COMPARE_PATH_HOST,  # test-internal: 206-02 compare-path discriminator
+    COMPARE_PATH_HOST,  # test-internal: compare-path discriminator
     FP_ADDRESS_LINE,
     FP_BLANK_CONTACT,
     FP_INDETERMINATE,
-    FP_MATCH,  # test-internal: 206-02 compare-evidence classification
+    FP_MATCH,  # test-internal: compare-evidence classification
     REGION_POLICY_FIXED,  # test-internal: coverage-tag dedup wiring
     REGION_POLICY_FULL_DEVICE,  # test-internal: coverage-tag dedup wiring
     REGION_POLICY_UV_SLOT,  # test-internal: coverage-tag dedup wiring
@@ -275,7 +264,7 @@ def test_dedup_fingerprint_sensitive_to_classification_change():
 def test_dedup_fingerprint_non_destructive_graceful_degradation():
     """A non-destructive run (no write/verify Fingerprint on any step)
     gracefully collapses to chip + protocol + ordered verdicts and stays
-    stable across two identical-shaped runs (D-02)."""
+    stable across two identical-shaped runs."""
     from firestarter.diagnostic_report import dedup_fingerprint
 
     step_specs = [
@@ -333,7 +322,7 @@ def test_dedup_fingerprint_in_json_block():
 def test_fingerprint_differs_for_partial_versus_full_write():
     """Two reports identical in chip, protocol, verdicts and classifications,
     differing ONLY in the write step's op (`write` vs `write-partial`),
-    produce DIFFERENT dedup_fingerprint values (D-06)."""
+    produce DIFFERENT dedup_fingerprint values."""
     from firestarter.diagnostic_report import dedup_fingerprint
 
     full_specs = [
@@ -355,7 +344,7 @@ def test_fingerprint_differs_for_partial_versus_full_write():
 def test_fingerprint_is_stable_for_identical_partial_runs():
     """Two independently-built reports with identical partial-run content
     produce the SAME fingerprint -- proving the differentiation above is a
-    genuine op-name signal, not hash noise (D-06)."""
+    genuine op-name signal, not hash noise."""
     from firestarter.diagnostic_report import dedup_fingerprint
 
     partial_specs = [
@@ -372,9 +361,9 @@ def test_fingerprint_is_stable_for_identical_partial_runs():
 def test_partial_run_still_tags_community_reported():
     """`build_db_diff` over an all-OK result set whose write step is
     `write-partial` yields the SAME ladder_state as the equivalent full run
-    -- `community-reported` -- with NO code change to `build_db_diff` (D-08).
-    Also asserts the human-gated `community-confirmed` state is never
-    produced, partial run or otherwise (T-121-26)."""
+    -- `community-reported`. Also asserts the human-gated
+    `community-confirmed` state is never produced, partial run or
+    otherwise."""
     from firestarter.diagnostic_report import (
         _LADDER_COMMUNITY_CONFIRMED,
         build_db_diff,
@@ -402,9 +391,9 @@ def test_partial_run_still_tags_community_reported():
 
 def test_partial_and_full_runs_never_cross_agree():
     """Feeding count_agreeing two saved bodies -- one partial, one full --
-    for the SAME chip yields TWO groups of one each, never one group of two
-    (D-06/D-08). This is the GRAD-01 lock's mechanical proof: a 256-byte
-    partial run can never count toward a full run's N>=2 promotion.
+    for the SAME chip yields TWO groups of one each, never one group of two:
+    a 256-byte partial run can never count toward a full run's N>=2
+    promotion.
 
     Built via the REAL pipeline (`sanitize_dict(report.to_dict())` into
     `build_body`, `firestarter/submit.py`) so the fenced JSON `count_agreeing`
@@ -505,7 +494,7 @@ def test_auto_capture_fields():
     assert ac["chip_id_actual"] == 0x1234
 
     # Every step dict carries error_code + fingerprint classification read
-    # straight off the Phase-108 StepResult (never re-derived).
+    # straight off the StepResult (never re-derived).
     for step_row in d["steps"]:
         assert "error_code" in step_row
         assert "fingerprint" in step_row
@@ -601,7 +590,7 @@ def test_is_submittable_derived_from_auto_capture():
 
 
 def _mock_db():
-    """Write-method-less Mock DB (RPT-05, D-07): the spec exposes ONLY the
+    """Write-method-less Mock DB: the spec exposes ONLY the
     three read methods `resolve_chip`/`derive_plan` are allowed to touch. It
     has NO write/set method at all, so any accidental write attempt inside
     build_db_diff raises AttributeError -- read-only proven by construction."""
@@ -628,10 +617,9 @@ def test_db_diff_readonly():
 
 
 def test_db_diff_verdict_mapping():
-    """RETARGETED 181-08: the PASS-only case's SKIPPED step is deliberately a
-    non-write op (`blank-check`, not `write`) -- a SKIPPED write-op result is
-    now D-21's refusal disqualifier and would withhold the candidate
-    disposition this case asserts. See
+    """The PASS-only case's SKIPPED step is a non-write op (`blank-check`,
+    not `write`): a SKIPPED write-op result is a refusal disqualifier and
+    would withhold the candidate disposition this case asserts. See
     test_a_refused_write_disqualifies_the_fourth_arm_but_na_and_ok_do_not
     for that disqualifying shape."""
     from firestarter.diagnostic_report import build_db_diff
@@ -690,16 +678,16 @@ def test_db_diff_verdict_mapping():
 
 
 def test_ladder_state_verdict_mapping():
-    """GRAD-01 (Phase 114, D-01): build_db_diff derives a report-side
-    ladder_state tag purely from sweep verdicts -- BAD -> community-fail;
-    all-OK (subset of {OK,NA,SKIPPED}, at least one OK) -> community-reported;
-    marginal / indeterminate-fingerprint / no-change -> "" (no community-*
-    tag). community-confirmed is the human-only target and must never be
-    emitted here (D-01/D-02).
+    """build_db_diff derives a report-side ladder_state tag purely from
+    sweep verdicts -- BAD -> community-fail; all-OK (subset of
+    {OK,NA,SKIPPED}, at least one OK) -> community-reported; marginal /
+    indeterminate-fingerprint / no-change -> "" (no community-* tag).
+    community-confirmed is the human-only target and must never be emitted
+    here.
 
-    RETARGETED 181-08: the PASS-only case's SKIPPED step is deliberately a
-    non-write op -- a SKIPPED write-op result is now D-21's refusal
-    disqualifier and would land this shape on `_LADDER_NONE` instead. See
+    The PASS-only case's SKIPPED step is a non-write op: a SKIPPED write-op
+    result is a refusal disqualifier and would land this shape on
+    `_LADDER_NONE` instead. See
     test_a_refused_write_disqualifies_the_fourth_arm_but_na_and_ok_do_not
     for that disqualifying shape."""
     from firestarter.diagnostic_report import (
@@ -764,7 +752,7 @@ def test_ladder_state_verdict_mapping():
 
 
 def test_error_run_status_routes_the_ladder_to_inconclusive():
-    """D-04's ladder guard: a run whose status axis reads ERROR on any step
+    """The ladder guard: a run whose status axis reads ERROR on any step
     lands on the inconclusive disposition with an empty ladder_state, never
     on community-reported -- even though every step's verdict is otherwise
     clean. Anti-vacuity sibling included: the identical verdict shape at
@@ -794,9 +782,7 @@ def test_error_run_status_routes_the_ladder_to_inconclusive():
 
 
 def test_a_refused_write_disqualifies_the_fourth_arm_but_na_and_ok_do_not():
-    """D-20/D-21: one "did a write actually run" predicate closes the
-    exhausted-slots ladder flip (T-179-05) without touching the
-    unsupported-write parts whose disposition was already correct. A
+    """One "did a write actually run" predicate decides the disposition. A
     SKIPPED write (applicable, did not run) must NOT propose the same
     disposition a verified PASS proposes; an NA write (never going to run
     in the first place) and a clean OK write must both be unaffected."""
@@ -837,7 +823,7 @@ def test_a_refused_write_disqualifies_the_fourth_arm_but_na_and_ok_do_not():
 
 
 def test_a_planted_missing_write_ran_condition_reddens_the_refused_slots_claim():
-    """D-20 anti-vacuity, plant 2: the slots sentence's write-ran condition
+    """Anti-vacuity: the slots sentence's write-ran condition
     is load-bearing, not decorative. Anchors the RAN case's real "one
     fewer" behaviour first, then computes what a no-condition
     (always-subtract) implementation would have produced for the SAME
@@ -878,8 +864,8 @@ def test_a_planted_missing_write_ran_condition_reddens_the_refused_slots_claim()
 
 
 def test_ladder_state_single_source_in_to_dict():
-    """GRAD-01 (Phase 114): to_dict()['db_diff']['ladder_state'] equals
-    report.db_diff.ladder_state -- single-source, added once (Pattern 3)."""
+    """to_dict()['db_diff']['ladder_state'] equals
+    report.db_diff.ladder_state -- single-source."""
     from firestarter.diagnostic_report import build_db_diff
 
     report = _build_report()
@@ -918,11 +904,10 @@ def test_module_never_writes_to_the_database(tmp_path, monkeypatch):
 
 
 def test_report_composes_db_diff_from_single_source():
-    """RPT-01: the `db_diff` payload reaches `to_dict()` from the one
-    `build_db_diff` result. Quick task 260821-spg removed `db_diff`'s console
-    row (it now reaches only `to_json_block()`), so the rendered table does
-    not show it; `test_dual_render_single_source` proves the table is built
-    from `to_dict()`."""
+    """The `db_diff` payload reaches `to_dict()` from the one
+    `build_db_diff` result. `db_diff` has no console row (it reaches only
+    `to_json_block()`); `test_dual_render_single_source` proves the table is
+    built from `to_dict()`."""
     from firestarter.diagnostic_report import build_db_diff
 
     report = _build_report()
@@ -949,10 +934,9 @@ def test_report_without_db_diff_is_null():
 def test_full_report_all_sub_objects_single_source():
     """End-to-end: a full DiagnosticReport (auto_capture + transport +
     db_diff + real plan/results/banner) surfaces every sub-object section
-    from one to_dict() and one render() -- the phase gate proving RPT-01's
-    single-source contract holds with db_diff added (no provenance
-    sub-object since the Phase 112 Plan 04 descope -- auto_capture alone
-    drives is_submittable)."""
+    from one to_dict() and one render(): the single-source contract holds
+    with db_diff present. There is no provenance sub-object; auto_capture
+    alone drives is_submittable."""
     from firestarter.diagnostic_report import SCHEMA_VERSION, build_db_diff
 
     report = _build_report()
@@ -975,18 +959,13 @@ def test_full_report_all_sub_objects_single_source():
 
 
 def test_voltage_split_fields_serialize():
-    """(RPT-B1, plan 181-09) The standalone half of this test's original
-    claim had no subject after RPT-B1: `vpp_mv`/`vpe_mv` are deleted from
-    the dataclass, from `_voltage_dict()` and from the schema, because no
-    code path had ever assigned them. The surviving half -- the destructive
-    before/after pairing -- is untouched; only its own two now-dead
-    assertions (`vpp_mv`/`vpe_mv` reading `NOT_MEASURED`) are replaced by a
-    four-key mapping assertion naming neither deleted key."""
+    """The voltage mapping carries the destructive before/after pairing:
+    exactly four keys, with no standalone `vpp_mv`/`vpe_mv` key."""
     from firestarter.diagnostic_report import DiagnosticReport
 
     # (a) destructive-run shape: before/after pairs populated, and the
-    # emitted mapping carries exactly those four keys -- neither deleted
-    # standalone name.
+    # emitted mapping carries exactly those four keys -- no standalone
+    # `vpp_mv`/`vpe_mv` name.
     report_destructive = _build_report()
     report_destructive.vpp_before_mv = 20900
     report_destructive.vpp_after_mv = 17400
@@ -1016,10 +995,10 @@ def test_voltage_split_fields_serialize():
     assert table.row_count > 0
 
 
-"""ATTR-06 (Phase 178 plan 04, D-14) -- the honesty sentence about the rail
-reading itself: `hw_read_voltage` measures the regulator rail, never the
-socket, so the disclosure must reach both the exported dict AND the
-rendered console text, unconditionally -- even when no rail was measured."""
+"""The disclosure sentence about the rail reading itself: `hw_read_voltage`
+measures the regulator rail, never the socket, so the disclosure must reach
+both the exported dict AND the rendered console text, unconditionally --
+even when no rail was measured."""
 
 
 def test_rail_reading_disclosure_is_exported_and_rendered():
@@ -1046,7 +1025,7 @@ def test_rail_reading_disclosure_is_exported_and_rendered():
 
 
 def test_rail_reading_disclosure_renders_when_no_rail_was_measured():
-    """The ATTR-06 empty edge: all four rail fields `None`, so
+    """The empty edge: all four rail fields `None`, so
     `_voltage_dict` substitutes `NOT_MEASURED` -- the disclosure must still
     be exported and rendered, unconditionally."""
     from firestarter.diagnostic_report import _RAIL_READING_DISCLOSURE
@@ -1073,10 +1052,9 @@ def _rendered_text(table) -> str:
 
 def test_hold_state_held_reaches_both_surfaces():
     """`SDP_HOLD_HELD` (the inhibited write was correctly refused) appears
-    verbatim in to_dict()["sdp_hold_state"] AND in render()'s output text --
-    LEG-12 requires both surfaces, and D-07 is why: render()'s per-step row
-    never shows `reason`, so the hold state needs its own row to be visible
-    to a terminal reader at all."""
+    verbatim in to_dict()["sdp_hold_state"] AND in render()'s output text:
+    render()'s per-step row never shows `reason`, so the hold state needs
+    its own row to be visible to a terminal reader at all."""
     report = _minimal_report()
     report.sdp_hold_state = SDP_HOLD_HELD
 
@@ -1088,7 +1066,7 @@ def test_hold_state_held_reaches_both_surfaces():
 
 
 def test_hold_state_not_held_reaches_both_surfaces():
-    """`SDP_HOLD_NOT_HELD` (the lock leaked, LEG-06's shape) appears
+    """`SDP_HOLD_NOT_HELD` (the lock leaked) appears
     verbatim in both surfaces -- the report's last word about a leaked lock
     must be legible on the console, not buried in JSON only."""
     report = _minimal_report()
@@ -1102,24 +1080,16 @@ def test_hold_state_not_held_reaches_both_surfaces():
 
 
 def test_state_cell_truncates_a_legacy_colon_bearing_hold_value_defensively():
-    """`_state_cell`'s colon-truncation is KEPT DEFENSIVE, not deleted, by
-    quick task 260822-hs -- see that function's own docstring. Production
-    `chip_test.sdp_hold_state()` no longer emits a colon-bearing
-    `f"{SDP_HOLD_NOT_RUN}: {reason}"` shape at all (the operator's "strip"
-    instruction removed the reason at its source), so this test manually
-    constructs that legacy shape directly on the report object -- never
-    through `chip_test.sdp_hold_state()` -- to prove the render layer
-    still degrades it safely if some other/older caller ever assigns one.
+    """`_state_cell` truncates a hold value at its colon. Production
+    `chip_test.sdp_hold_state()` does not emit a colon-bearing
+    `f"{SDP_HOLD_NOT_RUN}: {reason}"` shape, so this test constructs that
+    shape directly on the report object -- never through
+    `chip_test.sdp_hold_state()` -- to prove the render layer degrades it
+    safely if any caller assigns one.
 
-    RENAMED from `test_hold_state_not_run_reason_rides_the_json_but_not_
-    the_console`, which this test superseded, along with the '260822-gxx
-    delta' claim it used to pin -- that the JSON/markdown artifact and the
-    filed issue body "still carry" the reason. That claim is now FALSE for
-    every current production input: `to_dict()["sdp_hold_state"]` carries
-    no prose at all any more, current or legacy. `to_dict()` still passes
-    whatever is assigned to `report.sdp_hold_state` through UNCHANGED
-    (never mutates it) -- that passthrough behaviour, not a claim about
-    what production assigns, is what this test pins on the JSON side."""
+    On the JSON side, `to_dict()` passes whatever is assigned to
+    `report.sdp_hold_state` through UNCHANGED (never mutates it); that
+    passthrough behaviour is what this test pins."""
     reason_text = "the SDP inhibited-write oracle did not run for this chip"
     hold_value = f"{SDP_HOLD_NOT_RUN}: {reason_text}"
 
@@ -1137,10 +1107,9 @@ def test_state_cell_truncates_a_legacy_colon_bearing_hold_value_defensively():
 
 
 def test_hold_state_no_boolean_under_lock_or_protect_key_anywhere_in_to_dict():
-    """P-06 prevention 3 (D-10): a JSON `true` on a key like `locked` or
-    `protection_enabled` would be read as ground truth for a protection
-    state this chip family CANNOT report -- the report would be making a
-    claim the milestone's Evidence Ceiling explicitly forbids. Walks the
+    """A JSON `true` on a key like `locked` or `protection_enabled` would be
+    read as ground truth for a protection state this chip family CANNOT
+    report -- a claim the report must never make. Walks the
     WHOLE to_dict() output recursively (not just the new field) so a future
     field named e.g. `sdp_locked` or `write_protect_active` trips this the
     instant it is added as a bool, anywhere in the tree."""
@@ -1154,7 +1123,7 @@ def test_hold_state_no_boolean_under_lock_or_protect_key_anywhere_in_to_dict():
                 ):
                     raise AssertionError(
                         f"bool under a lock/protect-named key at "
-                        f"{path}.{key} -- P-06 prevention 3 violation"
+                        f"{path}.{key} -- the report must not claim a protection state"
                     )
                 _walk(value, f"{path}.{key}")
         elif isinstance(node, list):
@@ -1175,7 +1144,7 @@ def test_hold_state_is_str_never_bool():
     """`to_dict()["sdp_hold_state"]` is a `str` instance and NOT a `bool`
     (in Python `bool` is a subclass of `int`, never of `str`, but this pins
     the field's own type directly rather than relying on that fact) --
-    D-10's field is three-valued STRING, never a boolean, so a JSON `true`
+    the field is a three-valued STRING, never a boolean, so a JSON `true`
     can never be misread as ground truth for an unreadable protection
     state."""
     report = _minimal_report()
@@ -1238,15 +1207,9 @@ def test_step_dict_error_name_null_for_an_unrecognized_error_code():
 
 
 def test_dedup_fingerprint_sensitive_to_sdp_step_verdict_change():
-    """D-11's re-key proof: two reports whose step lists differ ONLY in an
-    SDP step's verdict produce DIFFERENT dedup_fingerprint values -- this is
-    the property that would have been destroyed by excluding the SDP steps
-    from the hash (a leaked lock would then group with a held one, blinding
-    the mechanism that decides which reports get triaged). The ACCEPTED
-    converse cost (recorded beside `dedup_fingerprint` in the production
-    module and in this plan's SUMMARY, D-11): every ALLOW chip re-keys when
-    these steps are added, so b14/b15-era reports stop grouping with
-    v1.30-era ones and their N>=2 promotion counts reset."""
+    """Two reports whose step lists differ ONLY in an SDP step's verdict
+    produce DIFFERENT dedup_fingerprint values. The SDP steps are in the
+    hash, so a leaked lock never groups with a held one."""
     from firestarter.diagnostic_report import dedup_fingerprint
 
     report_held = _minimal_report(
@@ -1265,9 +1228,9 @@ def test_absent_identity_renders_the_explicit_marker_in_both_rows():
     explicit `NOT_REPORTED` marker in BOTH rows, never a blank and never the
     bare four-character rendering of a null value. Checked against the EXACT
     `Value` cell for each named row (not a whole-table substring scan)
-    because the deliberately-untouched `chip_id (expected/actual)` row
-    legitimately renders `None / None` on this same minimal report (D-12) --
-    a blanket "no None anywhere" scan would false-positive on that row."""
+    because the `chip_id (expected/actual)` row can render `None` on this
+    same minimal report -- a blanket "no None anywhere" scan would
+    false-positive on that row."""
     from firestarter.diagnostic_report import NOT_REPORTED
 
     report = _minimal_report()
@@ -1285,10 +1248,9 @@ def test_absent_identity_renders_the_explicit_marker_in_both_rows():
 
 
 def test_absent_identity_stays_typed_null_in_to_dict():
-    """D-10: the fenced report JSON keeps typed `null` for an absent
-    identity -- `to_dict()` (and the JSON block built from it) must never
-    substitute the render-only marker, keeping PROV-04's backward-
-    compatibility story to ONE case (`is None`) instead of two."""
+    """The fenced report JSON keeps typed `null` for an absent identity --
+    `to_dict()` (and the JSON block built from it) must never substitute the
+    render-only marker, so a consumer checks ONE case (`is None`)."""
     from firestarter.diagnostic_report import NOT_REPORTED
 
     report = _minimal_report()
@@ -1318,17 +1280,15 @@ def test_populated_identity_rows_render_the_value_verbatim():
     assert NOT_REPORTED not in _rendered_text(report.render())
 
 
-# run_count disclosure (quick task 260822-aq6)
+# run_count disclosure
 
 
 def _run_count_report(*specs):
     """A `_minimal_report` whose steps carry explicit `run_count` values.
 
-    `_minimal_report`'s own `step_specs` tuple has no run-count slot (it
-    predates schema 1.7), so rather than widen that shared helper's tuple
-    shape -- and rewrite every existing caller -- this narrow local builds
-    the same report and then stamps the counts on. `specs` is
-    `(op, run_count)` pairs.
+    `_minimal_report`'s own `step_specs` tuple has no run-count slot, so
+    this helper builds the same report and then stamps the counts on.
+    `specs` is `(op, run_count)` pairs.
     """
     report = _minimal_report(step_specs=[(op, VERDICT_OK, None, "") for op, _ in specs])
     for result, (_, run_count) in zip(report.results, specs):
@@ -1337,10 +1297,8 @@ def _run_count_report(*specs):
 
 
 def test_step_dict_carries_run_count():
-    """The defect this task fixes: `StepResult.run_count` was populated on
-    every step since Phase 121 and reached NO consumer outside the test
-    suite -- not `_step_dict`, so not the JSON artifact, not the markdown
-    file, not the filed issue body."""
+    """`StepResult.run_count` reaches `_step_dict`, and so the JSON
+    artifact, the markdown file and the filed issue body."""
     report = _run_count_report(("read", 2), ("write", 2), ("erase", 0))
     steps = report.to_dict()["steps"]
 
@@ -1372,7 +1330,7 @@ def test_runs_cell_absent_value_contract():
 
 
 def test_dedup_fingerprint_separates_a_fast_run_from_an_accurate_one():
-    """The promotion-ladder guard (quick task 260822-aq6).
+    """The promotion-ladder guard.
 
     `tools/parse_devtest_issue.py::count_agreeing` groups filed reports by
     this fingerprint and promotes a chip on N>=2 agreement. A `--fast`
@@ -1389,13 +1347,12 @@ def test_dedup_fingerprint_separates_a_fast_run_from_an_accurate_one():
 
 
 def test_dedup_fingerprint_unchanged_for_any_non_degraded_run_count():
-    """The deliberate difference from v1.30 D-11, which accepted a full
-    re-key: `repeat_policy_tag` returns `""` for the default policy and the
+    """`repeat_policy_tag` returns `""` for the default policy and the
     append is skipped ENTIRELY, so every accurate run's fingerprint is
     byte-identical to the ones already filed. Proven by varying `run_count`
     across every non-degraded value and getting one hash -- including the
     `0` that `_minimal_report` leaves on a directly-built report, which is
-    what every pre-existing dedup test in this file relies on."""
+    what every other dedup test in this file relies on."""
     from firestarter.diagnostic_report import dedup_fingerprint
 
     hashes = {
@@ -1405,20 +1362,20 @@ def test_dedup_fingerprint_unchanged_for_any_non_degraded_run_count():
     assert len(hashes) == 1
 
 
-# Coverage-tag dedup discriminator (quick-devtest-coverage-dedup, follow-up
-# to 260821-wna) -- `coverage_tag`'s wiring into `dedup_fingerprint`
+# Coverage-tag dedup discriminator -- `coverage_tag`'s wiring into
+# `dedup_fingerprint`
 
 
 def _coverage_report(region_policy: str):
     """A `_minimal_report` whose single write step carries a real
     `WriteTarget` resolved under `region_policy`.
 
-    Direct construction, not `derive_plan`/`run_plan`: today's engine has
-    no live path that resolves BOTH `full-device` and `uv-slot`/`fixed`
-    for the SAME chip under the SAME op string (a UV part's
-    `write_scope="full"` run always resolves `uv-slot`, D-4/260822-aq6) --
-    which is exactly the historical-report scenario `coverage_tag` exists
-    to guard against (see `dedup_fingerprint`'s docstring). Stamping
+    Direct construction, not `derive_plan`/`run_plan`: the engine has no
+    live path that resolves BOTH `full-device` and `uv-slot`/`fixed` for
+    the SAME chip under the SAME op string (a UV part's
+    `write_scope="full"` run always resolves `uv-slot`) -- which is exactly
+    the filed-report scenario `coverage_tag` guards against (see
+    `dedup_fingerprint`'s docstring). Stamping
     `write_target` after construction, the same seam `_run_count_report`
     above uses for `run_count`, isolates `coverage_tag`'s effect from
     every other field `dedup_fingerprint` reads.
@@ -1441,14 +1398,12 @@ def _coverage_report(region_policy: str):
 
 
 def test_dedup_fingerprint_separates_full_device_coverage_from_slot_coverage():
-    """`coverage_tag`'s whole reason to exist: a full-device write step and
-    a slot write step of the SAME chip can report the identical
-    op/verdict/classification -- since 260821-wna a UV part's `write_
-    scope="full"` run and a non-UV part's genuine full-device run can both
-    report `op="write"` -- while covering wildly different amounts of the
-    device. The pre-existing op-string discriminator (Phase 121 D-06/D-08)
-    cannot resolve this because both steps share the same op string; only
-    the coverage tag can."""
+    """A full-device write step and a slot write step of the SAME chip can
+    report the identical op/verdict/classification -- a UV part's
+    `write_scope="full"` run and a non-UV part's genuine full-device run can
+    both report `op="write"` -- while covering wildly different amounts of
+    the device. The op-string discriminator cannot resolve this because both
+    steps share the same op string; only the coverage tag can."""
     from firestarter.diagnostic_report import dedup_fingerprint
 
     full_device = _coverage_report(REGION_POLICY_FULL_DEVICE)
@@ -1461,8 +1416,7 @@ def test_dedup_fingerprint_slot_run_hash_is_unchanged_by_coverage_tag():
     """THE most important test in this group -- a GATE, not a claim.
 
     `coverage_tag` returns `""` for a slot/fixed run and `dedup_fingerprint`
-    appends it only when non-empty (mirroring `repeat_policy_tag`'s
-    already-proven no-re-key discipline, see
+    appends it only when non-empty (as `repeat_policy_tag` does, see
     `test_dedup_fingerprint_unchanged_for_any_non_degraded_run_count`
     above). Pinning the literal hash -- rather than merely asserting
     `uv-slot` and `fixed` agree with each other -- means a future change
@@ -1483,20 +1437,13 @@ def test_dedup_fingerprint_slot_run_hash_is_unchanged_by_coverage_tag():
 
 
 def test_schema_version_is_two_three():
-    """PROV-04: the imported constant equals `"2.3"`, and a freshly built
-    report's `to_dict()["schema_version"]` equals the IMPORTED constant --
-    never a restated literal in the second assertion. This is the only
-    place in the suite that pins WHICH version this phase shipped; every
-    other site (including `test_schema_version_2_2_single_sourced` above)
-    keeps importing the constant. 2.0 (Phase 181 plan 01, D-13/RPT-E1)
-    added the top-level `is_uv` key -- RPT-A4's carry-through of
-    `Plan.is_uv`. 2.1 (quick task 260916-nb9) added the per-step
-    `error_name` key, the catalog-resolved name beside `error_code`. 2.2
-    (quick task 260916-nbb) added the top-level `log_capture` key, the
-    captured-warning/error-line block. 2.3 removed `db_diff`'s
-    `current_support_status` key: the chip database holds facts only. Every
-    consumer accepts `schema_version` by presence only and the dedup hash
-    never reads it, so the bump is mechanically free."""
+    """The imported constant equals `"2.3"`, and a freshly built report's
+    `to_dict()["schema_version"]` equals the IMPORTED constant -- never a
+    restated literal in the second assertion. This is the only place in the
+    suite that pins the version; every other site (including
+    `test_schema_version_2_2_single_sourced` above) imports the constant.
+    Every consumer accepts `schema_version` by presence only and the dedup
+    hash never reads it."""
     from firestarter.diagnostic_report import SCHEMA_VERSION
 
     assert SCHEMA_VERSION == "2.3"
@@ -1505,7 +1452,7 @@ def test_schema_version_is_two_three():
     assert report.to_dict()["schema_version"] == SCHEMA_VERSION
 
 
-# Hex-render protocol / chip IDs, noise-row removal (quick task 260821-spg)
+# Hex-render protocol / chip IDs, no noise rows
 #
 # All render assertions read the table row by row (`_rendered_rows`) rather
 # than scan the whole table for a substring, so a row that happens to contain
@@ -1537,13 +1484,13 @@ def test_hex_cell_protocol(protocol, cell):
     ("expected", "actual", "label", "cell"),
     [
         # No mismatch recorded (a clean/NA/SKIPPED id step): ONE-sided, no
-        # `/ None` tail -- a `None` beside a real expected id read as a
-        # FAILED read (2026-08-21).
+        # `/ None` tail -- a `None` beside a real expected id reads as a
+        # FAILED read.
         (0x00A4, None, "chip_id", "0x00A4"),
         # A PASSING id check sets `chip_id_actual` equal to
-        # `chip_id_expected` (RPT-A1, 181-08: the host's own expected id
-        # echoed out of the command dict, not an independent read-back).
-        # D-10 keeps the row ONE-sided on this agreement.
+        # `chip_id_expected` (the host's own expected id echoed out of the
+        # command dict, not an independent read-back). The row stays
+        # ONE-sided on this agreement.
         (0x1F65, 0x1F65, "chip_id", "0x1F65"),
         # A real mismatch is the whole reason the row is two-sided; both
         # sides are 4-digit uppercase hex.
@@ -1576,7 +1523,7 @@ _NOISE_ROW_FIELDS = (
 def test_render_has_no_noise_rows_when_db_diff_is_populated():
     """No `transport_health`, `is_submittable` or `db_diff*` row -- checked
     against a report whose `db_diff` IS populated, so the populated-branch
-    code path (that used to emit three extra rows) is exercised too."""
+    code path is exercised too."""
     from firestarter.diagnostic_report import build_db_diff
 
     report = _minimal_report()
@@ -1592,9 +1539,8 @@ def test_render_has_no_noise_rows_when_db_diff_is_populated():
 
 
 def test_render_has_no_noise_rows_when_db_diff_is_none():
-    """Same assertion against the OLD `not computed` fallback path -- a
-    report whose `db_diff` is `None` (the default) must not print that
-    fallback row either."""
+    """Same assertion for a report whose `db_diff` is `None` (the default):
+    it must not print a `not computed` fallback row either."""
     report = _minimal_report()
     assert report.db_diff is None
 
@@ -1608,8 +1554,8 @@ def test_render_has_no_noise_rows_when_db_diff_is_none():
 
 def test_step_row_value_is_bare_verdict_no_error_code_or_fingerprint_suffix():
     """A step carrying a non-`None` `error_code` and a `Fingerprint` still
-    renders a Value cell equal to the verdict string exactly -- the
-    `err=.../fingerprint=...` suffix is gone."""
+    renders a Value cell equal to the verdict string exactly -- no
+    `err=.../fingerprint=...` suffix."""
     report = _minimal_report(
         step_specs=[("write", VERDICT_BAD, FP_ADDRESS_LINE, "some reason")]
     )
@@ -1634,15 +1580,12 @@ def test_render_keeps_the_surviving_rows():
         "hw_revision",
         "protocol",
         # One-sided on a minimal report: `chip_id_actual` is only set on a
-        # mismatch (2026-08-21). The two-sided label is pinned by
+        # mismatch. The two-sided label is pinned by
         # test_chip_id_row_is_two_sided_only_on_a_mismatch.
         "chip_id",
         "banner",
         "sdp_hold_state",
-        # One row per rail since 2026-08-21 -- the single six-value
-        # `voltage` row repeated the `vpp_mv`/`vpe_mv` standalone slots
-        # that no code path assigns, so it always carried two dead
-        # `not measured` fields beside the real bracket numbers.
+        # One row per rail; there is no combined `voltage` row.
         "vpp (before/after)",
         "vpe (before/after)",
     ):
@@ -1652,10 +1595,9 @@ def test_render_keeps_the_surviving_rows():
 
 
 def test_render_table_title_names_the_canonical_when_present_and_chip_otherwise():
-    """RPT-F1/D-03: the console table title reads
-    `auto_capture.canonical_part_number` off the SAME dict `to_dict()`
-    produces, falling back to `ac["chip"]` -- never `ac.chip` directly --
-    when the canonical did not resolve (D-24)."""
+    """The console table title reads `auto_capture.canonical_part_number`
+    off the SAME dict `to_dict()` produces, falling back to `ac["chip"]` --
+    never `ac.chip` directly -- when the canonical did not resolve."""
     canonical_report = _minimal_report(chip="m27c512")
     canonical_report.auto_capture.canonical_part_number = "M27C512"
     assert canonical_report.render().title == "dev test -- M27C512"
@@ -1666,10 +1608,9 @@ def test_render_table_title_names_the_canonical_when_present_and_chip_otherwise(
 
 
 def test_to_dict_payload_unchanged_by_the_render_trim():
-    """The removed console rows' DATA is still in `to_dict()` -- this is
-    the non-vacuity proof that only the console changed. Every key that
-    fed a removed row is still present, and every step dict still carries
-    `error_code` and `fingerprint`."""
+    """The data of the fields that have no console row is in `to_dict()`:
+    every such key is present, and every step dict carries `error_code`
+    and `fingerprint`."""
     from firestarter.diagnostic_report import build_db_diff
 
     report = _minimal_report(
@@ -1695,10 +1636,9 @@ def test_to_dict_payload_unchanged_by_the_render_trim():
 
 
 def test_fingerprint_siblings_equal_the_dataclass_own_values():
-    """RPT-A2: the four `fingerprint_*` siblings -- totals, bad count,
-    percentage and the bounded evidence mapping the classifier already
-    measured -- exported as flat additive keys beside the existing
-    classification string."""
+    """The four `fingerprint_*` siblings -- totals, bad count, percentage
+    and the bounded evidence mapping the classifier measured -- exported as
+    flat keys beside the classification string."""
     report = _minimal_report(
         step_specs=[("write", VERDICT_BAD, FP_ADDRESS_LINE, "some reason")]
     )
@@ -1750,11 +1690,10 @@ def test_every_step_element_carries_an_identical_fingerprint_sibling_key_set():
 
 
 def test_step_dict_emits_compare_evidence_and_compare_path_keys():
-    """Phase 206 Task 1 (compare_evidence half) and Task 3 (compare_path
-    half): `_step_dict` emits both new keys unconditionally, beside the
-    existing `fingerprint_*` siblings -- additive, and outside
-    `dedup_fingerprint`'s five-entry allow-list (the append happens only
-    through `compare_path_tag`'s own deliberate, non-reflective read)."""
+    """`_step_dict` emits `compare_evidence` and `compare_path`
+    unconditionally, beside the `fingerprint_*` siblings, and outside
+    `dedup_fingerprint`'s five-entry allow-list (the hash reads the compare
+    path only through `compare_path_tag`)."""
     report = _minimal_report(
         step_specs=[
             ("blank-check", VERDICT_OK, None, ""),
@@ -1781,7 +1720,7 @@ def test_step_dict_emits_compare_evidence_and_compare_path_keys():
 
 
 def test_divergence_is_present_on_every_step_and_carries_the_engine_value():
-    """RPT-A3: `divergence` reaches `steps[]` unconditionally, carrying the
+    """`divergence` reaches `steps[]` unconditionally, carrying the
     step's own mapping where the engine produced one and `None` where it
     did not -- the report carries this value, it never derives it."""
     report = _minimal_report(
@@ -1804,9 +1743,9 @@ def test_divergence_is_present_on_every_step_and_carries_the_engine_value():
     assert steps[1]["divergence"] == report.results[1].divergence
 
 
-# Per-step timings (schema 1.5, 2026-08-21): the operator asked for timings
-# captured, presented in the box, and carried to GitHub. These pin the
-# report-side half; `tests/test_chip_test_timing.py` pins the capture half.
+# Per-step timings: captured, presented in the box, and carried to GitHub.
+# These pin the report-side half; `tests/test_chip_test_timing.py` pins the
+# capture half.
 
 
 def test_step_duration_reaches_json_and_console():
@@ -1824,8 +1763,8 @@ def test_step_duration_reaches_json_and_console():
 
 
 def test_step_with_no_duration_renders_bare_verdict():
-    """A step carrying no duration renders exactly as before -- no trailing
-    separator, no `None`. Guards the NA/SKIPPED shape and any pre-1.5
+    """A step carrying no duration renders the bare verdict -- no trailing
+    separator, no `None`. Guards the NA/SKIPPED shape and any duration-less
     `StepResult` replayed through `render()`."""
     report = _minimal_report(step_specs=[("write", VERDICT_BAD, None, "")])
     assert report.results[0].duration_s is None
@@ -1835,12 +1774,10 @@ def test_step_with_no_duration_renders_bare_verdict():
 
 
 def test_elapsed_row_replaces_the_removed_summed_row():
-    """RPT-D2: the render-only row that used to sum the per-step durations
-    is gone. Its replacement is the `elapsed` row -- a stored whole-command
-    measurement read off `to_dict()`, never a sum recomputed here. The old
-    row's claim (a rendered total in front of the operator) survives, but
-    as a claim about a different, honestly-scoped number: `elapsed` covers
-    the connects and the database load the removed row silently excluded."""
+    """The console shows no summed per-step total. It shows the `elapsed`
+    row -- a stored whole-command measurement read off `to_dict()`, never a
+    sum recomputed here. `elapsed` covers the connects and the database
+    load, which a sum of step durations excludes."""
     report = _minimal_report(
         step_specs=[
             ("read", VERDICT_OK, None, ""),
@@ -1879,11 +1816,11 @@ def test_durations_do_not_perturb_dedup_fingerprint():
     """Two reports identical except for their step durations MUST produce
     the SAME `dedup_fingerprint`.
 
-    This is the load-bearing property: the fingerprint deliberately excludes
-    every volatile field so a second run of the same chip still groups with
-    the first. Wall-clock timings are the most volatile field yet added, so
-    a fingerprint that read them would make every single run unique and
-    silently destroy duplicate detection."""
+    This is the load-bearing property: the fingerprint excludes every
+    volatile field so a second run of the same chip still groups with the
+    first. Wall-clock timings are the most volatile field, so a fingerprint
+    that read them would make every single run unique and silently destroy
+    duplicate detection."""
     from firestarter.diagnostic_report import dedup_fingerprint
 
     fast = _minimal_report(step_specs=[("read", VERDICT_OK, None, "")])
@@ -1896,7 +1833,7 @@ def test_durations_do_not_perturb_dedup_fingerprint():
 
 
 def test_status_axis_does_not_perturb_dedup_fingerprint():
-    """D-10, Leg B: two reports built from the SAME `step_specs`, differing
+    """Leg B: two reports built from the SAME `step_specs`, differing
     ONLY in `results[0].status` (`STATUS_COMPLETE` default vs
     `STATUS_ERROR`), MUST produce the SAME `dedup_fingerprint`.
 
@@ -1905,10 +1842,10 @@ def test_status_axis_does_not_perturb_dedup_fingerprint():
     carries for `duration_s`. Varying the verdict alongside the status
     would make the equality trivially true for the wrong reason (the
     verdict match alone would already force the hashes equal), emptying
-    the proof. This is the POSITIVE leg ATTR-04's confirmation needs: a
-    green invariance oracle alone proves only that nothing already-frozen
-    moved -- it cannot prove the new field is actually excluded, because no
-    frozen shape carried a status before plan 178-03."""
+    the proof. This is the POSITIVE leg: a green invariance oracle alone
+    proves only that no frozen hash moved -- it cannot prove the status
+    field is actually excluded, because no frozen shape carries a
+    status."""
     from firestarter.diagnostic_report import dedup_fingerprint
 
     step_specs = [("id", VERDICT_OK, None, ""), ("read", VERDICT_OK, None, "")]
@@ -1937,11 +1874,11 @@ def test_a_verdict_change_still_perturbs_dedup_fingerprint():
 
 
 def test_status_axis_does_not_perturb_an_empty_results_fingerprint():
-    """ATTR-04's empty edge: a report with `results == []` hashes
+    """The empty edge: a report with `results == []` hashes
     identically regardless of the status axis, because the per-step loop
     that builds `parts` never runs; a single-element `results` list behaves
     the same way when its one step's status is flipped. The
-    directly-constructed empty reports below deliberately do NOT go through
+    directly-constructed empty reports below do NOT go through
     `_minimal_report` -- its `step_specs = step_specs or [...]` fallback
     treats a passed-in `[]` as falsy and silently substitutes the two-step
     default, which would make an "empty results" test build a two-step
@@ -1949,8 +1886,7 @@ def test_status_axis_does_not_perturb_an_empty_results_fingerprint():
 
     The frozen `synthetic-arm4-empty-results` shape's hash is read from the
     registry (`FROZEN_HASHES`), never transcribed, and cross-checked
-    against a fresh `build_shape` reproduction -- if either moved, ATTR-04
-    was violated."""
+    against a fresh `build_shape` reproduction -- neither may move."""
     from firestarter.diagnostic_report import (
         AutoCapture,
         DiagnosticReport,
@@ -1986,7 +1922,7 @@ def test_status_axis_does_not_perturb_an_empty_results_fingerprint():
 
 
 def test_status_axis_does_not_reorder_the_fingerprint_pre_image():
-    """ATTR-04's ordering edge: `dedup_fingerprint` builds `parts` in
+    """The ordering edge: `dedup_fingerprint` builds `parts` in
     `report.results` order and the status axis appends nothing, so
     permuting which step carries `STATUS_ERROR`, across a fixed verdict
     sequence, leaves the hash invariant across all three permutations, and
@@ -2028,23 +1964,21 @@ def test_duration_cell_formatting_boundaries():
     assert _duration_cell("not-a-number") == ""
 
 
-# D-F disclosure follow-up fix (found post-260821-wna-green-suite): the
-# write-coverage line/row must read the PLAN-TIME `Step.reason`
-# (`derive_plan`'s own disclosure), never `StepResult.reason` -- which
-# `_dispatch_multi_run` legitimately clears to `""` on a clean OK write.
-# The two named real-DB cases below are the exact regression the fix
-# targets: a SUCCESSFUL flash4 boot-block carve (W29C040) previously
-# disclosed NOTHING, and a whole-device-is-boot-block FIXED-policy fallback
-# (AT29C256/257/LV256) previously rendered misleading UV "bits clearable"
-# wording on a chip that was never masked. Both are exercised through a
-# real derive_plan() + run_plan() + render()/to_dict(), never a hand-built
-# StepResult, so a regression in the real wiring (not just the helper
-# function) would be caught here.
+# Write-coverage disclosure: the write-coverage line/row reads the PLAN-TIME
+# `Step.reason` (`derive_plan`'s own disclosure), never `StepResult.reason`
+# -- which `_dispatch_multi_run` clears to `""` on a clean OK write. The two
+# real-DB cases below: a SUCCESSFUL flash4 boot-block carve (W29C040) must
+# disclose the excluded boot blocks, and a whole-device-is-boot-block
+# FIXED-policy fallback (AT29C256/257/LV256) must not use the UV "bits
+# clearable" wording on a chip that is never masked. Both are exercised
+# through a real derive_plan() + run_plan() + render()/to_dict(), never a
+# hand-built StepResult, so a fault in the real wiring (not just the helper
+# function) is caught here.
 
 
 def _build_full_scope_report(chip_name: str):
     """Like `_build_report` above, but `write_scope="full"` -- the scope
-    this follow-up fix's two named cases both need."""
+    the two write-coverage cases below both need."""
     from firestarter.diagnostic_report import (
         AutoCapture,
         DiagnosticReport,

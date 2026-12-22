@@ -1,10 +1,9 @@
 """
-Phase 175 Plan 04 (PRUNE-05) -- the execution half of D-10's no-drop proof:
-every shipped plan (181-02: one per part number, each at its
-single reachable scope), run through the real ``run_plan`` with a
-hardware-free operator double, must yield exactly one ``StepResult`` per
-``Plan.steps`` entry, and every unsupported step's result must carry the
-``NA`` verdict.
+The execution half of the no-drop proof: every shipped plan (one per part
+number, each at its single reachable scope), run through the real
+``run_plan`` with a hardware-free operator double, must yield exactly one
+``StepResult`` per ``Plan.steps`` entry, and every unsupported step's result
+must carry the ``NA`` verdict.
 
 **What this proves and what it does not.** It proves step and result
 alignment (``len(results) == len(plan.steps)``) and NA-on-unsupported across
@@ -15,42 +14,29 @@ destructive gate ``run_plan`` consults before every write, write-partial and
 erase call, so roughly 1,383 of the corpus's 3,472 supported steps come back
 ``SKIPPED`` -- dominated by the write/write-partial/erase steps reporting a
 chip-ID mismatch and by verify steps reporting no write target available. A
-SKIPPED step still yields a ``StepResult``, so PRUNE-05 is unaffected by this
-limit -- but this module says it plainly rather than overclaiming what the
-sweep exercises.
+SKIPPED step still yields a ``StepResult``, so the no-drop invariant is
+unaffected by this limit.
 
-**Why the frozen half in `tests/test_plan_shapes_drift.py` cannot be
-simplified away.** An alignment-only proof cannot catch the change PRUNE-05
-forbids: if a future phase prunes unsupported steps inside ``derive_plan``,
+**Why `tests/test_plan_shapes_drift.py` is also required.** An alignment-only
+proof cannot catch a pruning of unsupported steps inside ``derive_plan``:
 both ``Plan.steps`` and the results list this module sweeps shrink together,
 alignment still holds, and the six SDP ballast steps on 637 chips silently
 vanish from the dedup hash. This module and ``tests/test_plan_shapes_drift.py``
-are both required; neither substitutes for the other. Put this here in full,
-because this is the module a later reader auditing PRUNE-05 will find first.
+are both required; neither substitutes for the other.
 
 **Why `runs=2`.** ``run_plan`` returns exactly one ``StepResult`` whose ``op``
 is the literal ``__plan__`` and whose verdict is ``VERDICT_BAD`` when
-``runs < 1 or (runs < 2 and not allow_single_run)`` (``chip_test.py:1631-1642``),
-so a bare ``runs=1`` sweep fails alignment for a reason unrelated to
-PRUNE-05. The sweep below uses ``run_plan``'s default ``runs=2`` deliberately,
-and ``test_a_single_run_returns_only_the_plan_guard_result`` proves the guard
-is a tested fact rather than a comment.
+``runs < 1 or (runs < 2 and not allow_single_run)``, so a bare ``runs=1``
+sweep fails alignment for an unrelated reason. The sweep below uses
+``run_plan``'s default ``runs=2``, and
+``test_a_single_run_returns_only_the_plan_guard_result`` proves the guard.
 
-**Cost, the escape hatch, and the shape chosen.** The whole-database sweep
-costs about 37 seconds against a 302-second suite -- roughly 12 percent, not
-the 3 percent the discussion assumed against an inherited 737-second suite
-figure that does not reproduce. It is one module, and
-``pytest tests/ --deselect tests/test_derive_plan_no_drop_sweep.py`` is a
-one-flag opt-out that invents no new marker convention: no ``markers`` key
-exists in ``pyproject.toml`` and no ``mark.slow`` appears anywhere in
-``tests/``. Running the whole-database sweep twice (once per assertion group)
-was measured at over 70 seconds combined, so
-``test_every_plan_yields_one_result_per_step`` and
+**Cost.** The whole-database sweep takes tens of seconds.
+``pytest tests/ --deselect tests/test_derive_plan_no_drop_sweep.py`` skips
+it. ``test_every_plan_yields_one_result_per_step`` and
 ``test_every_unsupported_step_result_carries_the_na_verdict`` below share one
-cached sweep pass (``_run_whole_database_sweep``, mirroring the
-``plan_corpus()`` caching idiom in ``tests/plan_corpus.py``) rather than each
-re-running ``run_plan`` over every plan independently. Correctness is
-identical either way; this shape only avoids paying the 34-second cost twice.
+cached sweep pass (``_run_whole_database_sweep``, the same caching idiom as
+``plan_corpus()`` in ``tests/plan_corpus.py``).
 
 **Anti-vacuity.** Both sweeps assert their own population is non-empty
 before they assert zero violations.
@@ -113,8 +99,8 @@ def _run_whole_database_sweep() -> _SweepReport:
     once per pytest process, building and discarding each plan's results as
     the loop goes so peak memory stays flat rather than holding all 8,124
     `StepResult` objects at once. Cached module-globally (see module
-    docstring's "Cost, the escape hatch, and the shape chosen") so the two
-    whole-database test functions below share one sweep pass."""
+    docstring's "Cost") so the two whole-database test functions below share
+    one sweep pass."""
     global _SWEEP_CACHE
     if _SWEEP_CACHE is None:
         corpus = plan_corpus()
@@ -142,10 +128,11 @@ def _run_whole_database_sweep() -> _SweepReport:
 
 
 def test_every_plan_yields_one_result_per_step():
-    """The alignment half of PRUNE-05, over the whole shipped database at
-    the default `runs=2`: zero plans where `len(results) != len(plan.steps)`.
-    The corpus is asserted non-empty first, so a corpus that silently shrank
-    to zero could not read green on the violations check that follows."""
+    """The alignment half of the no-drop proof, over the whole shipped
+    database at the default `runs=2`: zero plans where
+    `len(results) != len(plan.steps)`. The corpus is asserted non-empty
+    first, so a corpus that silently shrank to zero could not read green on
+    the violations check that follows."""
     report = _run_whole_database_sweep()
     assert report.plan_count > 0, "plan_corpus() returned no plans"
     assert report.alignment_violations == (), (
@@ -160,7 +147,7 @@ def test_every_plan_yields_one_result_per_step():
 
 
 def test_every_unsupported_step_result_carries_the_na_verdict():
-    """The NA-on-unsupported half of PRUNE-05, over the whole shipped
+    """The NA-on-unsupported half of the no-drop proof, over the whole shipped
     database: every `supported=False` step produces a result whose verdict
     is `VERDICT_NA`. The unsupported count is asserted non-zero first -- a
     sweep that visited no unsupported steps would otherwise report zero
@@ -174,12 +161,12 @@ def test_every_unsupported_step_result_carries_the_na_verdict():
 
 
 def test_a_single_run_returns_only_the_plan_guard_result():
-    """Pitfall 4, as a tested fact rather than a comment: `run_plan(..., runs=1)`
-    without `allow_single_run` returns exactly one `StepResult` whose `op` is
-    the literal `__plan__` and whose `verdict` is `chip_test.VERDICT_BAD` --
-    never one result per step. `allow_single_run=True` restores the normal
-    one-result-per-step shape. This is why the sweep above uses the default
-    `runs=2` rather than the cheaper `runs=1`."""
+    """`run_plan(..., runs=1)` without `allow_single_run` returns exactly one
+    `StepResult` whose `op` is the literal `__plan__` and whose `verdict` is
+    `chip_test.VERDICT_BAD` -- never one result per step.
+    `allow_single_run=True` restores the normal one-result-per-step shape.
+    This is why the sweep above uses the default `runs=2` rather than the
+    cheaper `runs=1`."""
     plan = plan_corpus()["M8720"]
 
     guarded = chip_test.run_plan(plan, mock_operator(), REAL_DB, runs=1)

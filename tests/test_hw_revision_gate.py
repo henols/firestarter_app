@@ -4,7 +4,7 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-CAP-02 — shield-revision safety gate + extended MSG_OK_READY decode.
+Shield-revision safety gate + extended MSG_OK_READY decode.
 
 Chips whose bus-config routes VPP to bus line 11 (socket pin 21 on the
 DIP24_2716 / DIP24_2532 pinouts) need the 3-position JP4 header introduced on
@@ -127,7 +127,8 @@ def test_decode_extended_ack_populates_all_three_fields(make_comm):
 
 
 def test_decode_legacy_two_byte_ack_still_yields_buffer_size(make_comm):
-    """Pre-CAP-02 firmware: buffer size decodes, the CAP-02 fields stay None."""
+    """A 2-byte ack: buffer size decodes, the revision and identity fields
+    stay None."""
     comm = make_comm()
     body = ready_ack(512)
     comm._decode_id_frame(len(body), body)
@@ -154,9 +155,9 @@ def test_decode_truncated_version_prefix_leaves_identity_none(make_comm):
 
 
 def test_decode_implausible_buffer_size_is_clamped_away(make_comm):
-    """The CAP-01 [1, 4096] plausibility clamp survives the widened length
-    test -- an absurd advertised size must leave firmware_max_chunk unset so
-    the 512 floor applies (T-55-06)."""
+    """The [1, 4096] plausibility clamp holds on the extended ack -- an
+    absurd advertised size must leave firmware_max_chunk unset so the 512
+    floor applies."""
     comm = make_comm()
     body = ready_ack(60000, REVISION_2_2, "3.0.0:uno")
     comm._decode_id_frame(len(body), body)

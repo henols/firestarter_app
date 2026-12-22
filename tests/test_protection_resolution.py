@@ -1,10 +1,10 @@
-"""Unit tests for `protection_readability.protection_gate_for_entry` (LOCK-03/04).
+"""Unit tests for `protection_readability.protection_gate_for_entry`.
 
 Proves, in order:
   1. Algorithm-derived classes, table-driven over the four protocol-id sets.
-  2. Protocol `0x34` (removed, henols/firestarter#224) is not a named class.
-  3. The `W29C022` named leg -- D-06's own stated acceptance condition.
-  4. The C-6 alias-set leg (`W29C040,W29C042`) -- both offending aliases named,
+  2. Protocol `0x34` is not a named class.
+  3. The `W29C022` named leg -- every undocumented alias is named.
+  4. The alias-set leg (`W29C040,W29C042`) -- both offending aliases named,
      each with a different readability state.
   5. The mixed third Winbond entry (`W29C010,W29C011,W29C011A,W29EE010,W29EE012`).
   6. Unanimity, both directions, with a non-vacuous fixture-setup control.
@@ -13,7 +13,7 @@ Proves, in order:
   8. The three raise controls (`None` entry, missing `protocol-id`, unclassed
      `protocol-id`), each observed non-vacuous.
   9. Purity: repeatable output, no input mutation.
-  10. `AMBIGUOUS_DOC_CITATIONS` (C-17) surfaces in the refusal reason.
+  10. `AMBIGUOUS_DOC_CITATIONS` surfaces in the refusal reason.
 
 Assert class/gate tokens, never prose, except where a leg's whole point is
 that a specific alias name appears in the reason (legs 3, 4, 5, 10).
@@ -45,7 +45,7 @@ _ALGORITHM_DERIVED_CASES: tuple[tuple[int, str], ...] = (
 
 @pytest.mark.parametrize("protocol_id,expected_token", _ALGORITHM_DERIVED_CASES)
 def test_algorithm_derived_classes(protocol_id: int, expected_token: str) -> None:
-    """D-09: every protocol id in the three algorithm-derived sets resolves to
+    """Every protocol id in the three algorithm-derived sets resolves to
     its named class token. Assert on the token only, never the reason text.
     """
     token, _reason = protection_gate_for_entry(
@@ -74,18 +74,17 @@ def test_curation_protocol_ids_are_disjoint_from_algorithm_derived_sets() -> Non
 
 
 def test_0x34_is_an_unknown_protocol_and_fails_closed() -> None:
-    """Protocol 0x34 was removed (henols/firestarter#224); the gate refuses it."""
+    """Protocol 0x34 is not a classed protocol; the gate refuses it."""
     assert 0x34 not in NOT_IMPLEMENTED_PROTOCOL_IDS
     with pytest.raises(ValueError, match="not classed"):
         protection_gate_for_entry({"protocol-id": 0x34, "name": "UNKNOWN"}, "UNKNOWN")
 
 
 def test_w29c022_named_in_the_refusal() -> None:
-    """D-06's own acceptance condition: if the refusal for the
-    `W29C020,W29C020C,W29C022` DB entry does not name `W29C022`
-    specifically, D-06 is not implemented. `W29C022` appears nowhere in
+    """The refusal for the `W29C020,W29C020C,W29C022` DB entry must name
+    `W29C022` specifically. `W29C022` appears nowhere in
     `lockable-proms.md`, so it is `undocumented` regardless of how the
-    C-17 tiebreak resolves bare `W29C020`.
+    ambiguous-citation tiebreak resolves bare `W29C020`.
     """
     token, reason = protection_gate_for_entry(
         {"protocol-id": 5, "name": "W29C020,W29C020C,W29C022"}, "W29C020"
@@ -95,10 +94,10 @@ def test_w29c022_named_in_the_refusal() -> None:
 
 
 def test_c6_w29c040_w29c042_both_named_with_differing_states() -> None:
-    """C-6: CONTEXT.md assumed the `W29C040,W29C042` entry refuses on
-    W29C040's variant-dependence alone; measured, `W29C042` is a second,
-    independent undocumented alias. Both must be named, each with its own
-    (different) state annotation.
+    """The `W29C040,W29C042` entry does not refuse on W29C040's
+    variant-dependence alone: `W29C042` is a second, independent
+    undocumented alias. Both must be named, each with its own (different)
+    state annotation.
     """
     token, reason = protection_gate_for_entry(
         {"protocol-id": 5, "name": "W29C040,W29C042"}, "W29C040"
@@ -140,7 +139,7 @@ def test_mixed_third_winbond_entry_names_undocumented_aliases() -> None:
 
 
 def test_unanimity_both_directions() -> None:
-    """D-06 unanimity: an entry whose every alias is `documented-readable`
+    """Unanimity: an entry whose every alias is `documented-readable`
     reads permitted; the same entry with one token swapped for an
     `undocumented` one refuses. The fixture setup is asserted first with a
     `Fixture setup error: ...` message so a curation change that removes the
@@ -235,9 +234,9 @@ def test_purity_repeatable_and_non_mutating() -> None:
 
 
 def test_ambiguous_doc_citation_surfaces_in_refusal_reason() -> None:
-    """Proves the C-17 record is live rather than inert: for an entry
-    containing a token that is a key of `AMBIGUOUS_DOC_CITATIONS`, the
-    refusal reason contains a distinctive substring of that token's
+    """Proves the ambiguous-citation record is live rather than inert: for
+    an entry containing a token that is a key of `AMBIGUOUS_DOC_CITATIONS`,
+    the refusal reason contains a distinctive substring of that token's
     recorded note.
     """
     assert AMBIGUOUS_DOC_CITATIONS, (

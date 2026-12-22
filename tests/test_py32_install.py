@@ -89,7 +89,7 @@ class TestBoardRouting:
             ("LEONARDO", firmware.FLASH_METHOD_AVRDUDE),
             ("micropetal", firmware.FLASH_METHOD_HID_ISP),
             ("MICROPETAL", firmware.FLASH_METHOD_HID_ISP),
-            # Retired board ids fall through to the AVR default; no CLI path
+            # Unknown board ids fall through to the AVR default; no CLI path
             # offers them.
             ("py32f071", firmware.FLASH_METHOD_AVRDUDE),
             ("micropetal_uno", firmware.FLASH_METHOD_AVRDUDE),
@@ -132,7 +132,7 @@ class TestBoardRouting:
 
 
 class TestBetaChannelGate:
-    """The beta-only board gate. The MicroPetal graduated to stable, so the
+    """The beta-only board gate. The MicroPetal is a stable board, so the
     gate tests use a stand-in board name in `BETA_ONLY_BOARDS`.
 
     The channel is the app's own version — a PEP 440 pre-release means a beta
@@ -157,7 +157,7 @@ class TestBetaChannelGate:
         assert channel.is_prerelease_build() is expected
 
     def test_micropetal_is_offered_on_stable(self, monkeypatch):
-        """The MicroPetal graduated: a stable build offers it."""
+        """A stable build offers the MicroPetal."""
         monkeypatch.setattr(channel, "is_prerelease_build", lambda: False)
         assert "micropetal" not in channel.BETA_ONLY_BOARDS
         assert channel.available_boards(
@@ -196,7 +196,7 @@ class TestBetaChannelGate:
             fm._install_with_hid_isp("/tmp/fw.hex", "micropetal")
 
     def test_avr_install_untouched_by_the_gate_on_stable(self, monkeypatch):
-        """A stable build must still flash AVR boards exactly as before."""
+        """The gate does not change how a stable build flashes AVR boards."""
         monkeypatch.setattr(channel, "is_prerelease_build", lambda: False)
         fm = FirmwareManager(config_manager=MagicMock())
         called = {}
@@ -442,10 +442,8 @@ class TestMicroPetalHidIspInstall:
     def test_explicit_board_conflicting_with_attached_board_is_refused(
         self, monkeypatch
     ):
-        """Regression guard: --board must not be silently overridden.
-
-        A live Leonardo once got flashed by an install for another board,
-        because the detected board won over --board.
+        """--board must not be silently overridden by the detected board:
+        that would flash an attached Leonardo with another board's image.
         """
         fm = self._manager(monkeypatch, ("/dev/ttyACM0", "3.3.0b11", "leonardo"))
         monkeypatch.setattr(

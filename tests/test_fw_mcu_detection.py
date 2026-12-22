@@ -1,4 +1,4 @@
-"""MCU-signature detection for a blind firmware install (issue #165)."""
+"""MCU-signature detection for a blind firmware install."""
 
 from unittest.mock import MagicMock
 

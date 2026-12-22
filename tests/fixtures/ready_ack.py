@@ -1,7 +1,7 @@
 """The MSG_OK_READY setup ack, as the firmware sends it.
 
 params: [buffer_size u16 BE][hw_revision u8][len u8][identity ascii]. Firmware
-before CAP-02 sends only the buffer size.
+without the revision and identity fields sends only the buffer size.
 """
 
 from __future__ import annotations

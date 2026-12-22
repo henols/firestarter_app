@@ -1,36 +1,19 @@
 """
 Measured, in-tree refutation of the "bit 15 (`protect_on_after`) approximates
-a page-write family marker" equivalence (Phase 136.1 Plan 03, PROV-06).
+a page-write family marker" equivalence.
 
-`firestarter/sdp_capability.py`'s docstring (`:32-36`) already carries this
-claim in prose: "Bit 15 is not a page-write proxy -- it disagrees with
-`page_size > 1` on 12 of the 84 entries." That prose has NO enforcing test
-today -- this module is that test, added WITHOUT editing `sdp_capability.py`
-(Plan 136.1-02 owns that file this wave; this plan deliberately does not
-touch it -- `git diff --stat -- firestarter/sdp_capability.py` stays empty
-throughout this plan).
+`firestarter/sdp_capability.py`'s docstring states: "Bit 15 is NOT a
+page-write proxy: it disagrees with `page_size > 1` on 12 of the 84 entries."
+This module is the test that enforces that statement.
 
-**Two independently different methodologies -- named, not assumed to
-agree:** Phase 120's original "12 of 84" figure was computed via
-cross-token-set matching across possibly-multiple XML `<ic>` entries per
-alias (`120-derive-sdp-allowset.py`'s approach: each comma-joined alias in a
-`part_number` string may correspond to more than one upstream `<ic>` element,
-and Phase 120 matched sets of tokens against each other). This test instead
-does a per-row, single-value comparison: for each of the 84 `algorithm==13`
-`chip_database.json` entries (one JSON object per row, already collapsing
-any upstream multi-`<ic>` grouping during `build_db.py`'s regeneration), it
-reads that one row's own `programming.protect_on_after` (bit 15,
-Plan 136.1-01) and `programming.infoic_page_size_raw` (raw upstream
-page_size, also Plan 136.1-01) fields directly and compares them. These two
-methodologies operate on different underlying groupings and could, in
-principle, disagree -- this test does not assume they must produce the same
-number; it measures fresh and states the result.
+The test does a per-row, single-value comparison: for each of the 84
+`algorithm==13` `chip_database.json` entries (one JSON object per row), it
+reads that row's own `programming.protect_on_after` (bit 15) and
+`programming.infoic_page_size_raw` (raw upstream page_size) fields directly
+and compares them.
 
-**Measured result (2026-08-05, against the current committed
-`chip_database.json`): 12 of 84 entries disagree** -- confirming Phase 120's
-original figure via this independently different methodology. The two
-methodologies happen to agree here; that is a corroborating finding, not a
-guaranteed one.
+**Measured result against the committed `chip_database.json`: 12 of 84
+entries disagree.**
 
 **Every disagreeing chip, named (12 total, `manufacturer/part_number`,
 `protect_on_after` / `infoic_page_size_raw`):**
@@ -50,9 +33,9 @@ guaranteed one.
 
 Eleven of the twelve disagree in the direction `protect_on_after=False` with
 `infoic_page_size_raw>1` (a multi-byte page-write part that bit 15 says has
-no SDP command decoder) -- exactly the "reader must not substitute page_size
-for b15" hazard PROV-06 names: these parts would be wrongly inferred
-SDP-capable if a reader used `page_size > 1` as a stand-in for bit 15. One
+no SDP command decoder) -- the reason a reader must not substitute page_size
+for bit 15: these parts would be wrongly inferred SDP-capable if a reader
+used `page_size > 1` as a stand-in for bit 15. One
 disagrees the other way (`X28C64(NonStandard)`: `protect_on_after=True` with
 `infoic_page_size_raw=1`, a byte-write part bit 15 says DOES have SDP).
 """
@@ -69,12 +52,7 @@ _EXPECTED_DISAGREEMENT_COUNT = 12
 
 
 def _select_0x0d_chips(db: dict) -> list[tuple[str, dict]]:
-    """Select every (manufacturer, chip) pair with programming.algorithm == 13.
-
-    Deliberately duplicated from test_sdp_db_invariant.py's helper of the
-    same name and shape rather than imported -- this module's own house
-    convention of staying self-contained.
-    """
+    """Select every (manufacturer, chip) pair with programming.algorithm == 13."""
     selected = []
     for mfr, chips in db.items():
         for chip in chips:
@@ -90,8 +68,7 @@ def _find_disagreements(
     triples, return the sorted list of `key`s where
     `protect_on_after != (infoic_page_size_raw > 1)`.
 
-    This is the named counting helper PROV-06 requires: its `len(...)` is
-    the disagreement count, and the returned list names every offender --
+    Its `len(...)` is the disagreement count, and the returned list names every offender --
     never a bare integer with no way to audit which chips it counts.
     """
     return sorted(
@@ -107,9 +84,8 @@ def _load_0x0d_protect_page_pairs() -> list[tuple[str, bool, int]]:
     triples for all 84 algorithm==13 entries.
 
     Both fields are read with NO `.get()` default -- a missing key must
-    raise `KeyError` loudly (a regression check that Plan 136.1-01's fields
-    survived intact), never silently read as some fallback value that would
-    make this test vacuously pass or fail.
+    raise `KeyError` loudly, never silently read as some fallback value that
+    would make this test vacuously pass or fail.
     """
     db = json.loads(_DB_FILE.read_text(encoding="utf-8"))
     selected = _select_0x0d_chips(db)
@@ -127,8 +103,7 @@ def _load_0x0d_protect_page_pairs() -> list[tuple[str, bool, int]]:
 
 
 def test_all_84_entries_carry_both_fields_regression_check() -> None:
-    """Regression check that Plan 136.1-01's fields survived intact: all 84
-    algorithm==13 entries must carry both `protect_on_after` and
+    """All 84 algorithm==13 entries must carry both `protect_on_after` and
     `infoic_page_size_raw` (enforced structurally by
     `_load_0x0d_protect_page_pairs`'s no-`.get()`-default reads raising
     `KeyError` on any missing key -- this test just confirms the load
@@ -145,8 +120,7 @@ def test_b15_disagrees_with_page_size_on_measured_count_of_84_entries() -> None:
     (bit 15) and `infoic_page_size_raw > 1` over the real 84-entry
     algorithm==13 bucket. Asserted as the literal MEASURED value (12) --
     see module docstring for the full named list of all 12 disagreeing
-    chips and the two-methodologies discussion (this test's per-row
-    single-value comparison vs. Phase 120's cross-token-set matching)."""
+    chips."""
     pairs = _load_0x0d_protect_page_pairs()
     disagreeing_keys = _find_disagreements(pairs)
 
@@ -154,10 +128,8 @@ def test_b15_disagrees_with_page_size_on_measured_count_of_84_entries() -> None:
         f"Measured {len(disagreeing_keys)} disagreements between "
         f"protect_on_after and (infoic_page_size_raw > 1) over the 84 "
         f"algorithm==13 entries; expected {_EXPECTED_DISAGREEMENT_COUNT} "
-        f"(Phase 120's original figure, re-measured here via an "
-        f"independently different per-row methodology -- see this test "
-        f"module's docstring). If this count has genuinely changed, do "
-        f"NOT force it back to {_EXPECTED_DISAGREEMENT_COUNT} -- update "
+        f"(one per-row comparison per entry). If this count has genuinely "
+        f"changed, do NOT force it back to {_EXPECTED_DISAGREEMENT_COUNT} -- update "
         f"this literal to the new measured value and name every "
         f"disagreeing chip in the docstring, reasoning about whether the "
         f"change is a methodology artifact or a real upstream data change. "

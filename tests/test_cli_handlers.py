@@ -1,20 +1,17 @@
-"""In-process CliRunner suite for `firestarter.cli_handlers.cli` (Waves 2 + 3).
+"""In-process CliRunner suite for `firestarter.cli_handlers.cli`.
 
-Wave 2 covered the read-only command surface (list/info/search + --help +
---version + Click's exact-match trap).
-
-Wave 3 / Plan 41-03 extends with happy-path + error-path tests for each of
-the 11 remaining commands plus TRAP-specific coverage:
-  - TRAP #1 (exit codes) — every test asserts exit_code; chip-op error paths
+Covers the read-only command surface (list/info/search + --help + --version +
+Click's exact-match trap), and happy-path + error-path tests for the chip-op,
+hardware, firmware and dev commands:
+  - Exit codes — every test asserts exit_code; chip-op error paths
     exercise the _resolve_or_exit -> sys.exit(1) shape.
-  - TRAP #3 (write --no-blank-check polarity vs. erase --blank-check polarity)
-    — both polarities have dedicated tests.
-  - TRAP #4 (fw 3-way mutex) — 3 pairing tests cover all combinations.
-  - TRAP #5 (fw firmware-version validator) — covered by an explicit
+  - write --no-blank-check polarity vs. erase --blank-check polarity —
+    both polarities have dedicated tests.
+  - fw firmware-version validator — covered by an explicit
     "invalid version" test.
-  - D-14 (--json without --list raises UsageError) — covered.
-  - D-12 step 5 (dev consistency-check 3-way verdict 0/1/2) — covered by 3
-    separate verdict tests proving the handler does NOT bool-to-int wrap.
+  - --json without --list raises UsageError — covered.
+  - dev consistency-check 3-way verdict 0/1/2 — covered by 3 separate
+    verdict tests proving the handler does NOT bool-to-int wrap.
 """
 
 import logging
@@ -44,12 +41,12 @@ from .conftest import (
     undrivable_pin_db,
 )
 
-# Wave 2 tests (preserved)
+# Read-only command surface
 
 
 def test_cli_help_runs(runner: CliRunner) -> None:
     """`firestarter --help` exits 0 and the Click usage string mentions the
-    three read-only commands landed this wave."""
+    three read-only commands."""
     result = runner.invoke(cli, ["--help"])
     assert result.exit_code == 0
     assert "Usage:" in result.output
@@ -77,9 +74,8 @@ def test_list_happy_path(runner: CliRunner) -> None:
 def test_info_chip_resolution_happy_path(runner: CliRunner) -> None:
     """`firestarter info W27C512` resolves the chip and displays the layout.
 
-    Phase 69 Plan 01 fixed the ic_layout list-vs-int crash; exit_code is now 0.
-    Injects a REAL EpromConsolePresenter(db) — Pitfall 1: the default Mock
-    presenter returns None from prepare_detailed_eprom_data and masks the fix.
+    Injects a REAL EpromConsolePresenter(db): the default Mock presenter
+    returns None from prepare_detailed_eprom_data and would mask a crash.
     """
     db = EpromDatabase(skip_local_override=True)
     app = make_app_context(db=db, eprom_presenter=EpromConsolePresenter(db))
@@ -123,9 +119,9 @@ def test_info_elevated_programming_vcc_warns(
     runner: CliRunner, caplog: pytest.LogCaptureFixture
 ) -> None:
     """`firestarter info MBM27C1000` warns that its programming supply
-    decodes above the shield's fixed rail (Phase 200, VCC-01/D-04/D-06).
+    decodes above the shield's fixed rail.
 
-    Measured fact this test depends on: the `cli` group short-circuits
+    Fact this test depends on: the `cli` group short-circuits
     `_setup_logging` when `ctx.obj` is already an `AppContext`
     (`cli_handlers.py`'s test-mode short-circuit), so under `CliRunner` the
     root logger keeps its ambient level rather than the `INFO` level
@@ -137,8 +133,8 @@ def test_info_elevated_programming_vcc_warns(
     installs its own log-capturing handler on the root logger for every
     test, which satisfies `Logger.callHandlers`'s "a handler processed this
     record" condition and so suppresses Python's `logging.lastResort`
-    stderr fallback that `CliRunner` would otherwise pick up. Measured this
-    session — under a bare interpreter (no pytest) the same invocation's
+    stderr fallback that `CliRunner` would otherwise pick up. Under a bare
+    interpreter (no pytest) the same invocation's
     `result.output` does contain the warning text via that fallback; under
     pytest it is always `''` regardless of what was logged, so asserting
     against `result.output` here would pass vacuously. `caplog.text` is the
@@ -147,8 +143,8 @@ def test_info_elevated_programming_vcc_warns(
     for the same level-filtering reason it is absent from a real terminal.
 
     Wrapped in `caplog.at_level(logging.WARNING, logger="EpromConsolePresenter")`
-    rather than relying on the ambient root level: measured this session
-    that a sibling test invoking `cli` WITHOUT a pre-built `ctx.obj` (e.g.
+    rather than relying on the ambient root level: a sibling test invoking
+    `cli` WITHOUT a pre-built `ctx.obj` (e.g.
     `test_info_unknown_chip_error_path`) runs the real `_setup_logging`,
     which sets the *root* logger's level to `INFO` for the rest of the
     process — there is no teardown that restores it. Running this test
@@ -175,10 +171,10 @@ def test_info_five_volt_part_emits_no_programming_vcc_warning(
     runner: CliRunner, caplog: pytest.LogCaptureFixture
 ) -> None:
     """`firestarter info W27C512` emits neither the row nor the warning
-    (Phase 200, D-06 fail-open).
+    (fail-open).
 
     W27C512 is one of the 462 rows at or below 5000 mV `vdd_mv` — its
-    silence here is D-06's fail-open path observed end to end through the
+    silence here is the fail-open path observed end to end through the
     real CLI and a real presenter, not an incidental absence of output.
     Asserts against `caplog.text` for the same reason
     `test_info_elevated_programming_vcc_warns` does: under pytest,
@@ -200,13 +196,13 @@ def test_info_five_volt_part_emits_no_programming_vcc_warning(
 @pytest.mark.parametrize(
     "chip",
     [
-        # SC#1 regression: the ic_layout list-vs-int fix holds end-to-end.
+        # The ic_layout list-vs-int handling holds end-to-end.
         "W27C512",
-        # vpp-pin=[20] (list-valued shared pin): the original live-crash chip,
-        # the vpp-exceeds-max + shared-pin path of the scalar extraction.
+        # vpp-pin=[20] (list-valued shared pin): the vpp-exceeds-max +
+        # shared-pin path of the scalar extraction.
         "2732",
-        # Supported 25V NMOS with distinct vpp and oe pins (Phase 79, NMOS-02:
-        # graduated from 'vpp-exceeds-max' at the raised 25V ceiling).
+        # Supported 25V NMOS with distinct vpp and oe pins (at the 25V
+        # ceiling).
         "M2716",
         # A protocol-not-implemented chip (3.3V UV-EPROM). info bypasses
         # resolve_chip, so it DISPLAYS the chip without refusing.
@@ -217,7 +213,7 @@ def test_info_no_crash(runner: CliRunner, chip: str) -> None:
     """`firestarter info <chip>` exits 0 with no traceback.
 
     Uses a REAL EpromConsolePresenter(db) to exercise the full display path
-    (Pitfall 1: the default Mock presenter masks a crash).
+    (the default Mock presenter masks a crash).
     """
     db = EpromDatabase(skip_local_override=True)
     app = make_app_context(db=db, eprom_presenter=EpromConsolePresenter(db))
@@ -229,9 +225,9 @@ def test_info_no_crash(runner: CliRunner, chip: str) -> None:
 def test_info_undrivable_pin_no_crash(runner: CliRunner) -> None:
     """`firestarter info` exits 0 for a chip it cannot operate (synthetic row).
 
-    info does NOT refuse such chips — it displays them. This is the
-    correct Phase 68 behavior: the capability guard fires only in resolve_chip
-    (the chip-op path), not in the info display path. REAL presenter required.
+    info does NOT refuse such chips — it displays them. The capability guard
+    fires only in resolve_chip (the chip-op path), not in the info display
+    path. REAL presenter required.
     """
     db = undrivable_pin_db()
     app = make_app_context(db=db, eprom_presenter=EpromConsolePresenter(db))
@@ -249,7 +245,7 @@ def test_search_happy_path(runner: CliRunner) -> None:
 
 
 def test_no_prefix_matching(runner: CliRunner) -> None:
-    """TRAP #2 (D-13.2): Click matches command names EXACTLY by default.
+    """Click matches command names EXACTLY by default.
 
     `firestarter lis` MUST NOT dispatch to `list`.
     """
@@ -258,7 +254,7 @@ def test_no_prefix_matching(runner: CliRunner) -> None:
     assert "No such command" in result.output
 
 
-# Wave 3 chip-op happy-path + error-path tests
+# Chip-op happy-path + error-path tests
 
 
 def test_read_happy_path(runner: CliRunner) -> None:
@@ -398,11 +394,10 @@ def test_verify_cli_prints_range_line_and_bucket_summary_line(
     monkeypatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Task 3 acceptance criterion: a `CliRunner` invocation of `verify`
-    against a mismatching fake chip produces output containing both a
-    range line (D-13) and the bucket summary line
-    `CompareAccumulator.finalise()` now populates via `classify_streamed`
-    (D-14, 202-03).
+    """A `CliRunner` invocation of `verify` against a mismatching fake chip
+    produces output containing both a range line and the bucket summary
+    line `CompareAccumulator.finalise()` populates via
+    `classify_streamed`.
 
     Drives the REAL `EpromOperator.verify_eprom` (not a `Mock`) through the
     fake-serial harness `tests/test_eprom_operations.py`'s
@@ -413,8 +408,8 @@ def test_verify_cli_prints_range_line_and_bucket_summary_line(
     `tests/test_eprom_operations.py::_MINIMAL_EPROM_DATA`) so this test
     does not also need a real chip's full bus-config from the shipped DB.
 
-    Asserts against `caplog.text`, not `result.output`, for the measured
-    reason `test_info_elevated_programming_vcc_warns` documents above: this
+    Asserts against `caplog.text`, not `result.output`, for the reason
+    `test_info_elevated_programming_vcc_warns` documents above: this
     test passes a pre-built `obj=app`, so `cli()`'s test-mode short-circuit
     skips `_setup_logging` entirely, and under pytest `result.output` is
     always empty regardless of what was logged -- asserting against it
@@ -454,8 +449,8 @@ def test_verify_cli_prints_range_line_and_bucket_summary_line(
     assert " compared of " in caplog.text
 
 
-# CMP-08 / D-17: region options and the two pre-wire refusals, shared by
-# `verify` and `blank`.
+# Region options and the two pre-wire refusals, shared by `verify` and
+# `blank`.
 
 
 def test_verify_refuses_size_larger_than_input_file_before_opening_the_port(
@@ -520,16 +515,11 @@ def test_region_past_chip_end_is_refused_before_opening_the_port(
     operator.check_eprom_blank.assert_not_called()
 
 
-# CR-01 (202-05 code review): `-a` alone (no `--size`) against `blank` used to
-# skip the past-chip-end check entirely -- `_region_refusal_exit_code` left
-# `length` as `None` whenever both `--size` and `input_file` were absent, on
-# the reasoning that blank's whole-chip default has "nothing to bound". That
-# reasoning only holds when `start == 0`; with `-a` given and no `-s`, the
-# declared region is "the rest of the chip from `addr` onward", a real,
-# boundable length. These legs are the mirror image of
+# `-a` alone (no `--size`): with `-a` given and no `-s`, the declared region
+# is "the rest of the chip from `addr` onward", a real, boundable length, so
+# the past-chip-end check applies. These legs are the mirror image of
 # `test_region_past_chip_end_is_refused_before_opening_the_port` above,
-# which only ever supplied `-a` AND `-s` together and so never exercised
-# this path.
+# which supplies `-a` AND `-s` together.
 
 
 @pytest.mark.parametrize("command", ["verify", "blank"])
@@ -537,8 +527,8 @@ def test_address_alone_past_chip_end_is_refused_before_opening_the_port(
     runner: CliRunner, tmp_path, command: str
 ) -> None:
     """`-a <past-end-address>` with NO `--size` must still be refused with
-    exit 2 and must never open the serial connection -- CR-01's exact
-    repro, generalised to both commands. W27C512 is 65536 (0x10000) bytes;
+    exit 2 and must never open the serial connection, for both commands.
+    W27C512 is 65536 (0x10000) bytes;
     `-a 0x10001` is one byte past its end."""
     operator = Mock(spec=EpromOperator)
     app = make_app_context(eprom_operator=operator)
@@ -570,8 +560,8 @@ def test_address_alone_exactly_at_chip_end_is_refused(
 ) -> None:
     """`-a <memory-size>` exactly, with no `--size`, is past the last
     addressable byte (valid addresses are `[0, memory-size)`) and must be
-    refused -- the explicit boundary decision CR-01 records. W27C512 is
-    65536 (0x10000) bytes, so `-a 0x10000` starts exactly at its end."""
+    refused. W27C512 is 65536 (0x10000) bytes, so `-a 0x10000` starts
+    exactly at its end."""
     operator = Mock(spec=EpromOperator)
     app = make_app_context(eprom_operator=operator)
 
@@ -598,9 +588,9 @@ def test_address_alone_exactly_at_chip_end_is_refused(
 def test_blank_address_alone_at_last_valid_byte_is_not_refused(
     runner: CliRunner,
 ) -> None:
-    """The negative control CR-01 requires: `-a <memory-size - 1>` with no
-    `--size` is the LAST valid byte (one-byte region ending exactly at the
-    chip's declared size) and must NOT be refused -- proving the new guard
+    """The negative control: `-a <memory-size - 1>` with no `--size` is the
+    LAST valid byte (one-byte region ending exactly at the chip's declared
+    size) and must NOT be refused -- proving the guard
     doesn't satisfy itself by refusing everything. W27C512 is 65536
     (0x10000) bytes, so `-a 0xFFFF` is its last valid address."""
     operator = Mock(spec=EpromOperator)
@@ -661,18 +651,18 @@ def test_verify_and_blank_help_names_all_three_exit_codes() -> None:
         assert ", 2 on a transport" in text, text
 
 
-# Task 3: the exit-code matrix, with two distinct routes to 2 per command,
-# each distinguished from a Click usage error (which also exits 2, D-10's
-# accepted cost) by the message it prints.
+# The exit-code matrix, with two distinct routes to 2 per command, each
+# distinguished from a Click usage error (which also exits 2) by the message
+# it prints.
 
 
 def test_map_typed_errors_still_exits_one_for_a_third_command(
     runner: CliRunner,
 ) -> None:
-    """D-11's scope bound, proven behaviourally (not just by source
-    inspection): `map_typed_errors` must still map a typed error to exit 1
-    for a command other than `verify`/`blank`, proving the decorator was
-    not widened to exit 2 for chip-op commands generally."""
+    """The scope bound, proven behaviourally (not just by source
+    inspection): `map_typed_errors` maps a typed error to exit 1 for a
+    command other than `verify`/`blank`; the decorator does not exit 2 for
+    chip-op commands generally."""
     from firestarter.exceptions import EpromOperationError
 
     operator = Mock(spec=EpromOperator)
@@ -723,7 +713,7 @@ def test_service_setup_failure_route_to_exit_2_names_its_own_message(
 def test_usage_error_also_exits_2_but_never_reaches_the_operator(
     runner: CliRunner, command: str
 ) -> None:
-    """Click's own `UsageError` also exits 2 (D-10's accepted cost) -- but
+    """Click's own `UsageError` also exits 2 -- but
     it prints a "Usage:" banner and never reaches the operator at all, so
     it is never confused with a genuine transport/hardware/region verdict."""
     operator = Mock(spec=EpromOperator)
@@ -745,18 +735,15 @@ def test_erase_happy_path(runner: CliRunner) -> None:
 
 
 def test_erase_blank_check_polarity(runner: CliRunner) -> None:
-    """TRAP #3 / D-13.3 (historical): erase ``-b/--blank-check`` polarity is
-    the inverse of write's ``--no-blank-check`` — both coexist verbatim.
+    """erase ``-b/--blank-check`` polarity is the inverse of write's
+    ``--no-blank-check`` — both coexist verbatim.
 
-    FWBLANK-04 (Phase 205 Plan 04) retired the wire bit this test used to
-    observe on `operation_flags` -- `_build_op_flags` no longer composes
-    any such bit for either command, with `-b` present or absent.
-    `erase()`'s own post-erase check (D-01/D-02, Phase 205 Plan 01) is
-    driven entirely by the CLI's own `blank_check` local variable calling
-    `check_eprom_blank` directly, never through a flag on the erase
-    command's wire frame; that dispatch has its own coverage elsewhere.
-    This leg is re-anchored to assert the wire-composition invariant
-    directly: no flag distinguishes the two invocations any more.
+    `_build_op_flags` composes no blank-check bit on `operation_flags`, with
+    `-b` present or absent. `erase()`'s post-erase check is driven by the
+    CLI's own `blank_check` local variable calling `check_eprom_blank`
+    directly, never through a flag on the erase command's wire frame; that
+    dispatch has its own coverage elsewhere. This leg asserts the
+    wire-composition invariant: no flag distinguishes the two invocations.
     """
     operator = Mock(spec=EpromOperator)
     operator.erase_eprom.return_value = True
@@ -774,7 +761,7 @@ def test_erase_blank_check_polarity(runner: CliRunner) -> None:
 
     assert flags_without_b == flags_with_b, (
         "erase's operation_flags must be identical with and without -b -- "
-        "the retired skip-blank-check bit no longer distinguishes them"
+        "the skip-blank-check bit is reserved and must not distinguish them"
     )
 
 
@@ -787,8 +774,8 @@ def test_erase_operator_returns_false(runner: CliRunner) -> None:
     assert result.exit_code == 1
 
 
-# 205-01 / D-01/D-02/D-03: `erase -b` gains a host-side post-erase blank
-# check through Phase 202's `check_eprom_blank`, with a 0/1/2 exit contract.
+# `erase -b` runs a host-side post-erase blank check through
+# `check_eprom_blank`, with a 0/1/2 exit contract.
 # `check_eprom_blank` is the "fake operator" surface here, exactly like the
 # `blank` command's own tests above -- the CLI layer's job is only to call
 # it and `sys.exit` on its verdict with no mapping layer, so these legs pin
@@ -827,9 +814,8 @@ def test_erase_blank_check_exits_two_when_the_check_itself_fails(
     runner: CliRunner,
 ) -> None:
     """`erase -b`, erase succeeds, `check_eprom_blank` returns 2 (transport,
-    hardware or setup failure): exits 2. D-02: never folded into the 0/1
-    chip verdict -- the defect already filed against `dev test`'s blank
-    step this plan refuses to reproduce."""
+    hardware or setup failure): exits 2, never folded into the 0/1 chip
+    verdict."""
     operator = Mock(spec=EpromOperator)
     operator.erase_eprom.return_value = True
     operator.check_eprom_blank.return_value = 2
@@ -841,12 +827,11 @@ def test_erase_blank_check_exits_two_when_the_check_itself_fails(
 def test_erase_blank_check_prints_exactly_one_line_on_a_failed_check(
     runner: CliRunner, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """D-03: a failed post-erase check prints exactly one line -- asserted
-    by the caplog record count, not a substring, so a future regression
-    that stacks a second diagnostic line on top of `check_eprom_blank`'s
-    own is caught.
+    """A failed post-erase check prints exactly one line -- asserted by the
+    caplog record count, not a substring, so a second diagnostic line on
+    top of `check_eprom_blank`'s own is caught.
 
-    Per the measured fact documented on
+    Per the fact documented on
     `test_info_elevated_programming_vcc_warns` above, `result.output` is
     always `''` for logging-based output under pytest (pytest's own root
     handler suppresses the `logging.lastResort` stderr fallback `CliRunner`
@@ -879,9 +864,9 @@ def test_erase_blank_check_prints_exactly_one_line_on_a_failed_check(
 def test_erase_without_blank_check_opens_no_second_port_and_keeps_zero_one(
     runner: CliRunner,
 ) -> None:
-    """Plain `erase` (no `-b`) is unchanged: exactly one port open (the
-    erase itself, via `erase_eprom`), no call into `check_eprom_blank`, and
-    the existing 0/1 exit codes for both the success and failure case."""
+    """Plain `erase` (no `-b`): exactly one port open (the erase itself, via
+    `erase_eprom`), no call into `check_eprom_blank`, and the 0/1 exit codes
+    for the success and failure case."""
     operator = Mock(spec=EpromOperator)
     operator.erase_eprom.return_value = True
     app = make_app_context(eprom_operator=operator)
@@ -902,9 +887,9 @@ def test_erase_blank_check_does_not_run_when_the_erase_failed(
     runner: CliRunner,
 ) -> None:
     """`erase -b` where `erase_eprom` returns False: exits 1 and the blank
-    check never runs, so no second port is opened (Fork D) -- a not-blank
-    verdict for a part that was never erased would be a fabricated claim
-    about silicon, the same shape D-02 exists to refuse."""
+    check never runs, so no second port is opened -- a not-blank verdict for
+    a part that was never erased would be a fabricated claim about
+    silicon."""
     operator = Mock(spec=EpromOperator)
     operator.erase_eprom.return_value = False
     app = make_app_context(eprom_operator=operator)
@@ -914,7 +899,7 @@ def test_erase_blank_check_does_not_run_when_the_erase_failed(
 
 
 def test_erase_has_no_full_option(runner: CliRunner) -> None:
-    """D-03: `erase` gains no `--full` option; the documented escape hatch
+    """`erase` has no `--full` option; the documented escape hatch
     is `firestarter blank <chip> --full`. Click's own `UsageError` refuses
     it before the operator is ever reached."""
     operator = Mock(spec=EpromOperator)
@@ -925,10 +910,10 @@ def test_erase_has_no_full_option(runner: CliRunner) -> None:
     operator.erase_eprom.assert_not_called()
 
 
-# 205-01 / OQ-1: `erase -s <addr> -b` is refused before the erase runs.
-# Measured hazard (205-RESEARCH.md): on protocol 0x06, a non-zero
-# `handle->address` selects a SECTOR erase in `flash_nor_unlock_erase_execute`,
-# not the whole-device erase D-01's host-side check assumes. An unconditional
+# `erase -s <addr> -b` is refused before the erase runs. On protocol 0x06, a
+# non-zero `handle->address` selects a SECTOR erase in
+# `flash_nor_unlock_erase_execute`, not the whole-device erase the host-side
+# check assumes. An unconditional
 # whole-device check after a sector erase would report the untouched
 # remainder as non-blank -- a reliable false negative -- so the combination
 # is refused in the CLI tier, before any port opens.
@@ -962,8 +947,8 @@ def test_erase_sector_address_with_blank_check_is_refused_before_the_erase(
 def test_erase_sector_address_without_blank_check_still_runs(
     runner: CliRunner,
 ) -> None:
-    """`-s` alone (no `-b`) is unaffected by the OQ-1 refusal: the sector
-    erase still runs exactly as it does today, with the sector address
+    """`-s` alone (no `-b`) is unaffected by the sector-plus-blank-check
+    refusal: the sector erase runs, with the sector address
     reaching `erase_eprom` unchanged."""
     operator = Mock(spec=EpromOperator)
     operator.erase_eprom.return_value = True
@@ -1134,8 +1119,8 @@ def test_config_rev_refuses_a_value_that_is_not_a_code(
 ) -> None:
     """A silkscreen number or an undefined code is a usage error.
 
-    '--rev 2.2' used to become code 2 (Rev 2.0) with no message. Nothing may
-    reach the board for such a value.
+    '--rev 2.2' must not become code 2 (Rev 2.0). Nothing may reach the
+    board for such a value.
     """
     hw = Mock(spec=HardwareManager)
     app = make_app_context(hardware_manager=hw)
@@ -1178,7 +1163,7 @@ def test_fw_pre_is_not_an_option(
 
 
 def test_fw_invalid_firmware_version(runner: CliRunner) -> None:
-    """TRAP #5 / D-13.5: --firmware-version with non-matching value exits 2.
+    """--firmware-version with non-matching value exits 2.
 
     The custom Click ParamType _FirmwareVersionType raises BadParameter via
     self.fail(...) when the value does not match FIRMWARE_VERSION_RE.
@@ -1193,7 +1178,7 @@ def test_fw_invalid_firmware_version(runner: CliRunner) -> None:
 
 
 def test_fw_json_requires_list(runner: CliRunner) -> None:
-    """D-14: --json without --list raises click.UsageError (exit 2 + "Usage:" header)."""
+    """--json without --list raises click.UsageError (exit 2 + "Usage:" header)."""
     fw_mgr = Mock(spec=FirmwareManager)
     app = make_app_context(firmware_manager=fw_mgr)
     result = runner.invoke(cli, ["fw", "--json"], obj=app)
@@ -1300,7 +1285,7 @@ def test_dev_addr_returns_false(runner: CliRunner) -> None:
 
 
 def test_dev_consistency_check_pass_verdict(runner: CliRunner) -> None:
-    """D-12 step 5 / 3-way verdict: PASS (verdict_int=0) -> exit 0."""
+    """3-way verdict: PASS (verdict_int=0) -> exit 0."""
     operator = Mock(spec=EpromOperator)
     operator.consistency_check_eprom.return_value = 0
     app = make_app_context(eprom_operator=operator)
@@ -1309,7 +1294,7 @@ def test_dev_consistency_check_pass_verdict(runner: CliRunner) -> None:
 
 
 def test_dev_consistency_check_fail_verdict(runner: CliRunner) -> None:
-    """D-12 step 5 / 3-way verdict: FAIL (verdict_int=1) -> exit 1."""
+    """3-way verdict: FAIL (verdict_int=1) -> exit 1."""
     operator = Mock(spec=EpromOperator)
     operator.consistency_check_eprom.return_value = 1
     app = make_app_context(eprom_operator=operator)
@@ -1318,11 +1303,11 @@ def test_dev_consistency_check_fail_verdict(runner: CliRunner) -> None:
 
 
 def test_dev_consistency_check_hardware_error_verdict(runner: CliRunner) -> None:
-    """D-12 step 5 / 3-way verdict: HARDWARE ERROR (verdict_int=2) -> exit 2.
+    """3-way verdict: HARDWARE ERROR (verdict_int=2) -> exit 2.
 
     CRITICAL: this test proves the handler does NOT bool-to-int wrap. If the
     handler used `sys.exit(0 if verdict else 1)`, this test would see exit 1
-    (FAIL) instead of exit 2 (hardware-error), breaking the v1.6 RCA diagnostic.
+    (FAIL) instead of exit 2 (hardware-error).
     """
     operator = Mock(spec=EpromOperator)
     operator.consistency_check_eprom.return_value = 2
@@ -1331,19 +1316,11 @@ def test_dev_consistency_check_hardware_error_verdict(runner: CliRunner) -> None
     assert result.exit_code == 2
 
 
-# RED smoke tests for dev write-cycle + dev fault-inject
-#
-# All four tests MUST FAIL until 53-02 registers the subcommands. Click will
-# report "No such command 'write-cycle'" / "No such command 'fault-inject'",
-# producing exit code 2 (usage error) instead of the expected 0 or 2 (hw-error).
+# Smoke tests for dev write-cycle + dev fault-inject
 
 
 def test_dev_write_cycle_pass(runner: CliRunner, tmp_path) -> None:
-    """dev write-cycle W27C512 <source>: write_cycle_eprom returns 0 -> exit 0.
-
-    FAILS RED until 53-02 registers the dev write-cycle subcommand
-    (Click: 'No such command').
-    """
+    """dev write-cycle W27C512 <source>: write_cycle_eprom returns 0 -> exit 0."""
     operator = Mock(spec=EpromOperator)
     operator.write_cycle_eprom.return_value = 0  # type: ignore[attr-defined]
     app = make_app_context(eprom_operator=operator)
@@ -1359,9 +1336,7 @@ def test_dev_write_cycle_hardware_error(runner: CliRunner, tmp_path) -> None:
     """dev write-cycle W27C512 <source>: write_cycle_eprom returns 2 -> exit 2.
 
     CRITICAL: exit 2 (hw-error) must NOT be collapsed to 1 (mismatch) —
-    the 3-way verdict is load-bearing for the v1.6 RCA diagnostic.
-
-    FAILS RED until 53-02 registers the dev write-cycle subcommand.
+    the 3-way verdict is load-bearing.
     """
     operator = Mock(spec=EpromOperator)
     operator.write_cycle_eprom.return_value = 2  # type: ignore[attr-defined]
@@ -1375,11 +1350,7 @@ def test_dev_write_cycle_hardware_error(runner: CliRunner, tmp_path) -> None:
 
 
 def test_dev_fault_inject_pass(runner: CliRunner) -> None:
-    """dev fault-inject W27C512: fault_inject_cycle returns True -> exit 0.
-
-    FAILS RED until 53-02 registers the dev fault-inject subcommand
-    (Click: 'No such command').
-    """
+    """dev fault-inject W27C512: fault_inject_cycle returns True -> exit 0."""
     operator = Mock(spec=EpromOperator)
     operator.fault_inject_cycle.return_value = True  # type: ignore[attr-defined]
     app = make_app_context(eprom_operator=operator)
@@ -1391,10 +1362,7 @@ def test_dev_fault_inject_pass(runner: CliRunner) -> None:
 
 
 def test_dev_fault_inject_fail(runner: CliRunner) -> None:
-    """dev fault-inject W27C512: fault_inject_cycle returns False -> exit 1.
-
-    FAILS RED until 53-02 registers the dev fault-inject subcommand.
-    """
+    """dev fault-inject W27C512: fault_inject_cycle returns False -> exit 1."""
     operator = Mock(spec=EpromOperator)
     operator.fault_inject_cycle.return_value = False  # type: ignore[attr-defined]
     app = make_app_context(eprom_operator=operator)
@@ -1493,7 +1461,7 @@ def test_fw_typed_board_is_explicit(runner: CliRunner) -> None:
 
 
 def test_fw_hidden_avrdude_options_still_work(runner: CliRunner) -> None:
-    """--avrdude-path and -c are gone from --help but a script can pass them."""
+    """--avrdude-path and -c are hidden from --help but a script can pass them."""
     fw_mgr = Mock(spec=FirmwareManager)
     fw_mgr.manage_firmware_update.return_value = True
     app = make_app_context(firmware_manager=fw_mgr)

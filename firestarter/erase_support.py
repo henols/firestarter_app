@@ -12,8 +12,8 @@ So the `info` line and the `erase` result cannot disagree.
 
 Algorithm 5 (flash4) is excluded from the database flag, so a `write` never carries it: the flash4
 page write erases each page internally. The `erase` command sets the flag for that one command
-(`flash4_erase_gate.with_erase_flag`), and refuses firmware older than 3.2.2, which turned on the VPP
-regulator for that erase.
+(`flash4_erase_gate.with_erase_flag`), and refuses firmware older than 3.2.2, which cannot run that
+erase safely.
 
 The DIP24_2816 pin map is excluded because those parts have no command decoder. The software erase
 would store bytes as data and report success. Refer to `dip24_2816_erase_gate`.

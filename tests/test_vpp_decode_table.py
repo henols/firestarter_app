@@ -1,15 +1,13 @@
 """
-Tests for tools/build_db.py::decode_vpp_mv and its VPP_MV table
-(Phase 198 Plan 01 -- VOLT-01/VOLT-02, D-02).
+Tests for tools/build_db.py::decode_vpp_mv and its VPP_MV table.
 
-Defect class this closes: `VPP_MV.get(voltages & 0xF0, 0)` collapses the two
-NMOS-derived indices `0xF1` (25000 mV) and `0xF2` (21000 mV) onto `0xF0`
-(18000 mV), silently under-reporting the rail by 7000 mV or 3000 mV for any
-future row that carries either index. D-02 completes the table from
-upstream's `xg_vpp_voltages[]` and fixes the decode to exact-match those two
-indices before falling back to the mask. No filtered row carries either
-index today (RESEARCH F-1/Pitfall 1), so this module is presently this
-decode branch's only coverage.
+A bare `VPP_MV.get(voltages & 0xF0, 0)` collapses the two NMOS-derived
+indices `0xF1` (25000 mV) and `0xF2` (21000 mV) onto `0xF0` (18000 mV),
+silently under-reporting the rail by 7000 mV or 3000 mV for any row that
+carries either index. The table follows upstream's `xg_vpp_voltages[]`, and
+the decode exact-matches those two indices before it falls back to the mask.
+No filtered row carries either index, so this module is this decode branch's
+only coverage.
 """
 
 import importlib.util

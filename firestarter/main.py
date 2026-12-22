@@ -6,9 +6,8 @@ Copyright (c) 2024 Henrik Olsson
 Permission is hereby granted under MIT license.
 
 Entry-point stub for the `firestarter` console script.
-Re-exports Click's ``cli`` as ``main`` so the ``firestarter.main:main`` entry
-point declared in pyproject.toml keeps resolving without churn after the
-argparse -> Click migration.
+Re-exports Click's ``cli`` as ``main`` for the ``firestarter.main:main`` entry
+point declared in pyproject.toml.
 """
 
 import signal
@@ -17,7 +16,7 @@ from types import FrameType
 
 from firestarter.cli_handlers import cli
 
-# Preserve `firestarter.main:main` entry-point references via re-export.
+# The `firestarter.main:main` entry point.
 main = cli
 
 

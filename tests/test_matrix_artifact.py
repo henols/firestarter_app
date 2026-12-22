@@ -1,4 +1,4 @@
-"""Tests for the emitted validation-matrix.{json,md} results artifact (71-06 Task 1).
+"""Tests for the emitted validation-matrix.{json,md} results artifact.
 
 Covers:
 - Emitted JSON has family/board/tier/verdict/evidence_sha schema
@@ -158,5 +158,5 @@ class TestArtifactFilenaming:
             obj=app,
         )
         assert not (tmp_path / "validation_matrix_spec.json").exists(), (
-            "Runner must not write the authored spec (Pitfall 4)"
+            "Runner must not write the authored spec"
         )

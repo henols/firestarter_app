@@ -52,29 +52,18 @@ def _aliases(chip):
 
 
 class TestVariantDecodeClassification:
-    """VAR-03 (Phase 86): FM1608 classification, pinned BEFORE the
-    Plan-02 classifier rewrite so Plan 02 is a refactor-under-test.
-
-    This assertion describes the POST-Plan-02 state, as amended by
-    197-04 (D-08/D-17):
-      - FM1608  : GREEN against the current DB (algorithm 40 / SRAM /
-                  DIP28_6264 — the type=4 SRAM arm; the Phase-84
-                  'FRAM' relabel was deleted as a defect in 197-04, which
-                  also moved electrical.vcc_mv from 3300 to 5000 because the
-                  relabel had been bypassing the SRAM single-rail rewrite).
+    """FM1608 classification: algorithm 40 / SRAM via the type=4 SRAM arm.
 
     Source grounding: tools/DECODE-NOTES.md §5 (FM1608);
     upstream constants header#L70 MP_SRAM=0x04; database.c#L1918 (high byte = algo_number,
-    NOT a classifier). Locked taxonomy strings are unchanged.
+    NOT a classifier).
     """
 
     def test_fm1608_resolves_sram_std(self):
         """FM1608 (RAMTRON) must classify as algorithm 40 (0x28 SRAM_STD),
-        electrical.type 'SRAM' (the 197-04 relabel deletion makes FM1608
-        consistent with its Ramtron siblings FM1208/FM16W08/FM1808/FM18L08,
-        which already read SRAM), electrical.vcc_mv 5000 (up from 3300 --
-        the relabel had been bypassing the SRAM single-rail rewrite), and
-        pinout 'DIP28_6264'. GREEN against the current DB.
+        electrical.type 'SRAM' (consistent with its Ramtron siblings
+        FM1208/FM16W08/FM1808/FM18L08), electrical.vcc_mv 5000 (the SRAM
+        single-rail rewrite), and pinout 'DIP28_NVRAM_8K'.
         """
         db = _load_db()
         found = []
@@ -95,15 +84,15 @@ class TestVariantDecodeClassification:
             )
             assert etype == "SRAM", (
                 f"{mfg}/{chip.get('part_number')}: expected electrical.type='SRAM' "
-                f"(197-04 deleted the FRAM relabel), got {etype!r}"
+                f"(no FRAM relabel applies), got {etype!r}"
             )
             assert vcc_mv == 5000, (
                 f"{mfg}/{chip.get('part_number')}: expected electrical.vcc_mv=5000 "
-                f"(SRAM single-rail rewrite, no longer bypassed by the relabel), "
+                f"(the SRAM single-rail rewrite applies), "
                 f"got {vcc_mv!r}"
             )
             # variant_lo 0x26: pin 26 is NC on the FM1608 and is not held
-            # high (DIP28_NVRAM_8K, henols/firestarter#286).
+            # high (DIP28_NVRAM_8K).
             assert pinout == "DIP28_NVRAM_8K", (
                 f"{mfg}/{chip.get('part_number')}: expected pinout='DIP28_NVRAM_8K', "
                 f"got {pinout!r}"
@@ -111,7 +100,7 @@ class TestVariantDecodeClassification:
 
 
 class TestProtocol0x34Removed:
-    """henols/firestarter#224: protocol 0x34 and the X88C64P chip are gone."""
+    """Protocol 0x34 and the X88C64P chip are not in the database."""
 
     def test_no_row_uses_algorithm_0x34(self):
         for mfg, chip in _all_chips(_load_db()):
@@ -132,10 +121,10 @@ class TestProtocol0x34Removed:
 
 
 class TestIntel28fVppOnAddressPin:
-    """henols/firestarter#154: algorithm 0x10 puts 12V on socket pin 1. On the
-    SST28 rows pin 1 is A18. Whether JP5 routes the 12V there is a jumper the
-    host cannot see, so the rows keep their facts and the host does not refuse
-    them. Their pin map has no VPP pin, so their vpp_mv is 0."""
+    """Algorithm 0x10 puts 12V on socket pin 1. On the SST28 rows pin 1 is
+    A18. Whether JP5 routes the 12V there is a jumper the host cannot see, so
+    the rows keep their facts and the host does not refuse them. Their pin
+    map has no VPP pin, so their vpp_mv is 0."""
 
     _SST28 = {"SST28SF040", "SST28LF040", "SST28VF040"}
     _BOOT_BLOCK = {"P28F001BX-T", "P28F001BX-B", "CAT28F001P-T", "CAT28F001P-B"}
@@ -169,10 +158,10 @@ class TestIntel28fVppOnAddressPin:
             assert chip["electrical"]["vpp_mv"] == 12000, f"{mfg}/{chip['part_number']}"
 
     def test_every_other_intel_28f_row_has_we_on_pin_31(self):
-        """DIP32_STD has no WE, so pin 31 stayed low through every read.
+        """DIP32_STD has no WE, so it would hold pin 31 low through every read.
 
         The 28F001BX-class rows use DIP32_28F001BX, which also holds RP# (pin 30)
-        high (henols/firestarter#267). Both maps have WE on pin 31."""
+        high. Both maps have WE on pin 31."""
         for mfg, chip in _all_chips(_load_db()):
             if chip["programming"]["algorithm"] == 0x10 and not (
                 _aliases(chip) & self._SST28
@@ -225,9 +214,8 @@ class TestVppByteVcc:
 class TestDip24_2816Family:
     """The 24-pin 5V EEPROM family on DIP24_2816 is supported on 0x0D.
 
-    AT28C04/16, 28C04A/16A and UPD28C04 were refused: a guard for a
-    12V-on-WE path demoted them. That path does not exist on DIP24_2816, so the
-    guard exempts that layout and they join their supported siblings.
+    AT28C04/16, 28C04A/16A and UPD28C04 are among them: the 12V-on-WE damage
+    guard exempts DIP24_2816, because that layout has no 12V-on-WE path.
     """
 
     _PROMOTED = ["AT28C04", "AT28C16", "28C04A", "28C16A", "UPD28C04"]
@@ -349,7 +337,7 @@ class TestShieldDrivesCeAndOeInPlace:
 
 
 class TestWeVppHazardGuard:
-    """The damage guard still fires off the DIP24_2816 layout."""
+    """The damage guard fires off the DIP24_2816 layout."""
 
     @staticmethod
     def _guard(**kw):
@@ -378,7 +366,7 @@ class TestWeVppHazardGuard:
 
 
 class TestNmosVppCorrection:
-    """DB-03: M2716/M2732 and M2732A have their datasheet VPP."""
+    """M2716/M2732 and M2732A have their datasheet VPP."""
 
     def test_nmos_25v_parts(self):
         """Entries whose aliases include M2716 or M2732 have vpp_mv 25000 on
@@ -475,20 +463,19 @@ class TestFactsOnly:
 
 
 class TestSramPinoutCorrections:
-    """DB-02 (67.1): The 14 native-SRAM DIP chips that previously fell through
-    resolve_pinout_key to wrong EPROM pinouts now carry correct SRAM pinouts.
+    """The 14 native-SRAM DIP chips carry SRAM pinouts, not EPROM pinouts.
 
     Group 1 — 4 x 24-pin SRAM (DS1220(RW), FM1208, M48T02/12, M48Z02/12):
-      Correct pinout: DIP24_6116 (rw-pin=[21]/WE).
-      Previously: DIP24_2716 (vpp-pin=[21] — wrong, no WE strobe).
+      Pinout: DIP24_6116 (rw-pin=[21]/WE).
+      DIP24_2716 is wrong: vpp-pin=[21], no WE strobe.
 
     Group 2a — 5 x 28-pin SRAM, 8K (DS1225, BQ4010YMA, W2464/2465, 6164/6264):
-      Correct pinout: DIP28_6264 (13 address bits, WE at pin 27).
-      Previously: DIP28_2764 (EPROM pinout — wrong, no WE strobe).
+      Pinout: DIP28_6264 (13 address bits, WE at pin 27).
+      DIP28_2764 is wrong: an EPROM pinout with no WE strobe.
 
     Group 2b — 5 x 28-pin SRAM, 32K (DS1230, BQ4011YMA, W24256/24257A, 61256/62256):
-      Correct pinout: DIP28_28C256 (15 address bits, WE at pin 27).
-      Previously: DIP28_2764 (EPROM pinout — wrong, no WE strobe, missing A14 at pin 1).
+      Pinout: DIP28_28C256 (15 address bits, WE at pin 27).
+      DIP28_2764 is wrong: no WE strobe, no A14 at pin 1.
 
     Evidence:
       - DIP24_6116: rw-pin=[21] (WE); DS1220 datasheet pin 21 = WE (piersfinlayson/one-rom verified)
@@ -497,7 +484,7 @@ class TestSramPinoutCorrections:
     """
 
     def test_group1_24pin_sram_gets_dip24_6116(self):
-        """DS1220(RW) must have pinout == 'DIP24_6116' after DB-02 regen.
+        """DS1220(RW) must have pinout == 'DIP24_6116'.
 
         DS1220 is a 24-pin 2K SRAM with WE on socket pin 21.
         DIP24_2716 (wrong) has vpp-pin=[21]; DIP24_6116 (correct) has rw-pin=[21].
@@ -514,11 +501,11 @@ class TestSramPinoutCorrections:
             pinout = chip.get("pinout")
             assert pinout == "DIP24_6116", (
                 f"{mfg}/{chip.get('part_number')}: expected pinout='DIP24_6116' "
-                f"(SRAM with WE on pin 21), got {pinout!r} (DB-02 Group 1 not fixed)"
+                f"(SRAM with WE on pin 21), got {pinout!r}"
             )
 
     def test_group2a_8k_28pin_sram_gets_dip28_jedec_sram_8k(self):
-        """6264 (8K 28-pin SRAM) must have pinout == 'DIP28_6264' after DB-02 regen.
+        """6264 (8K 28-pin SRAM) must have pinout == 'DIP28_6264'.
 
         DIP28_6264 has 13 address bits (A0-A12) and rw-pin=[27] (WE).
         DIP28_2764 (wrong) is an EPROM pinout with no WE strobe.
@@ -535,11 +522,11 @@ class TestSramPinoutCorrections:
             pinout = chip.get("pinout")
             assert pinout == "DIP28_6264", (
                 f"{mfg}/{chip.get('part_number')}: expected pinout='DIP28_6264' "
-                f"(8K SRAM, 13 addr bits + WE), got {pinout!r} (DB-02 Group 2a not fixed)"
+                f"(8K SRAM, 13 addr bits + WE), got {pinout!r}"
             )
 
     def test_group2b_32k_28pin_sram_gets_dip28_28c256(self):
-        """62256 (32K 28-pin SRAM) must have pinout == 'DIP28_28C256' after DB-02 regen.
+        """62256 (32K 28-pin SRAM) must have pinout == 'DIP28_28C256'.
 
         DIP28_28C256 has 15 address bits (A0-A14, with A14 at pin 1) and rw-pin=[27] (WE).
         JEDEC 62256 standard: WE=pin27, A14=pin1. DIP28_2764 (wrong) has no WE strobe.
@@ -556,14 +543,11 @@ class TestSramPinoutCorrections:
             pinout = chip.get("pinout")
             assert pinout == "DIP28_28C256", (
                 f"{mfg}/{chip.get('part_number')}: expected pinout='DIP28_28C256' "
-                f"(32K SRAM, 15 addr bits + WE), got {pinout!r} (DB-02 Group 2b not fixed)"
+                f"(32K SRAM, 15 addr bits + WE), got {pinout!r}"
             )
 
     def test_no_sram_on_eprom_pinout(self):
-        """After DB-02: no SRAM chip should have an EPROM pinout.
-
-        Any 'SRAM' etype chip with pinout in (DIP24_2716, DIP28_2764) is a regression.
-        """
+        """No 'SRAM' etype chip has an EPROM pinout (DIP24_2716, DIP28_2764)."""
         db = _load_db()
         violations = []
         for mfg, chip in _all_chips(db):
@@ -572,31 +556,24 @@ class TestSramPinoutCorrections:
             if etype == "SRAM" and pinout in ("DIP24_2716", "DIP28_2764"):
                 violations.append(
                     f"{mfg}/{chip.get('part_number')}: SRAM chip with EPROM pinout "
-                    f"{pinout!r} (DB-02 regression)"
+                    f"{pinout!r}"
                 )
         assert not violations, (
-            f"{len(violations)} SRAM chip(s) still have wrong EPROM pinouts after DB-02: "
+            f"{len(violations)} SRAM chip(s) have wrong EPROM pinouts: "
             + "; ".join(violations[:5])
         )
 
 
 class TestSerialSmdStillSkipped:
-    """D-01: DataFlash (proto 0x04) and FWH (proto 0x11) parts remain absent."""
+    """DataFlash (proto 0x04) and FWH (proto 0x11) parts are absent."""
 
     def test_serial_smd_still_skipped(self):
         """DataFlash (proto 0x04) and FWH (proto 0x11) parts must NOT appear in
         chip_database.json — they are serial/SMD parts unsupported on RURP.
 
-        Additionally, the TMS87C257@PLCC32 (proto 0x0A) must remain absent,
+        Additionally, the TMS87C257@PLCC32 (proto 0x0A) must be absent,
         and the X88C64 sibling @SOIC24 alias must not create a separate SOIC
         entry (the DIP24 form is the only include candidate).
-
-        This test verifies the D-01 skip policy is preserved after Plan 03's
-        build_db.py edits.
-
-        GREEN-NOW note: this test may pass even before Plan 03 because the
-        current DB correctly omits these parts. It is included so any accidental
-        inclusion regression is caught by the scaffold.
         """
         db = _load_db()
         # Check by algorithm (proto 0x04 = DataFlash, 0x11 = FWH)
@@ -616,10 +593,9 @@ class TestSerialSmdStillSkipped:
 
 
 class TestThirtyTwoPinVariantLoDispatch:
-    """D-02 (Plan 182-02): the 32-pin protocol-0x08 cluster dispatches on
-    variant_lo exactly as the 24-pin and 28-pin arms already do, with the
-    mem_size threshold surviving only as the residual fall-through arm —
-    replacing the retired size-threshold self-comparing parity arm.
+    """The 32-pin protocol-0x08 cluster dispatches on variant_lo exactly as
+    the 24-pin and 28-pin arms do, with the mem_size threshold only as the
+    residual fall-through arm.
     """
 
     @pytest.mark.parametrize(
@@ -642,11 +618,12 @@ class TestThirtyTwoPinVariantLoDispatch:
     def test_thirty_two_pin_0x08_dispatch_forks_on_variant_lo(
         self, pm_idx, variant_lo, proto_id, mem_size, expected
     ):
-        """Each `(pm_idx, variant_lo, proto_id, mem_size)` tuple pins one row
-        of the 182-RESEARCH.md measured 8-row blast radius, the four
-        protocol-0x10 points proving the variant_lo fork stays inside the
-        proto_id == 0x08 test (Intel-flash parts resolve to DIP32_28F020), and the
-        pm_idx=0 SRAM point proving the fork did not touch a sibling arm.
+        """Each `(pm_idx, variant_lo, proto_id, mem_size)` tuple pins one
+        dispatch case: the protocol-0x08 rows fork on variant_lo, the
+        protocol-0x10 points prove the variant_lo fork stays inside the
+        proto_id == 0x08 test (Intel-flash parts resolve to DIP32_28F020 or
+        DIP32_28F001BX), and the pm_idx=0 SRAM point proves the fork does not
+        touch a sibling arm.
         The final assertion is the self-checking leg: every key this
         dispatch can produce must be a member of VALID_PINOUT_KEYS, so a
         typo here fails loudly rather than merely warning at regen time.
@@ -676,9 +653,7 @@ class TestThirtyTwoPinVariantLoDispatch:
         DIP32_STD via the residual `_PGM_ON_PIN31_MAX_SIZE` arm. A pure
         variant_lo ladder that routed everything-not-0x02-or-0x03 onto
         DIP32_27C020 would put a 512 KB part's A18 address line onto a PGM
-        strobe — this is RESEARCH pitfall 2, and the reason the size
-        threshold survives as the fall-through arm rather than being
-        replaced outright.
+        strobe, so the size threshold stays as the fall-through arm.
         """
         from tools import build_db
 

@@ -24,7 +24,7 @@ import firestarter.command_codec as command_codec
 import firestarter.command_frame as cf
 import firestarter.flash4_erase_gate as flash4_erase_gate
 import firestarter.transport_counters as transport_counters
-from firestarter.config import ConfigManager  # Assuming ConfigManager is refactored
+from firestarter.config import ConfigManager
 from firestarter.constants import (
     BAUD_RATE,
     COMMAND_FW_VERSION,
@@ -48,11 +48,9 @@ from firestarter.exceptions import (
     SerialTimeoutError,
 )
 
-# Re-exports for backward compatibility — test_decoder.py imports MAGIC_PREAMBLE,
-# LogMessage, Response, _crc8_ccitt directly from firestarter.serial_comm and must
-# keep passing UNCHANGED. The canonical definitions now live in
-# frame_parser.py. _decode_param is also pulled in so _format_message /
-# _decode_id_frame in this module resolve it via the new leaf.
+# Re-exports: test_decoder.py imports MAGIC_PREAMBLE, LogMessage, Response and
+# _crc8_ccitt from firestarter.serial_comm. The definitions are in
+# frame_parser.py.
 from firestarter.frame_parser import (  # noqa: F401  — re-exports for test_decoder.py
     MAGIC_PREAMBLE,
     LogMessage,
@@ -85,8 +83,8 @@ rurp_logger = logging.getLogger("RURP")
 DEFAULT_SERIAL_TIMEOUT = 1.0  # seconds for read operations
 DEFAULT_RESPONSE_TIMEOUT = 10  # seconds for waiting for a specific response
 # The longest wait after opening a port that resets the board. Firmware that
-# sends MSG_DATA_BOOT_READY at the end of its setup ends the wait early; older
-# firmware sends nothing, so the full delay elapses.
+# sends MSG_DATA_BOOT_READY at the end of its setup ends the wait early; with
+# firmware that does not send it, the full delay elapses.
 CONNECTION_STABILIZE_DELAY = 2.0
 # The drain window after opening the port and at disconnect: the host reads
 # until no byte arrives for this long.
@@ -115,8 +113,7 @@ GENERIC_FRAME_DECODE_ERROR_TEXT = CATALOG[MSG_ERR_EMPTY_INPUT].format
 SETUP_ACK_RECOVERY_TIMEOUT_S = 2.0
 
 # INIT/MAIN/END are absent here -- they arrive as ID frames via the catalog
-# severity-band lookup. OK + DATA remain until the firmware conversions
-# land; firmware still emits those two as text prefixes.
+# severity-band lookup. The firmware sends OK and DATA as text prefixes.
 EXPECTED_PREFIXES = [
     "OK",
     "INFO",
@@ -125,16 +122,15 @@ EXPECTED_PREFIXES = [
     "WARN",
     "DATA",
 ]
-# Prefix regex matches "<PREFIX>: <message>" anywhere in the line. The leading
-# word-boundary anchor was REMOVED because the Uno's USB-CDC bridge can prepend
+# Prefix regex matches "<PREFIX>: <message>" anywhere in the line. It has no
+# leading word-boundary anchor because the Uno's USB-CDC bridge can prepend
 # garbage bytes to legitimate response lines: the firmware's data-bus writes
 # during programming toggle PD1 (which doubles as UART TX), and the bridge
 # captures those toggles as spurious UART frames. After the host's non-printable
 # filter, the garbage can leave digits or letters immediately before the real
-# prefix (e.g., "...80OK: Req data"), which the old `\b` anchor refused to match.
-# The combined `_parse_response_line` rightmost-match logic ensures we pick the
-# real prefix (which always appears at the end of the line, before \r\n) rather
-# than any false-positive embedded in the garbage.
+# prefix (e.g., "...80OK: Req data"). `_parse_response_line` uses the rightmost
+# match, which is the real prefix (it always appears at the end of the line,
+# before \r\n), not a false positive embedded in the garbage.
 PREFIX_REGEX = re.compile(rf"({'|'.join(EXPECTED_PREFIXES)}):(.*)")
 
 NON_RESPONSE_PREFIXES = ["INFO", "DEBUG"]
@@ -149,7 +145,7 @@ class SerialCommunicator:
     across available serial ports.
     """
 
-    # Identity fields, declared at CLASS level on purpose. __init__ also
+    # Identity fields, declared at CLASS level. __init__ also
     # assigns them, but plenty of call sites never run __init__ — conftest's
     # make_comm builds instances via __new__, and several suites patch __init__
     # to a no-op lambda to avoid opening a real port. _probe_port reads
@@ -183,10 +179,8 @@ class SerialCommunicator:
         # Fault-injection hook — None by default; production path is byte-identical.
         # Set only within dev fault-inject scope; cleared after the single corrupted transfer.
         self._fault_inject_outgoing: Callable[[bytes], bytes] | None = None
-        # DEPRECATED: firmware_buffer_size was set by the earlier
-        # identity-string parse (3rd colon-field). That parse block is removed; capacity
-        # now comes from the MSG_OK_READY ack via firmware_max_chunk. Declaration kept
-        # so conftest.py make_comm factory mirrors __init__ without breakage.
+        # Not set by any code path: the capacity comes from the MSG_OK_READY
+        # ack via firmware_max_chunk.
         self.firmware_buffer_size: int | None = None
         # The firmware advertises effective MAIN-path decode capacity
         # via the MSG_OK_READY operation-setup ack (2-byte big-endian u16 param).
@@ -194,15 +188,13 @@ class SerialCommunicator:
         # with a 2-byte param is decoded. _calculate_buffer_size returns 512 (safe
         # Uno floor) when None; never a FirmwareOutdatedError.
         self.firmware_max_chunk: int | None = None
-        # The MSG_OK_READY ack extends past the 2-byte
-        # buffer-size region to also carry the effective hardware revision and
-        # the firmware identity string, so a single command exchange now yields
-        # everything the connect-time gates need. Both stay None against
-        # firmware that predates the extension (2-byte ack) — and None is a REJECT for
+        # After the 2-byte buffer-size region, the MSG_OK_READY ack carries
+        # the effective hardware revision and the firmware identity string, so
+        # a single command exchange yields everything the connect-time gates
+        # need. Both stay None for a 2-byte ack — and None is a REJECT for
         # the revision gate, never a pass. Populated by _decode_id_frame below.
         #
-        # firmware_identity is the raw "<version>:<board>" string, matching what
-        # the retired CMD_FW_VERSION probe used to read off the wire; callers
+        # firmware_identity is the raw "<version>:<board>" string; callers
         # wanting the numeric part must strip the board suffix exactly as
         # _probe_port does.
         self.firmware_identity: str | None = None
@@ -317,7 +309,7 @@ class SerialCommunicator:
         Encode order is LOAD-BEARING: CRC8 is computed over the RAW payload
         FIRST, then the (payload + crc_byte) stream is COBS-encoded as a unit.
         Never COBS-encode first then CRC the body — that would silently break the
-        firmware's CRC8 verify (RESEARCH Pitfall 2).
+        firmware's CRC8 verify.
 
         The full frame is assembled as a single ``bytes`` object and passed to
         ``send_bytes()`` in ONE call — a split write is forbidden.
@@ -373,23 +365,18 @@ class SerialCommunicator:
         elif response.type == "WARN":
             level = logging.WARNING
         elif response.type == "INFO":
-            # Promote the INFO band to logging.INFO. Without this the whole band falls
-            # through to the DEBUG initialiser while the root logger sits at INFO, so
-            # unconditionally-emitted firmware report lines are silently discarded by the
-            # host.
+            # The INFO band logs at logging.INFO, so the firmware report lines
+            # that are always sent show at the default verbosity (the root
+            # logger sits at INFO).
             #
             # Scoped to the INFO label ONLY. OK, INIT, MAIN, END and DATA are
             # protocol-phase frames and stay on DEBUG -- promoting them floods default
             # output.
             #
-            # Blast radius is six unconditionally-emitted INFO-band ids. Note 0x5B
-            # MSG_INFO_HW among them: it is emitted through an alias whose name says WARN
-            # but which expands to a plain unconditional log, while its catalog severity is
-            # INFO. That is the hard-fail-loud revision warning, visible at default
-            # verbosity because of this arm. Every other INFO id is FLAG_VERBOSE-gated in
-            # firmware.
-            #
-            # Side effect: under -v an INFO frame's prefix changes from `I:` to `INFO:`.
+            # 0x5B MSG_INFO_HW is in this band: the firmware sends it through an
+            # alias whose name says WARN, but its catalog severity is INFO. It is
+            # the revision warning, visible at default verbosity because of this
+            # arm. Every other INFO id is FLAG_VERBOSE-gated in firmware.
             level = logging.INFO
 
         # Shorten prefix for debug, full for others
@@ -402,9 +389,9 @@ class SerialCommunicator:
         rurp_logger.log(level, f"{log_prefix}: {message}")
 
     def _decode_id_frame(self, frame_len: int, body: bytes) -> LogMessage | None:
-        """Compatibility wrapper -- see codec.decode_id_frame.
+        """Decode one id frame -- see codec.decode_id_frame.
 
-        CAP-01: on MSG_OK_READY with a 2-byte param region, extract the
+        On MSG_OK_READY with a 2-byte param region, extract the
         big-endian u16 as firmware_max_chunk. A plausibility clamp rejects
         values outside [1, 4096] so a corrupt or hostile ack cannot over-size
         chunks. A 0-byte region leaves it unchanged.
@@ -413,15 +400,6 @@ class SerialCommunicator:
         firmware build that never emits a given id simply leaves it absent, and
         that absence is exactly what callers key on. Bounded by construction:
         it stores only the id integer, never anything sized from frame content.
-
-        CAP-03: a third length-discriminated field appended AFTER CAP-02's
-        variable-length identity tail, read at the COMPUTED ver_end -- never a
-        fixed index -- and clamped to a plausible range. Absent, truncated or
-        implausible values all leave it None, which downstream means "apply the
-        safe default", never an error.
-
-        The ring-fenced _read_and_parse_lines body is not touched; only this
-        override seam is used.
         """
         result = codec.decode_id_frame(frame_len, body)
         if result is None:
@@ -434,10 +412,7 @@ class SerialCommunicator:
             if msg_id == MSG_OK_READY:
                 params_bytes = body[1:-1]  # strip id byte and trailing CRC
                 # The buffer size occupies the first 2 bytes in BOTH the
-                # legacy 2-byte ack and the extended ack, so the length
-                # test is >= 2 rather than == 2. Against extended-ack firmware the
-                # old == 2 form silently skipped this and fell back to the 512
-                # floor; widening it is what restores full-size chunking.
+                # 2-byte ack and the extended ack, so the length test is >= 2.
                 if len(params_bytes) >= 2:
                     value = struct.unpack(">H", params_bytes[:2])[0]
                     # Plausibility clamp: reject values outside [1, 4096].
@@ -446,8 +421,8 @@ class SerialCommunicator:
                     # firmware_max_chunk unset so the 512 floor applies.
                     if 1 <= value <= 4096:
                         self.firmware_max_chunk = value
-                # Identity tail: [hw_revision u8][ver_len u8][ver bytes]. Absent
-                # on firmware that predates it, which leaves both attributes None —
+                # Identity tail: [hw_revision u8][ver_len u8][ver bytes]. A
+                # 2-byte ack has no tail, which leaves both attributes None —
                 # and None is a reject for the revision gate, never a pass.
                 # A truncated or malformed length prefix also leaves
                 # firmware_identity None rather than yielding a partial string,
@@ -461,20 +436,10 @@ class SerialCommunicator:
                         )
         return result
 
-    # =================================================================
-    # DO NOT MODIFY — v1.9 RCA territory
-    # The body of this generator is the host-side baseline for v1.9's
-    # read-bug RCA. The v1.6 baseline binaries were
-    # captured against this exact body. Structural-only changes here
-    # (e.g. type hints on the signature) are OK; any change to the
-    # byte-by-byte read loop, the magic-preamble dispatch, the
-    # frame-length read, or the timeout reset semantics MUST be
-    # flagged and deferred to v1.9 alongside binary re-validation.
-    # =================================================================
     def _read_and_parse_lines(self, timeout: float) -> Generator[Response, None, None]:
         """
-        [ring-fenced — v1.9 RCA territory; see header comment] Always-on byte-stream reader (Phase 6 D-05). A single generator
-        handles BOTH legacy text lines (terminated by 0x0A) AND binary
+        Always-on byte-stream reader. A single generator
+        handles BOTH text lines (terminated by 0x0A) AND binary
         ID-encoded frames (4-byte magic preamble + length-authoritative
         body + CRC + 0x0A re-sync anchor) through the same yield surface.
 
@@ -487,9 +452,9 @@ class SerialCommunicator:
           - byte 0x0A → flush the accumulator as a text line via
             _parse_response_line.
 
-        Yields Response(type, message) for both paths so existing callers
+        Yields Response(type, message) for both paths, so the callers
         (_log_rurp_feedback, expect_ack, get_response, consume_remaining_input)
-        require zero modification. LHOST-03 routing surface preserved.
+        read both the same way.
 
         Resets the timeout on any successfully parsed yield.
         """
@@ -531,7 +496,7 @@ class SerialCommunicator:
                         yield text_response
                         start_time = time.time()
 
-                # Read length field (u16 big-endian, W-04: 2 bytes MSB then LSB).
+                # Read length field (u16 big-endian: 2 bytes MSB then LSB).
                 try:
                     len_bytes = self.connection.read(2)  # type: ignore[union-attr]
                 except serial.SerialException as e:
@@ -575,7 +540,7 @@ class SerialCommunicator:
 
                 decoded = self._decode_id_frame(frame_len, body)
                 if decoded is not None:
-                    # Propagate raw-bytes payload for MSG_DATA_CHUNK (W-04)
+                    # Propagate raw-bytes payload for MSG_DATA_CHUNK
                     # and the decoded params of every id frame.
                     response = Response(
                         type=decoded.severity,
@@ -722,12 +687,11 @@ class SerialCommunicator:
         it when the operator named the port on this invocation; leave it False
         for a port merely remembered from a previous run.
 
-        Plain ordering was actively dangerous: when the named port failed to
-        answer -- old firmware, or a busy port -- probing continued and the
-        caller was handed a DIFFERENT board's identity, which the firmware
-        manager then combined with the originally-named port. Board A's release
-        asset aimed at port B, with only avrdude's part-signature check in
-        between -- and two boards sharing an MCU would not even get that.
+        A named port must not fall through to other ports: if the named port
+        does not answer, the caller would get a DIFFERENT board's identity,
+        and the firmware manager would aim that board's release asset at the
+        named port, with only avrdude's part-signature check in between (and
+        none for two boards that share an MCU).
         """
         ports = []
         if preferred_port:
@@ -738,7 +702,7 @@ class SerialCommunicator:
         system_ports = serial.tools.list_ports.comports()
         for p in system_ports:
             # usb_boards.is_candidate: the Firestarter manufacturer string, the
-            # Arduino and USB-serial-bridge VIDs, and the older strings.
+            # Arduino and USB-serial-bridge VIDs, and the other known strings.
             if p.device not in ports and is_candidate(p):
                 ports.append(p.device)
 
@@ -774,16 +738,15 @@ class SerialCommunicator:
         """Pure-policy version guard. Raises FirmwareOutdatedError on reject.
 
         Owns the complete version-guard policy: strips trailing
-        alpha suffix (e.g. ``"3.0.0-dev"`` -> ``"3.0.0"``) per RESEARCH §7
-        Option A, parses the major version (``ValueError``/``IndexError`` ->
-        ``major=0``), refuses pre-v1.2 (``major < 3``) unless ``allow_pre_v12``,
-        then enforces the 2.0.0 floor via ``_is_version_sufficient``. Never
-        reads ``os.environ`` — env-var I/O is ``_probe_port``'s job.
+        alpha suffix (e.g. ``"3.0.0-dev"`` -> ``"3.0.0"``), parses the major
+        version (``ValueError``/``IndexError`` -> ``major=0``), refuses
+        ``major < 3`` unless ``allow_pre_v12``, then enforces the 2.0.0 floor
+        via ``_is_version_sufficient``. Never reads ``os.environ`` — env-var
+        I/O is ``_probe_port``'s job.
         """
-        # RESEARCH §7 Option A: strip trailing alpha suffix before parsing so
-        # direct callers (and future test harnesses) match production wire
-        # behavior, which is already handled by the _probe_port regex
-        # r"FW:\s*([\d.x]+)" stripping "-dev" before this method ever sees it.
+        # Strip a trailing suffix before parsing, so a direct caller gets the
+        # same result as the wire path, where the [\d.x]+ match in
+        # setup_command already drops "-dev".
         version_str = re.sub(r"-.*$", "", version_str)
         try:
             major = int(version_str.split(".")[0])
@@ -791,11 +754,8 @@ class SerialCommunicator:
             major = 0
         if major < 3 and not allow_pre_v12:
             raise FirmwareOutdatedError(
-                f"Firmware version {version_str} is pre-v1.2 (text-format logging). "
-                f"This host expects v1.2+ firmware emitting ID-encoded log frames. "
-                f"Please upgrade the firmware to v3.0.0 or later using 'firestarter fw --install'. "
-                f"(No fallback to text-format protocol — the host and firmware must be upgraded together; "
-                f'see PROJECT.md "Constraints".)'
+                f"Firmware {version_str} is too old for this CLI. "
+                f"Install firmware 3.0.0 or later: 'firestarter fw --install'."
             )
         if not SerialCommunicator._is_version_sufficient(version_str, "2.0.0"):
             raise FirmwareOutdatedError(
@@ -806,7 +766,7 @@ class SerialCommunicator:
 
     # Bus line 11 is where socket pin 21 lands on the 24-pin RURP wiring, and
     # it is the VPP line for exactly two pinouts — DIP24_2716 and DIP24_2532.
-    # Those parts need the 3-position JP4 header introduced on shield Rev 2.2.
+    # Those parts need the 3-position JP4 header (shield Rev 2.2 and later).
     _VPP_LINE_REQUIRING_REV_2_2 = 11
     # The revisions that are known to have no 3-position JP4. The REVISION_2_0
     # byte is a broad bucket that also covers Rev 2.2 (the ADC cannot tell them
@@ -831,7 +791,7 @@ class SerialCommunicator:
 
         raise HardwareRevisionUnsupportedError(
             f"This chip routes VPP to socket pin 21, which needs the 3-position "
-            f"JP4 header introduced on RURP shield Rev 2.2. The programmer "
+            f"JP4 header (RURP shield Rev 2.2 and later). The programmer "
             f"reports revision 0x{detected:02X}, which has no such header, so "
             f"it cannot route VPP there.\n"
             f"If this board really is a Rev 2.2 or 2.3, set it once with "
@@ -871,8 +831,8 @@ class SerialCommunicator:
         `SerialError`) propagates unchanged for the same reason.
 
         A call on a link that is not connected is a caller bug, and this
-        method asserts that precondition as its first statement
-        (206-REVIEW IN-02, 207.1 D-11), so the failure names this frame
+        method asserts that precondition as its first statement, so the
+        failure names this frame
         instead of surfacing later as `send_bytes`'s not-connected
         `SerialError`. The assert raises `AssertionError`, not
         `SerialError`, so inside `_probe_port` it lands in the `except
@@ -893,12 +853,9 @@ class SerialCommunicator:
         no chip operation can ever obtain it.
         """
         assert self.is_connected(), "setup_command requires an open link"
-        # Send the user's actual command straight away. The
-        # dedicated CMD_FW_VERSION pre-probe this replaces cost a full
-        # command exchange (2 acks) on every single connect; MSG_OK_READY
-        # now carries the firmware identity AND the effective hardware
-        # revision, so both gates run off the ack this command was going to
-        # produce anyway.
+        # Send the user's actual command straight away. MSG_OK_READY
+        # carries the firmware identity AND the effective hardware
+        # revision, so both gates run off the ack of this command.
         #
         # Validating after the command is on the wire is safe by
         # construction, not by luck. init_programmer_framed does run
@@ -939,12 +896,10 @@ class SerialCommunicator:
             self.setup_refusal = msg
             return False
 
-        # Version gate. The POLICY is untouched — only its
-        # source moved, from the retired probe's "OK: FW: <ver>" text line
-        # to the identity field of the ack. Same [\d.x]+ extraction as the
-        # old regex performed, so _validate_firmware_version still receives
-        # "3.0.0" rather than the full "3.0.0:uno" identity (feeding it the
-        # board suffix would make int() choke and reject every board).
+        # Version gate. The version comes from the identity field of the
+        # ack. The [\d.x]+ extraction gives _validate_firmware_version
+        # "3.0.0", not the full "3.0.0:uno" identity (the board suffix
+        # would make int() choke and reject every board).
         identity = self.firmware_identity
         version_match = re.match(r"[\d.x]+", identity) if identity else None
         #
@@ -957,15 +912,11 @@ class SerialCommunicator:
         # command is {"state": COMMAND_FW_VERSION} — it engages no bus
         # line and no VPP/VPE rail, reads one text ack and disconnects.
         #
-        # Without the waiver the gate is a deadlock: firmware that predates
-        # the identity tail (every stable release, and every beta up
-        # to 3.0.0b1x) sends a bare 2-byte MSG_OK_READY, so `fw`,
-        # `fw --install` and `fw --force` all abort here — the one command
-        # whose job is to replace that firmware is blocked by its
-        # outdatedness, and the refusal text points the operator at
-        # `fw --install`, which hits this same line. The version IS
-        # obtainable: it arrives in the very next ack as
-        # "FW: <version>:<board>", which check_current_firmware already
+        # Firmware without the identity tail sends a bare 2-byte
+        # MSG_OK_READY. Without the waiver, `fw`, `fw --install` and
+        # `fw --force` would all stop here, so the one command whose job is
+        # to replace that firmware could not run. The version arrives in the
+        # next ack as "FW: <version>:<board>", which check_current_firmware
         # parses.
         #
         # The waiver is an explicit caller opt-in, never inferred from the
@@ -981,14 +932,12 @@ class SerialCommunicator:
                     "Please upgrade the firmware using 'firestarter fw --install'."
                 )
             logger.debug(
-                f"{self.port_name}: ack carries no firmware identity "
-                f"(pre-CAP-02 firmware); proceeding because this is the "
-                f"firmware-update read path."
+                f"{self.port_name}: ack carries no firmware identity; "
+                f"proceeding because this is the firmware-update read path."
             )
         elif not allow_outdated_firmware:
-            # Refuse pre-v1.2 firmware. The firmware bumped
-            # to major=3 later. Set FIRESTARTER_DEV_ALLOW_PRE_V12=1 to bypass when
-            # bench-testing a current host against a historical (v2.x) firmware build.
+            # Refuse firmware with major < 3. FIRESTARTER_DEV_ALLOW_PRE_V12=1
+            # skips this refusal, to test the host against v2.x firmware.
             SerialCommunicator._validate_firmware_version(
                 version_match.group(0).rstrip("."),
                 allow_pre_v12=os.environ.get("FIRESTARTER_DEV_ALLOW_PRE_V12") == "1",
@@ -1136,11 +1085,8 @@ class SerialCommunicator:
 
         except HardwareRevisionUnsupportedError:
             # MUST precede the SerialError clause below (it is a subclass) and
-            # MUST re-raise. Falling through to `return None` would surface a
-            # deliberate safety refusal as "no programmer found" — the worst
-            # possible message for an operator looking at a board that is
-            # plainly attached, and one that invites them to go hunting for a
-            # cable fault instead of reading the actual reason.
+            # MUST re-raise. `return None` would show a safety refusal as
+            # "no programmer found" for a board that is attached.
             if communicator:
                 communicator.disconnect()
             raise
@@ -1209,7 +1155,7 @@ class SerialCommunicator:
         # previous successful run? `cli()` records a typed --port with
         # persist=False, and every command reads it back out of the in-memory
         # config, so the transient mark is the only surviving evidence of which
-        # one it was. `is True` rather than a truthiness test on purpose: a
+        # one it was. The test is `is True`, not truthiness: a
         # config double that answers every call with a Mock must fall to the
         # permissive branch, not silently acquire a restriction.
         if restrict_to_port is None:
@@ -1301,10 +1247,8 @@ class FaultInjectingSerialCommunicator(SerialCommunicator):
     before codec decode — exercising the host decoder's resync path (bounded-
     desync + fail-fast).
 
-    The body of _read_and_parse_lines() is UNCHANGED (ring-fence preserved,
-    the ring fence). Only _decode_id_frame is overridden — this is the correct
-    injection point that does NOT touch the generator body (Pitfall 4 / T-53-04).
-
+    Only _decode_id_frame is overridden, so the body of
+    _read_and_parse_lines() is the production one.
     """
 
     def __init__(

@@ -4,52 +4,35 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Regression suite for three targeting defects found on the bench while exercising
-every firmware-update path (debug session
-`.planning/debug/fw-update-blocked-release-fw.md`, "SUPERSEDING FINDINGS").
-They are independent of the CAP-02 waiver pinned in
-`test_fw_update_path_gate.py`, and each was more dangerous than that one.
+Firmware-update targeting rules. They are independent of the identity-tail
+waiver pinned in `test_fw_update_path_gate.py`.
 
-A — `--port` ORDERED the probe list instead of RESTRICTING it. When the named
-port failed to answer, probing silently continued to the next port and the
-caller was handed a different board's identity. `FirmwareManager` then combined
-that identity with `port_to_use = port_override or connected_port`, so board A's
-release asset was aimed at port B. Measured on the bench: with stable 2.0.6 on
-/dev/ttyACM1 (which answers the handshake with `ERROR: Bad JSON`) and a
-uno328pb on /dev/ttyUSB0, `fw --port /dev/ttyACM1 --install` downloaded
-`firestarter_uno328pb.hex` and ran
-`avrdude -p atmega328pb -c urclock -P /dev/ttyACM1`. Only avrdude's
-part-signature check (0x1e950f is not m328pb) prevented a wrong-firmware flash;
-two boards sharing an MCU and programmer would not get even that.
+A — `--port` RESTRICTS the probe list. When the named port does not answer,
+probing never continues to another port: the caller would get a different
+board's identity, and `FirmwareManager` would combine it with
+`port_to_use = port_override or connected_port`, so board A's release asset
+would be aimed at port B. Only avrdude's part-signature check can stop that
+wrong-firmware flash, and two boards sharing an MCU and programmer do not get
+even that.
 
-B — firmware too old to parse the current command framing can never be
-identified, so it could never be updated. avrdude drives the BOOTLOADER, not the
-firmware, so an install does not need the running image to be readable — but it
-does need to know WHICH image to write, and with no identity `board_to_use`
-collapses to the `--board` default. A blind install is therefore allowed only
-when the operator names the board.
+B — firmware too old to parse the current command framing cannot be
+identified. avrdude drives the BOOTLOADER, not the firmware, so an install does
+not need the running image to be readable — but it does need to know WHICH
+image to write, and with no identity `board_to_use` collapses to the `--board`
+default. A blind install is therefore allowed only when the operator names the
+board.
 
-Measured framing boundary (bench, 2026-08-19): stable `2.0.6` AND pre-release
-`3.0.0b4` both answer the handshake with `ERROR: Bad JSON`, so the probe returns
-None and no identity is obtainable. `3.0.0b11` does NOT — it acks, just without
-the CAP-02 identity tail, which is the *waiver* case in
-`test_fw_update_path_gate.py` rather than this one. The boundary is the COBS
-pivot at firmware b8, so the two defects are genuinely distinct populations:
-pre-b8 firmware needs the blind install below, b8..b18 needs the waiver.
+Framing boundary: stable `2.0.6` AND pre-release `3.0.0b4` both answer the
+handshake with `ERROR: Bad JSON`, so the probe returns None and no identity is
+obtainable. `3.0.0b11` acks, just without the identity tail, which is the
+*waiver* case in `test_fw_update_path_gate.py`, not this one. The boundary is
+the COBS framing at firmware b8: pre-b8 firmware needs the blind install
+below, b8..b18 needs the waiver.
 
-The blind path is proven on all three flash methods on real hardware: `arduino`
-(uno, 2.0.6 → b19), `avr109` (leonardo, 2.0.6 → b19 — this one also exercises
-Avrdude._trigger_reset's 1200-baud touch, which only runs for atmega32u4), and
-`urclock` (uno328pb, from b4 — release lookup rate-limited mid-test, so that
-board was restored with avrdude directly and the urclock blind leg is proven only
-as far as the download boundary).
-
-C — `set_value(..., persist=False)` was not honoured across a later persisted
-write of an UNRELATED key. `_save_config` dumped the whole in-memory dict, so
-`firmware.py` caching `avrdude-path` after a successful flash wrote the
-one-shot `--port` to disk permanently. Observed live: `~/.firestarter/config.json`
-gained `"port": "/dev/ttyUSB0"` from a `--port` that is documented as applying
-to a single invocation, silently retargeting every later command.
+C — `set_value(..., persist=False)` holds across a later persisted write of an
+UNRELATED key. When `firmware.py` caches `avrdude-path` after a successful
+flash, `_save_config` must not write the one-shot `--port` to disk: `--port`
+applies to a single invocation only.
 """
 
 import json
@@ -82,7 +65,7 @@ def _fake_comports(*devices):
 
 class TestNamedPortRestrictsTheSearch:
     def test_named_port_is_the_only_candidate(self):
-        """The defect: other ports were appended after the named one."""
+        """No other port is appended after the named one."""
         with patch(
             "serial.tools.list_ports.comports",
             return_value=_fake_comports("/dev/ttyACM0", "/dev/ttyACM1", "/dev/ttyUSB0"),
@@ -112,7 +95,7 @@ class TestNamedPortRestrictsTheSearch:
         assert "/dev/ttyACM0" in ports, "discovery must still reach the other ports"
 
     def test_no_named_port_still_enumerates(self):
-        """Non-regression: discovery is unchanged when no port is named."""
+        """Discovery lists every candidate port when no port is named."""
         with patch(
             "serial.tools.list_ports.comports",
             return_value=_fake_comports("/dev/ttyACM0", "/dev/ttyUSB0"),
@@ -197,12 +180,12 @@ class TestNamedPortRestrictsTheSearch:
                 on_disk = json.load(f)
         assert "port" not in on_disk, (
             "a typed --port was written to disk, which silently retargets and "
-            "now also restricts every later invocation"
+            "restricts every later invocation"
         )
         assert cm.get_value("port") == "/dev/ttyACM1", "still applies to THIS run"
 
     def test_discovered_port_is_still_remembered(self, tmp_config_dir):
-        """Non-regression: the remember-the-working-port convenience survives."""
+        """A discovered working port is remembered."""
         cm = ConfigManager(config_filename="t_remember_found.json")
 
         cm.remember_port("/dev/ttyACM1")
@@ -291,13 +274,13 @@ class TestBlindInstallRequiresExplicitBoard:
         assert installed["target_port"] == "/dev/ttyACM1"
 
     def test_identity_and_target_always_come_from_the_same_port(self, monkeypatch):
-        """The composition at the heart of defect A must be unrepresentable.
+        """The board identity and the install target come from the same port.
 
-        Restricting the probe closed the TYPED-port path, but a port merely
-        REMEMBERED in config does not restrict, so the probe can still answer
-        from a different port than the override names. With
-        `port_to_use = port_override or connected_port` that produced board Y's
-        asset aimed at port X — and avrdude's part-signature check is the only
+        A TYPED port restricts the probe, but a port merely REMEMBERED in
+        config does not, so the probe can still answer from a different port
+        than the override names. With
+        `port_to_use = port_override or connected_port` that would aim board
+        Y's asset at port X — and avrdude's part-signature check is the only
         guard, which helps only while the two boards have different MCUs. Two
         Unos are both `atmega328p -c arduino`, so the wrong image would land
         silently. Whenever there IS an identity, it and the target must be the
@@ -335,7 +318,7 @@ class TestBlindInstallRequiresExplicitBoard:
         assert installed["board"] == "uno328pb"
 
     def test_bare_check_still_refuses_without_install_intent(self, monkeypatch):
-        """Non-regression: no install intent + no version is still an error."""
+        """No install intent + no version is an error."""
         fm = _manager_that_cannot_identify(monkeypatch)
         monkeypatch.setattr(
             fm,
@@ -363,7 +346,7 @@ class TestTransientValuesNeverPersist:
     def test_unrelated_persisted_write_does_not_leak_the_transient_port(
         self, tmp_config_dir
     ):
-        """The live defect: caching avrdude-path wrote the one-shot --port."""
+        """Caching avrdude-path does not write the one-shot --port."""
         cm = ConfigManager(config_filename="t_transient_leak.json")
         cm.set_value("port", "/dev/ttyUSB0", persist=False)
         cm.set_value("avrdude-path", "/usr/bin/avrdude")  # persist=True default

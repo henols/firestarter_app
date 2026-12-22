@@ -1,5 +1,4 @@
-"""CliRunner tests for `dev test` subcommand (Phase 112 Plan 03, SC4; reworked
-Phase 121 Plan 09 for the zero-option always-writing surface).
+"""CliRunner tests for the `dev test` subcommand.
 
 Hardware-free proof of the `firestarter dev test <chip>` wiring: no real
 serial port or bench access is opened anywhere in this module -- every
@@ -7,26 +6,20 @@ manager on `AppContext` is `Mock(spec=...)` and `EpromDatabase` is
 constructed with `skip_local_override=True` (mirrors
 test_validate_family_cmd.py's `make_app_context` seam).
 
-PREMISE INVERTED AS OF PHASE 121 (Plan 09): `dev test` no longer has a
-non-destructive mode. The destructive-run flag, the output-directory
-override flag, the confirm-bypass short flag, and the explicit filing flag
-are ALL gone -- CHIP is the command's only argument, and every run writes
-to the chip (D-04/D-05). Any future test that asserts a non-destructive
-`dev test` run, or a run that skips a write/verify step by default, is
-asserting a mode that was DELIBERATELY REMOVED -- it is not a regression to
-fix, it is the premise this whole suite now enforces.
+`dev test` has no non-destructive mode: every run writes to the chip.
+There is no destructive-run flag, output-directory override flag,
+confirm-bypass short flag or explicit filing flag.
 
-Coverage (post-121-09):
-  - Zero-option surface: no options besides help; each removed flag errors.
+Coverage:
+  - Option surface: CHIP plus `--fast` and `--submit`; the destructive-run,
+    output-directory and confirm-bypass flags error.
   - The always-writes notice is the unconditional first line of output.
-  - UV-only stop-and-ask (D-01/D-03): non-UV parts write in full with no
-    prompt; a UV part on a TTY is asked (yes -> full, no -> partial); a UV
-    part off a TTY never asks and still writes the 256-byte partial region.
+  - Non-UV parts write in full with no prompt; a UV part writes one slot,
+    with no prompt.
   - Report destination is unconditionally <config dir>/reports.
   - submit_report is reached on every run, exactly once.
-  - SAFE-04's absent-chip hard-fail survives unchanged.
-  - Exit-code 0/1/2 tri-state survives unchanged, including on a
-    partial-write run.
+  - The absent-chip hard-fail.
+  - Exit-code 0/1/2 tri-state, including on a partial-write run.
 """
 
 from __future__ import annotations
@@ -80,9 +73,8 @@ from .plan_corpus import REAL_DB
 
 _CHIP_NO_ID = "M8720"
 # AS29F002T has a real chip-id in the DB, so a mismatched detected id
-# actually closes the destructive gate (112-02 SUMMARY: "Used AS29F002T ...
-# when manually verifying the chip-ID-mismatch -> exit 1 path"). Also NOT
-# UV-erasable (electrical-type "Flash/EEPROM").
+# actually closes the destructive gate. Also NOT UV-erasable
+# (electrical-type "Flash/EEPROM").
 _CHIP_WITH_ID = "AS29F002T"
 # AM27512 IS UV-erasable (electrical-type "UV-EPROM", measured exact via
 # is_uv_eprom) -- the one family `dev_test`'s scope rule resolves to "partial".
@@ -93,26 +85,23 @@ _CHIP_ALLOW = "AT28C256"
 def make_clean_operator() -> Mock:
     """A Mock(spec=EpromOperator) whose every dispatched method reports OK.
 
-    D-10: this builder's `Mock` return type is deliberate, not an oversight --
-    see tests/conftest.py's `make_app_context` docstring (risk A) for why
-    retyping this to the real `EpromOperator` class would trade the factory's
-    argument-type errors for attribute errors at every mock-assertion call
-    site in this module.
+    The return type is `Mock`, not `EpromOperator`, so the mock-assertion
+    call sites in this module type-check (see tests/conftest.py's
+    `make_app_context`).
 
     check_eprom_id returns (True, None) -- no explicit chip-id disagreement
     (id is NA for chips with no chip-id in the DB, OK for chips whose id
     exists and matches). write/verify/erase all report success so a full
     sweep comes back clean (exit 0).
 
-    `read_eprom` (quick task 260821-wna, Task 3) is a `side_effect` rather
-    than a bare `return_value=True`: a plain `True` writes no file at all,
+    `read_eprom` is a `side_effect`: a plain `True` writes no file at all,
     which would make every region/probe read see `b""` -- turning every UV
-    slot into a saturation refusal the moment run_plan's execution-time
-    resolver starts probing (Task 4). It writes an all-0xFF (blank-chip-
-    shaped) image at the requested ABSOLUTE offset, reproducing
-    `_write_to_file`'s `file_handle.seek(address)` (finding M-3) via the
-    same `_parse_addr_or_size` helper `fake_chip.FakeChip` uses -- a virgin
-    UV chip's slots are all comfortably above both D-B bit-count floors.
+    slot into a saturation refusal when run_plan's execution-time resolver
+    probes. It writes an all-0xFF (blank-chip-shaped) image at the requested
+    ABSOLUTE offset, reproducing `_write_to_file`'s
+    `file_handle.seek(address)` via the same `_parse_addr_or_size` helper
+    `fake_chip.FakeChip` uses -- a virgin UV chip's slots are all
+    comfortably above both bit-count floors.
     """
     from .fake_chip import _parse_addr_or_size
 
@@ -137,7 +126,7 @@ def make_clean_operator() -> Mock:
         return True
 
     operator = Mock(spec=EpromOperator)
-    # 206-03 SESS-01: dev_test now wraps run_plan in
+    # dev_test wraps run_plan in
     # `with app.eprom_operator.lease():`. Mock(spec=EpromOperator)'s
     # auto-created `.lease` attribute is a plain Mock (not MagicMock), so
     # it does not support the context-manager protocol by default --
@@ -147,10 +136,10 @@ def make_clean_operator() -> Mock:
     operator.lease.return_value = contextlib.nullcontext()
     operator.check_eprom_id.return_value = (True, None)
     operator.read_eprom.side_effect = _clean_read
-    # 202-05 D-10: check_eprom_blank now returns an int (0 == blank).
+    # check_eprom_blank returns an int (0 == blank).
     operator.check_eprom_blank.return_value = 0
     operator.write_eprom.return_value = True
-    # 202-01 D-10: verify_eprom now returns an int (0 == match).
+    # verify_eprom returns an int (0 == match).
     operator.verify_eprom.return_value = 0
     operator.erase_eprom.return_value = True
     return operator
@@ -162,19 +151,17 @@ def make_leaked_lock_operator(
     sdp_lock_ok: bool = True,
     sdp_unlock_ok: bool = True,
 ) -> Mock:
-    """A read-back-capable ALLOW-chip operator (v1.30 Phase 134 plan 134-05,
-    LEG-06) whose `write_eprom` genuinely PERSISTS the bytes it is given and
-    whose `read_eprom` returns whatever was most recently persisted --
+    """A read-back-capable ALLOW-chip operator whose `write_eprom` genuinely
+    PERSISTS the bytes it is given and whose `read_eprom` returns whatever
+    was most recently persisted --
     `Mock(spec=EpromOperator)` (the REAL class), so `sdp_lock`/`sdp_unlock`
     exist automatically and every `assert_not_called()`/`assert_called()`
-    site needs no builder change (D-10's reasoning, same as
-    `make_clean_operator` above).
+    site needs no builder change (same as `make_clean_operator` above).
 
     This is a SEPARATE double from both `make_clean_operator` above (whose
-    `read_eprom` writes no file at all -- every oracle-adjacent assertion
-    would silently degrade to the length gate, 134-02-SUMMARY.md's own
-    finding) and `test_chip_test_sdp_leg.py::_readback_operator` (whose
-    read-back is a single STATIC payload for every call -- unusable here
+    `read_eprom` returns an all-0xFF image, never the written bytes) and
+    `test_chip_test_sdp_leg.py::_readback_operator` (whose read-back is a
+    single STATIC payload for every call -- unusable here
     because the six-step leg's own baseline steps legitimately expect
     DIFFERENT read-backs, B then A, before write-inhibited's own
     expectation of "unchanged" -- A -- is tested). Tracking the actual
@@ -184,11 +171,10 @@ def make_leaked_lock_operator(
     `sdp_lock`/`sdp_unlock` are pure bookkeeping here -- nothing in this
     double actually enforces a lock, so a `write_eprom` call issued AFTER a
     successful `sdp_lock` still lands for real. Driving the real CLI end to
-    end against this operator is what reproduces LEG-06's exact hazard: the
-    lock reports HELD (`sdp_lock` returns `sdp_lock_ok`), yet the inhibited
-    write still landed -- no fixture in this milestone can simulate a
-    genuinely locked die (the Evidence Ceiling), so this is the closest
-    honest proxy: a write path nothing actually gates.
+    end against this operator reproduces the leaked-lock hazard: the lock
+    reports HELD (`sdp_lock` returns `sdp_lock_ok`), yet the inhibited
+    write still landed -- no fixture can simulate a genuinely locked die,
+    so this is the closest proxy: a write path nothing actually gates.
 
     `write_outcomes`, if given, overrides `write_eprom`'s own RETURN VALUE
     by call index (0-based) while STILL persisting the bytes -- used only
@@ -221,7 +207,7 @@ def make_leaked_lock_operator(
         return True
 
     operator = Mock(spec=EpromOperator)
-    # 206-03 SESS-01: dev_test now wraps run_plan in
+    # dev_test wraps run_plan in
     # `with app.eprom_operator.lease():`. Mock(spec=EpromOperator)'s
     # auto-created `.lease` attribute is a plain Mock (not MagicMock), so
     # it does not support the context-manager protocol by default --
@@ -230,9 +216,9 @@ def make_leaked_lock_operator(
     # that is test_session_lease.py's job.
     operator.lease.return_value = contextlib.nullcontext()
     operator.check_eprom_id.return_value = (True, None)
-    # 202-05 D-10: check_eprom_blank now returns an int (0 == blank).
+    # check_eprom_blank returns an int (0 == blank).
     operator.check_eprom_blank.return_value = 0
-    # 202-01 D-10: verify_eprom now returns an int (0 == match).
+    # verify_eprom returns an int (0 == match).
     operator.verify_eprom.return_value = 0
     operator.erase_eprom.return_value = True
     operator.write_eprom.side_effect = _write
@@ -248,28 +234,23 @@ def make_held_lock_operator(
     sdp_unlock_ok: bool = True,
 ) -> Mock:
     """A read-back-capable ALLOW-chip operator simulating a GENUINELY HELD
-    SDP lock (v1.30 Phase 134 plan 134-07, LEG-12's HELD case): every
-    `write_eprom` call persists the bytes it is given EXCEPT the one call
-    carrying `FLAG_SKIP_SDP_UNLOCK` (`_dispatch_sdp_leg`'s `OP_WRITE_INHIBITED`
-    arm sets this flag on that call ONLY, per D-01) -- that call returns
-    `True` (the state machine completed and the ack was observed, D-01's
-    precondition signal) but does NOT persist, simulating a die that refuses
-    the write internally. `read_eprom` always returns whatever was most
-    recently persisted, so the inhibited step's own read-back stays pattern
-    A (unchanged) -- the oracle's `HELD` verdict, per D-03's `(True, A) ->
-    OK` arm.
+    SDP lock: every `write_eprom` call persists the bytes it is given EXCEPT
+    the one call carrying `FLAG_SKIP_SDP_UNLOCK` (`_dispatch_sdp_leg`'s
+    `OP_WRITE_INHIBITED` arm sets this flag on that call ONLY) -- that call
+    returns `True` (the state machine completed and the ack was observed)
+    but does NOT persist, simulating a die that refuses the write
+    internally. `read_eprom` always returns whatever was most recently
+    persisted, so the inhibited step's own read-back stays pattern A
+    (unchanged) -- the oracle's `HELD` verdict, its `(True, A) -> OK` arm.
 
     A SEPARATE double from `make_leaked_lock_operator` above (whose
     `write_eprom` persists EVERY call unconditionally, including the
-    inhibited one -- LEG-06's `NOT-HELD` shape). No fixture in this
-    milestone can simulate a genuinely locked die (the Evidence Ceiling,
-    `.planning/REQUIREMENTS.md`); this is the closest honest proxy for the
-    opposite outcome from `make_leaked_lock_operator`.
+    inhibited one -- the `NOT-HELD` shape). No fixture can simulate a
+    genuinely locked die; this is the closest proxy for the opposite
+    outcome from `make_leaked_lock_operator`.
     """
-    # quick task 260821-wna, Task 3: address_str-aware, same rationale and
-    # same "replace wholesale, track the last write's own start" model as
-    # `make_leaked_lock_operator` above (see its comment for why this
-    # deliberately does NOT widen into a persistent whole-device buffer).
+    # address_str-aware, same "replace wholesale, track the last write's own
+    # start" model as `make_leaked_lock_operator` above.
     from .fake_chip import _parse_addr_or_size
 
     state = {"data": b"", "start": 0}
@@ -293,7 +274,7 @@ def make_held_lock_operator(
         return True
 
     operator = Mock(spec=EpromOperator)
-    # 206-03 SESS-01: dev_test now wraps run_plan in
+    # dev_test wraps run_plan in
     # `with app.eprom_operator.lease():`. Mock(spec=EpromOperator)'s
     # auto-created `.lease` attribute is a plain Mock (not MagicMock), so
     # it does not support the context-manager protocol by default --
@@ -302,9 +283,9 @@ def make_held_lock_operator(
     # that is test_session_lease.py's job.
     operator.lease.return_value = contextlib.nullcontext()
     operator.check_eprom_id.return_value = (True, None)
-    # 202-05 D-10: check_eprom_blank now returns an int (0 == blank).
+    # check_eprom_blank returns an int (0 == blank).
     operator.check_eprom_blank.return_value = 0
-    # 202-01 D-10: verify_eprom now returns an int (0 == match).
+    # verify_eprom returns an int (0 == match).
     operator.verify_eprom.return_value = 0
     operator.erase_eprom.return_value = True
     operator.write_eprom.side_effect = _write
@@ -316,30 +297,29 @@ def make_held_lock_operator(
 
 def make_clean_notrun_operator() -> Mock:
     """An ALLOW-chip operator whose `write_eprom` raises `ChipNotFoundError`
-    on every call (v1.30 Phase 134 plan 134-07, D-15 item 1's fixture): the
-    ONE route that puts the SDP oracle into `NOT-RUN` with ZERO `BAD`/
-    `marginal` verdicts ANYWHERE in the run, so D-15's exit floor's own
-    contribution is observable in isolation from D-14's BAD-outranks-
-    marginal precedence (the BAD+NOT-RUN pin below exercises that
-    interaction separately).
+    on every call: the ONE route that puts the SDP oracle into `NOT-RUN` with
+    ZERO `BAD`/`marginal` verdicts ANYWHERE in the run, so the NOT-RUN exit
+    floor's own contribution is observable in isolation from the
+    BAD-outranks-marginal precedence (the BAD+NOT-RUN pin below exercises
+    that interaction separately).
 
     `ChipNotFoundError` (unlike `ChipNotImplementedError`, ALSO raiseable
     here but a subclass of `EpromOperationError` and so caught by that
-    EARLIER, BAD-mapping `except` clause first -- measured, not assumed)
+    EARLIER, BAD-mapping `except` clause first)
     is a bare `Exception` subclass, so `_run_step`'s belt-and-suspenders
     `except (ChipNotImplementedError, ChipNotFoundError)` clause -- written
     for "a resolve-time-only exception raised instead during dispatch" --
     is the one reached, mapping the step to `SKIPPED` via `_skip_result`,
     never `BAD`. Every `write_eprom`-dispatched step (the shipped `write`,
     both baseline directions) SKIPs the same way; `_baseline_closes_sdp_gate`
-    treats `SKIPPED` as gate-closing exactly like `BAD`/`marginal` (D-08's
-    "a contact fault is as disqualifying as a dead write path"), so the
+    treats `SKIPPED` as gate-closing exactly like `BAD`/`marginal` (a
+    contact fault is as disqualifying as a dead write path), so the
     four `_SDP_LEG_GATED_OPS` -- including `write-inhibited` -- SKIP too,
     all with ZERO `BAD`/`marginal` in the whole run. `read`/`verify`
     (neither dispatches through `write_eprom`) stay `OK`.
     """
     operator = Mock(spec=EpromOperator)
-    # 206-03 SESS-01: dev_test now wraps run_plan in
+    # dev_test wraps run_plan in
     # `with app.eprom_operator.lease():`. Mock(spec=EpromOperator)'s
     # auto-created `.lease` attribute is a plain Mock (not MagicMock), so
     # it does not support the context-manager protocol by default --
@@ -348,12 +328,12 @@ def make_clean_notrun_operator() -> Mock:
     # that is test_session_lease.py's job.
     operator.lease.return_value = contextlib.nullcontext()
     operator.check_eprom_id.return_value = (True, None)
-    # 202-05 D-10: check_eprom_blank now returns an int (0 == blank).
+    # check_eprom_blank returns an int (0 == blank).
     operator.check_eprom_blank.return_value = 0
     operator.write_eprom.side_effect = ChipNotFoundError(
         "simulated: operation not implemented on this host build (test fixture)"
     )
-    # 202-01 D-10: verify_eprom now returns an int (0 == match).
+    # verify_eprom returns an int (0 == match).
     operator.verify_eprom.return_value = 0
     operator.erase_eprom.return_value = True
     operator.read_eprom.return_value = True
@@ -362,8 +342,8 @@ def make_clean_notrun_operator() -> Mock:
 
 def make_restore_failed_operator() -> Mock:
     """A read-back-capable ALLOW-chip operator whose write_eprom persists
-    genuinely for every call EXCEPT the LAST one (v1.30 Phase 134 plan
-    134-08, D-12's LOUD form, trigger 2): the lock IS emitted (the leg's
+    genuinely for every call EXCEPT the LAST one (the LOUD recovery form):
+    the lock IS emitted (the leg's
     baseline/inhibited/unlock steps all dispatch for real, same as
     `make_leaked_lock_operator`), but the run does NOT itself confirm the
     part writable again -- `write-restored`'s own read-back stays whatever
@@ -380,9 +360,8 @@ def make_restore_failed_operator() -> Mock:
     and its recovery line is NEUTRAL, not LOUD; this is the case a
     whole-run "lock leaked" fixture cannot itself produce).
     """
-    # quick task 260821-wna, Task 3: address_str-aware, same "replace
-    # wholesale, track the last write's own start" model as
-    # `make_leaked_lock_operator` above.
+    # address_str-aware, same "replace wholesale, track the last write's own
+    # start" model as `make_leaked_lock_operator` above.
     from .fake_chip import _parse_addr_or_size
 
     state = {"data": b"", "start": 0}
@@ -409,7 +388,7 @@ def make_restore_failed_operator() -> Mock:
         return True
 
     operator = Mock(spec=EpromOperator)
-    # 206-03 SESS-01: dev_test now wraps run_plan in
+    # dev_test wraps run_plan in
     # `with app.eprom_operator.lease():`. Mock(spec=EpromOperator)'s
     # auto-created `.lease` attribute is a plain Mock (not MagicMock), so
     # it does not support the context-manager protocol by default --
@@ -418,9 +397,9 @@ def make_restore_failed_operator() -> Mock:
     # that is test_session_lease.py's job.
     operator.lease.return_value = contextlib.nullcontext()
     operator.check_eprom_id.return_value = (True, None)
-    # 202-05 D-10: check_eprom_blank now returns an int (0 == blank).
+    # check_eprom_blank returns an int (0 == blank).
     operator.check_eprom_blank.return_value = 0
-    # 202-01 D-10: verify_eprom now returns an int (0 == match).
+    # verify_eprom returns an int (0 == match).
     operator.verify_eprom.return_value = 0
     operator.erase_eprom.return_value = True
     operator.write_eprom.side_effect = _write
@@ -436,14 +415,10 @@ def _normalize_console_text(output: str) -> str:
     word-wrapping of a long cell into one logical line. Presence-only --
     never used for a byte-exact assertion.
 
-    The original motivating case (`sdp_hold_state`'s `NOT-RUN` reason,
-    which wrapped across three console lines) no longer reaches the box at
-    all as of quick task 260822-hs (the reason is stripped at its source,
-    `chip_test.sdp_hold_state()`, not merely hidden from render()) -- so
-    every `sdp_hold_state`-related normalized-text assertion below is now
-    a plain `"sdp_hold_state {TOKEN}" in normalized` presence check against
-    column padding, never a check that a reason failed to reappear via a
-    wrap; there is no reason left to reappear.
+    `chip_test.sdp_hold_state()` carries no reason text, so every
+    `sdp_hold_state`-related normalized-text assertion below is a plain
+    `"sdp_hold_state {TOKEN}" in normalized` presence check against column
+    padding.
     """
     stripped = re.sub(r"[│┃┏┓┗┛┡┩┳┻╇━┌┐└┘├┤┬┴┼─]", " ", output)
     return " ".join(stripped.split())
@@ -458,9 +433,8 @@ def make_hardware_manager(
     """A Mock(spec=HardwareManager) with canned sample_vpp_mv/sample_vpe_mv/
     read_programmer_identity.
 
-    D-10: this builder's `Mock` return type is deliberate too -- see
-    `make_clean_operator` above and tests/conftest.py's `make_app_context`
-    docstring for the reasoning. read_programmer_identity's return value is
+    The return type is `Mock`, as for `make_clean_operator` above.
+    read_programmer_identity's return value is
     itself a real ProgrammerIdentity (never a bare Mock/MagicMock): the
     NamedTuple's field names are not spec-protected, so a mock return value
     would leak a child-mock repr into the report instead of a string or
@@ -469,9 +443,7 @@ def make_hardware_manager(
     A plain int makes every call return the same value (return_value); a
     list makes each successive call return the next value (side_effect) --
     used to simulate a rail sagging across before/after brackets. Every run
-    now brackets a write (D-04: the sampler is always built), so this
-    fixture's list form is the common case rather than the destructive-only
-    special case it used to be.
+    brackets a write (the sampler is always built).
     """
     hw = Mock(spec=HardwareManager)
     if isinstance(vpp_values, list):
@@ -496,9 +468,8 @@ def _load_report(chip: str) -> dict:
     return json.loads((_reports_dir() / f"dev-test-{chip}.json").read_text())
 
 
-# Quick task 260821-spg: structural regression pinning "console trimmed,
-# payload intact" -- the whole point of the task. Fails if any of the three
-# source edits (cli_handlers.py, diagnostic_report.py, submit.py) regress.
+# Structural pin of "console trimmed, payload intact" across cli_handlers.py,
+# diagnostic_report.py and submit.py.
 
 
 def test_dev_test_output_trim_console_shrunk_payload_intact(
@@ -537,7 +508,7 @@ def test_canonical_part_number_reaches_all_four_surfaces_while_the_raw_token_sta
     """`w27c020` is a real alias-exact match (`database.py` part_number
     `W27C02,W27C020,W27E02,W27E020,W27L02`) whose canonical spelling
     differs from the raw CLI token only in case -- `W27C020`. One real
-    Click invocation proves the whole RPT-F1/D-03 chain: the saved JSON's
+    Click invocation proves the whole chain: the saved JSON's
     `auto_capture.canonical_part_number` is the canonical, its
     `auto_capture.chip` is the raw token, both saved filenames are
     derived from the raw token, and the saved markdown's first heading
@@ -599,15 +570,14 @@ def test_a_firmware_error_line_emitted_mid_write_lands_in_the_saved_log_capture_
     tagged with the write step's own op name and `source: firmware` -- the
     end-to-end tracer for the whole capture path (`log_capture.step_scope`
     inside `chip_test._run_step`, `log_capture.install()`/`snapshot()`/
-    `uninstall()` bracketing the run in `cli_handlers.dev_test`, and the new
+    `uninstall()` bracketing the run in `cli_handlers.dev_test`, and the
     `DiagnosticReport.log_capture` field reaching `to_dict()`).
 
     Asserted by identity and content only -- never by an absolute
     root-handler count, since pytest attaches its own handlers to the root
     logger for its own purposes. Invoked with `--fast` (`runs=1`) so the
     write step dispatches exactly once and the sentinel is emitted exactly
-    once, independent of whether consecutive-duplicate collapse (Task 2)
-    has landed yet."""
+    once, independent of consecutive-duplicate collapse."""
     sentinel = "SENTINEL-260916-nbb write failed mid-pulse"
 
     def _write_with_firmware_error(*args, **kwargs):
@@ -636,10 +606,10 @@ def test_a_firmware_error_line_emitted_mid_write_lands_in_the_saved_log_capture_
 def test_a_clean_run_saves_a_populated_chip_id_actual_equal_to_expected(
     runner: CliRunner,
 ) -> None:
-    """RPT-A1/RPT-A5 (181-08): a clean run's saved report carries a
+    """A clean run's saved report carries a
     non-`None` `auto_capture.chip_id_actual` equal to its
     `chip_id_expected` -- the id step's own `StepResult.chip_id_detected`,
-    read structurally, populates even on a PASS. D-10's gate: the rendered
+    read structurally, populates even on a PASS. The rendered
     console output must NOT show a two-sided `chip_id (expected/actual)`
     row for this run -- a matching pair on agreement is not added to the
     table."""
@@ -660,17 +630,11 @@ def test_a_clean_run_saves_a_populated_chip_id_actual_equal_to_expected(
 
 
 class TestZeroOptionSurface:
-    """`dev test` takes CHIP plus exactly two options; each removed flag errors.
+    """`dev test` takes CHIP plus exactly two options, `--fast` and
+    `--submit`; any other flag errors.
 
-    SECOND REVERSAL, stated rather than smuggled (quick task 260917-8pj,
-    same voice as the `--fast` reversal below): Phase 121 D-05 gave this
-    command a deliberate ZERO-option surface; `--fast` reversed that for
-    one option, and `--submit` now reverses it for a second -- the
-    operator asked for an explicit-consent unattended filing flag. The
-    gate is NARROWED to the new surface, not deleted: the option set is
-    still pinned exactly (so a third option cannot slip in unnoticed), and
-    every sibling test below -- the two removed flags and the removed
-    confirm-bypass short flag -- is untouched.
+    The option set is pinned exactly, so a third option cannot slip in
+    unnoticed.
     """
 
     def test_dev_test_has_exactly_the_fast_and_submit_options(self) -> None:
@@ -716,9 +680,9 @@ class TestZeroOptionSurface:
     def test_dev_test_rejects_the_removed_confirm_bypass_short_flag(
         self, runner: CliRunner
     ) -> None:
-        """The confirm-bypass short flag (formerly -y/--yes) is gone too --
-        kept as its own test since "-y" has no long-form spelling to build
-        dynamically like the other two removed flags above."""
+        """The confirm-bypass short flag -y does not exist -- its own test
+        since "-y" has no long-form spelling to build dynamically like the
+        other two flags above."""
         app = make_app_context(
             eprom_operator=make_clean_operator(),
             hardware_manager=make_hardware_manager(),
@@ -781,7 +745,7 @@ class TestSubmitFlagWiring:
     def test_fast_and_submit_together_is_accepted_and_files(
         self, runner: CliRunner
     ) -> None:
-        """OP-1: `--fast --submit` is accepted with no mutual-exclusion
+        """`--fast --submit` is accepted with no mutual-exclusion
         refusal -- a fast run's `repeat_policy_tag` re-keys its own
         `dedup_fingerprint`, which is the protection that matters."""
         app = make_app_context(
@@ -816,29 +780,15 @@ class TestSubmitFlagWiring:
 
 
 class TestUVWriteHasNoPrompt:
-    """RETIRED PROMPT, recorded not deleted (quick task 260822-aq6, D-4).
+    """A UV part is written one slot, with no prompt, on every path.
 
-    This class replaces `TestUVOnlyStopAndAsk`, whose five tests pinned a
-    stop-and-ask on UV parts: on a TTY the operator was asked, and a yes
-    permitted a full-device write when the chip read blank (260821-wna's D-C
-    consent ceiling), while a no or an absent TTY wrote one 256-byte slot.
+    `dev test` validates the firmware, host and database for a chip TYPE --
+    it is not a chip-qualification tool -- so a UV part gets one slot write:
+    `uv_slot_starts` is top-down, so slot 0xFF00 exercises every address line
+    from run 1, and the rest of the part stays usable as a test rig.
 
-    D-C is reversed. `dev test` validates the firmware, host and database for
-    a chip TYPE -- it is not a chip-qualification tool -- so writing half of a
-    virgin UV part buys no coverage the top slot does not already give
-    (`uv_slot_starts` is top-down, so slot 0xFF00 exercises every address line
-    from run 1) while costing the part's entire remaining life as a regression
-    rig.
-
-    With no full-device ceiling left, both answers resolved to the same masked
-    slot write. That is precisely the inert-prompt defect D-01 found and
-    260821-wna fixed by giving the answers different consequences; re-shipping
-    a prompt whose answer cannot change the outcome would reintroduce it. So
-    the prompt is gone, and these tests pin its ABSENCE on every path -- which
-    is the property a future re-introduction would have to break.
-
-    Disclosure did not go with it: the report states the slot actually written
-    and, as of D-9, how many slots the part has left.
+    The report states the slot actually written and how many slots the part
+    has left.
     """
 
     def test_uv_part_writes_one_slot(self, runner: CliRunner) -> None:
@@ -856,8 +806,7 @@ class TestUVWriteHasNoPrompt:
     def test_non_uv_part_is_still_written_in_full_without_a_prompt(
         self, runner: CliRunner
     ) -> None:
-        """Unchanged from the retired class: every non-UV family is written in
-        full, unprompted."""
+        """Every non-UV family is written in full, unprompted."""
         operator = make_clean_operator()
         app = make_app_context(
             eprom_operator=operator, hardware_manager=make_hardware_manager()
@@ -872,8 +821,7 @@ class TestUVWriteHasNoPrompt:
 
 class TestSamplerBracketing:
     """The sampler is built and brackets every write on every run -- there
-    is no more non-destructive path with a standalone (non-split) voltage
-    read (that branch was deleted, D-04)."""
+    is no non-destructive path with a standalone (non-split) voltage read."""
 
     def test_every_run_fills_split_voltage_slots(self, runner: CliRunner) -> None:
         """Every run: sampler brackets EACH operator.write_eprom() call,
@@ -886,9 +834,8 @@ class TestSamplerBracketing:
         sample_vpe_mv calls, with the LAST before/after pair winning the
         report's single before/after slot.
 
-        RPT-B1 (plan 181-09): the standalone `vpp_mv`/`vpe_mv` slots are
-        gone from the schema entirely -- a real run's voltage mapping
-        carries exactly the four surviving before/after keys, asserted
+        The schema has no standalone `vpp_mv`/`vpe_mv` slots -- a real run's
+        voltage mapping carries exactly the four before/after keys, asserted
         below alongside the values themselves."""
         operator = make_clean_operator()
         hw = make_hardware_manager(
@@ -919,9 +866,8 @@ class TestReportDestination:
         self, runner: CliRunner, tmp_path_factory
     ) -> None:
         """With FIRESTARTER_CONFIG_DIR pointed at a fresh temp path, both
-        report files land under <that path>/reports -- proving the removed
-        output-directory override flag was genuinely redundant with the
-        env-var seam, never a lost capability."""
+        report files land under <that path>/reports -- the env var is the
+        way to move the report directory."""
         custom_dir = tmp_path_factory.mktemp("custom_fs_cfg")
         app = make_app_context(
             eprom_operator=make_clean_operator(),
@@ -962,8 +908,8 @@ class TestReportDestination:
 
     def test_hw_revision_auto_captured_end_to_end(self, runner: CliRunner) -> None:
         """The mocked hardware manager's read_programmer_identity() flows
-        through to the rendered report and the .json artifact (Phase 112
-        Plan 04 auto-capture wiring, end-to-end)."""
+        through to the rendered report and the .json artifact (auto-capture
+        wiring, end-to-end)."""
         app = make_app_context(
             eprom_operator=make_clean_operator(),
             hardware_manager=make_hardware_manager(hw_revision="Rev 2.0-class"),
@@ -976,7 +922,7 @@ class TestReportDestination:
 
     def test_md_artifact_contains_fenced_json_block(self, runner: CliRunner) -> None:
         """The .md artifact is the self-contained issue body: a results table
-        plus a fenced ```json``` block (Phase 113 uploads this as-is)."""
+        plus a fenced ```json``` block (uploaded as-is)."""
         app = make_app_context(
             eprom_operator=make_clean_operator(),
             hardware_manager=make_hardware_manager(),
@@ -985,9 +931,8 @@ class TestReportDestination:
         assert result.exit_code == 0, result.output
         md_text = (_reports_dir() / f"dev-test-{_CHIP_NO_ID}.md").read_text()
         assert "```json" in md_text
-        # `Took` column added 2026-08-21 (schema 1.5 per-step durations);
-        # `Runs` column added by quick task 260822-aq6 (schema 1.7 per-step
-        # `run_count`) so the saved artifact states the repeat policy.
+        # `Took` is the per-step duration; `Runs` is the per-step `run_count`,
+        # so the saved artifact states the repeat policy.
         assert "| Step | Verdict | Runs | Took | Reason |" in md_text
 
     def test_md_artifact_carries_the_firmware_error_name_on_a_failing_step(
@@ -999,7 +944,7 @@ class TestReportDestination:
         from firestarter.messages import MSG_ERR_NOT_BLANK
 
         operator = make_clean_operator()
-        # 202-05 D-10: check_eprom_blank's "not blank" verdict is now 1.
+        # check_eprom_blank returns 1 for "not blank".
         operator.check_eprom_blank.return_value = 1
         operator.last_firmware_error_code = MSG_ERR_NOT_BLANK
         operator.last_firmware_error_message = "not blank"
@@ -1018,20 +963,12 @@ class TestReportDestination:
     def test_md_artifact_na_row_suppresses_reason_everywhere(
         self, runner: CliRunner
     ) -> None:
-        """Quick task 260822-gxx, operator reversal mid-run ("Actually if a
-        step is NA no reason shall never be reported in any place"): the
-        saved `.md` artifact's table half AND its fenced JSON block both
-        suppress an NA-verdict step's reason to nothing -- this test used to
-        prove the JSON half RETAINED the prose (the original D-2); that half
-        is now the opposite and this test was renamed to say so, so nobody
-        "fixes" the suppression back thinking it's a regression.
+        """An NA step never reports a reason anywhere: the saved `.md`
+        artifact's table half AND its fenced JSON block both suppress an
+        NA-verdict step's reason to nothing.
 
-        `sdp_hold_state` (a top-level field, not a step) used to be the one
-        remaining carrier of this exact prose, deliberately exempted from
-        the check below -- follow-on quick task 260822-hs closed that
-        exemption too (operator: "strip"), so `sdp_hold_state` is now
-        asserted to be the bare `SDP_HOLD_NOT_RUN` token, same as every
-        other surface. Do not re-add an exemption here: there is none left."""
+        `sdp_hold_state` (a top-level field, not a step) is the bare
+        `SDP_HOLD_NOT_RUN` token, same as every other surface."""
         app = make_app_context(
             eprom_operator=make_clean_operator(),
             hardware_manager=make_hardware_manager(),
@@ -1065,24 +1002,17 @@ class TestReportDestination:
     def test_reason_wrong_protocol_absent_from_entire_saved_report(
         self, runner: CliRunner
     ) -> None:
-        """Non-vacuous end-to-end guard, RENAMED from
-        `test_reason_wrong_protocol_absent_from_report_except_sdp_hold_
-        state`: a REFUSE chip's live `sdp_capability()` reason text
-        (`REASON_WRONG_PROTOCOL`) is absent from the saved `.md` artifact
-        in FULL -- table half, fenced JSON half (both the top-level
+        """Non-vacuous end-to-end guard: a REFUSE chip's live
+        `sdp_capability()` reason text (`REASON_WRONG_PROTOCOL`) is absent
+        from the saved `.md` artifact in FULL -- table half, fenced JSON half (both the top-level
         `sdp_hold_state` key and every `steps[]` entry), and the saved
         `.json` file too -- while `sdp_capability()` itself still returns
         that exact string live for the same chip, proving the string left
         every report surface without the source of truth changing at all.
 
-        Quick task 260822-gxx (the original delta this test guards) left
-        exactly one carrier standing: `sdp_hold_state`, a top-level field
-        rather than a step, so the step-scoped suppression never reached
-        it. This test used to carve out that field as a documented
-        exception. Follow-on quick task 260822-hs closed it (operator:
-        "strip") -- `sdp_hold_state` now renders the bare `SDP_HOLD_NOT_RUN`
-        token with no reason at all, so the carve-out is gone and this is
-        now a true whole-file absence check, no exceptions."""
+        `sdp_hold_state`, a top-level field rather than a step, renders the
+        bare `SDP_HOLD_NOT_RUN` token with no reason at all, so this is a
+        whole-file absence check, no exceptions."""
         from firestarter.sdp_capability import REASON_WRONG_PROTOCOL
 
         app = make_app_context(
@@ -1116,8 +1046,7 @@ class TestReportDestination:
                 f"no steps[] entry may carry this string: {step}"
             )
         assert REASON_WRONG_PROTOCOL not in data["sdp_hold_state"], (
-            "260822-hs delta: sdp_hold_state is no longer an exempt "
-            f"carrier: {data['sdp_hold_state']}"
+            f"sdp_hold_state is not an exempt carrier: {data['sdp_hold_state']}"
         )
         assert data["sdp_hold_state"] == SDP_HOLD_NOT_RUN, data["sdp_hold_state"]
 
@@ -1130,12 +1059,8 @@ class TestReportDestination:
         self, runner: CliRunner
     ) -> None:
         """The mocked hardware manager's read_programmer_identity() flows
-        through to the rendered report and the .json artifact -- the finding
-        that opens milestone v1.32 (PROV-01): every `dev test` report ever
-        filed carried an unconditional `fw_board_identity: null`, so a
-        report can now be attributed to the firmware/board that produced it.
-        This proves attribution becomes possible; it proves nothing about
-        the AT28C256 0x0D write path itself (Evidence Ceiling)."""
+        through to the rendered report and the .json artifact, so a report
+        can be attributed to the firmware/board that produced it."""
         app = make_app_context(
             eprom_operator=make_clean_operator(),
             hardware_manager=make_hardware_manager(
@@ -1152,7 +1077,7 @@ class TestReportDestination:
     def test_prerelease_suffix_survives_into_the_report(
         self, runner: CliRunner, identity: str
     ) -> None:
-        """PROV-03: the recorded identity keeps its prerelease suffix
+        """The recorded identity keeps its prerelease suffix
         verbatim in the saved JSON -- no truncation to `3.0.0`, no
         normalisation. Attribution requires the exact build, not just the
         release line."""
@@ -1168,18 +1093,11 @@ class TestReportDestination:
     def test_two_identities_differing_only_in_suffix_land_as_different_values(
         self, runner: CliRunner
     ) -> None:
-        """PROV-03 / D-08: gh#21 and gh#32 both report host `3.0.0b15`
-        against an UNKNOWN firmware, and so cannot today be distinguished
-        from a board lacking the whole Phase-117-120 0x0D fix stack (FIX-01
-        /WE-inhibit routing, FIX-03 A16-A18 staleness, FIX-06 the
-        completion-vs-data-landed conflation). This test proves that
-        attribution becomes possible going forward -- two builds differing
-        only in prerelease suffix (b11 vs b19) land as two DIFFERENT
-        recorded values, never collapsed to the same one. It does not prove
-        the 0x0D write path itself is fixed on either build (Evidence
-        Ceiling): a single round-trip assertion would pass vacuously if a
-        later refactor normalised suffixes away, so the point of this test
-        is the INEQUALITY, not either value in isolation."""
+        """Two builds differing only in prerelease suffix (b11 vs b19) land
+        as two DIFFERENT recorded values, never collapsed to the same one. A
+        single round-trip assertion would pass vacuously if suffixes were
+        normalised away, so the point of this test is the INEQUALITY, not
+        either value in isolation."""
         first_identity = "3.0.0b11:leonardo"
         second_identity = "3.0.0b19:leonardo"
 
@@ -1206,23 +1124,17 @@ class TestReportDestination:
     def test_unknown_identity_renders_the_marker_and_saves_typed_null(
         self, runner: CliRunner
     ) -> None:
-        """D-13(b): this path is DEFENSIVE, not routine -- _probe_port
-        refuses firmware reporting no identity at all, so in the field a
-        successful `dev test` run essentially always has one. That is
-        exactly why this leg has to be built and seen to pass rather than
-        assumed, and why it is driven through the existing spec-bound mock
-        (make_hardware_manager) rather than through a contrived transport
-        failure: with read_programmer_identity() returning
+        """This path is DEFENSIVE, not routine -- _probe_port refuses
+        firmware reporting no identity at all, so in the field a successful
+        `dev test` run essentially always has one. It is driven through the
+        spec-bound mock (make_hardware_manager): with
+        read_programmer_identity() returning
         ProgrammerIdentity(None, None), the rendered output carries the
         explicit NOT_REPORTED marker (imported, never restated as a
         literal) for both identity rows and never a bare rendering of
         None on either -- while the saved report JSON keeps both
         auto_capture.fw_board_identity and auto_capture.hw_revision typed
-        `null` (D-10), so machine consumers keep testing `is None` and
-        PROV-04's backward-compatibility story stays one case. Attribution
-        is explicitly refused here, not silently produced -- this proves
-        nothing about the AT28C256 0x0D write path itself, and no
-        support_status changes (Evidence Ceiling)."""
+        `null`, so machine consumers test `is None`."""
         app = make_app_context(
             eprom_operator=make_clean_operator(),
             hardware_manager=make_hardware_manager(
@@ -1250,9 +1162,9 @@ class TestReportDestination:
 
 
 class TestSubmitReport:
-    """Submission is no longer flag-gated -- every run reaches
-    `submit_report` exactly once (Plan 121-11 owns its internal
-    dedup-before-ask logic; this suite only proves the call-site wiring)."""
+    """Every run reaches `submit_report` exactly once (its internal
+    dedup-before-ask logic is tested elsewhere; this suite only proves the
+    call-site wiring)."""
 
     def test_every_run_calls_submit_report_once(self, runner: CliRunner) -> None:
         app = make_app_context(
@@ -1274,7 +1186,7 @@ class TestSubmitReport:
     def test_submit_off_tty_end_to_end_never_opens_browser_or_runs_gh(
         self, runner: CliRunner
     ) -> None:
-        """Off-TTY, through the REAL submit_report (D-04, Phase 113): prints
+        """Off-TTY, through the REAL submit_report: prints
         the body + URL and returns WITHOUT opening a browser / running gh --
         neither injected seam is ever called."""
         app = make_app_context(
@@ -1295,7 +1207,7 @@ class TestSubmitReport:
 
 class TestAbsentChipHardFail:
     """Case A (absent from DB) hard-fails before hardware; case B (in DB but
-    refused by resolve_chip on support_status) still runs the full sweep."""
+    refused by resolve_chip) still runs the full sweep."""
 
     def test_absent_chip_still_hard_fails_before_hardware(
         self, runner: CliRunner
@@ -1307,8 +1219,7 @@ class TestAbsentChipHardFail:
         read_programmer_identity.assert_not_called() (the load-bearing
         assertion: the always-writes notice still prints first, per
         test_always_writes_notice_is_the_first_line_unconditionally, so a
-        bare "no output before the error" check would no longer prove
-        anything)."""
+        bare "no output before the error" check would prove nothing)."""
         chip = "NO_SUCH_CHIP_XYZ"
         app = make_app_context(
             eprom_operator=Mock(spec=EpromOperator),
@@ -1355,7 +1266,7 @@ class TestAbsentChipHardFail:
 
 class TestExitCodeMapping:
     """0 clean, 1 on any BAD (incl. chip-ID mismatch), 2 on marginal-only --
-    every run now writes, so there is no separate destructive/non-destructive
+    every run writes, so there is no separate destructive/non-destructive
     axis to test, only the verdict-to-exit-code mapping itself."""
 
     def test_clean_run_exits_0(self, runner: CliRunner) -> None:
@@ -1390,7 +1301,7 @@ class TestExitCodeMapping:
     def test_chip_id_mismatch_exits_1(self, runner: CliRunner) -> None:
         """A detected chip-id disagreeing with the DB's expected id -> BAD id
         step -> exit 1 -- and the destructive gate closes (write is skipped,
-        chip stays pristine, SWEEP-03)."""
+        chip stays pristine)."""
         operator = make_clean_operator()
         operator.check_eprom_id.return_value = (True, 0xDEAD)
         app = make_app_context(
@@ -1413,8 +1324,8 @@ class TestExitCodeMapping:
         self, runner: CliRunner, outcome_kwargs: dict, expected_exit: int
     ) -> None:
         """OK/NA/SKIPPED -> 0, marginal -> 2, BAD -> 1 -- proven again on a
-        PARTIAL-WRITE run (UV chip) to show the partial-write third mode
-        introduces no new verdict and needs no exit-code map edit."""
+        PARTIAL-WRITE run (UV chip) to show the partial-write mode maps
+        through the same exit codes."""
         operator = make_clean_operator()
         for dotted_attr, value in outcome_kwargs.items():
             target = operator
@@ -1433,13 +1344,12 @@ class TestExitCodeMapping:
 
 
 def test_a_transport_failed_cycle_block_step_exits_2_not_0(runner: CliRunner) -> None:
-    """Phase 206 Task 1 end-to-end (T-206-06, DEVTEST-03): a transport fault
+    """End to end: a transport fault
     raised by the cycle-block WRITE step -- a half-seated cable, not a
     firmware-reported disagreement -- on exactly one of the default three
     cycles must exit 2, the status-axis floor (`_dev_test_exit_code`'s
-    `run_status_error` term), never 0. Today this exits 0: two of the three
-    cycles report `VERDICT_OK`, so the folded verdict wins the exit-code
-    race before the dropped `STATUS_ERROR` ever gets a vote."""
+    `run_status_error` term), never 0, even though two of the three cycles
+    report `VERDICT_OK` and the folded verdict is OK."""
     operator = make_clean_operator()
     operator.write_eprom.side_effect = [True, SerialError("half-seated cable"), True]
     app = make_app_context(
@@ -1452,24 +1362,21 @@ def test_a_transport_failed_cycle_block_step_exits_2_not_0(runner: CliRunner) ->
 
 
 class TestExitPrecedenceLeg06:
-    """Before D-14, `dev test`'s exit computation was a bare numeric maximum
-    over each step's exit-code contribution. Because `_VERDICT_EXIT_CODES`
-    maps `marginal -> 2` and `BAD -> 1`, that maximum picked 2 whenever both
-    verdicts were present in one run -- marginal's code is numerically
-    larger than BAD's, so the milestone's headline finding (a leaked SDP
-    lock) could arrive wearing the inconclusive exit code. `_overall_exit_code`
-    (D-14) replaces it with explicit precedence: BAD outranks marginal
+    """`_VERDICT_EXIT_CODES` maps `marginal -> 2` and `BAD -> 1`, so a bare
+    numeric maximum would pick 2 whenever both verdicts are present in one
+    run, and a leaked SDP lock would get the inconclusive exit code.
+    `_overall_exit_code` uses explicit precedence: BAD outranks marginal
     outranks clean, proven here end to end through the real CLI, never by
     calling the helper directly."""
 
     def test_leaked_lock_exits_1(self, runner: CliRunner) -> None:
-        """LEG-06's discharging test (134-02 proved the engine half; this is
-        the exit-code half). A write that unexpectedly succeeds after the
+        """The exit-code half of the leaked-lock test (the engine half is
+        tested elsewhere). A write that unexpectedly succeeds after the
         SDP lock reports BAD on `write-inhibited` and exits 1 -- never
         SKIPPED, NA, or OK.
 
-        The exit-code assertion ALONE would not discharge LEG-06: a
-        laundering implementation could satisfy `exit_code == 1` via an
+        The exit-code assertion ALONE is not enough: a laundering
+        implementation could satisfy `exit_code == 1` via an
         unrelated BAD step (e.g. a mismatched chip ID) while quietly
         reporting the leaked write itself as SKIPPED/NA/OK. The verdict
         assertion on `write-inhibited`'s own JSON artifact entry is what
@@ -1488,16 +1395,16 @@ class TestExitPrecedenceLeg06:
         operator.sdp_unlock.assert_called()
 
     def test_mixed_bad_and_marginal_exits_1_not_2(self, runner: CliRunner) -> None:
-        """D-14's own acceptance criterion: a run containing BOTH a BAD step
+        """A run containing BOTH a BAD step
         (the leaked lock, `write-inhibited`) and a `marginal` step (the
         shipped `write` op's two runs disagreeing, the SAME mechanism
         `test_marginal_disagreement_exits_2` uses) exits 1, never 2.
 
         Driven end to end through the real CLI/`run_plan` wiring -- not by
         calling `_overall_exit_code` directly -- so this pin covers the
-        wiring, not just the helper. Before D-14 (a bare numeric maximum
-        over per-step exit codes), this exact run exited 2: marginal's
-        code (2) is numerically larger than BAD's (1).
+        wiring, not just the helper. A bare numeric maximum over per-step
+        exit codes would exit 2 here: marginal's code (2) is numerically
+        larger than BAD's (1).
         """
         operator = make_leaked_lock_operator(write_outcomes=[True, False])
         app = make_app_context(
@@ -1516,7 +1423,7 @@ class TestExitPrecedenceLeg06:
         """Companion assertion to `test_leaked_lock_exits_1`: the leaked-lock
         operator's state-tracking read-back must make BOTH baseline
         directions (`write-baseline-b` then `write-baseline-a`) report OK,
-        never closing the baseline gate (D-08) -- otherwise `write-inhibited`
+        never closing the baseline gate -- otherwise `write-inhibited`
         would be SKIPPED instead of genuinely dispatched, and the BAD verdict
         this test suite depends on would not be evidence of anything."""
         operator = make_leaked_lock_operator()
@@ -1534,10 +1441,10 @@ class TestExitPrecedenceLeg06:
 
 
 class TestHoldStateLeg12:
-    """`report.sdp_hold_state = sdp_hold_state(plan, results)` (the
-    derive-in-engine / assign-in-handler seam this plan wires) reaches BOTH
-    the console (`render()`'s own row, D-07) and the JSON artifact
-    (`to_dict()`'s `sdp_hold_state` key, plan 134-06) for every one of the
+    """`report.sdp_hold_state = sdp_hold_state(plan, results)` (derived in
+    the engine, assigned in the handler) reaches BOTH the console
+    (`render()`'s own row) and the JSON artifact (`to_dict()`'s
+    `sdp_hold_state` key) for every one of the
     three values. Each assertion checks the JSON artifact with a STRICT
     equality against the imported `SDP_HOLD_*` constant (never a retyped
     literal) and the console with a substring check on the NORMALIZED text
@@ -1549,7 +1456,7 @@ class TestHoldStateLeg12:
 
     def test_hold_state_held_reaches_both_surfaces(self, runner: CliRunner) -> None:
         """HELD: the inhibited write is correctly refused (read-back stays
-        pattern A, D-03's `(True, A) -> OK` arm) -- `sdp_hold_state` reads
+        pattern A, the oracle's `(True, A) -> OK` arm) -- `sdp_hold_state` reads
         `HELD` in both surfaces, and the run exits 0 (no floor applies)."""
         operator = make_held_lock_operator()
         app = make_app_context(
@@ -1564,10 +1471,10 @@ class TestHoldStateLeg12:
 
     def test_hold_state_not_held_reaches_both_surfaces(self, runner: CliRunner) -> None:
         """NOT-HELD: the leaked-lock operator's inhibited write genuinely
-        lands (read-back equals B, D-03's `(True, B) -> BAD` arm) --
-        `sdp_hold_state` reads `NOT-HELD` in both surfaces (LEG-06's own
-        shape, now proven at the hold-state field too, not just the step
-        verdict `test_leaked_lock_exits_1` already pins)."""
+        lands (read-back equals B, the oracle's `(True, B) -> BAD` arm) --
+        `sdp_hold_state` reads `NOT-HELD` in both surfaces (the leaked-lock
+        shape, proven at the hold-state field too, not just the step
+        verdict `test_leaked_lock_exits_1` pins)."""
         operator = make_leaked_lock_operator()
         app = make_app_context(
             eprom_operator=operator, hardware_manager=make_hardware_manager()
@@ -1580,17 +1487,13 @@ class TestHoldStateLeg12:
 
     def test_hold_state_not_run_reaches_both_surfaces(self, runner: CliRunner) -> None:
         """NOT-RUN: the dead-write-path operator (`make_clean_operator`'s
-        `read_eprom` never persists real bytes, so the baseline read-back
-        length-gates BAD) closes D-08's baseline gate before `write-
+        `read_eprom` never returns the written bytes, so the baseline
+        read-back does not match) closes the baseline gate before `write-
         inhibited` is ever dispatched. `sdp_hold_state` reads the bare
-        `NOT-RUN` token in BOTH surfaces -- renamed from
-        `test_hold_state_not_run_reason_reaches_both_surfaces`: quick task
-        260822-hs (operator: "strip") removed the `: <reason>` suffix this
-        test used to pin as JSON-only, so JSON and console now carry the
-        identical bare value, exact equality on both. Also demonstrates
-        the phase's central safety property end to end
+        `NOT-RUN` token in BOTH surfaces, exact equality on both. Also
+        demonstrates the central safety property end to end
         (`operator.sdp_lock.assert_not_called()`) and the banner's dropped
-        ratio (`n_ran < m_applicable`, LEG-13's own mechanism, D-15)."""
+        ratio (`n_ran < m_applicable`)."""
         operator = make_clean_operator()
         app = make_app_context(
             eprom_operator=operator, hardware_manager=make_hardware_manager()
@@ -1608,16 +1511,16 @@ class TestHoldStateLeg12:
 
 class TestExitFloorD15:
     """`_dev_test_exit_code`'s ALLOW-only floor: a NOT-RUN oracle on an
-    ALLOW chip can no longer exit 0, but the floor never outranks a BAD
-    step (D-14's precedence stays on top), and a REFUSE chip's legitimate
+    ALLOW chip cannot exit 0, but the floor never outranks a BAD
+    step (the BAD-first precedence stays on top), and a REFUSE chip's legitimate
     NOT-RUN is never floored at all."""
 
     def test_clean_notrun_floors_to_2(self, runner: CliRunner) -> None:
         """ALLOW chip, oracle NOT-RUN, NO BAD and NO marginal anywhere in
-        the run -- exit 2, purely from D-15's floor (without it, the
-        codes-observed set would be `{0}` and this run would exit 0, the
-        exact P-04 shape this milestone exists to stop: `firestarter dev
-        test at28c256` returning 0 and being filed as PASS)."""
+        the run -- exit 2, purely from the NOT-RUN floor (without it, the
+        codes-observed set would be `{0}` and this run would exit 0:
+        `firestarter dev test at28c256` returning 0 and being filed as
+        PASS)."""
         operator = make_clean_notrun_operator()
         app = make_app_context(
             eprom_operator=operator, hardware_manager=make_hardware_manager()
@@ -1633,21 +1536,14 @@ class TestExitFloorD15:
     def test_bad_and_notrun_exits_1_not_2(self, runner: CliRunner) -> None:
         """ALLOW chip, oracle NOT-RUN AND a BAD step -- exit 1, never 2. A
         naive `max(code, 2)` would return 2 here (`max(1, 2) == 2`),
-        re-creating exactly the laundering D-14 removed; composing the
-        floor as a precedence CANDIDATE instead keeps BAD's rank intact.
+        letting marginal outrank BAD; composing the floor as a precedence
+        CANDIDATE instead keeps BAD's rank intact.
 
-        RETARGETED by quick task 260821-wna: before this task,
-        `make_clean_operator`'s `read_eprom` wrote NO file at all, so the
-        SDP leg's baseline read-back genuinely length-gated BAD by
-        accident. Task 3 fixed that gap (a Mock answering every probe read
-        with an empty file would turn every UV write into a saturation
-        refusal) -- `make_clean_operator` is now honestly "clean" end to
-        end, so the leg's baseline read-back is correct-length-but-all-0xFF
-        and lands `marginal` (the content-degeneracy arm), not `BAD`. A
-        genuinely SHORT read-back is the double this test now needs to
-        exercise the length gate's `BAD` arm specifically -- it overrides
-        ONLY this test's `read_eprom`, leaving the shared fixture's default
-        "clean" behaviour unchanged for every other test."""
+        `make_clean_operator`'s baseline read-back is correct-length but
+        all-0xFF and lands `marginal` (the content-degeneracy arm), not
+        `BAD`. A SHORT read-back exercises the length gate's `BAD` arm: this
+        test overrides ONLY its own `read_eprom`, leaving the shared
+        fixture's default "clean" behaviour unchanged for every other test."""
         operator = make_clean_operator()
 
         def _short_read(name, eprom_data, output_file=None, **kwargs):
@@ -1668,7 +1564,7 @@ class TestExitFloorD15:
 
     def test_marginal_and_notrun_exits_2(self, runner: CliRunner) -> None:
         """ALLOW chip, oracle NOT-RUN and a `marginal` step (an all-zero
-        baseline read-back: correct length, degenerate content, D-04's
+        baseline read-back: correct length, degenerate content, the
         content-degeneracy arm) -- exit 2, same as the clean-floor case
         above, but this run reaches 2 via `_EXIT_CODE_PRECEDENCE`'s
         `marginal` code directly, not solely via the floor -- both routes
@@ -1680,14 +1576,14 @@ class TestExitFloorD15:
             return True
 
         operator = Mock(spec=EpromOperator)
-        # 206-03 SESS-01: see the module-level comment on the other
-        # Mock(spec=EpromOperator) builders above for why this line exists.
+        # See the comment on the Mock(spec=EpromOperator) builders above for
+        # why this line exists.
         operator.lease.return_value = contextlib.nullcontext()
         operator.check_eprom_id.return_value = (True, None)
-        # 202-05 D-10: check_eprom_blank now returns an int (0 == blank).
+        # check_eprom_blank returns an int (0 == blank).
         operator.check_eprom_blank.return_value = 0
         operator.write_eprom.return_value = True
-        # 202-01 D-10: verify_eprom now returns an int (0 == match).
+        # verify_eprom returns an int (0 == match).
         operator.verify_eprom.return_value = 0
         operator.erase_eprom.return_value = True
         operator.read_eprom.side_effect = _all_zero_read
@@ -1721,8 +1617,7 @@ class TestExitFloorD15:
         assert result.exit_code == 0, result.output
 
     def test_identical_verdict_multiset_differing_exit_code(self) -> None:
-        """D-15's stated cost, made mechanical: `dev test`'s exit code
-        stops being a PURE function of step verdicts. Two calls to
+        """`dev test`'s exit code is not a PURE function of step verdicts. Two calls to
         `_dev_test_exit_code` against the EXACT SAME `results` list (so
         the verdict multiset is not merely equal but IDENTICAL) differ
         ONLY in `sdp_oracle_not_run` -- and their exit codes differ (0 vs
@@ -1730,8 +1625,8 @@ class TestExitFloorD15:
         hold the verdict multiset constant while varying only the hold
         state through the actual engine (every engine-level route to a
         NOT-RUN oracle changes at least one step's verdict too, per the
-        other tests in this class), so this is the direct, honest pin of
-        the composition rule itself."""
+        other tests in this class), so this is the direct pin of the
+        composition rule itself."""
         results = [
             StepResult(op="read", verdict=VERDICT_OK, run_count=1),
             StepResult(op="write-baseline-b", verdict=VERDICT_OK, run_count=1),
@@ -1769,9 +1664,9 @@ class TestWritePassCountD09:
 
 class TestSdpRecoveryOutcomesD12:
     """The SDP leg's three outcome shapes, each proven against the real
-    CLI run's saved JSON and mock call assertions -- the console recovery
-    prose that used to ALSO print in each of these cases is gone
-    (260821-spg); these tests now prove the underlying DATA only."""
+    CLI run's saved JSON and mock call assertions. No console recovery
+    prose prints in these cases; these tests prove the underlying DATA
+    only."""
 
     def test_happy_path_hold_held_and_restore_ok(self, runner: CliRunner) -> None:
         """Happy path: the leg completes and `write-restored` reports OK
@@ -1806,8 +1701,8 @@ class TestSdpRecoveryOutcomesD12:
 
     def test_gated_run_never_locked(self, runner: CliRunner) -> None:
         """Gated run: the baseline gate closes before a lock is ever
-        emitted (`make_clean_operator`'s file-less read-back length-gates
-        BAD, D-08) -- nothing was locked, so `sdp_lock` is never called."""
+        emitted (`make_clean_operator`'s read-back never matches the written
+        bytes) -- nothing was locked, so `sdp_lock` is never called."""
         operator = make_clean_operator()
         app = make_app_context(
             eprom_operator=operator, hardware_manager=make_hardware_manager()
@@ -1820,16 +1715,10 @@ class TestSdpRecoveryOutcomesD12:
 
 class TestCtrlCResidualNotClosedD12:
     """After a Ctrl-C mid-leg, `results = run_plan(...)` (cli_handlers.py)
-    never returns, so there is NO report at all. Quick task 260821-spg
-    removed the two named recovery forms this class used to also assert
-    were absent from `result.output` -- there is no longer any recovery
-    line to check for, printed or not. What survives, and is what
-    actually mattered about D-12's residual, is the no-report claim: this
-    plan deliberately does not add a `finally` handler, and this test
-    asserts the OBSERVED behaviour truthfully rather than a behaviour the
-    code does not have.
+    never returns, so there is NO report at all: there is no `finally`
+    handler, and this test asserts the OBSERVED behaviour.
 
-    MEASURED (not assumed): Click's `BaseCommand.main` (standalone mode,
+    Click's `BaseCommand.main` (standalone mode,
     which `CliRunner.invoke` uses) catches `KeyboardInterrupt` itself,
     prints "Aborted!" to stderr, and converts it to `sys.exit(1)` -- so
     `KeyboardInterrupt` never propagates OUT of `runner.invoke()` here; it
@@ -1857,8 +1746,7 @@ class TestCtrlCResidualNotClosedD12:
 
 
 def test_all_sdp_allow_chips_have_zero_chip_id_measured_live() -> None:
-    """D-17, re-measured live at THIS plan (never inherited from a prior
-    plan's count): every SDP-ALLOW chip in the shipped database has
+    """Every SDP-ALLOW chip in the shipped database has
     `chip-id == 0` today -- iterated via `sdp_capability_for_entry` over
     the live database, never restated as a literal count. This is exactly
     why routes R1/R2 below need `SyntheticNonzeroChipIdDatabase` at all:
@@ -1888,23 +1776,20 @@ def test_all_sdp_allow_chips_have_zero_chip_id_measured_live() -> None:
 
 
 class TestLaunderingRoutesR1R2SyntheticChipId:
-    """R1/R2: driven through `SyntheticNonzeroChipIdDatabase` (D-17) so the
+    """R1/R2: driven through `SyntheticNonzeroChipIdDatabase` so the
     FULL causal chain is exercised -- id step -> mismatch/uncertainty ->
     destructive gate closes -> `sdp_lock` never called -> `NOT-RUN`
     rendered -- never by forcing the gate flag directly (that would prove
-    the gate, not the route, exactly what D-17 rejected).
+    the gate, not the route).
 
-    UNREACHABLE IN PRODUCTION TODAY (`test_all_sdp_allow_chips_have_zero_
-    chip_id_measured_live` above): every shipped SDP-ALLOW chip has
+    UNREACHABLE WITH THE SHIPPED DATABASE (`test_all_sdp_allow_chips_have_
+    zero_chip_id_measured_live` above): every shipped SDP-ALLOW chip has
     `chip-id == 0`, so this exact causal chain cannot fire against any real
-    chip in the database. These two tests are defence-in-depth, correct if
-    a chip-id is ever added to an SDP-ALLOW entry, and NEVER live
-    protection today. Never describe either test (or this class) as
-    evidence that the chip-ID mismatch check is what protects an
-    SDP-ALLOW chip today -- that reading is the v1.22 C-5 overclaim class
-    D-17 explicitly names; what protects an SDP-ALLOW chip TODAY is D-08's
-    baseline gate and D-12's recovery wording, which this vacuousness is
-    exactly why they carry more weight, not less.
+    chip in the database. These tests are defence-in-depth, correct if a
+    chip-id is ever added to an SDP-ALLOW entry, and NOT live protection.
+    Do not describe them as evidence that the chip-ID mismatch check
+    protects an SDP-ALLOW chip: the baseline gate and the recovery wording
+    do that.
     """
 
     def test_r1_chip_id_mismatch_closes_gate_and_renders_notrun(
@@ -1985,7 +1870,7 @@ class TestLaunderingRoutesR1R2SyntheticChipId:
     def test_transport_fault_exits_two_and_titles_inconclusive_harness(
         self, runner: CliRunner
     ) -> None:
-        """D-06/D-05 end-to-end: the same transport fault R2b exercises
+        """End to end: the same transport fault R2b exercises
         also exits 2 (the status-axis exit floor) and writes a report whose
         top-level `run_status` reads `ERROR`."""
         operator = make_clean_operator()
@@ -2002,8 +1887,8 @@ class TestLaunderingRoutesR1R2SyntheticChipId:
 
 
 class TestLaunderingRoutesR3R4:
-    """R3/R4: reachable in production today, unlike R1/R2 above -- neither
-    needs the synthetic chip-id fixture."""
+    """R3/R4: reachable with the shipped database, unlike R1/R2 above --
+    neither needs the synthetic chip-id fixture."""
 
     def test_r3_resolve_chip_refusal_maps_baseline_steps_to_skipped_notrun(
         self, runner: CliRunner
@@ -2011,7 +1896,7 @@ class TestLaunderingRoutesR3R4:
         """R3: a `resolve_chip` refusal (undrivable pin / support-status
         -- the same class of refusal the shipped
         `TestAbsentChipHardFail::test_dev_test_present_but_unsupported_
-        still_sweeps` (AT28C16) exercises for the shipped ops) maps
+        still_sweeps` exercises for the shipped ops) maps
         through `_resolve_or_none` to SKIPPED for every step `_run_step`
         dispatches -- proven here on a genuinely ALLOW chip (`_CHIP_ALLOW`,
         where `derive_plan` marks the SDP-leg steps `supported=True`, so
@@ -2019,7 +1904,7 @@ class TestLaunderingRoutesR3R4:
         chip below is). `write-baseline-b` is asserted SKIPPED directly via
         this route; the downstream gated ops (`write-inhibited` included)
         SKIP too, via the baseline gate the SKIPPED baseline step closes
-        (D-08 treats SKIPPED as gate-closing exactly like BAD/marginal/NA)
+        (the gate treats SKIPPED exactly like BAD/marginal/NA)
         -- `sdp_lock` is never called either way."""
         operator = make_clean_operator()
         app = make_app_context(
@@ -2050,28 +1935,13 @@ class TestLaunderingRoutesR3R4:
     def test_r4_refuse_chip_na_reason_suppressed_sdp_hold_state_bare(
         self, runner: CliRunner
     ) -> None:
-        """R4, reversed by the operator mid-run (quick task 260822-gxx delta,
-        "Actually if a step is NA no reason shall never be reported in any
-        place"): `step.supported is False` (a REFUSE chip, `_CHIP_NO_ID`) --
-        `write-inhibited` is NA and its exported `reason` is now `""`
-        EVERYWHERE (this was the D-2 guard for the ORIGINAL plan, which this
-        test superseded; do not "restore" the old identity assertion on the
-        step's `reason` as a regression fix -- that assertion is deliberately
-        gone).
-
-        RENAMED again (was `..._keeps_identity`) by follow-on quick task
-        260822-hs: `sdp_hold_state` was the ONE remaining carrier of the
-        `sdp_capability(name, db)[1]` prose after 260822-gxx (a top-level
-        field, not a step, so the step-scoped suppression never reached
-        it) -- reported to the operator, whose instruction back was one
-        word: "strip". `sdp_hold_state` no longer carries ANY prose, so
-        there is no identity left to prove here; this test's own
-        assertion collapses to exact equality against the bare token. The
-        identity proof against the live `sdp_capability()` function was
-        re-homed properly this time onto a focused unit test in
+        """R4: `step.supported is False` (a REFUSE chip, `_CHIP_NO_ID`) --
+        `write-inhibited` is NA and its exported `reason` is `""`
+        EVERYWHERE: an NA step never reports a reason. `sdp_hold_state`
+        carries no prose either: exact equality against the bare token.
+        The live `sdp_capability()` reason text is pinned in
         `tests/test_sdp_capability.py`
-        (`test_m8720_wrong_protocol_reason_is_stable_and_pinned`), which
-        is where a claim about `sdp_capability`'s own output belongs."""
+        (`test_m8720_wrong_protocol_reason_is_stable_and_pinned`)."""
         operator = make_clean_operator()
         app = make_app_context(
             eprom_operator=operator, hardware_manager=make_hardware_manager()
@@ -2096,19 +1966,14 @@ class TestLaunderingRoutesR3R4:
         assert f"sdp_hold_state {SDP_HOLD_NOT_RUN}" in normalized, normalized
 
 
-# Quick task 260807-kaq: blank-check must run AFTER erase, end to end.
+# Blank-check must run AFTER erase, end to end.
 # `pytest -k "blank_check_after_erase"` selects this class.
 
 
 class TestBlankCheckAfterEraseKaq:
-    """End-to-end proof that a `dev test` run no longer scores a false BAD
-    verdict for a chip that merely held data at the moment blank-check used
-    to run (before any write/erase touched it).
-
-    This class was written and observed RED against the unmodified
-    `chip_test.py` (blank-check ran BEFORE erase, so the honest-simulation
-    closure below returned False and the run exited 1) -- see
-    260807-kaq-SUMMARY.md for the captured failure output.
+    """End-to-end proof that a `dev test` run does not score a false BAD
+    verdict for a chip that held data before the erase: blank-check runs
+    after the erase.
     """
 
     def test_erasable_chip_blank_only_after_erase_exits_0(
@@ -2117,17 +1982,17 @@ class TestBlankCheckAfterEraseKaq:
         """M8720 (an executable-erase chip): an honest simulation of a used
         device that only becomes blank once erase has actually run --
         `check_eprom_blank`'s closure returns 0 once
-        `operator.erase_eprom.called` is true. With blank-check now
-        positioned AFTER erase, the closure observes that and the step
-        verdicts OK; the whole run exits 0."""
+        `operator.erase_eprom.called` is true. Blank-check runs AFTER
+        erase, so the closure observes that and the step verdicts OK; the
+        whole run exits 0."""
         operator = make_clean_operator()
 
         def _blank_only_after_erase(name: str, eprom_data: dict, **kwargs) -> int:
-            # 202-05 D-10: check_eprom_blank now returns an int (0 == blank).
-            # **kwargs (Phase 206 Task 1, DEVTEST-01): absorbs the new
-            # keyword-only `on_result` the real dispatch now always passes;
-            # this double never invokes it, matching a blank-check whose
-            # `CompareResult` this test has no need to fabricate.
+            # check_eprom_blank returns an int (0 == blank).
+            # **kwargs absorbs the keyword-only `on_result` the real
+            # dispatch always passes; this double never invokes it, matching
+            # a blank-check whose `CompareResult` this test has no need to
+            # fabricate.
             return 0 if operator.erase_eprom.called else 1
 
         operator.check_eprom_blank.side_effect = _blank_only_after_erase
@@ -2167,10 +2032,10 @@ class TestBlankCheckAfterEraseKaq:
         operator.check_eprom_blank.assert_called()
 
 
-# Write-coverage provenance end to end (quick task 260821-wna, Task 5): a
-# real CLI run over a used UV `FakeChip` saves a JSON whose write step
-# carries the slot region, and the console output contains the coverage
-# line -- both surfaces, driven through the real `dev test` command.
+# Write-coverage provenance end to end: a real CLI run over a used UV
+# `FakeChip` saves a JSON whose write step carries the slot region, and the
+# console output contains the coverage line -- both surfaces, driven through
+# the real `dev test` command.
 
 
 class TestWriteCoverageProvenanceD_F:
@@ -2179,20 +2044,19 @@ class TestWriteCoverageProvenanceD_F:
     ) -> None:
         """AM27512 (UV, 65536 B) with its top slot already partially
         programmed (0xF0 in every byte -- some bits already cleared, still
-        comfortably above both D-B floors): off-TTY forces write_scope=
-        "partial" (D-01/D-03), so the execution-time resolver probes and
-        masks rather than taking the D-C full-device shortcut. The saved
-        JSON's write step carries the resolved slot region/bit counts, and
-        the console shows the D-F "write coverage" row.
+        comfortably above both bit-count floors): a UV part gets
+        write_scope="partial", so the execution-time resolver probes and
+        masks. The saved JSON's write step carries the resolved slot
+        region/bit counts, and the console shows the "write coverage" row.
 
-        Exit 0, not 1 (Phase 179): a used chip is genuinely NOT all-0xFF, so
+        Exit 0, not 1: a used chip is genuinely NOT all-0xFF, so
         `check_eprom_blank` (real, chip-content-derived, not stubbed)
-        honestly reports the chip is not blank -- but on a UV plan that is
-        now an expected, operator-actionable pre-write FINDING
+        reports the chip is not blank -- but on a UV plan that is an
+        expected, operator-actionable pre-write FINDING
         (`Step.uv_prewrite`), adjudicated to `SKIPPED` rather than `BAD`, so
-        it no longer dominates the exit-code fold. It still does not stop
-        the write/verify steps from running and succeeding, which is what
-        this test actually pins."""
+        it does not dominate the exit-code fold. It does not stop the
+        write/verify steps from running and succeeding, which is what this
+        test actually pins."""
         from .fake_chip import FakeChip
 
         chip = FakeChip.uv_with_content(65536, b"\xf0" * 256, start=65280)

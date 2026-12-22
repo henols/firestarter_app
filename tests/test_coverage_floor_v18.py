@@ -1,10 +1,7 @@
-"""GATE-1.8 coverage-floor restoration (v1.8 milestone close, Phase 43).
+"""Error and edge branches that the rest of the suite leaves uncovered.
 
-Phase 42 Plan 42-03 raised the CI coverage gate to ``--cov-fail-under=70`` with
-only a ~0.1% margin. At the v1.8 milestone-close pre-flight the measured floor
-slipped to 69.49% (coverage.py 7.14.x), tripping GATE-1.8 assert (f). These
-tests exercise genuine error/edge branches that the existing suite left
-uncovered — they restore a durable margin above 70% rather than padding it.
+CI requires ``--cov-fail-under=70``. These tests exercise genuine error/edge
+branches; they are not padding.
 
 Targets (all real, reachable behavior):
 - ``frame_parser._decode_param`` signed-int + ascii_str + unknown-type branches
@@ -78,7 +75,7 @@ class TestFormatMessageDebugGenericRender:
 
 
 class TestDecodeIdFrameGuards:
-    """``decode_id_frame`` defensive guards (DoS-resilience per T-06-12)."""
+    """``decode_id_frame`` defensive guards (DoS resilience)."""
 
     def test_frame_too_short(self):
         assert decode_id_frame(1, b"\x04") is None

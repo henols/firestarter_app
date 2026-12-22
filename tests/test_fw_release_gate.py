@@ -92,7 +92,7 @@ def test_is_refused_rule(app_version, release_version, refused) -> None:
     [
         ("3.3.0", False),  # boundary: the floor itself passes
         ("3.3.0b1", False),
-        ("3.2.0", True),  # skipped: 3.2.0b1 on PyPI is a JSON-era CLI
+        ("3.2.0", True),  # below the floor: 3.2.0b1 on PyPI is a JSON-era CLI
         ("3.1.1b2", True),  # JSON-era firmware
         ("2.0.6", True),
     ],
@@ -135,7 +135,7 @@ def test_unreadable_version_refuses(app_version, release_version) -> None:
 
 @pytest.mark.parametrize("release_version", [None, ""])
 def test_absent_release_does_not_refuse(release_version) -> None:
-    """A missing release is NOT a refusal, deliberately.
+    """A missing release is NOT a refusal.
 
     With no release there is nothing to flash, and manage_firmware_update
     already reports the failed fetch. Turning a GitHub outage into a
@@ -152,7 +152,7 @@ def test_absent_release_does_not_refuse(release_version) -> None:
 
 
 def test_the_gate_takes_no_waiver() -> None:
-    """--allow-newer-firmware is gone: the gate has no argument to waive with."""
+    """There is no --allow-newer-firmware: the gate has no argument to waive with."""
     with pytest.raises(TypeError):
         require_installable_release("3.4.0", "3.5.0", allow_newer=True)  # type: ignore[call-arg]
 

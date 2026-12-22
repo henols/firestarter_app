@@ -4,38 +4,28 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Pytest unit tests for `firestarter/chip_test.py` (v1.21 Phase 108 PATT-01/02).
+Pytest unit tests for `firestarter/chip_test.py`.
 
 Pure, bench-free compute-layer tests: the address-derived pattern generator
-(PATT-01, D-01/D-02) and the four-bucket byte-mismatch fingerprint
-classifier (PATT-02, D-03/D-04). All tests operate on hand-built byte
-arrays -- no serial I/O, no EpromOperator, no hardware.
+and the four-bucket byte-mismatch fingerprint classifier. All tests operate
+on hand-built byte arrays -- no serial I/O, no EpromOperator, no hardware.
 
 Test taxonomy:
 
-  Pattern generator (PATT-01)
+  Pattern generator
     test_address_fold_byte_zero              -> 0
     test_address_fold_byte_high_bit_folds     -> A8 folds into low byte
     test_generate_pattern_region_parameterized -> len + per-byte derivation
     test_generate_pattern_high_base_differs   -> no full-chip assumption
     test_prepass_images                       -> (0x00*n, 0xFF*n)
 
-  Fingerprint classifier (PATT-02)
+  Fingerprint classifier
     test_fp_blank_near_all_ff                 -> "blank/contact"
     test_fp_address_line_bit_a8               -> "address-line", line==8
     test_fp_address_line_absolute_addr_base   -> addr_base clustering
     test_fp_transport_scattered_repeatable    -> "transport"
     test_fp_indeterminate_ambiguous           -> "indeterminate" (never coerced)
     test_fingerprint_evidence_fields          -> evidence dict shape
-
-References:
-  - .planning/phases/108-test-plan-engine-address-derived-pattern-fingerprint/108-02-PLAN.md
-  - .planning/phases/108-test-plan-engine-address-derived-pattern-fingerprint/108-RESEARCH.md
-    §Deep-Dive 1 (Fingerprint Classifier Signature Math, D-04, PATT-02)
-  - .planning/phases/108-test-plan-engine-address-derived-pattern-fingerprint/108-PATTERNS.md
-    §Pure functions (copy verbatim) + Pattern 5 (byte-diff-offset reuse)
-  - .planning/phases/108-test-plan-engine-address-derived-pattern-fingerprint/108-CONTEXT.md
-    D-01/D-02/D-03/D-04
 """
 
 from pathlib import Path
@@ -46,11 +36,11 @@ import pytest
 from firestarter.chip_test import (
     _DEFAULT_REGION,
     _DESTRUCTIVE_GATE_REASON,
-    _MAX_FULL_DEVICE_LENGTH,  # test-internal: 260821-wna D-E sanity ceiling
+    _MAX_FULL_DEVICE_LENGTH,  # test-internal: full-device sanity ceiling
     _PROTOCOL_FLASH4,  # test-internal: reused protocol id constant
     _SDP_LEG_STEP_ORDER,
     _UV_WRITE_REGION_LENGTH,
-    FP_ADDRESS_LINE,  # test-internal: 206-02 compare-evidence classification
+    FP_ADDRESS_LINE,  # test-internal: compare-evidence classification
     OP_BLANK_CHECK,
     OP_ERASE,
     OP_ID,
@@ -58,9 +48,9 @@ from firestarter.chip_test import (
     OP_VERIFY,
     OP_WRITE,
     OP_WRITE_PARTIAL,
-    REGION_POLICY_FIXED,  # test-internal: 260821-wna region-policy vocab
-    REGION_POLICY_FULL_DEVICE,  # test-internal: 260821-wna region-policy vocab
-    REGION_POLICY_UV_SLOT,  # test-internal: 260821-wna region-policy vocab
+    REGION_POLICY_FIXED,  # test-internal: region-policy vocab
+    REGION_POLICY_FULL_DEVICE,  # test-internal: region-policy vocab
+    REGION_POLICY_UV_SLOT,  # test-internal: region-policy vocab
     STATUS_COMPLETE,
     STATUS_ERROR,
     STATUS_SKIP,
@@ -75,10 +65,10 @@ from firestarter.chip_test import (
     WriteTarget,
     _aggregate_cycle_results,
     _dispatch_id,
-    _dispatch_multi_run,  # test-internal: fail-closed dispatch proof (121-02)
+    _dispatch_multi_run,  # test-internal: fail-closed dispatch proof
     _dispatch_read,
-    _dispatch_step,  # test-internal: fail-closed dispatch proof (121-02)
-    _id_step_closes_gate,  # test-internal: destructive-write safety gate (178-02)
+    _dispatch_step,  # test-internal: fail-closed dispatch proof
+    _id_step_closes_gate,  # test-internal: destructive-write safety gate
     _synthesized_match_fingerprint,
     _write_region_for,
     address_fold_byte,
@@ -87,7 +77,7 @@ from firestarter.chip_test import (
     derive_plan,
     generate_pattern,
     is_uv_eprom,
-    mask_write_pattern,  # test-internal: 260821-wna D-A masking arithmetic
+    mask_write_pattern,  # test-internal: masking arithmetic
     prepass_images,
     run_plan,
     run_status,
@@ -168,7 +158,7 @@ def test_fp_address_line_bit_a8():
 def test_fp_address_line_absolute_addr_base():
     # Same fault pattern, but the region does NOT start at 0 -- proves the
     # classifier clusters on the ABSOLUTE address (addr_base + offset), not
-    # the raw offset (Pitfall 3).
+    # the raw offset.
     addr_base = 0x8000
     length = 0x400
     expected = generate_pattern(addr_base, length)
@@ -247,8 +237,7 @@ def test_fingerprint_evidence_fields():
 
 # Real chips pulled from the shipped chip_database.json via
 # EpromDatabase(skip_local_override=True) (no ~/.firestarter, no serial) --
-# same seam as tests/test_validate_family_cmd.py. Names/protocols/chip-ids
-# verified against the live DB this session (RESEARCH.md Deep-Dive 2):
+# same seam as tests/test_validate_family_cmd.py. Names/protocols/chip-ids:
 #   AE29F1008    -- protocol 0x05 (flash4), Flash/EEPROM, FLAG_CAN_ERASE clear
 #   AM2716       -- protocol 0x0B, UV-EPROM, chip-id sentinel 0 (no real id)
 #   M8720        -- protocol 0x08, EEPROM, chip-id sentinel 0 (no real id)
@@ -259,8 +248,8 @@ def test_fingerprint_evidence_fields():
 
 
 def test_is_uv_eprom_exact_301_over_real_db():
-    # Enumerate the real database rather than hardcoding a spot check, so a
-    # future DB change that moves the count is caught (acceptance criterion).
+    # Enumerate the real database, so a DB change that moves the count is
+    # caught.
     eproms = REAL_DB.get_eproms()
     assert sum(1 for e in eproms if is_uv_eprom(e)) == 304
 
@@ -334,7 +323,7 @@ def test_derive_plan_reads_via_get_eprom_and_convert_to_programmer_only():
 
 def test_derive_plan_never_calls_resolve_chip(monkeypatch):
     # Belt-and-suspenders: patch resolve_chip in chip_resolver and assert it
-    # is never invoked by derive_plan (Pitfall 2 / T-108-06).
+    # is never invoked by derive_plan.
     import firestarter.chip_resolver as chip_resolver_mod
 
     spy = Mock(side_effect=AssertionError("resolve_chip must not be called"))
@@ -428,8 +417,8 @@ def test_derive_plan_eeprom_erase_supported_when_can_erase_set():
 
 def test_derive_plan_blank_check_na_for_sram_chip():
     # DS1220(RW) -- protocol 0x28, SRAM. derive_plan must own this NA
-    # decision up front (RESEARCH nuance recommendation (a)), not rely on
-    # the operator's own check_eprom_blank short-circuit.
+    # verdict up front, not rely on the operator's own check_eprom_blank
+    # short-circuit.
     full = REAL_DB.get_eprom("DS1220(RW)")
     assert full["electrical-type"] == "SRAM"
 
@@ -500,11 +489,9 @@ def test_derive_plan_destructive_flag_strips_not_annotates():
     plan_destructive = derive_plan("M8720", REAL_DB, write_scope="full")
     ops_destructive = [s.op for s in plan_destructive.steps]
 
-    # Quick task 260807-kaq moved this assertion's write_scope="full" order:
     # M8720 has an executable erase step (protocol 0x08, FLAG_CAN_ERASE set),
-    # so blank-check now runs AFTER erase instead of before write -- it
-    # doubles as erase's own oracle instead of reporting the chip's
-    # pre-existing (pre-erase) state as a false BAD.
+    # so blank-check runs AFTER erase -- it doubles as erase's own oracle
+    # instead of reporting the chip's pre-erase state as a false BAD.
     assert ops_destructive == [
         "id",
         "read",
@@ -576,7 +563,7 @@ def test_derive_plan_partial_write_region_uv_memory_size():
 
 def test_derive_plan_partial_write_region_missing_memory_size_falls_back():
     # write_scope="partial" on a chip with memory-size 0/missing yields the
-    # engine default (0, 256) (acceptance criterion) -- proven via a spy DB
+    # engine default (0, 256) -- proven via a spy DB
     # since every real DB entry carries a real memory-size.
     full = {"electrical-type": "UV-EPROM", "protocol-id": 7}  # no memory-size key
     prog = {"algorithm": 7, "flags": 0, "chip-id": 0}
@@ -589,8 +576,8 @@ def test_derive_plan_partial_write_region_missing_memory_size_falls_back():
     assert write_step.write_region == (0, 256)
 
 
-# region_policy (quick task 260821-wna, D-A..D-F): derive_plan decides the
-# region POLICY, purely from the DB. No chip access anywhere in this block.
+# region_policy: derive_plan decides the region POLICY, purely from the DB.
+# No chip access anywhere in this block.
 
 
 def test_derive_plan_full_device_region_non_uv_eeprom():
@@ -609,8 +596,8 @@ def test_derive_plan_full_device_region_non_uv_eeprom():
 def test_derive_plan_full_device_region_flash4_carves_boot_blocks():
     # W29C040 (Flash/EEPROM, protocol 5, 524288 B): full-device region minus
     # the two 16 KiB boot blocks, and a reason naming the exclusion even
-    # though this is a SUCCESSFUL carve-out (D-D: the exclusion is stated
-    # and visible, not merely a refusal-path artifact).
+    # though this is a SUCCESSFUL carve-out (the exclusion is stated and
+    # visible, not merely a refusal-path artifact).
     plan = derive_plan("W29C040", REAL_DB, write_scope="full")
     write_step = _step(plan, "write")
     assert write_step.region_policy == REGION_POLICY_FULL_DEVICE
@@ -641,8 +628,8 @@ def test_derive_plan_full_device_region_flash4_whole_device_boot_block_falls_bac
 
 def test_derive_plan_uv_full_scope_uses_uv_slot_policy_and_permits_full_device():
     # M27C512 (UV, 65536 B): region_policy uv-slot, write_region is the
-    # FIRST slot candidate (top-anchored, unchanged from pre-task
-    # behaviour), and full_device_permitted is True at "full" (D-C).
+    # FIRST slot candidate (top-anchored), and full_device_permitted is True
+    # at "full".
     plan = derive_plan("M27C512", REAL_DB, write_scope="full")
     write_step = _step(plan, "write")
     verify_step = _step(plan, "verify")
@@ -654,8 +641,8 @@ def test_derive_plan_uv_full_scope_uses_uv_slot_policy_and_permits_full_device()
 
 def test_derive_plan_uv_partial_scope_forbids_full_device_outcome():
     # Same first slot candidate as "full", but full_device_permitted is
-    # False -- the scope literal forbids the D-C full-device-if-blank
-    # outcome regardless of chip state.
+    # False -- the scope literal forbids the full-device-if-blank outcome
+    # regardless of chip state.
     plan = derive_plan("M27C512", REAL_DB, write_scope="partial")
     write_step = _step(plan, "write-partial")
     assert write_step.region_policy == REGION_POLICY_UV_SLOT
@@ -664,10 +651,9 @@ def test_derive_plan_uv_partial_scope_forbids_full_device_outcome():
 
 
 def test_derive_plan_sdp_leg_keeps_fixed_region_at_full_scope():
-    # The six SDP-leg steps keep the region they get today at the same
-    # scope -- (0, 256) at full for AT28C256 -- and carry region_policy
-    # fixed. They are never widened to the full device even though the
-    # chip's OWN write step now is.
+    # The six SDP-leg steps keep the fixed region -- (0, 256) at full for
+    # AT28C256 -- and carry region_policy fixed. They are never widened to
+    # the full device even though the chip's OWN write step is.
     plan = derive_plan("AT28C256", REAL_DB, write_scope="full")
     write_step = _step(plan, "write")
     assert write_step.write_region == (0, 32768)  # the chip's own write IS widened
@@ -680,8 +666,8 @@ def test_derive_plan_sdp_leg_keeps_fixed_region_at_full_scope():
 @pytest.mark.parametrize("hostile_mem_size", [1 << 40, 300, None, 0])
 def test_derive_plan_hostile_memory_size_never_widens_the_window(hostile_mem_size):
     # A hostile DB dict never widens the window: the write step falls back
-    # to region_policy fixed with the pre-existing small region and a
-    # stated reason (T-wna-01).
+    # to region_policy fixed with the default small region and a stated
+    # reason.
     full = {
         "electrical-type": "EEPROM",
         "memory-size": hostile_mem_size,
@@ -716,10 +702,9 @@ def test_derive_plan_full_device_region_at_sanity_ceiling_is_honoured():
     assert write_step.write_region == (0, _MAX_FULL_DEVICE_LENGTH)
 
 
-# The no-chip-access invariant with region_policy in play is already pinned
-# by `test_derive_plan_reads_via_get_eprom_and_convert_to_programmer_only`
-# above (unmodified by this task) -- it exercises the same derive_plan code
-# path this task changed and stays green, so no separate leg is added here.
+# The no-chip-access invariant with region_policy in play is pinned by
+# `test_derive_plan_reads_via_get_eprom_and_convert_to_programmer_only`
+# above -- it exercises the same derive_plan code path.
 
 
 @pytest.mark.parametrize(
@@ -733,7 +718,7 @@ def test_derive_plan_full_device_region_at_sanity_ceiling_is_honoured():
 )
 def test_derive_plan_is_uv_wired_from_is_uv_eprom(name, expected_is_uv):
     # Proven through derive_plan (NOT by calling is_uv_eprom directly) so
-    # the wiring itself is proven, using the four-chip table from Task 1.
+    # the wiring itself is proven, using the four-chip table above.
     scope = "partial" if expected_is_uv else "full"
     plan = derive_plan(name, REAL_DB, write_scope=scope)
     assert plan.is_uv is expected_is_uv
@@ -961,10 +946,9 @@ def test_id_mismatch_does_not_gate_non_destructive_steps():
 
 
 def test_blank_check_step_records_pass_verdict_when_operator_returns_zero():
-    """202-05 D-10: `check_eprom_blank` now returns an int (0 == blank, the
-    same convention `verify_eprom` adopted in 202-01). A mocked operator
-    returning 0 must record the passing OK verdict through the dispatch's
-    `== 0` adapter."""
+    """`check_eprom_blank` returns an int (0 == blank, the same convention as
+    `verify_eprom`). A mocked operator returning 0 must record the passing
+    OK verdict through the dispatch's `== 0` adapter."""
     operator = mock_operator(check_eprom_blank=0)
     plan = _plan_with_steps(Step(op=OP_BLANK_CHECK, supported=True, reason=""))
 
@@ -985,12 +969,12 @@ def test_blank_check_step_records_bad_verdict_when_operator_returns_one():
 
 
 def test_blank_check_verdict_2_is_skipped_with_status_error():
-    """Phase 206 Task 2 (D-01): a transport/hardware refusal reported
-    through `check_eprom_blank`'s own int contract -- verdict 2, distinct
-    from a raised `SerialError`/`HardwareOperationError` -- must land on
-    `VERDICT_SKIPPED` + `STATUS_ERROR`, the same two-axis vocabulary
-    `_run_step_untimed`'s transport arm already uses. Never `VERDICT_BAD`,
-    which would misreport a rig fault as a chip finding."""
+    """A transport/hardware refusal reported through `check_eprom_blank`'s
+    own int contract -- verdict 2, distinct from a raised
+    `SerialError`/`HardwareOperationError` -- must land on `VERDICT_SKIPPED`
+    + `STATUS_ERROR`, the same two-axis vocabulary `_run_step_untimed`'s
+    transport arm uses. Never `VERDICT_BAD`, which would misreport a rig
+    fault as a chip finding."""
     operator = mock_operator(check_eprom_blank=2)
     plan = _plan_with_steps(Step(op=OP_BLANK_CHECK, supported=True, reason=""))
 
@@ -1003,9 +987,9 @@ def test_blank_check_verdict_2_is_skipped_with_status_error():
 
 def test_blank_check_verdict_1_stays_bad():
     """The paired negative, pinned on BOTH axes: a non-UV step reading
-    verdict 1 (genuinely not blank) still reports `VERDICT_BAD`, and now
-    explicitly `STATUS_COMPLETE` -- this run executed validly, the chip
-    just was not blank."""
+    verdict 1 (genuinely not blank) still reports `VERDICT_BAD`, with
+    `STATUS_COMPLETE` -- this run executed validly, the chip just was not
+    blank."""
     operator = mock_operator(check_eprom_blank=1)
     plan = _plan_with_steps(Step(op=OP_BLANK_CHECK, supported=True, reason=""))
 
@@ -1018,10 +1002,9 @@ def test_blank_check_verdict_1_stays_bad():
 
 def test_blank_check_verdict_1_on_a_uv_prewrite_stays_skipped_complete():
     """A UV part's pre-write blank check reading verdict 1 is an expected,
-    operator-actionable finding about a used part -- unchanged by this
-    task -- and must be told apart from a genuine verdict-2 transport fault
-    by the status axis alone: both read `VERDICT_SKIPPED`, but this one is
-    `STATUS_COMPLETE`."""
+    operator-actionable finding about a used part, and must be told apart
+    from a genuine verdict-2 transport fault by the status axis alone: both
+    read `VERDICT_SKIPPED`, but this one is `STATUS_COMPLETE`."""
     operator = mock_operator(check_eprom_blank=1)
     plan = _plan_with_steps(
         Step(op=OP_BLANK_CHECK, supported=True, reason="", uv_prewrite=True)
@@ -1035,15 +1018,13 @@ def test_blank_check_verdict_1_on_a_uv_prewrite_stays_skipped_complete():
 
 
 def test_blank_check_carries_compare_evidence_without_a_fingerprint():
-    """Phase 206 Task 1 (DEVTEST-01): the blank-check step's `on_result`
-    callback captures the finalised `CompareResult` produced by
-    `_drive_region_compare` (Phase 203's already-shipped seam) into a NEW
-    additive `StepResult.compare_evidence` field carrying seven values --
-    `bad`, `compared`, `first_offset`, `first_actual`, `ff_count`,
-    `aborted` and the classification string. `StepResult.fingerprint`
-    stays `None` on this step: `dedup_fingerprint` hashes
-    `fingerprint.classification`, and a populated fingerprint here would
-    re-key every already-filed report (D-02)."""
+    """The blank-check step's `on_result` callback captures the finalised
+    `CompareResult` produced by `_drive_region_compare` into the
+    `StepResult.compare_evidence` field carrying seven values -- `bad`,
+    `compared`, `first_offset`, `first_actual`, `ff_count`, `aborted` and
+    the classification string. `StepResult.fingerprint` stays `None` on
+    this step: `dedup_fingerprint` hashes `fingerprint.classification`, and
+    a populated fingerprint here would re-key every already-filed report."""
     compare_result = CompareResult(
         total=512,
         compared=512,
@@ -1087,13 +1068,11 @@ def test_blank_check_carries_compare_evidence_without_a_fingerprint():
 
 
 def test_blank_check_compare_evidence_takes_the_last_captured_result():
-    """WR-01 (206-REVIEW): `_drive_region_compare` fires `on_result` at
-    most once per `check_eprom_blank` call today, so this is not live --
-    but `compare_evidence` must be built from the LAST captured
-    `CompareResult`, matching the "most recent/finalised" convention
-    `_aggregate_cycle_results` already uses, not the first, so a future
-    callee that reports more than once per call degrades to the final
-    result instead of silently going stale."""
+    """`compare_evidence` is built from the LAST captured `CompareResult`,
+    matching the "most recent/finalised" convention
+    `_aggregate_cycle_results` uses, not the first, so a callee that reports
+    more than once per call degrades to the final result instead of
+    silently going stale."""
     stale = CompareResult(
         total=512,
         compared=512,
@@ -1171,19 +1150,18 @@ def test_blank_check_compare_evidence_is_absent_when_the_step_never_ran():
     assert blank_result.compare_evidence is None
 
 
-"""The two-axis status vocabulary (178-CONTEXT.md D-01/D-02/D-12, 178-02):
-the measured non-changes -- the destructive-write gate, the `_skip_result`
-bypass, and the run-level fold -- plus the transport-fault arm's own
-verdict/status shape."""
+"""The two-axis status vocabulary: the destructive-write gate, the
+`_skip_result` bypass, and the run-level fold, plus the transport-fault
+arm's own verdict/status shape."""
 
 
 def test_transport_fault_carries_skipped_verdict_and_error_status():
     """A `SerialError` raised by the "read" step's operator method produces
     a `StepResult` carrying `verdict == VERDICT_SKIPPED`,
     `status == STATUS_ERROR`, a non-empty `reason`, and `error_code is
-    None` -- the D-01 shape: the chip-verdict axis never spends a `BAD` on
-    a fault that was never the chip's, while the run-validity axis still
-    records that this run did not execute validly."""
+    None`: the chip-verdict axis never spends a `BAD` on a fault that was
+    never the chip's, while the run-validity axis still records that this
+    run did not execute validly."""
     operator = mock_operator()
     operator.read_eprom.side_effect = SerialError("half-seated cable")
     plan = _plan_with_steps(Step(op=OP_READ, supported=True, reason=""))
@@ -1198,12 +1176,11 @@ def test_transport_fault_carries_skipped_verdict_and_error_status():
 
 
 def test_id_step_closes_gate_predicate_is_unchanged_by_the_status_axis():
-    """D-01: `_id_step_closes_gate` returns True for a `StepResult` carrying
+    """`_id_step_closes_gate` returns True for a `StepResult` carrying
     `verdict=VERDICT_SKIPPED, status=STATUS_ERROR`, and the gate depends on
     the verdict alone: no status value changes its answer. `marginal` and
     `NA` both leave this gate OPEN, which would admit a destructive write
-    against a chip whose identity was never confirmed -- `SKIPPED` was
-    chosen precisely so this predicate needs no edit at all."""
+    against a chip whose identity was never confirmed."""
     result = StepResult(
         op=OP_ID,
         verdict=VERDICT_SKIPPED,
@@ -1236,8 +1213,8 @@ def test_run_status_is_complete_when_no_step_errored():
 
 def _writes_bytes_to_output_file(data: bytes):
     """Build a `read_eprom` side_effect that writes `data` at the requested
-    ABSOLUTE offset (quick task 260821-wna, finding M-3), defaulting to
-    offset 0 when no `address_str` is supplied -- reproducing
+    ABSOLUTE offset, defaulting to offset 0 when no `address_str` is
+    supplied -- reproducing
     `_write_to_file`'s `file_handle.seek(address)` via the same
     `_parse_addr_or_size` helper `fake_chip.FakeChip` uses.
     """
@@ -1258,10 +1235,9 @@ def _writes_fill_at_requested_region(fill: int = 0xFF):
     """Build a `read_eprom` side_effect that answers ANY region request
     with `fill` repeated for the requested size, written at the requested
     ABSOLUTE offset -- models a virgin/blank chip for the execution-time
-    UV-slot probe walk (quick task 260821-wna, Task 4). Falls back to a
-    zero-length write when `size_str` is absent (the plain OP_READ step's
-    own whole-device call, which this helper is never used for in this
-    module -- kept total rather than partial for defensiveness).
+    UV-slot probe walk. Falls back to a zero-length write when `size_str` is
+    absent (the plain OP_READ step's own whole-device call, which this
+    helper is never used for in this module).
     """
     from .fake_chip import _parse_addr_or_size
 
@@ -1288,8 +1264,7 @@ def _alternating_read_side_effect(*call_returns: bool):
     divergence, and the leg isolates the verdict source from the divergence metric
     (`test_read_step_disagreement_is_divergence_metric_not_marginal` owns that job, with
     its own `_read_side_effect` that varies the payload per call and must stay separate
-    from this builder). `_writes_bytes_to_output_file` could not be reused here because
-    it always returns `True` and cannot express an alternating pass/fail sequence.
+    from this builder).
     """
     call_count = {"n": 0}
 
@@ -1340,7 +1315,7 @@ def _record_operator_calls(operator, calls, *methods):
 
 
 def test_write_and_verify_run_as_a_cycle_not_two_inner_loops():
-    """D-1: the ORDER is `write, verify, write, verify` -- not `write, write,
+    """The ORDER is `write, verify, write, verify` -- not `write, write,
     verify, verify`.
 
     This is the property the whole cycle loop exists for. A second write onto
@@ -1361,11 +1336,11 @@ def test_write_and_verify_run_as_a_cycle_not_two_inner_loops():
 
 
 def test_erasable_cycle_puts_the_erase_before_the_next_write():
-    """D-3, and the reason the erasable families are fixed by the cycle loop
-    ALONE, with no payload change: each cycle's erase blanks the part for the
-    NEXT cycle's write, so from cycle 2 on the write has full real work to do
-    even though the bytes are identical. The blank-check rides inside the
-    cycle and validates that erase every time round.
+    """The erasable families need only the cycle loop, with no payload
+    change: each cycle's erase blanks the part for the NEXT cycle's write,
+    so from cycle 2 on the write has full real work to do even though the
+    bytes are identical. The blank-check rides inside the cycle and
+    validates that erase every time round.
     """
     calls: list[str] = []
     operator = mock_operator()
@@ -1418,10 +1393,10 @@ def test_cycle_block_bounds_matches_each_family_plan_shape():
 
 
 def test_cycle_loop_reports_one_result_per_step_with_run_count_n():
-    """The aggregation contract that keeps the blast radius small: cycling
-    changes the EXECUTION order only. The report still sees one row per plan
-    step, `run_count` still counts operator calls, so the schema-1.7
-    disclosure, the banner counts and `dedup_fingerprint` are all untouched."""
+    """The aggregation contract: cycling changes the EXECUTION order only.
+    The report sees one row per plan step and `run_count` counts operator
+    calls, so the schema-1.7 disclosure, the banner counts and
+    `dedup_fingerprint` see the same shape as a run without cycles."""
     operator = mock_operator()
     plan = _plan_with_steps(
         Step(op=OP_WRITE, supported=True, reason="", destructive=True),
@@ -1487,7 +1462,7 @@ def test_a_bad_blank_check_does_not_force_a_read_back_on_a_passing_write():
     """The gate is PER STEP, not per run: a `blank-check` step reporting BAD
     must not force a fingerprint read-back on an unrelated passing `write`
     step in the same plan."""
-    # 202-05 D-10: 1 (not 0) is now check_eprom_blank's "not blank" verdict.
+    # 1 (not 0) is check_eprom_blank's "not blank" verdict.
     operator = mock_operator(check_eprom_blank=1)
     plan = _plan_with_steps(
         Step(op=OP_BLANK_CHECK, supported=True, reason=""),
@@ -1535,9 +1510,9 @@ def test_a_zero_length_write_region_synthesizes_a_match_with_no_read():
 
 
 def test_cycle_disagreement_still_reports_marginal():
-    """`marginal` moved from `_dispatch_multi_run` (which now sees one cycle at
-    a time) to the aggregation, with its MEANING unchanged: cycles that
-    disagree never fold to a confident OK/BAD."""
+    """The aggregation reports `marginal` (`_dispatch_multi_run` sees one
+    cycle at a time): cycles that disagree never fold to a confident
+    OK/BAD."""
     operator = mock_operator()
     operator.write_eprom.side_effect = [True, False]
     plan = _plan_with_steps(
@@ -1552,7 +1527,7 @@ def test_cycle_disagreement_still_reports_marginal():
 
 
 def test_allow_single_run_admits_runs_1_and_reports_run_count_1():
-    """The ONLY way past the fail-closed guard (quick task 260822-aq6).
+    """The ONLY way past the fail-closed guard.
 
     The sibling test above proves `runs=1` alone still fails the whole plan
     -- an accidentally mis-wired caller cannot silently forfeit the marginal
@@ -1560,14 +1535,13 @@ def test_allow_single_run_admits_runs_1_and_reports_run_count_1():
     forfeit is RECORDED: `run_count == 1` is what every disclosure surface
     and `repeat_policy_tag` read to say so.
 
-    ONE `read_eprom` call, not two (Phase 177, PRUNE-01/PRUNE-02): the
-    single policy-governed read from `_dispatch_read` is the only call --
-    the write step's OWN cycle passed cleanly (a single run with nothing to
-    disagree with, and no prior cycle to have failed), so its fingerprint
-    is synthesized with no additional device I/O. The read-back has never
-    been part of the repeat policy and `--fast` does not remove it for a
-    step that FAILS; a passing `--fast` write now costs exactly what a
-    passing full-repeat write costs -- zero extra reads.
+    ONE `read_eprom` call, not two: the single policy-governed read from
+    `_dispatch_read` is the only call -- the write step's OWN cycle passed
+    cleanly (a single run with nothing to disagree with, and no prior cycle
+    to have failed), so its fingerprint is synthesized with no additional
+    device I/O. The read-back is not part of the repeat policy and `--fast`
+    does not remove it for a step that FAILS; a passing `--fast` write costs
+    exactly what a passing full-repeat write costs -- zero extra reads.
     """
     operator = mock_operator()
     plan = _plan_with_steps(
@@ -1603,7 +1577,7 @@ def test_single_run_write_cannot_report_marginal():
     """The cost of `--fast`, proven rather than asserted in prose.
 
     Identical operator to `test_marginal_on_disagreeing_write_runs` below
-    (write#1 True, write#2 False -- the AM27C020 case). At `runs=2` that is
+    (write#1 True, write#2 False). At `runs=2` that is
     `marginal`. At `runs=1` the second outcome is never sampled, so the step
     reports a confident OK and the divergence is INVISIBLE. This is exactly
     what the `--fast` help text warns about.
@@ -1695,13 +1669,13 @@ def test_repeat_policy_tag_ignores_steps_that_never_ran():
     )
 
 
-# coverage_tag (quick-devtest-coverage-dedup, follow-up to 260821-wna)
+# coverage_tag
 
 
 def _write_target_result(region_policy, *, region=(0xFF00, 256)):
     """A directly-constructed write-shaped `StepResult` carrying a real
     `WriteTarget` under `region_policy` -- `coverage_tag`'s only input
-    besides the op vocabulary it deliberately never reads."""
+    besides the op vocabulary it never reads."""
     import firestarter.chip_test as chip_test_mod
 
     target = WriteTarget(
@@ -1805,7 +1779,7 @@ def test_resolve_error_name_never_raises_over_the_unnamed_range():
 
 def test_marginal_on_disagreeing_write_runs():
     operator = mock_operator()
-    # write#1 True, write#2 False -- the AM27C020 write#1/write#2 case.
+    # write#1 True, write#2 False.
     operator.write_eprom.side_effect = [True, False]
     plan = _plan_with_steps(
         Step(op=OP_WRITE, supported=True, reason="", destructive=True)
@@ -1845,7 +1819,7 @@ def test_agreeing_destructive_runs_report_confident_bad():
 
 def test_marginal_on_disagreeing_verify_runs():
     operator = mock_operator()
-    # 202-01 D-10: int, 0 == match, 1 == mismatch.
+    # verify_eprom returns an int: 0 == match, 1 == mismatch.
     operator.verify_eprom.side_effect = [0, 1]
     plan = _plan_with_steps(Step(op=OP_VERIFY, supported=True, reason=""))
     results = run_plan(plan, operator, REAL_DB, runs=2)
@@ -1855,11 +1829,11 @@ def test_marginal_on_disagreeing_verify_runs():
 
 
 def test_verify_verdict_2_is_skipped_with_status_error():
-    """The paired D-01 case on the verify dispatch arm: `verify_eprom`
-    returning 2 on any run must land the step on `VERDICT_SKIPPED` +
-    `STATUS_ERROR`, selected BEFORE the `diverged` (marginal) test -- a rig
-    that could not complete the compare has not produced a disagreement
-    worth naming `marginal`."""
+    """The paired case on the verify dispatch arm: `verify_eprom` returning
+    2 on any run must land the step on `VERDICT_SKIPPED` + `STATUS_ERROR`,
+    selected BEFORE the `diverged` (marginal) test -- a rig that could not
+    complete the compare has not produced a disagreement worth naming
+    `marginal`."""
     operator = mock_operator()
     operator.verify_eprom.return_value = 2
     plan = _plan_with_steps(Step(op=OP_VERIFY, supported=True, reason=""))
@@ -1871,10 +1845,10 @@ def test_verify_verdict_2_is_skipped_with_status_error():
 
 
 def test_verify_verdict_2_stops_the_multi_run_loop_after_the_first_run():
-    """WR-02 (206-REVIEW): a verdict-2 run leaves the link in a faulted
-    state, so a second verify pass buys no additional information and
-    costs a full read/compare's worth of device I/O. `side_effect=[2, 0]`
-    proves the break fires: a second call would consume the `0`.
+    """A verdict-2 run leaves the link in a faulted state, so a second
+    verify pass buys no additional information and costs a full
+    read/compare's worth of device I/O. `side_effect=[2, 0]` proves the
+    break fires: a second call would consume the `0`.
 
     `run_count` still reports the nominal policy (2), not the executed
     count: `repeat_policy_tag` keys on `run_count == 1`, and an early
@@ -1896,7 +1870,7 @@ def test_verify_verdict_2_stops_the_multi_run_loop_after_the_first_run():
 
 def test_verify_verdict_1_stays_bad():
     """The paired negative on BOTH axes: a mismatch (verdict 1 on every
-    run) still reports `VERDICT_BAD`, now explicitly `STATUS_COMPLETE` --
+    run) still reports `VERDICT_BAD`, with `STATUS_COMPLETE` --
     the compare completed validly and found a real mismatch."""
     operator = mock_operator()
     operator.verify_eprom.return_value = 1
@@ -1909,10 +1883,9 @@ def test_verify_verdict_1_stays_bad():
 
 
 def test_verify_verdict_2_performs_no_fingerprint_read_back():
-    """D-04's floor, pinned directly: a verdict-2 verify performs NO
-    fingerprint read-back -- the same link that just failed cannot produce
-    one -- and the attached fingerprint is `None`, the same value a
-    best-effort `_read_region` failure already produces today."""
+    """A verdict-2 verify performs NO fingerprint read-back -- the same link
+    that just failed cannot produce one -- and the attached fingerprint is
+    `None`, the same value a best-effort `_read_region` failure produces."""
     operator = mock_operator()
     operator.verify_eprom.return_value = 2
     plan = _plan_with_steps(Step(op=OP_VERIFY, supported=True, reason=""))
@@ -1923,7 +1896,7 @@ def test_verify_verdict_2_performs_no_fingerprint_read_back():
     assert verify_result.fingerprint is None
 
 
-# Fail-closed dispatch on an unmapped op (T-121-05/06/07, 121-02 Task 1)
+# Fail-closed dispatch on an unmapped op
 
 _UNMAPPED_OP = "unmapped-op-for-fail-closed-proof"
 
@@ -2046,20 +2019,19 @@ def test_run_plan_sampler_exception_does_not_abort_write_step():
     write_result = _result(results, OP_WRITE)
     # The write step's verdict is still computed purely from the operator
     # outcome -- a sampler exception is swallowed, never surfacing as BAD
-    # or aborting the step (Pitfall 1 extended to the sampler).
+    # or aborting the step.
     assert write_result.verdict == VERDICT_OK
     assert write_result.run_count == 2
     assert operator.write_eprom.call_count == 2
 
 
 def test_dispatch_id_pass_records_the_echoed_expected_id():
-    """RPT-A5/RPT-A1: on a PASS, `check_eprom_id`'s OK reply carries no id
-    back from the firmware, so the value it returns is the host's OWN
-    expected id echoed out of the command dict -- `chip_id_detected` on a
-    pass therefore EQUALS the expected id by construction, and is the echo
-    the check was verified against, never an independent read-back. This is
-    the measured basis for the console `chip_id` row staying one-sided on
-    agreement (D-10)."""
+    """On a PASS, `check_eprom_id`'s OK reply carries no id back from the
+    firmware, so the value it returns is the host's OWN expected id echoed
+    out of the command dict -- `chip_id_detected` on a pass therefore EQUALS
+    the expected id by construction, and is the echo the check was verified
+    against, never an independent read-back. So the console `chip_id` row
+    stays one-sided on agreement."""
     operator = Mock()
     operator.check_eprom_id.return_value = (True, 0x1F65)
     result = _dispatch_id("m27c512", {"chip-id": 0x1F65}, operator)
@@ -2071,8 +2043,7 @@ def test_dispatch_id_pass_records_the_echoed_expected_id():
 
 def test_dispatch_id_mismatch_records_the_firmware_reported_id():
     """A mismatching id check yields `chip_id_detected` equal to the id the
-    firmware actually reported, and a `reason` byte-identical to the string
-    base produces (D-23 -- the human sentence never changes)."""
+    firmware actually reported, and the fixed mismatch `reason` sentence."""
     operator = Mock()
     operator.check_eprom_id.return_value = (True, 0x1234)
     result = _dispatch_id("m27c512", {"chip-id": 0x1F65}, operator)
@@ -2084,8 +2055,7 @@ def test_dispatch_id_mismatch_records_the_firmware_reported_id():
 
 def test_dispatch_id_not_ok_with_no_id_leaves_chip_id_detected_none():
     """A `check_eprom_id` returning `(False, None)` yields
-    `chip_id_detected is None` and the not-OK reason, byte-identical to
-    base (D-23)."""
+    `chip_id_detected is None` and the fixed not-OK reason."""
     operator = Mock()
     operator.check_eprom_id.return_value = (False, None)
     result = _dispatch_id("m27c512", {"chip-id": 0x1F65}, operator)
@@ -2118,13 +2088,9 @@ def test_read_step_disagreement_is_divergence_metric_not_marginal():
 
 
 def test_read_step_agreement_records_a_zero_bad_divergence_mapping():
-    """D-11 (mirroring PRUNE-03): the previous claim here -- `divergence` is
-    ABSENT on an agreeing read (`assert not read_result.divergence`) -- was
-    DELIBERATELY falsified by this change. `None` used to conflate two
-    different facts: "compared and matched" and "never compared". Phase
-    180's D-06 cited this test as covering the agreeing case; the agreeing
-    case is STILL covered here, by the stronger assertion that a real
-    zero-bad mapping is recorded rather than nothing."""
+    """An agreeing read records a real zero-bad divergence mapping, not
+    `None`: `None` means "never compared", and the mapping means "compared
+    and matched"."""
     operator = mock_operator()
     operator.read_eprom.side_effect = _writes_bytes_to_output_file(b"\xaa" * 32)
     plan = _plan_with_steps(Step(op=OP_READ, supported=True, reason=""))
@@ -2171,10 +2137,9 @@ def test_agreeing_and_diverging_divergence_mappings_share_the_same_key_set():
 def test_a_single_run_and_an_all_empty_read_leave_divergence_none():
     """The outer `len(run_bytes) >= 2 and any(run_bytes)` gate is what
     preserves `None`-means-no-comparison-was-possible for `--fast` (one
-    run) and for a failed read (all-empty bytes) -- D-11 changes only the
-    inner branch, never this gate. Calls `_dispatch_read` directly (rather
-    than through `run_plan`, which refuses `runs < 2` at the plan level) --
-    the same seam `test_read_step_disagreement_is_divergence_metric_not_marginal`'s
+    run) and for a failed read (all-empty bytes). Calls `_dispatch_read`
+    directly (rather than through `run_plan`, which refuses `runs < 2` at
+    the plan level) -- the same seam `test_read_step_disagreement_is_divergence_metric_not_marginal`'s
     siblings above call through `run_plan` for, since a single-run read is
     the one shape `run_plan` itself cannot produce."""
     operator = mock_operator()
@@ -2195,11 +2160,9 @@ def test_a_single_run_and_an_all_empty_read_leave_divergence_none():
 
 
 def test_the_agreeing_branch_never_calls_the_per_byte_diff_primitive(monkeypatch):
-    """The cheapest honest proof of the non-call (D-11's own justification):
-    the sha equality already proves zero mismatches, so the agreeing branch
-    must derive its five values without walking the whole compared region
-    through `compare.diff_summary` (the primitive `_diff_offsets` retired
-    into, 202-03 D-02)."""
+    """The sha equality already proves zero mismatches, so the agreeing
+    branch must derive its five values without walking the whole compared
+    region through `compare.diff_summary`."""
     from firestarter import chip_test as ct
 
     def _boom(*_args, **_kwargs):
@@ -2251,15 +2214,15 @@ def test_aggregate_cycle_results_preserves_a_zero_bad_divergence_mapping():
 
 
 def test_read_step_last_run_failure_yields_bad():
-    """Roadmap criterion 3's positive half, leg 1: a failing LAST full read
-    yields VERDICT_BAD, proven through the real `run_plan` -- `_dispatch_read`
-    is never called directly, since Phase 178's transport arm keys on
-    exceptions rather than a `False` return and nothing else would
-    intercept it. `test_read_step_disagreement_is_divergence_metric_not_marginal`
-    and `test_read_step_agreement_no_divergence_recorded` already cover
-    criterion 3's negative half (two diverging or two agreeing reads never
-    flip the verdict to MARGINAL); this leg and its sibling below are the
-    positive half neither one covers. Alone, this leg only shows a failing
+    """Positive half, leg 1: a failing LAST full read yields VERDICT_BAD,
+    proven through the real `run_plan` -- `_dispatch_read` is never called
+    directly, since the transport arm keys on exceptions rather than a
+    `False` return and nothing else would intercept it.
+    `test_read_step_disagreement_is_divergence_metric_not_marginal` and
+    `test_read_step_agreement_records_a_zero_bad_divergence_mapping` cover
+    the negative half (two diverging or two agreeing reads never flip the
+    verdict to MARGINAL); this leg and its sibling below are the positive
+    half neither one covers. Alone, this leg only shows a failing
     last read gives a bad verdict -- it takes the sibling leg to show WHICH
     run's result the verdict actually reads.
     """
@@ -2274,10 +2237,9 @@ def test_read_step_last_run_failure_yields_bad():
 
 
 def test_read_step_first_run_failure_with_passing_last_run_yields_ok():
-    """Roadmap criterion 3's positive half, leg 2: a failing FIRST read
-    with a passing LAST read yields VERDICT_OK, proven through the real
-    `run_plan` -- `_dispatch_read` is never called directly. This is the
-    leg that discriminates "the last full read" from "the first read" or
+    """Positive half, leg 2: a failing FIRST read with a passing LAST read
+    yields VERDICT_OK, proven through the real `run_plan` -- `_dispatch_read`
+    is never called directly. This is the leg that discriminates "the last full read" from "the first read" or
     from any fold across runs: together with the sibling leg above, it
     proves the read step's verdict is the last full read's return value
     and nothing else.
@@ -2314,7 +2276,7 @@ def test_write_step_attaches_fingerprint_with_region_start_addr_base():
 def test_write_step_fingerprint_addr_base_matches_region_start():
     operator = mock_operator()
     # Corrupt the read-back at every address where bit A8 is set -- proves
-    # the classifier clustered on addr_base + offset (Pitfall 3), matching
+    # the classifier clustered on addr_base + offset, matching
     # the write region start (0 in this engine's default region).
     from firestarter.chip_test import generate_pattern as _gen
 
@@ -2335,11 +2297,9 @@ def test_write_step_fingerprint_addr_base_matches_region_start():
 
 
 # Bench-free: `_write_region_for` is a pure selector over `(step, eprom_data)`,
-# no operator/DB call. The pre-121-06 implementation guessed UV-ness from
-# `eprom_data` (`electrical-type` or `algorithm == 0x0B`); these tests now
-# prove that guess is GONE, not merely bypassed -- the selector reads ONLY
-# `step.write_region` and `eprom_data` plays no role, even when `eprom_data`
-# is shaped exactly like the old UV-triggering dict.
+# no operator/DB call. The selector reads ONLY `step.write_region`;
+# `eprom_data` plays no role, even when it is shaped like a UV chip's dict
+# (`electrical-type` UV-EPROM or `algorithm == 0x0B`).
 
 
 def test_write_region_for_reads_step_carried_region():
@@ -2387,7 +2347,7 @@ def test_write_region_for_step_region_wins_over_bogus_eprom_data_width_hint():
 
 def test_addr_base_absolute_matches_region_start():
     # addr_base_absolute: the region start fed to generate_pattern equals
-    # the addr_base fed to classify_fingerprint (Pitfall 3) -- verified via
+    # the addr_base fed to classify_fingerprint -- verified via
     # the selector + generate_pattern's own consumption contract, bench-free.
     step = Step(op=OP_WRITE, supported=True, reason="", write_region=(1792, 256))
     start, length = _write_region_for(step, {})
@@ -2402,7 +2362,7 @@ def test_dispatch_multi_run_uses_selector_for_uv_chip():
     # Integration check: _dispatch_multi_run must pass the SAME absolute
     # `start` (as carried on the Step, the way derive_plan sets it) to both
     # generate_pattern and classify_fingerprint's addr_base when driving a
-    # UV-EPROM chip through run_plan (no lingering bare _WRITE_REGION_START
+    # UV-EPROM chip through run_plan (no bare _WRITE_REGION_START
     # inside the UV path, and no re-derivation from eprom_data).
     from firestarter.chip_test import generate_pattern as _gen
 
@@ -2432,9 +2392,9 @@ def test_dispatch_multi_run_uses_selector_for_uv_chip():
 def test_generate_pattern_and_classify_fingerprint_ignore_the_write_region(
     monkeypatch,
 ):
-    """202-03 (D-02): the two region-scoping constants never leak into the
-    pattern generator or the classifier: moving the write region changes
-    neither their output nor the streamed classification."""
+    """The two region-scoping constants never leak into the pattern
+    generator or the classifier: moving the write region changes neither
+    their output nor the streamed classification."""
     import firestarter.chip_test as chip_test_mod
 
     expected = chip_test_mod.generate_pattern(0x100, 512)
@@ -2457,9 +2417,9 @@ def test_generate_pattern_and_classify_fingerprint_ignore_the_write_region(
 
 def _capturing_write(captured: dict):
     """`operator.write_eprom` side_effect that captures the tmp source file's
-    bytes at call time (Task 3) -- `_dispatch_multi_run` deletes the tmp file
-    in its `finally` block once the run loop returns, so the bytes MUST be
-    read back from inside the call itself, not after `run_plan` returns."""
+    bytes at call time -- `_dispatch_multi_run` deletes the tmp file in its
+    `finally` block once the run loop returns, so the bytes MUST be read
+    back from inside the call itself, not after `run_plan` returns."""
 
     def _write(
         name: str, eprom_data: dict, source_path: str, *_args, **_kwargs
@@ -2496,11 +2456,7 @@ def test_write_region_via_run_plan_uses_the_plan_carried_window():
 
 
 def test_write_region_via_run_plan_uv_part_full_scope_uses_the_top_slot():
-    # So a UV part now receives the top slot at BOTH scopes, blank or not,
-    # which is what this test's ORIGINAL pre-D-C form asserted. The two
-    # superseded expectations, kept for the record:
-    #   pre-D-C   : captured["bytes"] == generate_pattern(65280, 256)   <- back
-    #   D-C era   : captured["bytes"] == generate_pattern(0, 65536)     <- gone
+    # A UV part receives the top slot at BOTH scopes, blank or not.
     name = "M27C512"
     expected_id = _real_expected_chip_id(name)
     plan = derive_plan(name, REAL_DB, write_scope="full")
@@ -2509,9 +2465,8 @@ def test_write_region_via_run_plan_uv_part_full_scope_uses_the_top_slot():
 
     operator = mock_operator()
     operator.check_eprom_id.return_value = (True, expected_id)
-    # Blank -- the state that used to trigger the full-device branch. It no
-    # longer changes the region at all, which is the point of this test.
-    # 202-05 D-10: check_eprom_blank now returns an int (0 == blank).
+    # Blank: a blank part does not change the region, which is the point of
+    # this test. check_eprom_blank returns an int (0 == blank).
     operator.check_eprom_blank.return_value = 0
     captured: dict = {}
     operator.write_eprom.side_effect = _capturing_write(captured)
@@ -2527,7 +2482,7 @@ def test_write_region_via_run_plan_uv_part_full_scope_uses_the_top_slot():
     assert write_result.write_target.masked is True
     assert write_result.write_target.current_source.startswith("probe read")
     # The LAST cycle's bytes are the fully-staged image, which on a virgin
-    # slot is exactly the unstaged masked pattern the pre-D-C form expected.
+    # slot is exactly the unstaged masked pattern.
     assert captured["bytes"] == mask_write_pattern(
         b"\xff" * 256, generate_pattern(65280, 256)
     )
@@ -2537,7 +2492,7 @@ def test_write_region_via_run_plan_uv_part_full_scope_uses_the_top_slot():
 
 def test_partial_write_gated_on_id_mismatch():
     # A mismatched chip-ID must gate the write-partial step exactly as it
-    # gates a full write (T-121-21) -- the load-bearing line is
+    # gates a full write -- the load-bearing line is
     # `write_eprom.assert_not_called()`; the SKIPPED verdict alone is not
     # sufficient proof (a verdict can be produced after the fact).
     name = "M27C512"
@@ -2633,8 +2588,7 @@ def test_count_applicable_n_equals_m_when_destructive():
 # guard-HONORING path) and calls only existing EpromOperator public methods;
 # it sets no VPP, builds no raw wire/command dict, passes no --force; a
 # firmware VPP-guard refusal is captured as a step finding, never silently
-# retried. This section asserts that property mechanically -- it does not
-# change run_plan's behavior (assert-only), except where noted.
+# retried. This section asserts that property mechanically.
 
 
 def test_safe02_routes_via_resolve_chip_for_every_executed_step(monkeypatch):
@@ -2736,50 +2690,29 @@ def test_safe02_only_known_operator_methods_no_attribute_error():
 
 
 def test_devtest01_0x0d_sweep_erase_is_supported_and_erase_eprom_is_called():
-    """DEVTEST-01 end-to-end sweep leg -- REVERSAL RECORD (Phase 153,
-    ERASE-03/ERASE-04). For a protocol-0x0D chip (AT28C256), `run_plan`
-    over a plan derived at `write_scope="full"` now produces a REAL,
-    supported, destructive erase step, and `operator.erase_eprom` IS
-    called (exactly once).
+    """End-to-end sweep for a protocol-0x0D chip (AT28C256): `run_plan` over
+    a plan derived at `write_scope="full"` produces a REAL, supported,
+    destructive erase step, and `operator.erase_eprom` IS called.
 
-    History: Phase 121 D-12's negative-call assertion (`erase_eprom`
-    never called) was the load-bearing line precisely because an NA
-    verdict alone did not prove nothing was dispatched -- a fabricated
-    erase could still have run behind an NA-reported result. Phase 153
-    restored FLAG_CAN_ERASE on all 84 algorithm-13 rows (`database.py`'s
-    REVERSAL RECORD) after `configure_eeprom28c` gained a real CMD_ERASE
-    dispatch arm (AN-0544B software chip erase) -- so `derive_plan`'s
-    erase arm (`can_erase and protocol != _PROTOCOL_FLASH4`) now takes the
-    supported branch for this chip. The same reasoning that made the
-    negative assertion load-bearing now makes the POSITIVE assertion
-    load-bearing: a supported verdict alone does not prove anything WAS
-    dispatched either.
+    `configure_eeprom28c` has a CMD_ERASE dispatch arm (AN-0544B software
+    chip erase), so `derive_plan`'s erase arm (`can_erase and protocol !=
+    _PROTOCOL_FLASH4`) takes the supported branch for this chip. A supported
+    verdict alone does not prove anything WAS dispatched, so the
+    positive-call assertion is the load-bearing line.
 
-    MEASURED DISCREPANCY, recorded rather than silently reconciled (the
-    project's own carried-forward convention): this plan's own text calls
-    for `erase_eprom.assert_called_once()`. Live-measured against
-    `run_plan`'s actual dispatch, that is false -- `OP_ERASE` is a member
-    of `_MULTI_RUN_OPS` (the write/erase/verify N>=2 disagreement-policy
-    set, D-06), and `run_plan`'s default `runs=2` means `_dispatch_multi_
-    run` calls `operator.erase_eprom()` twice, not once, exactly like the
-    write and verify steps already do. Asserting `assert_called_once()`
-    here would be false on this codebase and was rejected rather than
-    forced to pass. `erase_eprom.assert_called()` plus the exact
-    `call_count == 2` below is the honest positive-call assertion; both
-    calls' return values feed the same two-run disagreement check
-    write/verify already use, which is why the verdict resolves to OK
+    `OP_ERASE` is a member of `_MULTI_RUN_OPS` (the write/erase/verify N>=2
+    disagreement-policy set), and `run_plan`'s default `runs=2` means
+    `_dispatch_multi_run` calls `operator.erase_eprom()` twice, exactly like
+    the write and verify steps. Both calls' return values feed the same
+    two-run disagreement check, which is why the verdict resolves to OK
     rather than marginal.
 
-    v1.30 Phase 134 (plan 134-03) SDP-leg notes, unchanged by this
-    reversal: AT28C256 is a measured ALLOW chip (`sdp_capability` --
-    SDP-capable per infoic.xml INFOIC2PLUS flags bit 15), so `derive_plan`'s
+    AT28C256 is an ALLOW chip (`sdp_capability` -- SDP-capable per
+    infoic.xml INFOIC2PLUS flags bit 15), so `derive_plan`'s
     write_scope="full" plan carries the six real SDP-leg steps after
-    "erase" (LEG-01). Uses the read-back-capable
-    `sdp_aware_operator` double (not `mock_operator()`) so the
-    leg's read-back-equality oracle sees a real image rather than an
-    empty one, mirroring the sibling test below -- both AT28C256 sweeps
-    share one correctly-behaving double rather than two different levels
-    of realism for the same chip."""
+    "erase". Uses the read-back-capable `sdp_aware_operator` double (not
+    `mock_operator()`) so the leg's read-back-equality oracle sees a real
+    image rather than an empty one, mirroring the sibling test below."""
     name = "AT28C256"
     full = REAL_DB.get_eprom(name)
     assert full["protocol-id"] == 13  # 0x0D
@@ -2795,55 +2728,29 @@ def test_devtest01_0x0d_sweep_erase_is_supported_and_erase_eprom_is_called():
     erase_result = _result(results, OP_ERASE)
     assert erase_result.verdict == VERDICT_OK
     operator.erase_eprom.assert_called()
-    assert operator.erase_eprom.call_count == 2  # see MEASURED DISCREPANCY above
+    assert operator.erase_eprom.call_count == 2  # one call per run (runs=2)
 
 
 def test_devtest01_0x0d_all_ok_sweep_no_longer_tags_community_fail():
-    """DEVTEST-01 ladder leg: an all-OK protocol-0x0D sweep whose erase step
-    is NA no longer produces the `community-fail` ladder tag -- that
-    fabricated-erase-poisons-an-otherwise-passing-chip's-ladder-state bug is
-    exactly what DEVTEST-01 closes. The resulting `ladder_state` is the
+    """Ladder leg: an all-OK protocol-0x0D sweep does not produce the
+    `community-fail` ladder tag. The resulting `ladder_state` is the
     `community-reported` value, and `community-fail` is asserted absent.
 
-    v1.30 Phase 134 (plan 134-03) REPAIR, recorded rather than silently
-    patched: AT28C256 is a measured ALLOW chip, so this plan's
-    write_scope="full" run now ALSO executes the six real SDP-leg steps
-    (LEG-01) after "erase". `mock_operator()`'s `read_eprom` returns
-    `True` while writing NO file, so the SDP leg's oracle would see
-    `actual = b""`, the length gate (D-04) would fire, and every leg step
-    would report BAD -- turning this test's own `VERDICT_BAD not in
-    verdicts` assertion RED for a reason that has nothing to do with what
-    the test is meant to prove. Repaired, not weakened: swapped in
-    `sdp_aware_operator`, a stateful SDP-lock-aware double (mirrors
-    `tests/test_chip_test_sdp_leg.py::_readback_operator`'s shape, extended
-    with real lock/unlock state so a write genuinely blocked while locked
-    reports OK on write-inhibited) -- so a genuinely-all-OK sweep across
-    all twelve steps (six shipped + six SDP-leg) is genuinely all-OK. The
-    `VERDICT_BAD not in verdicts` assertion is UNCHANGED and still passes.
+    AT28C256 is an ALLOW chip, so the write_scope="full" run also executes
+    the six real SDP-leg steps after "erase". `mock_operator()`'s
+    `read_eprom` returns `True` while writing NO file, so the SDP leg's
+    oracle would see `actual = b""`, the length gate would fire, and every
+    leg step would report BAD. This test therefore uses
+    `sdp_aware_operator`, a stateful SDP-lock-aware double (the shape of
+    `tests/test_chip_test_sdp_leg.py::_readback_operator`, extended with
+    real lock/unlock state so a write blocked while locked reports OK on
+    write-inhibited) -- so an all-OK sweep across all twelve steps (six chip
+    steps + six SDP-leg) is all-OK.
 
-    ⚠ SECOND, DEEPER MEASURED FINDING, NOW SUPERSEDED AGAIN (Phase 177,
-    D-177-2/RK-174-05-p177-match-bucket-d4d6): v1.30 Phase 134 (plan 134-03)
-    measured that a genuinely-equal SDP-leg read-back (bad=0) fell through
-    `classify_fingerprint`'s then-four buckets to `indeterminate` (no
-    dedicated "perfect match" bucket existed), which tripped
-    `build_db_diff`'s `has_indeterminate_fingerprint` check (Phase 114
-    GRAD-01) and routed `ladder_state` to `_LADDER_NONE` ("") instead of
-    `_LADDER_COMMUNITY_REPORTED`. Phase 177 adds a `bad == 0 -> match`
-    bucket to `classify_fingerprint` (D-177-2), placed after the
-    `ff_ratio`/address-line tests so `blank/contact` stays unmoved. A
-    genuinely-equal SDP-leg read-back now classifies `match`, not
-    `indeterminate`, so `has_indeterminate_fingerprint` no longer trips for
-    a genuinely-successful ALLOW-chip run and `ladder_state` returns to
-    `_LADDER_COMMUNITY_REPORTED` -- the value this test asserted BEFORE
-    134-03's measured finding. DEVTEST-01's ORIGINAL claim (Phase 121) --
-    that a fabricated erase-NA no longer poisons the ladder state to
-    `community-fail` -- still holds and is what the first assertion below
-    proves; the intervening MEASURED-SUPERSEDED note from 134-03 is itself
-    now superseded, recorded here rather than silently dropped. See
-    177-01-SUMMARY.md for the re-key this finding is measured against; the
-    `MILESTONES.md` ledger row that recorded it was retired with the
-    cross-tree checker on 2026-09-08, and Phase 177's own archived record is
-    now the reference."""
+    A genuinely-equal SDP-leg read-back (bad=0) classifies `match` in
+    `classify_fingerprint`, not `indeterminate`, so `build_db_diff`'s
+    `has_indeterminate_fingerprint` check does not trip and `ladder_state`
+    is `_LADDER_COMMUNITY_REPORTED`."""
     from firestarter.diagnostic_report import build_db_diff
 
     name = "AT28C256"
@@ -2860,10 +2767,9 @@ def test_devtest01_0x0d_all_ok_sweep_no_longer_tags_community_fail():
 
 
 def test_r6_laundering_allow_plans_never_derive_an_empty_steps_list():
-    """R6 (LEG-17): `cli_handlers.py`'s `if not results: sys.exit(0)`
-    bypasses the exit composition entirely, so the honest discharge is
-    proving the PRECONDITION unreachable, not adding a code path: every
-    SDP-ALLOW chip's `write_scope="full"` plan derives a non-empty
+    """`cli_handlers.py`'s `if not results: sys.exit(0)` bypasses the exit
+    composition entirely, so this test proves the PRECONDITION unreachable:
+    every SDP-ALLOW chip's `write_scope="full"` plan derives a non-empty
     `Plan.steps`, so an ALLOW-chip run can never reach that guard.
     Additionally: if `results` genuinely were empty, `sdp_lock` was never
     called -- trivially true, since `run_plan` never dispatched a single
@@ -2900,12 +2806,12 @@ class _NonQualifyingEtype28CDatabase(EpromDatabase):
 
     `database.py`'s `convert_to_programmer` sets `FLAG_CAN_ERASE` only when
     `electrical-type in ("EEPROM", "Flash/EEPROM")`; every shipped
-    algorithm-13 row satisfies that, which is exactly why the
-    `_PROTOCOL_EEPROM_28C` reason arm is unreachable in production today.
-    "OTP" is a synthetic, clearly-non-real value chosen only because it is
-    outside the qualifying set, is not "UV-EPROM" (which would route to the
-    UV arm first), and is not in `_SRAM_FRAM_ETYPES` (which would route to
-    the blank-check SRAM/FRAM branch, irrelevant here but kept clean)."""
+    algorithm-13 row satisfies that, so the `_PROTOCOL_EEPROM_28C` reason
+    arm is unreachable with the shipped database. "OTP" is a synthetic,
+    clearly-non-real value: it is outside the qualifying set, is not
+    "UV-EPROM" (which would route to the UV arm first), and is not in
+    `_SRAM_FRAM_ETYPES` (which would route to the blank-check SRAM/FRAM
+    branch)."""
 
     def get_eprom(self, chip_name: str) -> dict | None:
         full = super().get_eprom(chip_name)
@@ -2920,9 +2826,7 @@ def test_protocol_eeprom_28c_arm_reachable_for_non_qualifying_etype():
     a `0x0D` row whose `electrical-type` is outside the qualifying set --
     every SHIPPED row qualifies (all 84 algorithm-13 rows carry
     `electrical-type` in {"EEPROM", "Flash/EEPROM"}), so this arm is
-    reachable only through a user override like this fixture. Without this
-    leg, restoring FLAG_CAN_ERASE on all shipped rows would leave the kept
-    arm untested dead code."""
+    reachable only through a user override like this fixture."""
     db = _NonQualifyingEtype28CDatabase(skip_local_override=True)
     full = db.get_eprom("AT28C256")
     assert full["protocol-id"] == 13  # 0x0D
@@ -2945,22 +2849,21 @@ def test_protocol_eeprom_28c_arm_reachable_for_non_qualifying_etype():
 def _gated_allow_operator():
     """Dead-write-path double for an ALLOW chip's `write_scope="full"` plan
     (the same shape as `tests/test_chip_test_sdp_leg.py::_dead_write_path_
-    operator`, re-authored locally here rather than imported cross-file):
-    `write_eprom` always reports success while `read_eprom` ALWAYS yields
-    pattern A over the plan's default write region, regardless of what was
-    actually written -- a chip whose write path never transitions. This is
-    the fixture `write-baseline-b` (which expects pattern B back) reports
-    BAD against, while `write-baseline-a` (which expects pattern A back)
-    reports OK -- exactly gh#20's dead-write-path shape, closing the
-    baseline gate (D-08) after both baseline directions have genuinely run."""
+    operator`): `write_eprom` always reports success while `read_eprom`
+    ALWAYS yields pattern A over the plan's default write region,
+    regardless of what was actually written -- a chip whose write path
+    never transitions. This is the fixture `write-baseline-b` (which expects
+    pattern B back) reports BAD against, while `write-baseline-a` (which
+    expects pattern A back) reports OK -- the dead-write-path shape, closing
+    the baseline gate after both baseline directions have genuinely run."""
     region = _DEFAULT_REGION
     a = generate_pattern(*region)
     operator = Mock(spec=OPERATOR_METHODS)
     operator.check_eprom_id.return_value = (True, None)
-    # 202-05 D-10: check_eprom_blank now returns an int (0 == blank).
+    # check_eprom_blank returns an int (0 == blank).
     operator.check_eprom_blank.return_value = 0
     operator.erase_eprom.return_value = True
-    # 202-01 D-10: verify_eprom now returns an int (0 == match).
+    # verify_eprom returns an int (0 == match).
     operator.verify_eprom.return_value = 0
     operator.write_eprom.return_value = True
 
@@ -2974,63 +2877,26 @@ def _gated_allow_operator():
 
 
 def test_count_applicable_sdp_gated_allow_chip_ratio_drops():
-    """LEG-13's pinning test. For AT28C256 (a measured ALLOW chip) at
-    `write_scope="full"` with the oracle gated (the dead-write-path shape,
-    gh#20's own bench), `count_applicable` measures `m_applicable == 10`
-    and `n_ran == 6` (Phase 153 THIRD-GENERATION figures; see below).
+    """For AT28C256 (an ALLOW chip) at `write_scope="full"` with the oracle
+    gated (the dead-write-path shape), `count_applicable` measures
+    `m_applicable == 11` and `n_ran == 7`, so the headline ratio DROPS below
+    a perfect one.
 
-    THIRD-GENERATION accounting (Phase 153, ERASE-03/ERASE-04), both
-    earlier generations kept visible rather than overwritten:
-
-      Generation 1 (pre-260807-kaq): blank-check was a real supported
-      step at its historic position (index 2, before write) -- measured
-      `n_ran=6, m_applicable=10`.
-
-      Generation 2 (260807-kaq): blank-check flipped to NA-by-family-fact
-      for protocol 0x0D (case 3: every page write auto-erases internally,
-      so no step could ever leave the device blank) -- REMOVED from both M
-      and N. `m_applicable` dropped 10 -> 9 (3 shipped-supported
-      [read/write/verify] + 6 SDP-leg-supported, since id, erase AND
-      blank-check were all NA); `n_ran` dropped 6 -> 5.
-
-      Generation 3 (THIS plan, Phase 153 ERASE-03/ERASE-04): restoring
-      FLAG_CAN_ERASE on all 84 algorithm-13 rows flips AT28C256's plan to
-      a live-measured TWELVE steps -- id (NA), read, write, verify, erase
-      (now SUPPORTED and destructive, index 4), blank-check (still NA,
-      moved from index 2 to index 5, now sitting behind the erase it
-      doubles as an oracle for), then the six SDP-leg ops. TEN of the
-      twelve are supported: everything except id and blank-check. Erase
-      JOINS the applicable set (it did not exist as a real step in
-      Generation 2's accounting), so `m_applicable` rises 9 -> 10. Erase
-      also runs and reports (against `_gated_allow_operator`'s always-
-      succeeding `erase_eprom`), so `n_ran` rises 5 -> 6 (the read/write/
-      verify shipped trio plus erase, plus write-baseline-b/write-
-      baseline-a, which report BAD/OK respectively and both count as ran;
-      the four `_SDP_LEG_GATED_OPS` members still SKIP once the baseline
-      gate closes).
-
-      Recorded explicitly, not glossed: Generation 3's integers (10, 6)
-      numerically COINCIDE with Generation 1's pre-260807-kaq figures, but
-      this is a coincidence of composition, NOT a restoration -- blank-
-      check is NA in both Generation 2 and 3 (unlike Generation 1, where
-      it was a real supported step); it is erase joining the applicable/
-      ran sets, not blank-check returning to them, that produces the same
-      pair of integers. LEG-13's own claim is unaffected either way -- the
-      headline ratio still DROPS, now from a misleading "4 of 4" to a
-      real "6 of 10" under this leg.
-
-    Generation 4: the 0x0D blank-check NA is gone. 0x0D has a software
-      chip erase, so the blank-check after the erase is a real oracle and
-      runs. It joins both sets: `m_applicable` 10 -> 11, `n_ran` 6 -> 7.
-      Only id is NA now.
+    The plan has twelve steps: id (NA), read, write, verify, erase,
+    blank-check, then the six SDP-leg ops. Eleven are supported: everything
+    except id. 0x0D has a software chip erase, so the blank-check after the
+    erase is a real oracle and runs. Seven run and report: read, write,
+    verify, erase and blank-check, plus write-baseline-b/write-baseline-a,
+    which report BAD/OK respectively. The four `_SDP_LEG_GATED_OPS` members
+    SKIP once the baseline gate closes.
     """
     plan = derive_plan("AT28C256", REAL_DB, write_scope="full")
     operator = _gated_allow_operator()
     results = run_plan(plan, operator, REAL_DB)
 
     counts = count_applicable(plan, results)
-    assert counts.m_applicable == 11, counts  # blank-check joined M (10 -> 11)
-    assert counts.n_ran == 7, counts  # blank-check joined N (6 -> 7)
+    assert counts.m_applicable == 11, counts  # every step except id
+    assert counts.n_ran == 7, counts  # five chip steps + two baselines
     assert counts.n_ran < counts.m_applicable, counts
 
     erase_result = _result(results, OP_ERASE)
@@ -3042,13 +2908,11 @@ def test_count_applicable_sdp_gated_allow_chip_ratio_drops():
 
 
 def test_count_applicable_refuse_chip_n_equals_m_is_out_of_leg13_scope():
-    """LEG-13 says "for ALLOW chips" -- the REFUSE case is explicitly OUT OF
-    SCOPE, recorded here as a truthful, mechanically-asserted reading rather
-    than a claim in prose. A REFUSE chip's six SDP steps carry
-    `supported=False` (NA), so `count_applicable` excludes them from BOTH M
-    and N -- `N == M` holds, the banner-trigger condition the ALLOW case
-    above breaks. This is NOT silently extended to also claim the REFUSE
-    case's ratio drops -- it does not, and this test proves that."""
+    """The ratio drop applies to ALLOW chips only. A REFUSE chip's six SDP
+    steps carry `supported=False` (NA), so `count_applicable` excludes them
+    from BOTH M and N -- `N == M` holds, the banner-trigger condition the
+    ALLOW case above breaks. The REFUSE case's ratio does not drop, and this
+    test proves that."""
     name = "M8720"  # measured REFUSE chip (protocol 0x08, not 0x0D)
     plan = derive_plan(name, REAL_DB, write_scope="full")
     leg_steps = [s for s in plan.steps if s.op in _SDP_LEG_STEP_ORDER]
@@ -3061,20 +2925,14 @@ def test_count_applicable_refuse_chip_n_equals_m_is_out_of_leg13_scope():
 
 
 def test_count_applicable_sdp_banner_row_renders_the_dropped_ratio():
-    """LEG-13's visible surface: `diagnostic_report.py`'s banner row formats
-    `"{n_ran} of {m_applicable} ran"` (needing no code edit) -- assert the
-    rendered console text of a report built from the same gated ALLOW run
-    above shows the dropped ratio, not a perfect one.
+    """The visible surface: `diagnostic_report.py`'s banner row formats
+    `"{n_ran} of {m_applicable} ran"` -- assert the rendered console text of
+    a report built from the same gated ALLOW run above shows the dropped
+    ratio, not a perfect one.
 
-    THIRD-GENERATION accounting -- see `test_count_applicable_sdp_gated_
-    allow_chip_ratio_drops`'s docstring above for the full three-
-    generation M/N history (10/6 pre-260807-kaq, 9/5 post-260807-kaq,
-    10/6 again after this plan restores FLAG_CAN_ERASE -- a composition
-    coincidence, not a restoration, per that docstring). The rendered-
-    text assertion below is driven off `banner`'s own fields so it needs
-    no second hardcoded literal. The `"4 of 4 ran"` negative assertion is
-    NOT made vacuous by the new figures (6 of 10 is still neither "4 of
-    4" nor any other perfect ratio), so it is kept unchanged."""
+    The rendered-text assertion below is driven off `banner`'s own fields
+    so it needs no second hardcoded literal. The `"4 of 4 ran"` negative
+    assertion checks that the text is not a perfect ratio."""
     from rich.console import Console
 
     import firestarter
@@ -3088,12 +2946,9 @@ def test_count_applicable_sdp_banner_row_renders_the_dropped_ratio():
     operator = _gated_allow_operator()
     results = run_plan(plan, operator, REAL_DB)
     banner = count_applicable(plan, results)
-    # (third generation): n_ran/m_applicable rose 5/9 -> 6/10 --
-    # erase is now a real supported step that runs for this
-    # protocol-0x0D chip. See the docstring above on
-    # `test_count_applicable_sdp_gated_allow_chip_ratio_drops` for the
-    # full M/N delta accounting across all three generations.
-    assert banner.n_ran == 7 and banner.m_applicable == 11  # see the docstring above
+    # See `test_count_applicable_sdp_gated_allow_chip_ratio_drops` for the
+    # M/N accounting.
+    assert banner.n_ran == 7 and banner.m_applicable == 11
 
     auto_capture = AutoCapture(
         host_version=firestarter.__version__, chip="AT28C256", protocol="0x0D"
@@ -3113,11 +2968,11 @@ def test_count_applicable_sdp_banner_row_renders_the_dropped_ratio():
     assert "4 of 4 ran" not in rendered, rendered
 
 
-# Execution-time mask, slot selection and region-scoped I/O (quick task
-# 260821-wna, Task 4) -- driven against `fake_chip.FakeChip` through
-# `run_plan` (not through the CLI) so each property is pinned at the engine
-# seam. `FakeChip` genuinely models UV AND-write physics and absolute-offset
-# reads (M-3); a plain `Mock` cannot exercise these properties honestly.
+# Execution-time mask, slot selection and region-scoped I/O -- driven
+# against `fake_chip.FakeChip` through `run_plan` (not through the CLI) so
+# each property is pinned at the engine seam. `FakeChip` genuinely models UV
+# AND-write physics and absolute-offset reads; a plain `Mock` cannot
+# exercise these properties honestly.
 
 from .fake_chip import FakeChip  # noqa: E402
 
@@ -3161,10 +3016,10 @@ def test_full_device_write_flash4_carves_out_boot_blocks():
 
 
 def test_uv_virgin_full_scope_gets_the_top_slot_not_the_whole_device():
-    # A virgin part is now treated exactly like a used one: one top slot. The
+    # A virgin part is treated exactly like a used one: one top slot. The
     # blank-check still RUNS and is still reported (a UV part that is not
-    # blank is an operator-actionable finding) -- it simply no longer decides
-    # how much of the part gets consumed.
+    # blank is an operator-actionable finding) -- it does not decide how
+    # much of the part gets consumed.
     name = "M27C512"
     plan = derive_plan(name, REAL_DB, write_scope="full")
     chip = FakeChip.virgin_uv(65536)
@@ -3183,11 +3038,9 @@ def test_uv_virgin_full_scope_gets_the_top_slot_not_the_whole_device():
 
 
 def test_uv_full_and_partial_scope_now_resolve_to_the_same_slot():
-    """The consequence that retired the UV prompt: with D-C gone, both scope
-    literals produce an identical write on a UV part, so a yes/no ask could
-    not change the outcome -- which is the inert-prompt defect quick task
-    260821-wna existed to fix. Asserted here so a future re-introduction of a
-    scope-keyed UV branch has to break this test to land."""
+    """Both scope literals produce an identical write on a UV part, so a
+    yes/no scope prompt could not change the outcome. A scope-keyed UV
+    branch breaks this test."""
     name = "M27C512"
     targets = []
     for scope, op in (("full", "write"), ("partial", "write-partial")):
@@ -3246,7 +3099,7 @@ def test_uv_used_chip_write_is_genuinely_masked_and_verify_reads_the_region():
 def test_slot_advance_skips_a_saturated_top_slot():
     # The top slot (65280, 256) already carries EXACTLY this pattern (a
     # prior UV write with the same address-derived pattern) -- saturated
-    # under D-B (bits_cleared == 0). The selector must advance to the next
+    # (bits_cleared == 0). The selector must advance to the next
     # slot down (65024, 256), and `address_str` must name THAT slot.
     name = "M27C512"
     plan = derive_plan(name, REAL_DB, write_scope="partial")
@@ -3287,8 +3140,8 @@ def test_every_slot_saturated_write_is_skipped_never_ok():
     name = "M27C512"
     plan = derive_plan(name, REAL_DB, write_scope="full")
     chip = FakeChip.uv_all_saturated(65536, 256)
-    # 202-05 D-10: FakeChip.check_eprom_blank now returns an int (0 == blank).
-    assert chip.check_eprom_blank(name, {}) == 1  # sanity: not the D-C path
+    # FakeChip.check_eprom_blank returns an int (0 == blank).
+    assert chip.check_eprom_blank(name, {}) == 1  # sanity: the chip is not blank
 
     results = run_plan(plan, chip, REAL_DB)
 

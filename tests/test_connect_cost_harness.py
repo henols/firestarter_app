@@ -4,8 +4,8 @@ Copyright (c) 2026 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Pytest unit tests for the connect-cost harness (Phase 176 plan 04, MEAS-01
-instrument half): `EpromOperator._summarize_connect_samples`,
+Pytest unit tests for the connect-cost harness:
+`EpromOperator._summarize_connect_samples`,
 `EpromOperator.measure_connect_cost`, and the `dev fault-inject
 --mode connect-cost` CLI dispatch.
 
@@ -14,7 +14,8 @@ Every test here runs with no board attached. Tests 1-4 call
 constructs an operator on the isolated, empty config, which resolves no port. Test 6 drives the CLI
 through a mocked operator, exactly like `test_dev_fault_inject_pass` /
 `test_dev_fault_inject_fail` in `tests/test_cli_handlers.py`. Test 7 pins
-`channel.BETA_ONLY_DEV_COMMANDS` unchanged -- no new `dev` subcommand.
+`channel.BETA_ONLY_DEV_COMMANDS` unchanged -- `connect-cost` is a mode, not a
+`dev` subcommand.
 """
 
 from unittest.mock import Mock

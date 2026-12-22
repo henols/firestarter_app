@@ -1,10 +1,9 @@
 """
 Deterministic full-size pseudo-random image generator for bench validation.
 
-Replaces the non-deterministic /dev/urandom approach from write_test.sh with a
-reproducible random.Random(seed) equivalent. A fixed (size_bytes, seed) pair
-always produces byte-identical output, enabling a trustworthy SHA-256 oracle for
-the A->B write-cycle proof.
+Uses random.Random(seed). A fixed (size_bytes, seed) pair always produces
+byte-identical output, enabling a trustworthy SHA-256 oracle for the A->B
+write-cycle proof.
 
 CLI usage:
     python tools/gen_test_image.py <size_bytes> <seed> <output_path>

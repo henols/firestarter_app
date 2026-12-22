@@ -1,9 +1,8 @@
 """
 Tests for tools/build_db.py::load_datasheet_overrides and
-::apply_datasheet_override (Phase 197 Plan 02 -- OVR-01 / OVR-03 / D-03 / D-04).
+::apply_datasheet_override.
 
-Reachability argument, restated word-for-word from
-tests/test_build_db_interpret_timing.py because it applies identically here:
+Reachability (the same argument as tests/test_build_db_interpret_timing.py):
 against a correct override file none of the fail-closed branches below ever
 fires, so a green `python tools/build_db.py` run proves NOTHING about them --
 this module is their ONLY coverage. `tools/` sits outside `ruff check`,
@@ -31,14 +30,14 @@ Coverage:
      raising.
   7. `test_case_differing_key_matches_no_row` -- a manufacturer or alias
      differing only in letter case matches no row, so the override is
-     silently not applied (OVR-03/encoding).
+     silently not applied.
   8. `TestShippedOverrideFileContract` -- the shipped
      tools/datasheet_overrides.json parses, every entry's `datasheet` is
      either a repository-relative path that exists, or
      the exact token `UNSOURCED` with a non-empty `note`, and the number of
      `UNSOURCED` entries is pinned as an exact count.
 
-Plan 197-05 adds the MBM27C4001 no-op-is-refused proof and pins the total entry count:
+The MBM27C4001 no-op-is-refused proof and the total entry count:
   17. `test_mbm27c4001_noop_entry_raises` -- a synthetic override entry for
       FUJITSU/MBM27C4001 with `was` equal to `is` (100) raises `ValueError`,
       proving the rule that keeps this row out of the shipped file is itself
@@ -46,7 +45,7 @@ Plan 197-05 adds the MBM27C4001 no-op-is-refused proof and pins the total entry 
   18. `test_total_entry_count_is_pinned_exactly` -- the shipped file holds
       exactly 9 top-level entries.
 
-Plan 197-03 adds the two whole-file legs, the sort gate and the type check:
+The two whole-file legs, the sort gate and the type check:
   9. `test_unmatched_override_key_raises_after_the_loop_not_inside_it` --
      a key matching no row's alias set produces no event from
      `apply_datasheet_override` itself; only the separate
@@ -69,12 +68,12 @@ Plan 197-03 adds the two whole-file legs, the sort gate and the type check:
   15. `test_missing_or_empty_fields_raises` -- an entry with an empty
       `fields` map raises `ValueError` naming the entry key.
   16. `test_well_formed_multi_entry_file_loads_without_raising` -- the
-      control that proves the five new legs are not unconditional: a
+      control that proves the legs above are not unconditional: a
       correctly-shaped multi-entry file loads cleanly.
 
-Plan 198-02 adds the 0x06 carve-out structural check, the planted-mutation
-proof that the twelve held entries are load-bearing, and the vdd/vcc
-predicate pinned against the emitted database (D-05, D-06):
+The 0x06 carve-out structural check, the planted-mutation proof that the
+twelve held entries are load-bearing, and the vdd/vcc predicate pinned
+against the emitted database:
   19. `test_exactly_twelve_held_0x06_carveout_entries` -- the shipped file
       carries exactly twelve entries whose sole field pair is
       `electrical.vdd_mv` was 1800 / is 5000, all `UNSOURCED`, all ending
@@ -85,7 +84,7 @@ predicate pinned against the emitted database (D-05, D-06):
       mutated yields the mutated value instead, proving the emitted number
       tracks the entry rather than merely agreeing with it; applied to a
       non-matching decoded view it raises, naming the stale pair.
-  21. `TestVddBelowVccPredicate` -- over the emitted database, exactly 28
+  21. `TestVddBelowVccPredicate` -- over the emitted database, exactly 24
       rows have `vdd_mv` strictly below `vcc_mv`, that set equals the
       `vcc_mv == 5500` set, and the three buckets (below/equal/above)
       partition the whole row population with none left uncounted. This is
@@ -436,9 +435,9 @@ _HELD_FIELDS = {"electrical.vdd_mv": {"was": 1800, "is": 5000}}
 
 
 class TestHeldEntryIsLoadBearing:
-    """A planted-mutation proof (D-06's discretion clause) that the 12 held
-    override entries actually do the work, rather than merely coinciding
-    with a value the decode happens to already hold."""
+    """A planted-mutation proof that the 12 held override entries actually
+    do the work, rather than merely coinciding with a value the decode
+    happens to already hold."""
 
     def test_held_entry_writes_its_is_value(self):
         overrides = {_HELD_ROW_KEY: {"fields": dict(_HELD_FIELDS)}}
@@ -470,9 +469,8 @@ class TestHeldEntryIsLoadBearing:
 
 
 class TestVddBelowVccPredicate:
-    """D-06's key predicate, pinned against the emitted database rather
-    than restated from a document. No value hangs off this predicate --
-    per D-06 and the standing prohibition, this is a test, not a build-time
+    """The vdd/vcc key predicate, pinned against the emitted database. No
+    value hangs off this predicate -- this is a test, not a build-time
     assertion."""
 
     def test_the_24_row_group_is_exact_and_matches_the_5500_rail(self):
@@ -486,7 +484,7 @@ class TestVddBelowVccPredicate:
             r for r in rows if r["electrical"]["vdd_mv"] < r["electrical"]["vcc_mv"]
         ]
         at_5500 = [r for r in rows if r["electrical"]["vcc_mv"] == 5500]
-        # 24: the 3V 28LV64A, M28LV64 and M28C64-xxW rows now carry 3300.
+        # 24: the 3V 28LV64A, M28LV64 and M28C64-xxW rows carry 3300.
         assert len(below) == 24, len(below)
         assert {id(r) for r in below} == {id(r) for r in at_5500}, (
             len(below),

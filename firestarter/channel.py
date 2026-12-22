@@ -10,12 +10,11 @@ The channel is derived from the app's own version: a PEP 440 pre-release means
 this build came off `beta`, a final release means `main`.
 
 The gate itself reads NOTHING from the environment. A channel gate that an env
-var can flip is not a gate -- the firmware side already learned that
-`-D X=${sysenv.VAR}` fails OPEN, because an unset variable still defines the
-macro. To exercise stable behaviour, monkeypatch `firestarter.__version__` or
-install the stable wheel.
+var can flip is not a gate -- on the firmware side, `-D X=${sysenv.VAR}` fails
+OPEN, because an unset variable still defines the macro. To exercise stable
+behaviour, monkeypatch `firestarter.__version__` or install the stable wheel.
 
-`dev_tools_enabled_by_env` is a deliberate, narrow exception: a bench override
+`dev_tools_enabled_by_env` is a narrow exception: a bench override
 for `dev` subcommands that would otherwise vanish on a stable build, built to
 fail CLOSED -- presence is never enough, only the exact literal "1". It can
 only ever expose bench tooling, never hide the channel gate's own decision.
@@ -31,9 +30,8 @@ logger = logging.getLogger("Channel")
 # The PY32F071 boards. The CLI board list and the VCC warning use this tuple.
 PY32_BOARDS: tuple[str, ...] = ("micropetal",)
 
-# Boards that only a pre-release build shows. A board graduates to stable when
-# you delete it from this tuple, after a bench validation of that board. The
-# MicroPetal graduated after its bench validation, so no board is beta only now.
+# Boards that only a pre-release build shows. A board goes to stable when
+# you delete it from this tuple, after a bench validation of that board.
 BETA_ONLY_BOARDS: tuple[str, ...] = ()
 
 # The seven `dev` subcommands gated by channel on a stable build: 9 total
@@ -101,8 +99,8 @@ def dev_tools_enabled_by_env() -> bool:
     without reimporting.
 
     PRESENCE MUST NEVER BE ENOUGH; only the one exact value is. The obvious
-    `bool(os.environ.get(...))` falls into the same trap the firmware's
-    `-D DEV_TOOLS=${sysenv.VAR}` did: `bool("0")` and `bool("false")` are both
+    `bool(os.environ.get(...))` falls into the same trap as the firmware's
+    `-D DEV_TOOLS=${sysenv.VAR}`: `bool("0")` and `bool("false")` are both
     True, because any non-empty string is truthy. No .strip() and no
     case-folding either -- a padded or differently-cased value must not be
     treated as equivalent.
@@ -124,8 +122,8 @@ def is_dev_tools_enabled() -> bool:
     at import, which of the seven gated `dev` subcommands to attach — must
     capture this into its own module global at import time, exactly as
     `_BOARD_CHOICES` already does in `cli_handlers.py` for boards. Calling this function directly from inside a Click callback body
-    would re-evaluate it on every invocation instead of once at import, which
-    is not what CHAN-02's "not registered" requirement means.
+    would re-evaluate it on every invocation instead of once at import, and a
+    gated subcommand must not be registered at all.
     """
     return is_prerelease_build() or dev_tools_enabled_by_env()
 

@@ -25,7 +25,7 @@ from firestarter import command_frame as cf
 from firestarter import (
     log_capture,
     ram_test,
-    sdp_honesty,  # unreadable_state_caveat(), called not re-authored
+    sdp_honesty,  # unreadable_state_caveat()
     transport_counters,
     usb_boards,
 )
@@ -123,12 +123,9 @@ logger = logging.getLogger("Firestarter")
 
 
 def _setup_logging(verbose: bool, to_stderr: bool = False) -> None:
-    """Set up logging in the same shape main.py uses today.
+    """Set up logging: the verbose/non-verbose split and SingleLineStatusHandler.
 
-    Mirrors the verbose/non-verbose split + SingleLineStatusHandler replacement
-    pattern from main.py:594-612. Kept here (rather than imported from main.py)
-    so cli_handlers.py is import-clean from a fresh process and does not pull
-    argparse into the Click execution path.
+    Does not import main.py, so the Click execution path does not load argparse.
     """
     log_level = logging.DEBUG if verbose else logging.INFO
     root_logger = logging.getLogger()
@@ -199,11 +196,9 @@ def _complete_eprom(
     ]
 
 
-# Release-channel gate — see channel.py. Evaluated at import time on purpose: a
-# wheel's __version__ is fixed when it is built, so the choice list a stable
-# install renders in `fw --help` is decided once and is decided correctly. Tests
-# exercise channel.available_boards() / is_board_available() directly rather than
-# reloading this module.
+# Release-channel gate — see channel.py. Evaluated at import time: a wheel's
+# __version__ is fixed when it is built, so the choice list in `fw --help` is
+# decided once.
 _ALL_BOARDS: tuple[str, ...] = ("uno", "uno328pb", "leonardo") + PY32_BOARDS
 _BOARD_CHOICES: list[str] = available_boards(_ALL_BOARDS)
 # A stable build never offers pre-release firmware: `fw` resolves the stable
@@ -272,22 +267,16 @@ def map_typed_errors(f: Callable[..., Any] | None = None, *, exit_code: int = 1)
 def build_arg_flags(args: object) -> int:
     """Argparse-Namespace/PlainArgs-bag adapter over ``_build_op_flags``.
 
-    Relocated verbatim (W1's getattr fix preserved byte-identical) from
-    main.py:504-518. This is the bag-introspection form
-    used by tests/test_bug_characterization.py to pin the BUG-1 contract
-    (PlainArgs object with no ``__contains__`` must not raise TypeError).
-
-    Click handlers use ``_build_op_flags(**kwargs)`` directly; this wrapper
-    exists for the BUG-1 characterization test that pins the post-Phase-41
-    truthiness semantics on the historical helper name.
+    Reads each flag with getattr, so an object with no ``__contains__`` does
+    not raise TypeError. Click handlers use ``_build_op_flags(**kwargs)``
+    directly.
     """
     blank_check = getattr(args, "blank_check", True)
     force = getattr(args, "force", False)
     verbose = getattr(args, "verbose", False)
     vpe_as_vpp = getattr(args, "vpe_as_vpp", False)
-    # Skip-erase is its own explicit flag, NOT implied by
-    # `not blank_check`. See _build_op_flags for the rationale (write -b must
-    # still erase an erase-capable chip).
+    # Skip-erase is its own explicit flag, NOT implied by `not blank_check`:
+    # write -b must still erase an erase-capable chip.
     flags = build_flags(
         blank_check,
         force,
@@ -316,10 +305,9 @@ def _resolve_fw_channel(
     * A pre-release CLI uses the pre channel, unless `--firmware-version` is
       given.
 
-    `install` is deliberately not an input. Gating on it once made bare `fw` on a
-    pre-release app compare against the newest STABLE firmware ("already up to
-    date"), and made `fw --force` resolve a stable asset: a downgrade to
-    firmware this host cannot speak to.
+    `install` is not an input. If it were, bare `fw` on a pre-release app
+    would compare against the newest STABLE firmware, and `fw --force` would
+    resolve a stable asset: firmware this host cannot speak to.
     """
     if firmware_version:
         return "pinned"
@@ -342,11 +330,9 @@ def _build_op_flags(
     verbose: bool = False,
     vpe_as_vpp: bool = False,
     skip_erase: bool = False,
-    # SDP auto-unlock tripwire, edit point 1 of 2: this default is one of
-    # the two places a developer would touch to disable the host's
-    # auto-unlock. Before changing it, read the tripwire comment at the
-    # SDP auto-set condition inside write() below -- flipping this default
-    # invalidates the removal-safety argument the `dev sdp` removal rests on.
+    # SDP auto-unlock, edit point 1 of 2: this default keeps the host's SDP
+    # auto-unlock on. Read the comment at constants.FLAG_SKIP_SDP_UNLOCK
+    # before you change it.
     skip_sdp_unlock: bool = False,
     skip_final_verify: bool = False,
     input_enable: bool | None = None,
@@ -363,14 +349,12 @@ def _build_op_flags(
     `dev reg` and `dev addr` opt in.
 
     `-b`/`--no-blank-check` does NOT imply skip-erase. Skipping the blank check
-    must not skip the erase that electrically-erasable parts require: `write -b`
-    on a non-blank such chip used to silently skip the erase, leaving
-    un-erasable 0->1 bits while the firmware's DQ7-only poll reported success.
-    `skip_erase` is an explicit opt-in.
+    must not skip the erase that electrically-erasable parts require: a skipped
+    erase on a non-blank chip leaves 0->1 bits unwritten while the firmware's
+    DQ7-only poll reports success. `skip_erase` is an explicit opt-in.
     """
-    # FLAG_SKIP_SDP_UNLOCK is passed INTO build_flags as a keyword, not OR-ed in
-    # afterwards the way OE/CE are below: every wire-flag bit stays mapped in the
-    # one function that maps wire flags.
+    # FLAG_SKIP_SDP_UNLOCK goes through build_flags as a keyword: every
+    # wire-flag bit is mapped in that one function.
     flags = build_flags(
         blank_check,
         force,
@@ -470,12 +454,9 @@ class _CliGroup(click.Group):
 def cli(ctx: click.Context, verbose: bool, port: str | None) -> None:
     ctx.meta[_CLI_START_MONOTONIC_META_KEY] = time.monotonic()
     # CliRunner tests pass a pre-built AppContext via `runner.invoke(cli, ..., obj=app)`;
-    # honor that and skip manager construction in test mode. In production
-    # ctx.obj starts as None (Click default) so the manager-construction path
-    # runs verbatim. This is the standard "AppContext-on-ctx.obj" pattern from
-    # Click's docs (https://click.palletsprojects.com/en/stable/complex/).
-    # _setup_logging must run AFTER the test-mode short-circuit so it
-    # does not destructively replace pytest's caplog handler on the root logger.
+    # then no managers are built. In production ctx.obj starts as None (Click
+    # default). _setup_logging must run AFTER this test-mode short-circuit so it
+    # does not replace pytest's caplog handler on the root logger.
     if ctx.obj is not None and isinstance(ctx.obj, AppContext):
         return
 
@@ -585,7 +566,7 @@ def search(app: AppContext, text: str) -> None:
 # Each: resolve chip via resolve_chip(eprom, db=app.db) → call
 # app.eprom_operator.<op> → sys.exit(0 if ok else 1). The @map_typed_errors
 # decorator catches ChipNotFoundError at the Click boundary and re-raises as
-# click.ClickException → exit 1. Per-option help text byte-identical to argparse.
+# click.ClickException → exit 1.
 # ---------------------------------------------------------------------------
 
 
@@ -620,29 +601,20 @@ def read(
     sys.exit(0)
 
 
-# Phase 203 (D-13/D-14, `exit_code_contract_resolved` in 203-03-PLAN.md):
-# the five terminal lines `write --verify` can print -- see the five
-# constants below. Module-level, format-constant style, specifically so a test can assert
-# whole sentences AND assert the forbidden word's absence over the
-# constants themselves, not over one rendered run.
+# The five terminal lines `write --verify` can print.
 #
-# The rule that makes the branch below readable: the LINE is chosen by what
-# happened to the chip, the EXIT CODE by why the invocation ended. That is
-# why the two no-write arms (a transport/connection failure during the
-# write itself, and a host- or firmware-decided write failure) all share one line and differ only in
-# exit code -- and why the could-not-verify line is reserved for the single
-# arm where a write genuinely landed and only the read-back failed. No
-# separate constant distinguishes the exit-2-vs-exit-1 split among the
-# no-write arms: the underlying cause stays visible in the log
-# (`_run_state_machine` already emits its own communication-error or
-# programmer-error line), so nothing is asked of the operator that only the
-# exit code could answer.
+# The LINE is chosen by what happened to the chip, the EXIT CODE by why the
+# invocation ended. The two no-write arms (a transport/connection failure during
+# the write, and a host- or firmware-decided write failure) share one line and
+# differ only in exit code. The could-not-verify line is only for the arm where
+# a write landed and only the read-back failed. The log shows the underlying
+# cause (`_run_state_machine` emits its own communication-error or
+# programmer-error line).
 #
-# The one constant beyond those four exists for a different reason: it is a
-# LANDED-write arm, not a no-write arm -- `write_eprom` records
+# LANDED_UNACKNOWLEDGED is a landed-write arm: `write_eprom` records
 # `last_write_attempt_verdict = 0` before the `--skip-sdp-unlock` ack block
 # flips `is_ok`, so the data reached the chip and only the host's check of
-# the opt-out acknowledgement failed (203-REVIEW WR-01, 207.1 D-06).
+# the opt-out acknowledgement failed.
 _WRITE_VERIFY_VERDICT_OK = "Write to {eprom}: verified -- the read-back matches."
 _WRITE_VERIFY_VERDICT_MISMATCH = (
     "Write to {eprom}: landed, but the read-back did not verify."
@@ -693,24 +665,15 @@ _WRITE_VERIFY_VERDICT_LANDED_UNACKNOWLEDGED = (
     "pulse_us",
     type=click.IntRange(1, 65535),
     default=None,  # NOT 0 -- click.IntRange type-casts the default through
-    # type_cast_value and short-circuits ONLY on None. default=0 is out of
-    # range for IntRange(1, 65535), so Click would raise a UsageError BEFORE
-    # write()'s body ever runs -- making EVERY `firestarter write` invocation
-    # (even with no --pulse-us at all) exit 2 (RESEARCH Pitfall 3, measured
-    # on click 8.4.2 in .venv/ci-replica). The nearest in-tree precedent,
-    # --read-settling / --read-strobe (below, inside `dev consistency-check`,
-    # a dev-gated command), uses `type=int, default=0` with NO range --
-    # copying that shape here is the natural move and it is fatal.
-    # click.IntRange has ZERO other usages anywhere in this repository; this
-    # is a new form, not a followed one.
+    # type_cast_value and skips the check ONLY on None. default=0 is out of
+    # range for IntRange(1, 65535), so every `firestarter write` invocation
+    # (even with no --pulse-us) would exit 2 with a UsageError.
     help="Override the database program-pulse width for this run (microseconds, "
     "1-65535). This is a CLI compatibility range, not a wire or hardware limit.",
 )
-# SDP auto-unlock tripwire, edit point 2 of 2: this option's `default=False`
-# is the second place a developer would touch to disable the host's
-# auto-unlock. Before changing it, read the tripwire comment at the SDP
-# auto-set condition inside write() below -- flipping this default
-# invalidates the removal-safety argument the `dev sdp` removal rests on.
+# SDP auto-unlock, edit point 2 of 2: this option's `default=False` keeps the
+# host's SDP auto-unlock on. Read the comment at constants.FLAG_SKIP_SDP_UNLOCK
+# before you change it.
 @click.option(
     "--skip-sdp-unlock",
     "skip_sdp_unlock",
@@ -721,10 +684,6 @@ _WRITE_VERIFY_VERDICT_LANDED_UNACKNOWLEDGED = (
     "actually enabled, the write will then fail. Has NO EFFECT on any other "
     "protocol — the host warns and proceeds.",
 )
-# Phase 203 (D-13, the phase's one-way door -- confirmed at 203-03-PLAN.md's
-# Task 1 checkpoint, see 203-03-SUMMARY.md's "Checkpoint Decision" section):
-# --verify changes THIS INVOCATION's exit-code contract; plain `write`
-# (without this flag) is completely unchanged.
 @click.option(
     "--verify",
     "verify",
@@ -737,7 +696,7 @@ _WRITE_VERIFY_VERDICT_LANDED_UNACKNOWLEDGED = (
     "read-back that completed and disagreed), 2 the transport or the hardware "
     "failed in ANY phase of the run -- the guard read, the write itself, or "
     "the read-back. Without --verify, write exits 0 on success and 1 on any "
-    "failure, exactly as before.",
+    "failure.",
 )
 @click.option(
     "--full",
@@ -794,7 +753,7 @@ def write(
 
     --verify changes THIS INVOCATION's exit-code contract to 0/1/2 (see
     --verify's own --help text for the full three-way split); plain write,
-    without the flag, keeps its existing 0/1 contract unchanged.
+    without the flag, exits 0 on success and 1 on any failure.
     """
     if full and not verify:
         raise click.UsageError(
@@ -869,8 +828,8 @@ def _write_verify_timing(operator: object) -> str:
     return f" ({'; '.join(timing)})" if timing else ""
 
 
-# The pre-port refusals live in firestarter.api.checks; these names stay for
-# the tests that format the texts.
+# The pre-port refusals are in firestarter.api.checks. Tests format the texts
+# through these names.
 _SIZE_TOO_SMALL_REFUSAL = checks.SIZE_TOO_SMALL_REFUSAL
 _EMPTY_INPUT_FILE_REFUSAL = checks.EMPTY_INPUT_FILE_REFUSAL
 _NEGATIVE_SECTOR_ADDRESS_REFUSAL = checks.NEGATIVE_SECTOR_ADDRESS_REFUSAL
@@ -1023,7 +982,7 @@ def erase(
     ``-b``/``--blank-check`` requests a blank check performed **after** the
     erase, through the same host-side engine ``blank`` uses. Note the
     inverted sense against ``write``, whose ``-b``/``--no-blank-check`` skips
-    a check performed before it -- that inversion is unchanged.
+    a check performed before it.
 
     Without ``-b``, ``erase`` exits 0 when the erase succeeds and 1 when it
     does not. With ``-b``, the exit code widens to three outcomes: 0 erased
@@ -1361,11 +1320,10 @@ def config(
     r14r15: int | None,
 ) -> None:
     """Handles CONFIGURATION values."""
-    # --rev is an IntRange: '--rev 2.2' used to go through float() and int()
-    # and silently select code 2 (Rev 2.0). Click now refuses it before any
-    # serial byte is sent, and refuses a code the firmware does not define.
-    # -r1 and -r2 are IntRanges for the same reason: the firmware refuses a
-    # value outside its band, so the host refuses it before the port opens.
+    # --rev is an IntRange: Click refuses '--rev 2.2' and a code the firmware
+    # does not define before any serial byte is sent. -r1 and -r2 are
+    # IntRanges: the firmware refuses a value outside its band, so the host
+    # refuses it before the port opens.
     ok = app.hardware_manager.set_hardware_config(
         rev, r16, r14r15, flags=_build_op_flags()
     )
@@ -1490,7 +1448,6 @@ def fw(
     # where Click does not pass them.
     app: AppContext = ctx.obj
 
-    # Narrow UsageError upgrade (was a parser-level error).
     if json_output and not list_releases:
         raise click.UsageError("--json requires --list")
 
@@ -1541,9 +1498,9 @@ def fw(
         sys.exit(0)
 
     # Session.update_firmware judges a pinned release before any port opens
-    # or any request is made. That is after the --list exit on purpose: --list
-    # is the read-only way to see which releases this CLI can install, and it
-    # must keep working while an install is refused. The port is the one in
+    # or any request is made, after the --list exit: --list is the read-only
+    # way to see which releases this CLI can install, and it must keep working
+    # while an install is refused. The port is the one in
     # the config (cli() applied --port to it). A typed --board that disagrees
     # with the attached programmer is refused, not overridden.
     try:
@@ -1589,7 +1546,7 @@ class _DevGroup(click.Group):
     channel-specific UsageError rather than Click's generic,
     typo-indistinguishable "No such command".
 
-    `get_command` is the only method overridden, and that is the settled hook:
+    `get_command` is the only method overridden:
     `Group.resolve_command()` calls it and falls through to its own generic
     error only when it returns None, so overriding it intercepts strictly
     before that fallback. `resolve_command` and `list_commands` need no
@@ -1658,15 +1615,14 @@ def dev_read(
 
 if _DEV_TOOLS_ENABLED:
     # TRIPWIRE. `dev reg` is gated behind `_DEV_TOOLS_ENABLED`, and it is
-    # load-bearing bench tooling: the held-erase-rail DMM proxy an operator uses to
-    # hold a register state -- and so a voltage rail -- energised long enough to
-    # take a multimeter reading outside a normal read/write cycle.
+    # load-bearing bench tooling: it holds a register state -- and so a voltage
+    # rail -- energised long enough to take a multimeter reading outside a
+    # normal read/write cycle.
     #
-    # Gating purely on __version__ would silently strand that the moment a stable
-    # version is cut, with no error, just an absent command. That is why the
-    # FIRESTARTER_DEV_TOOLS=1 bench override exists. Narrowing the accepted value,
-    # or removing the OR that composes it with the channel check, strands the bench
-    # tooling without warning.
+    # FIRESTARTER_DEV_TOOLS=1 keeps it available on a stable version. Do not
+    # narrow the accepted value, and do not remove the OR that composes it with
+    # the channel check: a stable build would then drop the command with no
+    # error.
     @dev.command(name="reg")
     @click.argument("msb")
     @click.argument("lsb")
@@ -1938,9 +1894,9 @@ if _DEV_TOOLS_ENABLED:
         type=click.Choice(["cycle", "latency", "connect-cost"]),
         default="cycle",
         help="cycle = read-cycle resync demo (default); latency = per-frame firmware NAK "
-        "latency on an established single-port connection (53-04 refinement; no chip needed); "
+        "latency on an established single-port connection (no chip needed); "
         "connect-cost = per-connect cost harness, N pinned-port connect/disconnect cycles "
-        "(MEAS-01; no chip needed).",
+        "(no chip needed).",
     )
     @click.option(
         "--output-dir",
@@ -2009,9 +1965,8 @@ if _DEV_TOOLS_ENABLED:
 
 # ---------------------------------------------------------------------------
 # dev lock-status. This is a real silicon read, exposed only on a
-# pre-release install, deliberately overruling the host-only recommendation,
-# so this command lives inside the same `_DEV_TOOLS_ENABLED` gate every
-# other bench subcommand above does.
+# pre-release install: it is inside the same `_DEV_TOOLS_ENABLED` gate as
+# every other bench subcommand above.
 # ---------------------------------------------------------------------------
 
 if _DEV_TOOLS_ENABLED:
@@ -2072,7 +2027,7 @@ if _DEV_TOOLS_ENABLED:
         help=(
             "Proceed past a table refusal anyway. The result is an "
             "unadjudicated probe, never a state claim -- and this never sets "
-            "a wire-visible flag (C-16): the table refusal it bypasses is a "
+            "a wire-visible flag: the table refusal it bypasses is a "
             "host-side decision only."
         ),
     )
@@ -2083,8 +2038,6 @@ if _DEV_TOOLS_ENABLED:
         # Resolve through db.get_eprom(), never resolve_chip()'s
         # programmer dict -- that dict carries neither 'protocol-id' nor
         # 'name', the exact shape protection_gate_for_entry hard-fails on.
-        # This is the last place in this handler with both the chip NAME
-        # and app.db, mirroring write()'s own idiom above.
         entry = app.db.get_eprom(eprom)
         if not entry:
             raise ChipNotFoundError(f"{eprom}: not found in database")
@@ -2101,13 +2054,10 @@ if _DEV_TOOLS_ENABLED:
         ):
             # The table already refused, from the database alone -- this
             # needs no hardware. Rendered from the predicate's OWN
-            # gate_token/gate_reason directly (never through
-            # classify_protection_response, whose generic boilerplate for a
-            # passed-through refusal would discard the specific offending
-            # alias(es) protection_gate_for_entry already named). Open no
-            # serial port on this path: a refusal that still opened the
-            # port would make a refusal indistinguishable from a comms
-            # failure.
+            # gate_token/gate_reason, not through classify_protection_response,
+            # so the offending alias(es) protection_gate_for_entry named stay
+            # in the text. Open no serial port on this path: a refusal that
+            # opened the port would look like a comms failure.
             click.echo(render_lock_status(gate_token, gate_reason, None))
             sys.exit(exit_code_for_class(gate_token))
 
@@ -2121,11 +2071,10 @@ if _DEV_TOOLS_ENABLED:
                 eprom, eprom_data, operation_flags=_build_op_flags()
             )
         except EpromOperationError as exc:
-            # Keyed on the message **id**, never on text -- a version
-            # probe cannot work here because _probe_port's [\d.x]+ truncates
-            # the pre-release suffix, so it cannot distinguish the beta that
-            # has this command from the beta that does not, and would have
-            # to refuse both. map_unknown_cmd_to_outdated_for_operation
+            # Keyed on the message **id**, never on text or version:
+            # _probe_port's [\d.x]+ truncates the pre-release suffix, so a
+            # version cannot tell the beta that has this command from the
+            # beta that does not. map_unknown_cmd_to_outdated_for_operation
             # returns rather than raises, so this caller owns the chaining.
             outdated = sdp_honesty.map_unknown_cmd_to_outdated_for_operation(
                 exc, "lock-status", eprom
@@ -2157,7 +2106,7 @@ _R1_TOLERANCE: float = 0.25
 _R1_LO: int = int(_R1_TARGET * (1 - _R1_TOLERANCE))  # 202500
 _R1_HI: int = int(_R1_TARGET * (1 + _R1_TOLERANCE))  # 337500
 
-# Boards whose write/program cells are hard N/A due to brownout (backlog 999.2).
+# Boards whose write/program cells are hard N/A due to brownout.
 _UNO328PB_BOARD: str = "uno328pb"
 
 # Authoritative PASS board: only Leonardo's SHA compare is non-advisory.
@@ -2191,7 +2140,6 @@ def _emit_skip_deferred_artifact(
 ) -> None:
     """Emit validation-matrix.{json,md} with all Tier-3 cells as SKIP-deferred.
 
-    A milestone remains closeable at partial bench coverage.
     Artifact name is validation-matrix.{json,md} (hyphen, NEVER underscore).
     """
     cells: list[dict[str, Any]] = []
@@ -2366,7 +2314,7 @@ if _DEV_TOOLS_ENABLED:
 
         # Hardware path — oracle rules apply.
 
-        # uno328pb hard N/A for write/program cells (brownout 999.2 — backlog 999.2).
+        # uno328pb hard N/A for write/program cells (brownout).
         if board == _UNO328PB_BOARD:
             cells: list[dict[str, Any]] = []
             for fam in families:
@@ -2376,9 +2324,7 @@ if _DEV_TOOLS_ENABLED:
                         "board": board,
                         "tier": 3,
                         "verdict": "N/A",
-                        "reason": (
-                            "uno328pb write/program cells are N/A — brownout backlog 999.2"
-                        ),
+                        "reason": ("uno328pb write/program cells are N/A — brownout"),
                         "evidence_sha": None,
                         "retry_count": 0,
                     }
@@ -2408,7 +2354,7 @@ if _DEV_TOOLS_ENABLED:
             )
             sys.exit(2)
 
-        # Compose cycle methods for each family -- reuse, not reimplement.
+        # Compose cycle methods for each family.
         hw_cells: list[dict[str, Any]] = []
         overall_verdict = 0
 
@@ -2423,7 +2369,7 @@ if _DEV_TOOLS_ENABLED:
             eprom_data = resolve_chip(rep_chip, db=app.db)
 
             family_start = time.time()
-            # Compose write_cycle_eprom -- no re-implementation of write+readback.
+            # write_cycle_eprom does the write and the read-back compare.
             verdict_int = app.eprom_operator.write_cycle_eprom(
                 rep_chip,
                 eprom_data,
@@ -2521,7 +2467,7 @@ def _verdict_code(verdict: str) -> int:
 # Exit codes ordered MOST-SEVERE-FIRST. `_overall_exit_code` walks
 # this tuple and returns the first code present among a run's per-step
 # codes -- an explicit precedence list, never a numeric `max` (a `max` over
-# {1, 2} incorrectly picks 2, which is exactly the bug this replaces).
+# {1, 2} picks 2).
 _EXIT_CODE_PRECEDENCE: tuple[int, ...] = (1, 2, 0)
 
 
@@ -2530,9 +2476,9 @@ def _overall_exit_code(results: list[StepResult]) -> int:
     `_EXIT_CODE_PRECEDENCE` -- BAD (exit 1) outranks marginal
     (exit 2) outranks a clean run (exit 0).
 
-    `_verdict_code`'s `.get(verdict, 0)` stays the single vocabulary
-    source -- an unrecognised verdict still contributes exit 0, so this
-    helper introduces no sixth verdict status (ROADMAP's own constraint).
+    `_verdict_code`'s `.get(verdict, 0)` is the single vocabulary
+    source -- an unrecognised verdict contributes exit 0, so this
+    helper introduces no sixth verdict status.
     """
     codes = {_verdict_code(r.verdict) for r in results}
     for code in _EXIT_CODE_PRECEDENCE:
@@ -2549,21 +2495,17 @@ def _dev_test_exit_code(
 
     Composed as a precedence CANDIDATE, never as a numeric max against the
     observed code. A max of 1 (BAD) and 2 (the floor) returns 2, which would
-    launder a BAD run into an inconclusive one -- exactly the inversion the
-    precedence map exists to prevent. A run that is both BAD and NOT-RUN still
-    exits 1.
+    turn a BAD run into an inconclusive one. A run that is both BAD and
+    NOT-RUN exits 1.
 
-    Cost, stated: `dev test`'s exit code is no longer a pure function of step
-    verdicts -- it gains two non-verdict terms, not exactly one:
-    `sdp_oracle_not_run` (above) and `run_status_error` (D-06), each added
-    into the SAME candidate set via `codes.add(2)`, decided by the single
-    unchanged `_EXIT_CODE_PRECEDENCE` walk. A run that is both BAD and
-    `run_status_error` still exits 1 -- that asymmetry against the title's
-    status-axis-first ordering (`submit.overall_verdict`) is deliberate.
+    `dev test`'s exit code has two non-verdict terms: `sdp_oracle_not_run`
+    and `run_status_error`. Each adds 2 to the same candidate set, and the
+    `_EXIT_CODE_PRECEDENCE` walk decides. A run that is both BAD and
+    `run_status_error` exits 1, although the title orders the status axis
+    first (`submit.overall_verdict`).
 
-    The not-run oracle stays SKIPPED rather than becoming `marginal`, because
-    `marginal` counts as *ran* and would hold N == M in the applicable ratio,
-    defeating the point.
+    The not-run oracle stays SKIPPED, not `marginal`: `marginal` counts as
+    *ran* and would hold N == M in the applicable ratio.
 
     ALLOW-only: callers gate this at the call site. A REFUSE chip reads NOT-RUN
     legitimately, and flooring its exit code would misrepresent a correct
@@ -2604,17 +2546,17 @@ def _chip_id_fields(
     """Derive (chip_id_expected, chip_id_actual, mismatch_reason) for AutoCapture.
 
     `chip_id_expected` is read directly off the DB entry (host-side, never
-    from firmware). `chip_id_actual` is read STRUCTURALLY off the id step's
-    own `StepResult.chip_id_detected` field (RPT-A5) rather than recovered
-    from `reason` prose, and populates on a PASSING id check as well as on a
-    mismatch (RPT-A1) -- it is `None` only when the id step never ran
-    (NA/SKIPPED/absent) or returned no id at all. On a pass, the value
+    from firmware). `chip_id_actual` is read off the id step's own
+    `StepResult.chip_id_detected` field, not from `reason` prose, and
+    populates on a PASSING id check as well as on a mismatch -- it is `None`
+    only when the id step never ran (NA/SKIPPED/absent) or returned no id at
+    all. On a pass, the value
     equals `chip_id_expected`: `check_eprom_id`'s OK reply carries no id
     back from the firmware, so `chip_id_detected` is the host's own
     expected id echoed out of the command dict, not an independent
     read-back -- `chip_id_actual` therefore records the id the check was
     verified AGAINST on a pass, and the id the firmware actually reported
-    on a mismatch. `chip_id_mismatch_reason` remains prose, read from
+    on a mismatch. `chip_id_mismatch_reason` is prose, read from
     `reason`, and stays `None` unless there is a disagreement to surface.
     """
     full = app.db.get_eprom(chip) or {}
@@ -2635,30 +2577,24 @@ def _chip_id_fields(
 
 
 def _canonical_part_number(part_number: str | None, raw_token: str) -> str | None:
-    """RPT-F1: the alias within the matched database row's `part_number`
+    """The alias within the matched database row's `part_number`
     that equals `raw_token` under the same normalization
     `database.get_eprom_config` used to match it; when no alias matches,
     the first alias in the list. The alias is carried verbatim, including
     any parenthetical mode annotation.
 
     Mirrors `get_eprom_config`'s own exact-then-alias-exact-then-
-    paren-stripped ladder (`database.py:446-486`) rung for rung, rather
-    than writing a second normalization, so the alias this returns is by
-    construction one `get_eprom_config` itself matched on. This function
-    reduces a name it is already given -- it does not decide which row
-    matched; that decision already happened.
+    paren-stripped ladder rung for rung, so the alias this returns is one
+    `get_eprom_config` itself matched on. This function does not decide
+    which row matched.
 
-    514 of the database's 953 distinct aliases resolve to a comma-joined
-    `part_number`, and the naive "first alias" reading is actively wrong
-    on several of them -- `w27c020`'s first alias is `W27C02`, a
-    genuinely different part number. 43 rows carry a parenthetical mode
-    annotation and 24 paren-stripped names collide across more than one
-    row (every DALLAS NVRAM ships an `(RW)` row and a `(TEST)` row), so
-    stripping the parens here would file two distinct rows under one
-    title.
+    The first alias of a comma-joined `part_number` can be a different part
+    (`w27c020`'s first alias is `W27C02`). Paren-stripped names can collide
+    across rows (every DALLAS NVRAM has an `(RW)` row and a `(TEST)` row),
+    so the returned alias keeps its parens.
 
-    Returns `None` when `part_number` is `None` or blank (D-24) -- the
-    caller falls back to the raw token rather than render the word `None`.
+    Returns `None` when `part_number` is `None` or blank -- the caller then
+    uses the raw token, not the word `None`.
     """
     if not part_number:
         return None
@@ -2686,15 +2622,11 @@ def _canonical_part_number(part_number: str | None, raw_token: str) -> str | Non
 def _make_sampler(app: "AppContext", report: DiagnosticReport) -> Any:
     """Build the before/after sampler thunk closing over `hardware_manager`.
 
-    Constructed on EVERY run (`dev test` always writes, so
-    there is no non-destructive mode left to distinguish this from -- the
-    `--destructive`-only construction this docstring used to describe was
-    superseded when that flag was deleted). Reuses the existing
+    Constructed on EVERY run: `dev test` always writes. Uses the
     `sample_vpp_mv`/`sample_vpe_mv` monitor path (COMMAND_READ_VPP/VPE,
     energize+measure only) -- no VPP-set call is made here or
     anywhere in this module. `chip_test.run_plan` calls this as an opaque
-    `sampler(phase)` callable and never imports `hardware.py` itself (
-    decoupling, chip_test.py:542-553).
+    `sampler(phase)` callable and never imports `hardware.py` itself.
     """
 
     def _sampler(phase: str) -> None:
@@ -2767,10 +2699,10 @@ def dev_test(app: "AppContext", chip: str, fast: bool, submit: bool) -> None:
     rig-health check for rail droop or bad contact.
     """
     # hard-fail BEFORE any hardware is energized when the chip name
-    # is absent from the DB entirely (case A). Keyed strictly off
+    # is absent from the DB entirely. Keyed strictly off
     # `get_eprom` emptiness -- NEVER a `resolve_chip` refusal -- so an
-    # in-DB chip that resolve_chip refuses (case B, e.g. one with CE or OE on
-    # a pin the shield cannot drive) still runs the full community-validation sweep below.
+    # in-DB chip that resolve_chip refuses (e.g. one with CE or OE on a pin
+    # the shield cannot drive) still runs the full community-validation sweep below.
     if not app.db.get_eprom(chip):
         raise ChipNotFoundError(f"{chip}: not found in database")
     # A name that selects chips that program differently is refused here,
@@ -2788,15 +2720,13 @@ def dev_test(app: "AppContext", chip: str, fast: bool, submit: bool) -> None:
     )
 
     # EpromOperator.comm is a transient per-operation connection torn down
-    # after every operator call -- there is no live
-    # comm to read programmer_info off of after run_plan returns without
-    # opening a new, extraneous connection, which would violate the
-    # orchestrator-only contract. Both identity values instead
+    # after every operator call, so no live comm is left to read
+    # programmer_info from after run_plan returns. Both identity values
     # come off the hardware-revision read's OWN connection: its
     # find_and_connect triggers the identity setup ack, which sets
-    # comm.firmware_identity before the HARDWARE_REVISION dispatch even
-    # runs, so one orchestrator-safe energize/query read (Part A,
-    # hardware.py) yields both fields with zero extra connections.
+    # comm.firmware_identity before the HARDWARE_REVISION dispatch
+    # runs, so one energize/query read (hardware.py) yields both fields
+    # with no extra connection.
     transport_counters.reset()
     log_capture.install()
     identity = app.hardware_manager.read_programmer_identity()
@@ -2814,26 +2744,18 @@ def dev_test(app: "AppContext", chip: str, fast: bool, submit: bool) -> None:
         plan=plan,
     )
 
-    # Always built: every run writes now, so there is no
-    # non-destructive mode left that would have no write step to bracket.
+    # Always built: every run writes.
     sampler = _make_sampler(app, report)
     # `--fast` is the ONLY caller that opts out of
     # the N>=2 repeat policy, and it must say so twice: `runs=1` asks for the
     # single-run plan and `allow_single_run=True` unlocks `run_plan`'s
-    # fail-closed guard. Both are required deliberately -- a caller that
-    # passes `runs=1` alone still fails the whole plan, so the weaker policy
-    # can only ever be reached on purpose. The default path passes neither
-    # and is byte-for-byte the pre-existing call.
+    # fail-closed guard. A caller that passes `runs=1` alone still fails the
+    # whole plan. The default path passes neither.
     #
-    # `dev_test` is the ONLY caller anywhere in this tree that acquires a
-    # lease (206-03, SESS-01): every other command's connect behaviour is
-    # byte-for-byte unchanged. The pre-plan `read_programmer_identity` call
-    # above and the sampler's own connects both go through `HardwareManager`,
-    # a separate class this lease does not reach (D-05) -- they remain
-    # outside it and therefore cap the measurable saving. The whole feature
-    # is one commit; its sha is recorded in the phase record as the SESS-02
-    # revert target, because SESS-02's bench measurement may require
-    # reverting it whole.
+    # `dev_test` is the ONLY caller that acquires a lease. The pre-plan
+    # `read_programmer_identity` call above and the sampler's own connects
+    # both go through `HardwareManager`, a separate class this lease does
+    # not reach, so they stay outside it.
     with app.eprom_operator.lease():
         results = run_plan(
             plan,
@@ -2851,10 +2773,8 @@ def dev_test(app: "AppContext", chip: str, fast: bool, submit: bool) -> None:
     report.transport.probe_timeouts = transport_snapshot["probe_timeouts"]
     report.transport.resync_length_missing = transport_snapshot["resync_length_missing"]
     report.transport.resync_body_truncated = transport_snapshot["resync_body_truncated"]
-    # the derive-in-engine / assign-in-handler seam. `sdp_hold_state`
-    # is computed in chip_test.py (the engine); this line only ASSIGNS it,
-    # matching every other derived field above and below (never computed
-    # inline here).
+    # `sdp_hold_state` is computed in chip_test.py (the engine); this line
+    # only ASSIGNS it, like every other derived field here.
     report.sdp_hold_state = sdp_hold_state(plan, results)
     report.run_status = run_status(results)
 
@@ -2884,8 +2804,7 @@ def dev_test(app: "AppContext", chip: str, fast: bool, submit: bool) -> None:
 
     # The report is ALWAYS persisted, unconditionally, to the reports
     # directory under <config dir> (honors FIRESTARTER_CONFIG_DIR; default
-    # ~/.firestarter/reports) -- the removed --output-dir flag was
-    # redundant with this env-var seam, never a lost capability.
+    # ~/.firestarter/reports).
     out_path = Path(get_config_dir()) / "reports"
     out_path.mkdir(parents=True, exist_ok=True)
     safe_chip = _sanitize_chip_token(chip)
@@ -2894,10 +2813,7 @@ def dev_test(app: "AppContext", chip: str, fast: bool, submit: bool) -> None:
     json_file = out_path / f"dev-test-{safe_chip}.json"
     json_file.write_text(json.dumps(report_dict, indent=2), encoding="utf-8")
 
-    # Local import, matching this handler's existing `submit as submit_mod`
-    # style further down -- `submit` imports `diagnostic_report`, so a
-    # module-level import here would tighten an already-layered graph for
-    # one formatter.
+    # Local import: `submit` imports `diagnostic_report`.
     from firestarter.submit import _duration_text as submit_duration_text
     from firestarter.submit import _error_cells as submit_error_cells
     from firestarter.submit import _log_capture_lines as submit_log_capture_lines
@@ -2925,13 +2841,10 @@ def dev_test(app: "AppContext", chip: str, fast: bool, submit: bool) -> None:
             "| ---- | ------- | ---- | ---- | ----- | ------ |",
         ]
     for idx, r in enumerate(results):
-        # `Took` mirrors submit.build_body's own column (schema 1.5) so the
-        # saved artifact and the filed issue body carry the same timings.
-        # `Runs` does the same for `run_count` (schema 1.7, quick task
-        # 260822-aq6). `Reason` suppresses NA-verdict rows to `-` (quick
-        # task 260822-gxx) -- all three formatters are imported from
-        # `submit` rather than re-implemented, so the two tables can never
-        # disagree on how an absent value renders or an NA row suppresses.
+        # `Took`, `Runs` and `Reason` use submit.build_body's own formatters,
+        # so the saved artifact and the filed issue body carry the same
+        # timings and run counts, and both show an NA-verdict row's Reason
+        # as `-`.
         # The console needs no equivalent: `DiagnosticReport.render()`
         # already drops every non-`_RAN_VERDICTS` row (including NA)
         # entirely before it ever reaches a Reason cell.

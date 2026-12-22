@@ -4,14 +4,14 @@ Copyright (c) 2026 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-henols/firestarter#159 -- corroborate the hand-maintained pin maps in
+Corroborate the hand-maintained pin maps in
 firestarter/data/pinouts.json against the One ROM project's chip-types.json.
 
 pinouts.json is an *input* to tools/build_db.py, so unlike chip_database.json
 it gets no protection from the generator's decode tests. A wrong pin in one
-family silently mis-drives every chip routed to it. The May-2026 fixes that
-authored DIP28_28C256, DIP32_SST39SF040 and DIP24_6116 were found by
-cross-checking against One ROM; nothing else would notice them regressing.
+family silently mis-drives every chip routed to it. The pins of
+DIP28_28C256, DIP32_SST39SF040 and DIP24_6116 come from One ROM; nothing
+else would notice them regressing.
 
 The comparison snapshot is vendored (tests/golden/onerom_chip_types.json, see
 the sibling .PROVENANCE.md). It is NEVER fetched at test time and is never
@@ -66,7 +66,7 @@ PAIRINGS = {
     "DIP32_27C020": ("27C020", "corroborating"),
     "DIP32_27C801": ("27C080", "corroborating"),
     "DIP24_2816": ("28C16", "corroborating"),
-    # The May-2026 defect fixes. Pins were taken from One ROM: circular.
+    # Pins taken from One ROM: circular.
     "DIP24_6116": ("6116", "circular"),
     "DIP28_28C256": ("28C256", "circular"),
     "DIP32_SST39SF040": ("SST39SF040", "circular"),

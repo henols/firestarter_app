@@ -4,43 +4,36 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 36 — CLI characterization golden suite (TEST-01).
+CLI characterization golden suite.
 
-D-01 (subprocess black-box goldens): The subprocess harness invokes the real
+Subprocess black-box goldens: The subprocess harness invokes the real
      ``firestarter`` entry point for all board-independent CLI surface tests
      (--help, subcommand --help, DB-backed list/info/search, all usage/parse
-     errors, hardware-absent path).  This harness is migration-transparent:
-     it behaves identically before and after the Phase 41 argparse→Click
-     migration, so the same committed snapshots prove GATE-1.8b byte-for-byte.
+     errors, hardware-absent path).
 
-D-02 (in-process happy paths): read/write/verify/erase happy-paths are
+In-process happy paths: read/write/verify/erase happy-paths are
      characterized in-process via the make_comm/fake_serial fixtures with
      canned firmware response frames.  A BytesIO fake cannot cross the
      subprocess boundary, so these are NOT routed through subprocess.
 
-D-03 (broad scope): Both the board-independent surface and the E2E happy-paths
-     live in this single file per the planning decision.
-
-D-05a (determinism): All subprocess output is pre-processed by normalize_output()
+Determinism: All subprocess output is pre-processed by normalize_output()
      before being passed to syrupy, scrubbing version strings, /dev/tty* device
      names, and absolute paths.  syrupy matchers are NOT used for free-form
      strings.
 
-Phase 127 Plan 04 (approved added scope): ``test_help_fw`` is the ONE exception
-     to D-01's "board-independent" premise. ``_ALL_BOARDS`` includes the
-     beta-only boards of ``BETA_ONLY_BOARDS`` (none today), so ``fw --help``'s ``--board`` choices are
+``test_help_fw`` is the ONE exception to the "board-independent" premise.
+     ``_ALL_BOARDS`` includes the beta-only boards of ``BETA_ONLY_BOARDS``
+     (none today), so ``fw --help``'s ``--board`` choices are
      channel-dependent, computed once at import from ``firestarter.__version__``.
      A single golden pinned against whichever channel happens to be
-     pip-installed can only ever be correct for one channel — it is fixed here
-     by simulating BOTH channels via ``_run_fw_help_at_version()``, the same
-     "one subprocess per simulated version, patched before the version-reading
-     module is imported" discipline ``tests/test_py32_channel_gating.py``
-     establishes for HOST-08. See that module's docstring for why this cannot
-     be done in-process, and why ``click.testing.CliRunner`` is not used here
-     (it forces ``click.formatting.FORCED_WIDTH = 80``, which wraps text one
-     word later per line than the real, unforced ``firestarter fw --help``
-     subprocess this file otherwise characterizes — confirmed by measuring
-     both against the pre-existing stable snapshot).
+     pip-installed can only ever be correct for one channel, so the test
+     simulates BOTH channels via ``_run_fw_help_at_version()``: one subprocess
+     per simulated version, patched before the version-reading module is
+     imported, as in ``tests/test_py32_channel_gating.py``. See that module's
+     docstring for why this cannot be done in-process. ``click.testing.CliRunner``
+     is not used here: it forces ``click.formatting.FORCED_WIDTH = 80``, which
+     wraps text one word later per line than the real, unforced
+     ``firestarter fw --help`` subprocess this file otherwise characterizes.
 """
 
 import os
@@ -219,9 +212,9 @@ def _run_fw_help_at_version(version: str) -> str:
 
     Patches `firestarter.__version__` before `firestarter.cli_handlers` is
     ever imported in that child process -- the same "one subprocess per
-    simulated version" mechanism `tests/test_py32_channel_gating.py`
-    establishes for HOST-08, reused here because `fw --help`'s output is
-    channel-dependent (see this module's docstring).
+    simulated version" mechanism as `tests/test_py32_channel_gating.py`,
+    because `fw --help`'s output is channel-dependent (see this module's
+    docstring).
 
     Calls `cli_handlers.cli.main()` directly rather than through
     `click.testing.CliRunner`: `CliRunner.isolation()` forces
@@ -229,8 +222,8 @@ def _run_fw_help_at_version(version: str) -> str:
     differently than the *unforced* width a real `firestarter fw --help`
     subprocess uses (a non-tty falls back to `shutil.get_terminal_size()` ->
     80 columns, and `click.formatting.HelpFormatter` then subtracts 2 for an
-    effective width of 78) -- confirmed byte-for-byte against the pre-existing
-    stable golden below. `prog_name="firestarter"` reproduces the `Usage:
+    effective width of 78) -- confirmed byte-for-byte against the stable
+    golden below. `prog_name="firestarter"` reproduces the `Usage:
     firestarter fw [OPTIONS]` header `run_firestarter()`'s real subprocess
     produces, rather than Click's own default derived from `sys.argv[0]`.
     """
@@ -267,15 +260,15 @@ def _run_firestarter_at_version(version: str, *args: str) -> tuple[str, str, int
 
 
 def test_help_fw(snapshot):
-    """Pin `fw --help` on BOTH release channels (HOST-02 / HOST-08).
+    """Pin `fw --help` on BOTH release channels.
 
     `_ALL_BOARDS` can include a beta-only board (none today), so `--board`'s
     choices are channel-dependent, and a single
     golden pinned against whichever channel happened to be pip-installed can
     only ever be correct for one channel. Both version literals below are
     written here, not read from `firestarter.__version__` -- the point is to
-    simulate a channel, not observe the currently-installed one (mirrors
-    `tests/test_py32_channel_gating.py`'s D-07 discipline).
+    simulate a channel, not observe the currently-installed one (as in
+    `tests/test_py32_channel_gating.py`).
 
     Each half is pinned against its OWN named snapshot, so if `--board`'s
     real choices ever drift from what a channel should expose, one of these
@@ -325,24 +318,21 @@ def test_list(snapshot):
 def test_info_known_chip(snapshot):
     """Pin info output for W27C512 (known chip).
 
-    Phase 69 Plan 01 fixed the ic_layout list-vs-int crash; exit code is now 0
-    and stdout shows the formatted chip layout.
+    Exit code is 0 and stdout shows the formatted chip layout.
     """
     stdout, stderr, rc = run_firestarter("info", "W27C512")
     assert rc == 0
-    # Pin stdout (chip info layout) and stderr (should be empty after fix)
+    # Pin stdout (chip info layout) and stderr (empty)
     assert stdout == snapshot
     assert stderr == snapshot(name="test_info_known_chip_stderr")
 
 
 def test_info_at28c256(snapshot):
-    """Pin info output for AT28C256 (Phase 148 DATA-01 criterion 1).
+    """Pin info output for AT28C256.
 
-    This is the ONLY coverage criterion 1 (firestarter info on an AT28C-family
-    chip reports 5.0v instead of 4.0v) has: no AT28C VCC line exists in any
-    pre-existing snapshot (test_info_known_chip runs W27C512, whose vcc_mv is
-    5000 mV and is NOT one of the 56 margin-rail movers). This test's own
-    snapshot is what proves the corrected VCC: 5.0v line.
+    This is the only snapshot with an AT28C-family VCC line: `firestarter
+    info` on an AT28C-family chip reports VCC 5.0v, not 4.0v
+    (test_info_known_chip runs W27C512, whose vcc_mv is 5000 mV).
     """
     stdout, stderr, rc = run_firestarter("info", "AT28C256")
     assert rc == 0
@@ -351,12 +341,11 @@ def test_info_at28c256(snapshot):
 
 
 def test_info_mbm27c1000(snapshot):
-    """Pin info output for MBM27C1000 (Phase 200 VCC-01/VCC-02, rail-slot class).
+    """Pin info output for MBM27C1000 (rail-slot class).
 
-    MBM27C1000 is gh#70's reported part, so a reporter would recognise it, and
-    its `electrical.vdd_mv` of 6000 is `VCC_VOLTAGES[0x0D]` -- a decoded
-    programmer rail-table slot rather than a datasheet figure, the class 281
-    of the 284 elevated rows belong to (200-RESEARCH.md § G-1). This is the
+    MBM27C1000's `electrical.vdd_mv` of 6000 is `VCC_VOLTAGES[0x0D]` -- a
+    decoded programmer rail-table slot, not a datasheet figure, the class 281
+    of the 284 elevated rows belong to. This is the
     real installed entry point, through the real `info` command, so the
     committed snapshot is what an operator actually sees: the `Programming
     VCC:` row between `VCC:` and `VPP:`, then the two-line shortfall warning.
@@ -369,14 +358,13 @@ def test_info_mbm27c1000(snapshot):
 
 
 def test_info_mbm27c4001(snapshot):
-    """Pin info output for MBM27C4001 (Phase 200 VCC-01/VCC-02, datasheet-cited class).
+    """Pin info output for MBM27C4001 (datasheet-cited class).
 
     MBM27C4001 is one of the elevated-supply rows whose `electrical.vdd_mv`
     comes from a cited datasheet rather than a `VCC_VOLTAGES` rail slot.
     `_EXPECTED_DATASHEET_CITED_KEYS` in test_programming_vcc_census.py is
-    the authoritative list (200-RESEARCH.md § G-1, measured against
-    `tools/datasheet_overrides.json` with the `part_number` field comma-split
-    first, per CLAUDE.md's Database Pipeline warning -- an exact-string match
+    the authoritative list (measured against `tools/datasheet_overrides.json`
+    with the `part_number` field comma-split first -- an exact-string match
     misses multi-alias rows). Pinned alongside test_info_mbm27c1000 above so
     the evidence for both the rail-slot class and the datasheet-backed class
     is committed side by side.
@@ -462,9 +450,9 @@ def test_no_blank_check_polarity(snapshot):
     assert stdout == snapshot
 
 
-# Hardware-absent path (D-05b / D-05c determinism)
+# Hardware-absent path (determinism)
 #
-# The load-bearing ASSERTION is also not the `False` return value — a real
+# The load-bearing ASSERTION is not the `False` return value — a real
 # board that refuses a connection also returns False, so `result is False`
 # cannot distinguish "no programmer found" from "found a real board and it
 # refused". Both tests patch ``serial.Serial`` with a MagicMock and assert it
@@ -477,7 +465,7 @@ def test_no_programmer_found_read(monkeypatch):
     """Pin: read with no serial ports found → ProgrammerNotFoundError, returns False.
 
     Monkeypatches SerialCommunicator._list_potential_ports to return [] (the
-    real port-enumeration seam — D-19; see comment block above) so port
+    real port-enumeration seam; see comment block above) so port
     discovery is deterministic even with a live board attached or a saved
     config port. Exercises find_and_connect directly via
     EpromOperator._setup_operation.

@@ -40,10 +40,9 @@ from urllib.parse import quote, urlencode
 
 from rich.prompt import Confirm
 
-# `chip_test` is already transitively present in this module's import graph
-# via `diagnostic_report` (which imports `_RAN_VERDICTS` etc. from it), and
-# it imports no serial-transport or hardware-manager class -- so importing
-# `VERDICT_NA` from it here does not breach the ORCHESTRATOR-ONLY
+# `chip_test` is already in this module's import graph via
+# `diagnostic_report`, and it imports no serial-transport or
+# hardware-manager class, so this import keeps the ORCHESTRATOR-ONLY
 # invariant stated in this module's docstring.
 from firestarter.chip_test import (
     STATUS_COMPLETE,
@@ -59,12 +58,9 @@ from firestarter.utils import print_to as _print
 # ---------------------------------------------------------------------------
 
 # Hardcoded, never remote-inferred. Target is the project-wide tracker,
-# NOT the repo this code lives in: `henols/firestarter` is the single
-# repository for issue tracking per firestarter_prom#6 ("New GitHub issues must
-# be allowed only in henols/firestarter_prom"; creation is to be disabled in
-# `henols/firestarter_fw` and `henols/firestarter_app`). A `dev test` report spans
-# host + firmware + shield and cannot reliably attribute itself to one layer,
-# so the cross-repository tracker is also the only correct destination for it.
+# NOT the repo this code lives in: `henols/firestarter` is the only
+# repository with issues turned on. A `dev test` report spans host +
+# firmware + shield and cannot reliably attribute itself to one layer.
 SUBMIT_REPO = "henols/firestarter"
 # Encoded-URL byte thresholds: escalate (drop fenced JSON) past this,
 # hard-stop (never open the browser) past the hard cap.
@@ -74,7 +70,7 @@ _URL_HARD_CAP_BYTES = 8000
 # ---------------------------------------------------------------------------
 # PII / path scrub regexes (module constants) -- backstop over the
 # to_dict() field whitelist. A missed vector fails OPEN (leaks) -- every
-# vector below is proven by its own test in tests/test_submit.py (A3).
+# vector below has its own test in tests/test_submit.py.
 # ---------------------------------------------------------------------------
 
 _SCRUBS: list[tuple[re.Pattern[str], str]] = [
@@ -118,8 +114,7 @@ def sanitize_dict(d: dict[str, Any], *, user: str | None = None) -> dict[str, An
     mutated. Every string leaf anywhere in the nested dict/list/tuple
     structure is scrubbed for home-dir paths, serial device names, `/tmp`
     paths, and (when `len(user) >= 3`) the current username as a whole-word
-    match. A `bytes` leaf is base64-encoded to a `str` (forward-looking --
-    no `bytes` field exists in `to_dict()` today).
+    match. A `bytes` leaf is base64-encoded to a `str`.
     """
     working = copy.deepcopy(d)
     resolved_user = user if user is not None else getpass.getuser()
@@ -135,13 +130,12 @@ def sanitize_dict(d: dict[str, Any], *, user: str | None = None) -> dict[str, An
 # Overall verdict (title-legibility ordering) + builders
 # ---------------------------------------------------------------------------
 
-"""The title's fourth return value (D-05): a run whose status axis reads
+"""The title's fourth return value: a run whose status axis reads
 ERROR did not execute validly at all, so its title must never read as a
 chip verdict (a `FAIL` filed against a manufacturer's part for a
-half-seated cable). Reuses the existing bare `INCONCLUSIVE` token with the
-cause parenthesized in the body, so `devtest_issues.py`'s `TITLE_RE` still
-captures the bare token and its `SOFT` set still classifies it, with zero
-triage-tooling change. No new title token is introduced."""
+half-seated cable). Uses the bare `INCONCLUSIVE` token with the
+cause parenthesized in the body, so `devtest_issues.py`'s `TITLE_RE`
+captures the bare token and its `SOFT` set classifies it."""
 _TITLE_VERDICT_HARNESS = "INCONCLUSIVE (harness)"
 
 
@@ -150,11 +144,10 @@ def overall_verdict(results: Any) -> str:
     `max()` ordering (`cli_handlers.py`, where `marginal=2 > BAD=1`).
 
     Returns `_TITLE_VERDICT_HARNESS` if any result's status axis reads
-    `STATUS_ERROR` (read via `getattr` with the COMPLETE default, so the
-    status-less `SimpleNamespace` doubles this function has always taken
-    keep returning PASS/FAIL/INCONCLUSIVE exactly as before); else `FAIL`
+    `STATUS_ERROR` (read via `getattr` with the COMPLETE default, so a
+    status-less `SimpleNamespace` double folds to COMPLETE); else `FAIL`
     if any step verdict is `BAD`; else `INCONCLUSIVE` if any is
-    `marginal`; else `PASS`. The status guard is deliberately AHEAD of the
+    `marginal`; else `PASS`. The status guard is AHEAD of the
     verdict fold -- this status-axis-first ordering is NOT the exit
     code's: a run that is both BAD and ERROR titles harness-inconclusive
     but still exits 1 (`cli_handlers.py`). Human-legible ordering for the
@@ -174,12 +167,12 @@ def build_title(report: Any, chip: str) -> str:
     """`[dev test] <chip> — <PASS/FAIL/INCONCLUSIVE> (<shorthash>)`.
 
     The dedup shorthash is read from `report.to_dict()["dedup_fingerprint"]`
-    (the Plan-01 field) -- this is the single-source link between the report
-    model and the issue title.
+    -- this is the single-source link between the report model and the
+    issue title.
 
-    RPT-F1: the name slot reads `auto_capture.canonical_part_number` off
+    The name slot reads `auto_capture.canonical_part_number` off
     the same dict, falling back to the `chip` parameter when it is `None`
-    (D-24) -- never by re-selecting, so the title, the body's
+    -- never by re-selecting, so the title, the body's
     `canonical_part_number` line, the console and the saved artifact
     cannot disagree.
     """
@@ -194,8 +187,8 @@ def build_title(report: Any, chip: str) -> str:
 def _duration_text(seconds: Any) -> str:
     """`duration_s` -> a markdown cell; `-` when the step did not run.
 
-    Kept local to the submit surface (rather than imported from
-    `diagnostic_report._duration_cell`) because the markdown table wants a
+    Local to the submit surface (not `diagnostic_report._duration_cell`)
+    because the markdown table wants a
     non-empty placeholder in a fixed-width column, where the console wants
     an empty string it can omit -- two different absent-value contracts.
     """
@@ -235,15 +228,13 @@ def _reason_text(verdict: Any, reason: Any) -> str:
     saved `.json` artifact) still carry the full `reason` string verbatim;
     nothing here touches `to_dict()` or any reason constant.
 
-    `SKIPPED` is deliberately NOT suppressed: a SKIPPED reason is frequently
-    the real disclosure (e.g. "no target resolved"), so it keeps rendering
-    exactly like every other non-NA verdict. Per the operator ruling on
-    quick task 260822-gxx ("NA is enough"), an NA row no longer needs to
-    repeat capability prose (e.g. an SDP-applicability disclaimer) six times
-    down a filed report's table.
+    `SKIPPED` is NOT suppressed: a SKIPPED reason is frequently
+    the real disclosure (e.g. "no target resolved"), so it renders
+    exactly like every other non-NA verdict. An NA row does not repeat
+    capability prose (e.g. an SDP-applicability disclaimer) down a filed
+    report's table.
 
-    For every non-NA verdict this is a strict superset of the previous
-    `step.get("reason") or "-"` contract: a falsy reason still renders `-`.
+    For every non-NA verdict a falsy reason renders `-`.
     """
     if verdict == VERDICT_NA:
         return "-"
@@ -282,8 +273,8 @@ def _error_text(verdict: Any, error_code: Any, error_name: Any = None) -> str:
     arbitrary object) renders `-` and never raises.
 
     `error_name` wins over catalog resolution when the caller supplied a
-    truthy one -- this is the field 260916-nb9 added to a serialized
-    report's steps. Otherwise the name is resolved via
+    truthy one (a serialized report's steps carry it). Otherwise the name
+    is resolved via
     `resolve_error_name`, the one canonical `firestarter.messages.CATALOG`
     authority `codec.py` and `serial_comm.py` already read. A code absent
     from the catalog renders the bare decimal. The resolved name is
@@ -334,7 +325,7 @@ def _log_capture_lines(report_dict: dict[str, Any]) -> list[str]:
     `report_dict` as already SANITIZED when called from `build_body` (never
     the raw report); `cli_handlers.py` passes its own unsanitized
     `report_dict` instead, exactly as the saved `.json`/`.md` artifacts stay
-    unsanitized by design (T-nbb-08).
+    unsanitized.
     """
     block = report_dict.get("log_capture")
     if not block:
@@ -374,28 +365,27 @@ def build_body(
     `results` (the unsanitized `StepResult` objects) is also passed in for
     shaping.
 
-    The `Took` column (schema 1.5) carries each step's wall-clock seconds so
-    a filed report shows WHERE a slow run spent its time -- the operator
-    asked for timings to reach GitHub, not just the console. A step that did
+    The `Took` column carries each step's wall-clock seconds so
+    a filed report shows WHERE a slow run spent its time. A step that did
     not run has no duration and renders `-`.
 
-    The `Runs` column (schema 1.7) carries the step's
+    The `Runs` column carries the step's
     `run_count`. A triager reading a filed issue must be able to tell an
     accurate N>=2 run from a `dev test --fast` single-run one WITHOUT
     unfolding the JSON block: a `1` in this column on a write or verify row
     means nothing in that report could ever have been reported `marginal`.
 
-    The Reason column suppresses any `NA`-verdict row to `-` (quick task
-    260822-gxx, `_reason_text`) -- an NA step's disclosure prose (e.g. an
+    The Reason column suppresses any `NA`-verdict row to `-`
+    (`_reason_text`) -- an NA step's disclosure prose (e.g. an
     SDP-applicability disclaimer) still reaches the fenced JSON block below,
     just not the table.
 
-    RPT-F1: one line above the table names the canonical part number,
+    One line above the table names the canonical part number,
     read off `sanitized_dict["auto_capture"]` like every other cell here,
-    falling back to the raw `chip` (D-24) when the canonical did not
+    falling back to the raw `chip` when the canonical did not
     resolve.
 
-    RPT-D2: a second line, beside the canonical line, carries `elapsed` --
+    A second line, beside the canonical line, carries `elapsed` --
     the whole-command wall-clock measurement, never a sum of this table's
     own `Took` column -- rendered via the SAME `_duration_text` formatter
     the table uses, so the two duration surfaces cannot disagree on
@@ -443,7 +433,7 @@ def build_issue_url(title: str, body: str) -> str:
     """`https://github.com/<SUBMIT_REPO>/issues/new?...`.
 
     Percent-encodes `title`/`body` via `urllib.parse.urlencode(quote_via=quote)`.
-    Deliberately OMITS the `labels` query param (RESEARCH Pitfall 1): GitHub
+    OMITS the `labels` query param: GitHub
     silently drops or 404s the `labels` param for community testers without
     write access on the target repo -- triage relies on the `[dev test]` title
     marker plus the fenced-JSON `schema_version` instead. This mirrors the `gh`
@@ -483,12 +473,12 @@ def submit_via_gh(
     that requires triage/write access on the target repo, so the tier is
     permission-independent by construction: a community tester with only
     read access can file. The argv is a LIST passed to `run_fn` -- never a
-    shell string, never a shell-interpreted invocation (T-113-01, the
+    shell string, never a shell-interpreted invocation (the
     command-injection control). Returns the created issue URL (`proc.stdout.strip()`) on
     returncode 0, else `None` -- and on a non-zero exit, the captured
     `stderr` (or the exit status when `stderr` is blank) is printed through
     the `console` seam, so a permission failure is never silent. Narrating
-    the *fallback* is deliberately left to the caller: this function does
+    the *fallback* is the caller's job: this function does
     not decide whether a browser tier follows.
     """
     proc = run_fn(
@@ -558,7 +548,7 @@ def find_prior_report(
     always requests an explicit `--json` field selection (`number,title,url`)
     rather than parsing `gh`'s default human-readable table.
 
-    LIMITATION, recorded because the check is a courtesy, never a
+    LIMITATION -- the check is a courtesy, never a
     guarantee: GitHub's issue-search index is EVENTUALLY CONSISTENT, so an
     issue filed seconds earlier by the same tester may not yet be
     returnable by `--search`. A duplicate that slips through this window
@@ -636,14 +626,11 @@ def comment_via_gh(
     `submit_via_gh`'s failure path, so a permission failure is never
     silent.
 
-    ASSUMPTION A1 (unverified by design -- verifying it destructively
-    would post a real comment to the live tracker): commenting on a
-    public repo is assumed to need only an authenticated account, never
-    write access. This function does not depend on A1 being true for
-    correctness: when it returns `None`, `submit_report` degrades with a
+    Commenting on a public repo is assumed to need only an authenticated
+    account, never write access. Correctness does not depend on that:
+    when this returns `None`, `submit_report` degrades with a
     spoken reason to the browser tier on the existing issue URL, exactly
-    as the create path already degrades on a `gh` failure -- so A1's
-    truth value is irrelevant to whether the tester can still file.
+    as the create path degrades on a `gh` failure.
     """
     proc = run_fn(
         [
@@ -686,10 +673,10 @@ def submit_via_browser(
     console: Any = None,
 ) -> str | None:
     """Open a prefilled `issues/new` browser URL, degrading past the
-    encoded-byte thresholds (RESEARCH §Oversize Handling / §Browser URL Facts).
+    encoded-byte thresholds.
 
     The byte measurement is ALWAYS on `len(url.encode("utf-8"))` of the
-    fully-encoded URL (Pitfall 3) -- never the raw body char count. Past
+    fully-encoded URL -- never the raw body char count. Past
     `_URL_ESCALATE_BYTES` (7500) the fenced JSON block is dropped from the
     body and a note pointing at the always-saved report -- naming only
     `saved_json_path.name`, never the full path (avoids leaking the
@@ -765,8 +752,8 @@ def submit_report(
     comment_via_gh_fn: Any = comment_via_gh,
     auto_submit: bool = False,
 ) -> None:
-    """The single submission entry point (SUB-01/02) -- composes every
-    Plan-02 builder over the ALREADY-COMPLETED `report`/`saved_json_path`;
+    """The single submission entry point -- composes every
+    builder above over the ALREADY-COMPLETED `report`/`saved_json_path`;
     it never re-runs the sweep and never re-derives the report.
 
     Step 1 (refuse gate): when `is_submittable(report.auto_capture)`
@@ -795,9 +782,9 @@ def submit_report(
     no prior issue found, filing goes through `submit_via_gh` if and only
     if `gh_available()`; a `None` return prints the failure reason, a URL
     prints as filed. When the dedup check itself could not run, this
-    branch files anyway (operator decision OP-2 -- a duplicate public
-    issue is judged less costly than an unattended run that silently
-    files nothing) and discloses that fact twice: one console line, and
+    branch files anyway (a duplicate public issue costs less than an
+    unattended run that silently files nothing) and discloses that fact
+    twice: one console line, and
     one sentence appended to the body handed to `gh` (every other path's
     body stays exactly what `build_body` returned). When `gh` is absent
     or unauthenticated, this branch prints the same prefilled
@@ -811,18 +798,17 @@ def submit_report(
     nothing WITHOUT consent; `auto_submit` is the seam that lets a caller
     supply it. The Step 3 dedup outcome is included in this output: the
     existing issue is named when one was found, or an explicit line
-    states the check could not run when it was not. Quick task 260821-spg
-    stopped echoing the sanitized body itself here: the full report is
-    already persisted under the config dir's `reports` directory (that
-    path is printed by the caller), so nothing is lost, and `body` still
-    reaches every downstream seam sanitized (`build_issue_url`, `gh`, the
-    browser tier).
+    states the check could not run when it was not. The sanitized body
+    itself is not echoed: the full report is persisted under the config
+    dir's `reports` directory (that path is printed by the caller), and
+    `body` reaches every downstream seam sanitized (`build_issue_url`,
+    `gh`, the browser tier).
 
     Step 5 (the ask -- EVERY interactive run without `auto_submit`): when
     Step 3 found a duplicate, names it and asks whether to add this run's
     evidence as a comment (worded as "you appear to have already reported
-    this", never as a certainty, per F-5's eventually-consistent search
-    index caveat), explaining that the fingerprint excludes measured
+    this", never as a certainty, because the search index is eventually
+    consistent), explaining that the fingerprint excludes measured
     voltages/error codes/reasons so a second run can still carry new
     diagnostic detail. Otherwise asks the normal filing question -- and
     when the dedup check could not run, an explicit line says so
@@ -831,9 +817,8 @@ def submit_report(
 
     Step 6 (dispatch): on a duplicate-comment "yes", calls
     `comment_via_gh_fn`; a `None` return prints the failure reason and
-    degrades to the browser tier pointed at the EXISTING issue (Assumption
-    A1 handled by design: its truth value never affects correctness). On a
-    new-issue "yes", the unchanged tier dispatch: `submit_via_gh` when
+    degrades to the browser tier pointed at the EXISTING issue. On a
+    new-issue "yes", the tier dispatch: `submit_via_gh` when
     `gh_available()`, degrading to `submit_via_browser` on a `None`
     return, echoing the created URL on success. The browser tier stays
     quiet on success in both branches: the opened tab is its own receipt,

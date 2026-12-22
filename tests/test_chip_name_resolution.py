@@ -79,7 +79,7 @@ def test_an_annotated_name_was_shadowed_before_this_rule():
 
 
 def test_an_unqualified_name_keeps_the_first_row_in_database_order():
-    """Names that already matched exactly select the same row as before."""
+    """An exact name selects the first row that carries it."""
     # The first row, in database order, that carries each alias.
     first_by_alias: dict[str, tuple[str, dict]] = {}
     for m, c in all_rows(REAL_DB):

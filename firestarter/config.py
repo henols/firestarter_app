@@ -34,7 +34,6 @@ def get_config_dir() -> str:
 
 HOME_PATH = get_config_dir()
 CONFIG_FILE_DEFAULT = "config.json"  # Default filename
-# CONFIG_FILE = os.path.join(HOME_PATH, "config.json") # No longer used directly as a global fixed path for ConfigManager
 DATABASE_FILE = os.path.join(HOME_PATH, "database.json")
 PIN_MAP_FILE = os.path.join(HOME_PATH, "pin-maps.json")
 
@@ -200,12 +199,11 @@ class ConfigManager:
 
         The single writer of the saved "port" key, so the rule cannot drift: a
         port the operator typed for THIS invocation is NEVER promoted into the
-        saved config. `--port` is documented as applying to one invocation, yet
-        two separate call sites used to persist it — the successful probe in
-        `serial_comm` and the successful flash in `firmware` — so
-        `~/.firestarter/config.json` silently acquired a `port` key from a
-        one-off `--port` and retargeted every later command. Now that a typed
-        port also RESTRICTS discovery, promoting it would strand them there too.
+        saved config. `--port` applies to one invocation; a saved typed port
+        would retarget every later command at it, and because a typed port
+        RESTRICTS discovery, it would strand them there. The callers are the
+        successful probe in `serial_comm` and the successful flash in
+        `firmware`.
 
         `tests/test_fw_port_targeting_and_blind_install.py` carries a source-level
         tripwire asserting no production module writes the key directly.

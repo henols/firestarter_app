@@ -4,26 +4,17 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 36 Plan 04 — Bug characterization suite (TEST-05).
+Error-handling characterization suite.
 
-Two regression tests for bugs that are now fixed. Each test asserts the
-corrected behavior.
-
-BUG-1 (fixed Phase 41, CLI-03): build_arg_flags used `"force" in args`.
+build_arg_flags reads `getattr(args, "force", False)`, not `"force" in args`.
   argparse.Namespace supports `__contains__` (coincidentally), but any plain
   Python object lacking `__contains__` raises TypeError, and Click-provided
-  objects are not argparse.Namespace. Corrected pattern:
-  `getattr(args, "force", False)`.
+  objects are not argparse.Namespace.
 
-BUG-2 (fixed Phase 42, ERR-01): EpromOperationError was lumped with
-  SerialError. The except clause
-  `except (SerialError, SerialTimeoutError, EpromOperationError)` logged all
-  three as "Communication error during <op>". EpromOperationError means the
+EpromOperationError is not logged as a communication error. It means the
   firmware executed the command and reported a hardware failure — the serial
-  link is healthy. Corrected behaviour: EpromOperationError is not logged as
-  a communication error.
-  Operator-reported: "app always reports that the communication is broken when
-  the hw returns an error."
+  link is healthy. Only SerialError / SerialTimeoutError are logged as
+  "Communication error during <op>".
 """
 
 import logging
@@ -36,10 +27,9 @@ from .conftest import build_frame
 
 
 def test_build_arg_flags_force_truthiness_not_existence():
-    """Live contract (BUG-1 fixed Phase 41, CLI-03): build_arg_flags uses
-    getattr(args, 'force', False) — not 'force' in args. The 'in' operator
-    raises TypeError on non-Namespace objects (e.g. a plain class, as Click
-    provides after Phase 41 migration). With the getattr pattern, force=False
+    """build_arg_flags uses getattr(args, 'force', False) — not 'force' in
+    args. The 'in' operator raises TypeError on non-Namespace objects (e.g. a
+    plain class, as Click provides). With the getattr pattern, force=False
     -> FLAG_FORCE is NOT set.
     """
 
@@ -64,26 +54,15 @@ def test_build_arg_flags_force_truthiness_not_existence():
 def test_eprom_operation_error_not_labeled_as_communication_error(
     make_comm, fake_serial, caplog
 ):
-    """Corrected behavior: when firmware reports an operational error
-    (EpromOperationError raised inside _run_state_machine), it must be logged
-    as "Programmer error during <op>" — NOT as "Communication error during <op>",
-    which implies a serial transport failure when the transport is actually healthy.
+    """When firmware reports an operational error (EpromOperationError
+    raised inside _run_state_machine), it must be logged as "Programmer error
+    during <op>" — NOT as "Communication error during <op>", which implies a
+    serial transport failure when the transport is actually healthy.
 
-    # BUG: eprom_operations.py:265 — fix lands Phase 42 (ERR-01)
-    Operator-reported: "app always reports that the communication is broken
-    when the hw returns an error."
-
-    How the bug manifests:
-      The _execute_phase helper raises EpromOperationError when it receives a
-      firmware ERROR: response. The outer _run_state_machine catches it in the
-      combined `except (SerialError, SerialTimeoutError, EpromOperationError)`
-      clause and logs `"Communication error during <op>: ..."` for all three
-      exception types. Only SerialError / SerialTimeoutError represent true
-      transport failures; EpromOperationError is a firmware-level programmer
-      error that should be labeled differently.
-
-    After Phase 42 (ERR-01) the except clause is split so EpromOperationError
-    logs "Programmer error during <op>: ..." instead.
+    The _execute_phase helper raises EpromOperationError when it receives a
+    firmware ERROR: response. _run_state_machine handles SerialError /
+    SerialTimeoutError (true transport failures) apart from
+    EpromOperationError, a firmware-level programmer error.
     """
     from firestarter.config import ConfigManager
     from firestarter.eprom_operations import EpromOperator
@@ -107,6 +86,6 @@ def test_eprom_operation_error_not_labeled_as_communication_error(
     assert not comm_error_logged, (
         "EpromOperationError must NOT be logged as 'Communication error'; "
         "it is a programmer/hardware error, not a transport failure. "
-        "Fix: split the except clause in _run_state_machine (Phase 42 ERR-01)."
+        "Fix: split the except clause in _run_state_machine."
     )
     assert "Programmer error during test_operation" in caplog.text, caplog.text

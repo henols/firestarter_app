@@ -7,30 +7,25 @@ Permission is hereby granted under MIT license.
 Covers the update-path fall-through branch of `FirmwareManager.manage_firmware_update`:
 when a release cannot be resolved (`fetch_release_info` stubbed to `(None, None)`) and a
 board HAS been identified, the method must return `False` with exactly one `ERROR` record
-naming the board and the endpoint actually addressed, rather than the silent `True` that
-branch returned before a guard existed there.
+naming the board and the endpoint actually addressed, never a silent `True`.
 
 Reaching this branch requires stubbing `check_current_firmware` to an identified triple,
 not only the fetch: with no current version and no install intent, an earlier guard
 already returns `False`, so a test that stubs the fetch alone would pass against that
 earlier guard and prove nothing about the fall-through this module targets.
 
-The `--install` and `--force` flag combinations reach a DIFFERENT, pre-existing guard
-inside the `if should_install_now:` block (the install-time "Cannot install" message), not
-the new one below it — both flags set `should_install_now = True`, and every branch inside
-that block returns, so the new guard is unreachable from either. That structural fact is
-what this module counts rather than assumes: every case below asserts the number of
-`ERROR`-level records is exactly one, not merely that one was emitted, because a second,
-accidental emission on the same path would not be visible to a test that only checks for
-"any" error.
+The `--install` and `--force` flag combinations reach a DIFFERENT guard inside the
+`if should_install_now:` block (the install-time "Cannot install" message), not the
+fall-through guard below it — both flags set `should_install_now = True`, and every
+branch inside that block returns, so the fall-through guard is unreachable from either.
+That structural fact is what this module counts rather than assumes: every case below
+asserts the number of `ERROR`-level records is exactly one, not merely that one was
+emitted, because a second, accidental emission on the same path would not be visible to
+a test that only checks for "any" error.
 
-Reachability was checked directly. With the new guard's four lines removed from
-`manage_firmware_update` (restoring the bare `return True` this module targets),
-`pytest tests/test_fw_update_dead_endpoint.py -o addopts= -q` failed 3 of the 6 tests below
-(the bare-invocation ERROR-count test, the endpoint-content test, and the pinned-channel
-test — every case whose assertion depends on the removed guard actually firing); the three
-tests reaching a different, pre-existing guard (`--install`, `--force`) and the up-to-date
-test were unaffected, as expected. Restoring the guard returned the module to 6 passed.
+Without the fall-through guard, the bare-invocation ERROR-count test, the
+endpoint-content test and the pinned-channel test fail; the `--install`, `--force` and
+up-to-date tests reach a different guard and do not depend on it.
 """
 
 import logging

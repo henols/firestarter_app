@@ -4,25 +4,15 @@ Copyright (c) 2026 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 136 Plan 136-01 Task 2 -- the empirical spike that settles which Click
-hook carries the informative dev-tools refusal (136-RESEARCH.md §1,
-136-CONTEXT.md D-01).
+Which Click hook carries the informative dev-tools refusal.
 
 **This module tests a fact about Click itself, not about this project's own
-gate.** `firestarter.cli_handlers` is never imported here. The real gate
-(`_DevGroup` in `cli_handlers.py`, plan 136-02) is proven end to end via a
-subprocess in plan 136-03 (per D-04: an in-process channel test is vacuous
-because `is_prerelease_build()` reads this checkout's own pre-release
-`__version__`). This spike needs no subprocess because it is not observing a
-channel decision -- it is measuring which of Click's own dispatch hooks fires
-first, which is a property of the installed `click` package, not of this
-app's version.
+gate.** `firestarter.cli_handlers` is never imported here. It needs no
+subprocess because it does not observe a channel decision -- it measures
+which of Click's own dispatch hooks fires first, which is a property of the
+installed `click` package, not of this app's version.
 
-**Finding, measured live against this run's own installed Click (see the
-`_CLICK_VERSION` capture below via `importlib.metadata.version("click")` --
-not the deprecated `click.__version__` -- so a future reader can confirm
-which version this was measured against): `get_command` is the hook, not
-`resolve_command`.**
+**`get_command` is the hook, not `resolve_command`.**
 
 `click.Group.resolve_command()` (the method Click's own `MultiCommand.invoke`
 / `main()` call to turn a command-line token into a `Command` object) calls
@@ -31,16 +21,12 @@ generic ``Error: No such command %r.`` `UsageError` when `get_command`
 returns `None`. So overriding `get_command` to raise a *different*
 `UsageError` for a known-but-unregistered name intercepts strictly before
 `resolve_command`'s own fallback ever executes -- `resolve_command` itself
-needs no override at all. This is exactly the mechanism plan 136-02's
-`_DevGroup` implements for the seven gated `dev` subcommands.
+needs no override at all. `_DevGroup` in `cli_handlers.py` uses this
+mechanism for the gated `dev` subcommands.
 
 **Use `click.Group`, never `click.MultiCommand`.** `click.MultiCommand` is
 still reachable as a deprecated alias (`click.core._MultiCommand`) but is
-absent from `dir(click)` and is slated for removal in Click 9.0 -- confirmed
-live against both Click 8.3.3 (this devcontainer's ambient interpreter) and
-Click 8.4.2 (the `.venv/ci-replica` venv this test module actually runs
-under). Subclassing `click.Group` avoids shipping a construct with a known
-removal date.
+absent from `dir(click)` and is slated for removal in Click 9.0.
 """
 
 from __future__ import annotations
@@ -50,11 +36,10 @@ import importlib.metadata
 import click
 from click.testing import CliRunner
 
-# Captured once, at import time, purely so a future reader can see which
-# Click version this module's finding was measured against -- never asserted
-# to equal a specific value, because the mechanism this module pins
-# (`get_command` firing before `resolve_command`'s own fallback) is not
-# expected to be version-specific within the 8.x series.
+# The installed Click version, for reference. Never asserted to equal a
+# specific value: the mechanism this module pins (`get_command` firing before
+# `resolve_command`'s own fallback) is not version-specific within the 8.x
+# series.
 _CLICK_VERSION = importlib.metadata.version("click")
 
 _GATED_NAME = "reg"
@@ -64,10 +49,10 @@ _REFUSAL_TEXT = "reg is gated by this spike -- 136-01 Task 2 fixed message"
 class _SpikeGatedGroup(click.Group):
     """Throwaway group proving `get_command` intercepts before Click's own fallback.
 
-    `_GATED` names a command that is deliberately never registered as a real
+    `_GATED` names a command that is never registered as a real
     `click.Command` on this group -- the point is to prove the refusal fires
-    for a *gated-but-absent* name, exactly the shape `_DevGroup` (plan 136-02)
-    needs for the seven gated `dev` subcommands: genuinely absent from
+    for a *gated-but-absent* name, exactly the shape `_DevGroup` needs for
+    the gated `dev` subcommands: genuinely absent from
     `self.commands` (satisfies non-registration), yet refused informatively
     rather than with Click's generic typo message (satisfies the informative
     refusal).

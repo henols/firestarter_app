@@ -4,11 +4,10 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 194 Plan 05 -- host-side, pre-connect refusal for a protocol 0x05 write
-against a chip with no recorded page size (D-05/D-07). Extended in Phase 195
-Plan 03 (D-05) so the host refuses the same set of page sizes the firmware
-refuses -- a value that is zero, a non-power-of-two, or above the 512
-ceiling -- not only an absent one.
+Host-side, pre-connect refusal for a protocol 0x05 write against a chip with
+no valid recorded page size. The host refuses the same set of page sizes the
+firmware refuses -- a value that is absent, zero, a non-power-of-two, or
+above the 512 ceiling.
 
 Five properties, matching page_size_gate.py's contract:
 
@@ -62,8 +61,8 @@ def _make_operator() -> EpromOperator:
 
 def _protocol_0x05_data_missing_page_size() -> dict:
     """A real, resolved wire dict for a protocol 0x05 part, with `page-size`
-    stripped -- reproducing the pre-Phase-194-01 absent-value shape on
-    otherwise-live data, so `bus-config` stays realistic for `jp5_gate`."""
+    stripped -- an absent-value shape on otherwise-live data, so
+    `bus-config` stays realistic for `jp5_gate`."""
     db = EpromDatabase(skip_local_override=True)
     eprom_data = dict(db.convert_to_programmer(db.get_eprom("W29C020")))
     eprom_data.pop("page-size", None)
@@ -125,7 +124,7 @@ def test_write_eprom_with_page_size_reaches_the_port(tmp_path):
 def test_write_eprom_invalid_page_size_refuses_before_the_port_opens(
     tmp_path, bad_page_size
 ):
-    """D-05: the host refuses the same set of page sizes the firmware
+    """The host refuses the same set of page sizes the firmware
     refuses -- a non-power-of-two (96), a value above the 512 ceiling
     (1024), and a transport-saturated value (65535) -- mirroring the
     firmware's own four native rejection classes host-side."""
@@ -149,8 +148,8 @@ def test_write_eprom_invalid_page_size_refuses_before_the_port_opens(
 
 @pytest.mark.parametrize("valid_page_size", [64, 128, 256, 512])
 def test_write_eprom_valid_page_size_reaches_the_port(tmp_path, valid_page_size):
-    """The positive control for D-05: the widened predicate still passes
-    every page size the firmware itself accepts."""
+    """The positive control: the predicate passes every page size the
+    firmware itself accepts."""
     eprom_data = _protocol_0x05_data_with_page_size()
     eprom_data["page-size"] = valid_page_size
 
@@ -205,9 +204,9 @@ def test_page_size_unavailable_renders_verbatim_with_no_generic_prefix():
 
 
 def test_generic_eprom_operation_error_still_maps_to_programmer_error():
-    """Negative control: the pre-existing generic arm stays reachable and
-    keeps its prefix -- proving the new arm's placement above it did not
-    swallow the base-class case."""
+    """Negative control: the generic arm stays reachable and keeps its
+    prefix -- proving the page-size arm placed above it does not swallow
+    the base-class case."""
 
     @map_typed_errors
     def _raises() -> None:

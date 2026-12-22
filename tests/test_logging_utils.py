@@ -1,5 +1,4 @@
-"""Phase 42 / ERR-03 fallback coverage lift for ``SingleLineStatusHandler``
-(D-14 fallback per CONTEXT)."""
+"""Fallback coverage for ``SingleLineStatusHandler``."""
 
 import io
 import logging
@@ -128,7 +127,7 @@ def test_emit_handles_exception_via_handle_error() -> None:
 def test_closed_pipe_stops_quietly_with_exit_1(capsys) -> None:
     """A reader that closes the pipe (`firestarter list | head`) ends the run.
 
-    Before, logging's handleError printed a "--- Logging error ---" traceback
+    logging's handleError must not print a "--- Logging error ---" traceback
     for every remaining line of the table.
     """
     read_fd, write_fd = os.pipe()

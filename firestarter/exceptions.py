@@ -59,8 +59,9 @@ class HardwareRevisionUnsupportedError(SerialError):
     """Raised when the attached shield revision cannot safely program the chip.
 
     Chips whose bus-config routes VPP to bus line 11 (socket pin 21 on the
-    DIP24_2716 / DIP24_2532 pinouts) need the 3-position JP4 header introduced
-    on RURP Rev 2.2. Driving them on an earlier shield is a chip-damage path,
+    DIP24_2716 / DIP24_2532 pinouts) need the 3-position JP4 header (RURP
+    shield Rev 2.2 and later). Driving them on a shield without it is a
+    chip-damage path,
     so the host refuses at connect time — before the operation-setup ack is
     answered and therefore before the firmware engages the VPP regulator.
 
@@ -70,7 +71,7 @@ class HardwareRevisionUnsupportedError(SerialError):
     that is plainly attached needs the real reason).
 
     `detected` carries the effective revision byte the firmware reported, or
-    None when the firmware predates the CAP-02 ack and sent no revision at all.
+    None when the firmware sent no revision in its ack.
     """
 
     def __init__(self, *args: object, detected: int | None = None) -> None:
@@ -151,11 +152,7 @@ class NegativeStartAddressError(EpromOperationError):
     and before any serial byte is emitted. Both the blank-guard's own region
     and --verify's region are derived from this same address, so a signed
     start would make the host compute a region it never actually wrote or
-    read. A negative start is never treated as 0: that clamp is exactly what
-    the firmware's own JSON parser does today (`simple_strtoul` consumes only
-    `[0-9]`, so a leading `-` makes the address silently become 0), and it is
-    the defect this refusal exists to catch on the host side instead of
-    silently reproducing it.
+    read. A negative start is never treated as 0.
     """
 
     pass
@@ -191,7 +188,7 @@ class FirmwareReleaseRefusedError(FirmwareOperationError):
     pre-release. Nothing waives that refusal.
 
     A FirmwareOperationError, so cli_handlers.map_typed_errors renders it
-    verbatim through the existing FirmwareOperationError arm. No new arm.
+    verbatim through the FirmwareOperationError arm.
     """
 
     pass

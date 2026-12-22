@@ -29,14 +29,14 @@ Sources:
   - JP3 common is the Q8 collector (the pin-1 VPE switch). Its other pins are socket pin 3 (the
     "28pin" side) and socket pin 1 (the "32pin" side).
   - No Rev 0/1 path reaches socket pin 25.
-- Rev 2.x (JP4): the upstream Rev 2.3 KiCad schematic and PCB, and the Rev 2.2 bench probe in v1.37
-  Phase 182 (`182-06-bench-readings.md`, 2026-09-10).
+- Rev 2.x (JP4): the upstream Rev 2.3 KiCad schematic and PCB, and a bench probe of a Rev 2.2
+  shield.
   - The JP4 common pad goes to socket pin 1, which carries the pin-1 VPP node through the bridged
     JP5.
   - Rev 2.2 and later: the pole toward the board edge goes to socket pin 3 (28-pin pin 1). The pole
     toward the ZIF socket goes to socket pin 25 (24-pin pin 21).
   - Rev 2.0/2.1: two positions. The "Closed" destination is inferred to be socket pin 3, but no one
-    has measured it (PROBE-01). The entries that depend on it have `probe_pending=True`.
+    has measured it. The entries that depend on it have `probe_pending=True`.
 """
 
 from __future__ import annotations
@@ -170,7 +170,7 @@ class Jp4Rev20(Enum):
 
 
 class Jp4Rev22(Enum):
-    """Rev 2.2 and later JP4, three positions. There is no "does not matter" value (JMP-07).
+    """Rev 2.2 and later JP4, three positions. There is no "does not matter" value.
 
     On these revisions the 24-pin pole connects socket pin 1 to socket pin 25. On a 28-pin or 32-pin
     chip, socket pin 25 is a live pin. So every chip that does not use JP4 gets "no jumper".
@@ -268,7 +268,8 @@ def notes_for(entry: JumperEntry) -> dict[str, tuple[Note, ...]]:
 
 JUMPER_TABLE: Mapping[str, JumperEntry] = {
     # --- 24-pin. JP1 feeds VCC to socket pin 28 (chip pin 24). Socket pins 1-4 and 29-32 are empty,
-    # so JP2 does not matter, and Rev 2.0/2.1 JP4 joins two empty socket pins (PROBE-01).
+    # so JP2 does not matter, and Rev 2.0/2.1 JP4 joins two empty socket pins (not measured, see
+    # `probe_pending`).
     "DIP24_2716": JumperEntry(
         vpp_lands=VppLanding.SOCKET_25,
         pin1_signal="A7",
@@ -548,14 +549,13 @@ def lookup(pin_map_key: str | None) -> JumperEntry | None:
 # The drawings show each header the way it sits on the board, with its silkscreen pin names:
 #
 # - Rev 0/1: JP2, JP1 and JP3 stand in a row, each as a column of three pins with 5V (JP3: D) at the
-#   top. JP1 and JP2 have a square pad at the top. Source: the silkscreen legend of the Rev 0 board
-#   in the Phase 182 photo `shield-rev0-modified-jp1-jp2-jp3.jpg`. A is the socket pin 30 net, B is
+#   top. JP1 and JP2 have a square pad at the top. Source: the silkscreen legend of the Rev 0
+#   board. A is the socket pin 30 net, B is
 #   the socket pin 28 net, C is socket pin 3 and D is socket pin 1.
-# - Rev 2.0/2.1: two pads side by side, the square pad on the right (`shield-rev2-jp4-jp5.jpg`).
+# - Rev 2.0/2.1: two pads side by side, the square pad on the right.
 # - Rev 2.2 and later: the square common pad is at the top-right corner. As seen with the
 #   silkscreen text upright, the pole to its left points toward the board edge (28-pin pole) and
-#   the pole below it points toward the ZIF socket (24-pin pole)
-#   (`shield-rev2.2-jp4-jp5-jp6-jp9.jpg` and 182-06).
+#   the pole below it points toward the ZIF socket (24-pin pole).
 #
 # A jumper is drawn (═ or ║) only where the chip needs one.
 

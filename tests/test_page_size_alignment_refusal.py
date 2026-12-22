@@ -4,27 +4,26 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 195 Plan 01 -- host-side, pre-connect refusal for a protocol 0x05 write
-whose start address or payload length is not a whole multiple of the chip's
-page size (D-01, D-08). Extended in Phase 195 Plan 03 (D-01, D-12) with the
-guard's full property matrix -- every rejected class, a pass-through leg at
-every page size the shipped database actually carries, both fail-closed
-legs, the two no-op legs, the WRITE-02 empty edge, and the `dev test` region
-shape -- so "not a blanket refusal" is a measurement rather than a claim.
+Host-side, pre-connect page-alignment guard for a protocol 0x05 write whose
+start address or payload length is not a whole multiple of the chip's page
+size. The guard's full property matrix -- a pass-through leg at every page
+size the shipped database actually carries, both fail-closed legs, the two
+no-op legs, the empty edge, and the `dev test` region shape -- makes "not a
+blanket refusal" a measurement rather than a claim.
 
-Nine properties, matching page_size_gate.py's require_page_alignment contract:
+The properties, matching page_size_gate.py's require_page_alignment contract:
 
-  1. Refusal: EpromOperator.write_eprom raises PageAlignmentError, naming the
-     chip, BEFORE `find_and_connect` is ever called -- no serial port is
-     opened. Covers an unaligned start with an aligned length, an aligned
-     start with a partial length, and both together.
+  1. Unaligned write: EpromOperator.write_eprom starts a read-modify-write. A
+     failed page read stops it BEFORE `find_and_connect` is ever called -- no
+     serial port is opened. Covers an unaligned start with an aligned length,
+     an aligned start with a partial length, and both together.
   2. Pass-through: the same call against a page-exact write reaches
      `find_and_connect` -- proving the guard is not a blanket refusal --
      at every page size the shipped database carries for this protocol
      (64, 128, 256, 512), with the parts chosen by reading the database.
   3. Fail-closed: an unparseable address string and a payload path that does
      not exist both raise PageAlignmentError rather than silently proceeding.
-  4. Empty edge (WRITE-02): a zero-byte payload is never refused -- it is a
+  4. Empty edge: a zero-byte payload is never refused -- it is a
      whole multiple of every page size and drives no page cycle -- and the
      leg asserts the port was asked for, not merely that no
      exception was raised, so the guard cannot pass by being skipped.
@@ -33,7 +32,7 @@ Nine properties, matching page_size_gate.py's require_page_alignment contract:
      the guard touching the filesystem -- proven with a payload path that
      does not exist, so the early returns are shown to run before the size
      probe.
-  6. `dev test` shape (D-12): a 256-byte payload at address 0 passes for a
+  6. `dev test` shape: a 256-byte payload at address 0 passes for a
      page size of 128 and is refused for a page size of 512, the measured
      form of "25 of 27 protocol 0x05 parts are unaffected, 2 are refused."
   7. Rendering: PageAlignmentError surfaces through map_typed_errors as a
@@ -106,7 +105,7 @@ def _flash4_rows_by_page_size() -> dict[int, tuple[str, dict]]:
 def test_write_eprom_unaligned_write_reads_before_it_writes(
     tmp_path, address_str, length
 ):
-    """An unaligned write is no longer refused: it starts a read-modify-write.
+    """An unaligned write starts a read-modify-write.
     A failed page read stops it before the write opens the port."""
     eprom_data = _w29c020_data()
     assert eprom_data.get("page-size") == 128
@@ -179,7 +178,7 @@ def test_write_eprom_page_exact_write_reaches_the_port(tmp_path):
 def test_write_eprom_page_exact_write_reaches_the_port_at_every_shipped_page_size(
     tmp_path, page_size, page_count, address_at_one_page
 ):
-    """D-01: the alignment guard is not a blanket refusal at any page size
+    """The alignment guard is not a blanket refusal at any page size
     the shipped database actually carries for this protocol -- 64, 128, 256
     and 512 -- with the part for each page size chosen by reading the
     database rather than by a hard-coded name."""
@@ -202,7 +201,7 @@ def test_write_eprom_page_exact_write_reaches_the_port_at_every_shipped_page_siz
 
 
 def test_write_eprom_zero_byte_payload_reaches_the_port(tmp_path):
-    """WRITE-02 empty edge: a zero-length write is a whole multiple of
+    """Empty edge: a zero-length write is a whole multiple of
     every page size and drives no page cycle, so it must never be refused.
     Asserted by `find_and_connect` having been CALLED, not merely by the absence
     of an exception -- so this leg cannot pass by the guard being skipped."""
@@ -241,7 +240,7 @@ def test_require_page_alignment_non_write_operation_never_touches_filesystem():
 
 
 def test_dev_test_default_region_passes_at_page_128_and_refuses_at_page_512(tmp_path):
-    """D-12, measured rather than written down: dev test's 256-byte write
+    """Measured rather than written down: dev test's 256-byte write
     region at address 0 is a whole number of pages for a 128-byte page size
     and a refused partial page for a 512-byte page size."""
     rows = _flash4_rows_by_page_size()

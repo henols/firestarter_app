@@ -1,30 +1,24 @@
-"""Phase 153 Plan 12 (ERASE-05) -- `blank` remains its own step, asserted as
-NON-REGRESSION.
+"""`blank` remains its own step, asserted as NON-REGRESSION.
 
-ERASE-05 is deliberately scoped as a non-regression requirement, so no plan
-mistakes it for new work. The chain `firestarter blank` -> CLI `blank`
-handler -> `EpromOperator.check_eprom_blank` -> firmware `CMD_BLANK_CHECK` ->
-`mem_util_blank_check` already worked end to end before this phase; this
-module asserts that it still does, at three layers (CLI, host call boundary,
-firmware dispatch arm), without adding a line of new production code.
+The chain `firestarter blank` -> CLI `blank` handler ->
+`EpromOperator.check_eprom_blank` -> firmware `CMD_BLANK_CHECK` ->
+`mem_util_blank_check` works end to end; this module asserts that it still
+does, at three layers (CLI, host call boundary, firmware dispatch arm).
 
-Why this matters NOW, per D-153-04: no post-erase blank check is wired into
-`eeprom28c_erase_execute` on protocol 0x0D -- `erase -b` is a documented
-no-op on this family (both sibling protocols decline an `operation_end` arm
-too, and a leonardo target already at 0 B MERGE-05 flash headroom has no
-budget for one). That makes the standalone `blank` command the ONLY way an
-operator gets a blank verdict on this family after an erase; its continued
-existence is load-bearing, not incidental.
+No post-erase blank check is wired into `eeprom28c_erase_execute` on
+protocol 0x0D -- `erase -b` is a documented no-op on this family (both
+sibling protocols decline an `operation_end` arm too, and a leonardo target
+has no flash headroom for one). That makes the standalone `blank` command
+the ONLY way an operator gets a blank verdict on this family after an
+erase; its continued existence is load-bearing, not incidental.
 
-This module complements, and does not duplicate, the pre-existing blank
-coverage in `tests/test_characterization.py`
+This module complements, and does not duplicate, the blank coverage in
+`tests/test_characterization.py`
 (`test_help_blank`, `test_no_blank_check_polarity`,
 `test_blank_check_happy_path`) and `tests/test_eprom_operations.py`
 (`test_blank_check_eprom_happy_path`,
 `TestSramBlankCheckShortCircuit::test_eeprom_blank_check_still_reaches_setup`).
-Those modules are cited here, not reimplemented; run them alongside this
-module's own suite as part of verification (see 153-12-SUMMARY.md for the
-combined selection count).
+Those modules are cited here, not reimplemented.
 """
 
 from unittest.mock import Mock
@@ -75,7 +69,7 @@ def test_blank_command_reaches_the_host_blank_check_call(
     assertion, not merely "no exception raised".
     """
     operator = Mock(spec=EpromOperator)
-    # 202-05 D-10: check_eprom_blank now returns an int (0 == blank).
+    # check_eprom_blank returns an int (0 == blank).
     operator.check_eprom_blank.return_value = 0
     app = make_app_context(db=real_db, eprom_operator=operator)
 
@@ -104,7 +98,7 @@ def test_blank_command_reports_not_blank_correctly(
     reporting success.
     """
     operator = Mock(spec=EpromOperator)
-    # 202-05 D-10: check_eprom_blank's "not blank" verdict is now 1.
+    # check_eprom_blank's "not blank" verdict is 1.
     operator.check_eprom_blank.return_value = 1
     app = make_app_context(db=real_db, eprom_operator=operator)
 
@@ -120,4 +114,4 @@ def test_blank_command_reports_not_blank_correctly(
 # Leg 4: the firmware still wires CMD_BLANK_CHECK to mem_util_blank_check.
 
 
-# Leg 5: D-153-04 -- no operation_end is wired for CMD_ERASE on 0x0D.
+# Leg 5: no operation_end is wired for CMD_ERASE on 0x0D.

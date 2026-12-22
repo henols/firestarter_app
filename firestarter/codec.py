@@ -71,7 +71,7 @@ def _register_table(name: str, value: int, bits: int) -> list[str]:
 
 def _render_registers(msb: int, lsb: int, ctrl: int, remapped: int, view: int) -> str:
     """The bit tables for MSG_INFO_REGISTERS. The firmware sends raw values;
-    the table layout is the one the firmware used to print."""
+    the host draws the tables."""
     lines = _register_table("MSB", msb, 8) + _register_table("LSB", lsb, 8)
     if view == _REGISTER_VIEW_ADDR:
         lines += _register_table("TOP addr", ctrl, 8)
@@ -107,8 +107,8 @@ def revision_name(revision: int) -> str:
 
 
 def format_message(msg_id: int, params: list[Any], entry: MessageDef) -> str | None:
-    """Sentinel-aware message renderer for P-02/P-03 shaped IDs and
-    MSG_DEBUG sub-payloads (currently DBG_CMD gets symbolic-name
+    """Sentinel-aware message renderer for the IDs below and
+    MSG_DEBUG sub-payloads (DBG_CMD gets symbolic-name
     annotation; other DBG_* sub_ids render via DEBUG_CATALOG).
 
     Returns the rendered string for sentinel-byte IDs where the catalog
@@ -118,28 +118,24 @@ def format_message(msg_id: int, params: list[Any], entry: MessageDef) -> str | N
 
     Returns None for all other IDs (caller falls through to generic rendering).
 
-    P-02 MSG_OK_REV  — params[0]=physical u8, params[1]=effective u8
+    MSG_OK_REV  — params[0]=physical u8, params[1]=effective u8
       effective==0xFF → "Rev{physical}" (no override)
       effective!=0xFF → "Rev{effective}, Detected HW: Rev{physical}"
       (the override is in effect; the second field is what the board detected)
 
-    P-03 MSG_OK_CFG  — params[0]=r1 u32, params[1]=r2 u32, params[2]=override u8,
+    MSG_OK_CFG  — params[0]=r1 u32, params[1]=r2 u32, params[2]=override u8,
                        params[3]=bandgap_mv u16, params[4]=bandgap_adc u16
       override==0xFF → "R1: {r1}, R2: {r2}, Bandgap: {n} mV, Bandgap count: {c}"
       override!=0xFF → "R1: {r1}, R2: {r2}, Override HW: {silkscreen_str},
                         Bandgap: {n} mV, Bandgap count: {c}"
       count==0 (no bandgap calibration) → the Bandgap clauses become
                         "Reference: fixed internal 1200 mV"
-      Override clause now routes through
-      _REVISION_SILKSCREEN so the same byte that surfaces as "Rev 2.0-class"
-      via MSG_OK_REV no longer surfaces as "Rev2" on the adjacent ack line.
+      The override clause uses _REVISION_SILKSCREEN, the same names as
+      MSG_OK_REV.
 
     MSG_INFO_HW (0x5B) — single u8 revision byte; renders
       "HW: {silkscreen_str}" via _REVISION_SILKSCREEN.get(byte, "Rev{byte}").
-      Was rendering catalog-default
-      "HW: Rev%u" (e.g. "HW: Rev254" for REVISION_UNKNOWN=0xFE) — directly
-      contradicting the rule that the host displays silkscreen strings while the wire
-      carries raw byte).
+      The wire carries the raw byte; the host shows the silkscreen string.
 
     MSG_INFO_PHYSICAL_HW (0x5C) — same shape as MSG_INFO_HW with the
       "Physical HW: " prefix.
@@ -156,10 +152,8 @@ def format_message(msg_id: int, params: list[Any], entry: MessageDef) -> str | N
         r1, r2, override = params[0], params[1], params[2]
         head = f"R1: {r1}, R2: {r2}"
         if override != 0xFF:
-            # Route the override byte through
-            # _REVISION_SILKSCREEN so the same byte that renders "Rev 2.0-class"
-            # on MSG_OK_REV no longer renders "Rev2" on this adjacent ack line.
-            # No-space "Rev{n}" fallback mirrors the MSG_OK_REV branch shape.
+            # Same names and the same no-space "Rev{n}" fallback as the
+            # MSG_OK_REV branch.
             override_str = _REVISION_SILKSCREEN.get(override, f"Rev{override}")
             head += f", Override HW: {override_str}"
         if params[4] == 0:
@@ -239,7 +233,7 @@ def format_message(msg_id: int, params: list[Any], entry: MessageDef) -> str | N
         and len(params) == 1
         and isinstance(params[0], (bytes, bytearray))
     ):
-        # W-04: return a short summary so log lines don't dump 512 raw bytes.
+        # Return a short summary so log lines don't dump 512 raw bytes.
         return f"<chunk: {len(params[0])} bytes>"
 
     return None  # fall through to generic catalog format-string rendering
@@ -247,9 +241,6 @@ def format_message(msg_id: int, params: list[Any], entry: MessageDef) -> str | N
 
 def decode_id_frame(frame_len: int, body: bytes) -> LogMessage | None:
     """
-    Read-path-adjacent — behavior preserved verbatim from serial_comm.py per
-    Ring-fenced. Do not refactor without re-validating the v1.6 baseline binaries.
-
     Decode an ID-encoded wire frame body (the bytes between the length
     byte and the trailing 0x0A re-sync anchor).
 
@@ -259,7 +250,7 @@ def decode_id_frame(frame_len: int, body: bytes) -> LogMessage | None:
 
     Returns a LogMessage on success. Returns None (with a `logger.warning`)
     on shape mismatch / CRC fail / unknown ID / format-render error — the
-    outer read loop continues to the next byte (DoS resilience per T-06-12).
+    outer read loop continues to the next byte, so a bad frame cannot stop it.
     """
     if frame_len < 2 or len(body) != frame_len:
         logger.warning(
@@ -287,7 +278,7 @@ def decode_id_frame(frame_len: int, body: bytes) -> LogMessage | None:
 
     # Reject id-frame payloads for catalog entries flagged
     # wire_format="text". MSG_OK_FW_VERSION (0x03) is expected to arrive
-    # over the legacy text channel only. A buggy or malicious
+    # over the text channel only. A buggy or malicious
     # peer emitting id=0x03 as a binary frame would otherwise render via
     # the catalog format string and bypass the host's pre-v1.2 firmware-
     # version guard in _probe_port (which only inspects the text path).
@@ -323,8 +314,8 @@ def decode_id_frame(frame_len: int, body: bytes) -> LogMessage | None:
         )
         return None
 
-    # Sentinel-aware rendering for P-02/P-03 shaped IDs (W-02).
-    # format_message returns a string for MSG_OK_REV/CFG,
+    # Sentinel-aware rendering.
+    # format_message returns a string for MSG_OK_REV/CFG and the IDs it knows,
     # or None to fall through to the generic catalog format-string path.
     text = format_message(msg_id, values, entry)
     if text is None:
@@ -343,7 +334,7 @@ def decode_id_frame(frame_len: int, body: bytes) -> LogMessage | None:
             )
             text = f"<format-error: {entry.name}>"
 
-    # Extract raw-bytes payload for MSG_DATA_CHUNK (W-04) so the chip-read
+    # Extract raw-bytes payload for MSG_DATA_CHUNK so the chip-read
     # loop can obtain the chip data without a second read call.
     payload = None
     if (

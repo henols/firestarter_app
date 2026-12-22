@@ -4,29 +4,21 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 50 Plan 01 — Host COBS frame contract + bounded-resync pytest (RED).
+Host COBS frame contract + bounded-resync tests.
 
-Pins the byte-level contract for the Phase-50 COBS data-block framing:
+Pins the byte-level contract for the COBS data-block framing:
   - Frame layout: b"#" + COBS(payload + CRC8(payload)) + b"\\x00"
   - Delimiter: 0x00
-  - CRC8: poly 0x07, seed 0x00, no reflection, no final XOR (reused unchanged, D-05/CRC-01)
-  - Encoded body contains no 0x00 bytes by construction (FRAME-04)
-  - On error: discard to next 0x00, then recover the next valid frame (FRAME-02 / SC2)
-
-Requirements: FRAME-01, FRAME-02, FRAME-04, CRC-01
-
-These tests are RED until cobs_encode / cobs_decode are implemented in
-firestarter.frame_parser (Wave 2, Plan 03).
+  - CRC8: poly 0x07, seed 0x00, no reflection, no final XOR (_crc8_ccitt)
+  - Encoded body contains no 0x00 bytes by construction
+  - On error: discard to next 0x00, then recover the next valid frame
 
 Scope guard: this file does NOT reference _read_and_parse_lines, MSG_DATA_CHUNK,
-or MAGIC_PREAMBLE — the log/telemetry frame is UNCHANGED in v1.10 (ADR §4.2).
+or MAGIC_PREAMBLE — the log/telemetry frame is a separate format.
 """
 
 import pytest
 
-# These imports drive the RED condition: cobs_encode and cobs_decode do not
-# exist yet in frame_parser.  The suite will fail at collection or at the
-# first call site — that is the intended Wave-0 outcome.
 from firestarter.frame_parser import (  # type: ignore[attr-defined]
     _crc8_ccitt,
     cobs_decode,
@@ -39,13 +31,12 @@ from .conftest import _ref_crc8_ccitt
 
 
 def build_cobs_frame(payload: bytes) -> bytes:
-    """Assemble a COBS data-block frame per ADR §4.3.
+    """Assemble a COBS data-block frame.
 
     Frame layout: b"#" + COBS(payload + CRC8(payload)) + b"\\x00"
 
     The '#' marker matches the firmware's op_get_message case '#' dispatch.
-    The entire frame is one bytes object (atomic-write mandate, ADR §4.1).
-    Reuses _crc8_ccitt UNCHANGED (D-05 / CRC-01).
+    The entire frame is one bytes object (atomic write).
     """
     crc = _crc8_ccitt(payload)
     body = cobs_encode(payload + bytes([crc]))
@@ -55,8 +46,7 @@ def build_cobs_frame(payload: bytes) -> bytes:
 class TestCobsRoundtrip:
     """cobs_roundtrip: COBS decode(encode(p)) == p for various payloads.
 
-    Covers FRAME-01 (frame boundary replaced) — the encode/decode pair is the
-    core correctness contract.
+    The encode/decode pair is the core correctness contract.
     """
 
     def test_empty_payload(self) -> None:
@@ -91,7 +81,7 @@ class TestCobsRoundtrip:
         assert cobs_decode(cobs_encode(payload)) == payload
 
     def test_encoded_body_contains_no_zero(self) -> None:
-        """Encoded body must contain no 0x00 bytes (FRAME-04 + Pitfall 2)."""
+        """Encoded body must contain no 0x00 bytes."""
         payload = bytes(i % 256 for i in range(300))
         encoded = cobs_encode(payload)
         assert b"\x00" not in encoded, "COBS body must not contain 0x00"
@@ -99,8 +89,7 @@ class TestCobsRoundtrip:
     def test_254_run_boundary_followed_by_zero(self) -> None:
         """254 consecutive nonzero bytes immediately followed by 0x00 round-trips.
 
-        Regression test for CR-01: the old branch order silently dropped the
-        0x00 that landed exactly on the 254-run boundary.
+        The 0x00 that lands exactly on the 254-run boundary must survive.
         """
         payload = bytes([0x01] * 254 + [0x00] + [0x02, 0x03])
         assert cobs_decode(cobs_encode(payload)) == payload
@@ -109,7 +98,7 @@ class TestCobsRoundtrip:
         """Host-encoded frame with 254-run+zero round-trips through COBS.
 
         Verifies the encoded body contains no 0x00, then verifies the CRC
-        survives the full encode → decode round-trip (CR-01 regression).
+        survives the full encode → decode round-trip.
         """
         payload = bytes([0x01] * 254 + [0x00] + [0x02, 0x03])
         crc = _crc8_ccitt(payload)
@@ -125,8 +114,8 @@ class TestCobsRoundtrip:
 class TestCobsFullBuffer:
     """cobs_full_buffer: 512 B all-zero and random payloads round-trip cleanly.
 
-    Covers FRAME-04 (full 512 B / 1024 B payload frames) and Pitfall 2
-    (all-zero blank-EPROM payload encodes to 513 code bytes, no materialization).
+    Covers full 512 B / 1024 B payload frames and the all-zero blank-EPROM
+    payload, which encodes to 513 code bytes.
     """
 
     def test_512_all_zero_roundtrip(self) -> None:
@@ -166,10 +155,7 @@ class TestCobsFullBuffer:
 
 
 class TestCrc8DataPayload:
-    """crc8_data_payload: CRC8-CCITT over raw payload matches reference recompute.
-
-    Covers CRC-01 — reuses _crc8_ccitt UNCHANGED (D-05); no new CRC routine.
-    """
+    """crc8_data_payload: CRC8-CCITT over raw payload matches reference recompute."""
 
     def test_matches_reference_short(self) -> None:
         """Production _crc8_ccitt matches table-free reference for short payload."""
@@ -191,7 +177,7 @@ class TestCrc8DataPayload:
         assert _crc8_ccitt(bytes([0x01])) == 0x07
 
     def test_frame_body_encodes_crc_as_last_byte(self) -> None:
-        """build_cobs_frame payload is COBS(payload + CRC8) per ADR §4.3."""
+        """build_cobs_frame payload is COBS(payload + CRC8)."""
         payload = bytes([0x10, 0x20, 0x30])
         crc = _crc8_ccitt(payload)
         expected_cobs_input = payload + bytes([crc])
@@ -206,7 +192,7 @@ class TestCrc8DataPayload:
 
 
 class TestCobsResync:
-    """cobs_resync: bounded recovery after a corrupt frame — SC2 assertion shape.
+    """cobs_resync: bounded recovery after a corrupt frame.
 
     Feeds: [corrupt-CRC frame][0x00][valid frame][0x00]
     Asserts:

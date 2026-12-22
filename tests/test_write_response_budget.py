@@ -1,5 +1,5 @@
-"""HOST-01 write-path response-timeout oracles, plus D-12's negative proof
-(Phase 143 Plan 04, `143-04-PLAN.md` Task 1).
+"""Write-path response-timeout oracles, plus the negative proof that every
+non-write path keeps the default timeout.
 
 **Real chip used throughout this module:** ``w27c512`` (``W27C512,W27E512`` in
 ``firestarter/data/chip_database.json``, algorithm 7 / protocol ``0x07``
@@ -10,44 +10,42 @@ same real part.
 
 **What this module proves:**
 
-- HOST-01: the host's own per-block write-time budget
+- The host's own per-block write-time budget
   (``write_budget.block_budget_s``, from the command's algorithm and
   pulse-delay and the firmware's block size) is used **verbatim** as the
-  MAIN-phase ``get_response`` timeout on the write path. The firmware used
-  to send this figure in its ack; it no longer does.
+  MAIN-phase ``get_response`` timeout on the write path. The firmware does
+  not send this figure in its ack.
 - A protocol with no 27C EPROM row falls back to a generous fixed timeout --
-  never the old 10 s default and never a refusal.
-- D-12 (the most important claim here): every non-write path -- ``verify``,
+  never the 10 s default and never a refusal.
+- The most important claim here: every non-write path -- ``verify``,
   ``blank-check``, ``erase`` -- keeps waiting exactly
   ``DEFAULT_RESPONSE_TIMEOUT``, so a genuinely dead board still reports in
-  ten seconds on those commands. Since 202-01 D-01/D-02, ``verify_eprom``
-  shares ``_main_phase_read_data`` with ``read_eprom`` instead of
-  ``_main_phase_send_data`` with ``write_eprom``; this module's Test 4 is
-  the proof that verify's calls stay argument-free and can never inherit
-  the write path's budget. Since 202-05 D-02, ``check_eprom_blank`` ALSO
-  shares ``_main_phase_read_data`` (with ``verify_eprom``/``read_eprom``)
-  instead of ``_main_phase_simple`` -- only ``erase_eprom`` still occupies
-  the payload-free ``_main_phase_simple``/``_execute_phase`` group the
-  driver docstring below describes.
-- D-13: the write's INIT/END phases (``_execute_phase``) are untouched --
-  they keep their bare, argument-free ``get_response()`` call regardless of
-  what MAIN-phase budget applies.
-- Pitfall 6 (`143-RESEARCH.md`): none of these tests wait out a real
-  timeout. ``_FakeSerial.read()`` returns ``b""`` immediately when its
-  buffer is empty, and ``_read_and_parse_lines`` responds with
-  ``time.sleep(0.001); continue`` **without** resetting ``start_time``
-  (``firestarter/serial_comm.py``) -- so a naive test that "feeds nothing
-  and asserts no timeout" would run for the full write budget (120 s,
-  or thousands of seconds against a real one). Tests 1-5 use the
-  **call-argument oracle**: wrap ``SerialCommunicator.get_response`` and
-  assert the ``timeout`` value it was actually called with, which is exact
-  and runs in milliseconds. Test 6 uses the **fake-clock oracle** to prove
-  the underlying read loop itself survives a long gap, with the number of
-  simulated empty reads bounded so the test cannot spin.
+  ten seconds on those commands. ``verify_eprom`` and ``check_eprom_blank``
+  share ``_main_phase_read_data`` with ``read_eprom``, not
+  ``_main_phase_send_data`` with ``write_eprom``; Test 4 is the proof that
+  their calls stay argument-free and can never inherit the write path's
+  budget. Only ``erase_eprom`` occupies the payload-free
+  ``_main_phase_simple``/``_execute_phase`` group the driver docstring below
+  describes.
+- The write's INIT/END phases (``_execute_phase``) keep their bare,
+  argument-free ``get_response()`` call regardless of what MAIN-phase budget
+  applies.
+- None of these tests wait out a real timeout. ``_FakeSerial.read()``
+  returns ``b""`` immediately when its buffer is empty, and
+  ``_read_and_parse_lines`` responds with ``time.sleep(0.001); continue``
+  **without** resetting ``start_time`` (``firestarter/serial_comm.py``) -- so
+  a naive test that "feeds nothing and asserts no timeout" would run for the
+  full write budget (120 s, or thousands of seconds against a real one).
+  Tests 1-5 use the **call-argument oracle**: wrap
+  ``SerialCommunicator.get_response`` and assert the ``timeout`` value it was
+  actually called with, which is exact and runs in milliseconds. Test 6 uses
+  the **fake-clock oracle** to prove the underlying read loop itself
+  survives a long gap, with the number of simulated empty reads bounded so
+  the test cannot spin.
 
 **Driver shape:** every driver here feeds ``MSG_INIT_DONE`` ->
 [``MSG_OK_REQ_DATA`` for ``write_eprom`` / ``MSG_DATA_CHUNK`` for
-``verify_eprom``, 202-01 D-01/D-02] -> ``MSG_MAIN_DONE`` -> ``MSG_END_DONE``
+``verify_eprom``] -> ``MSG_MAIN_DONE`` -> ``MSG_END_DONE``
 and connects through ``connect_via`` to a real communicator on a fake serial
 port. A
 4-byte input file always fits in a single chunk at any buffer size this
@@ -56,15 +54,13 @@ module exercises (the Uno floor is 512 B, decoded via
 write/verify drivers' recorded call list has a fixed, known shape: exactly
 ``[INIT call, MAIN call #1 (OK_REQ_DATA or DATA_CHUNK), MAIN call #2
 (MAIN_DONE), END call]`` -- four calls, in that order, for either method.
-The simple-operation driver (``erase_eprom`` alone, as of 202-05 -- see the
-D-12 note above; ``check_eprom_blank`` moved onto the read-pull shape, no
+The simple-operation driver (``erase_eprom`` alone: no
 ``main_phase_handler``, no data file) has three: ``[INIT, MAIN, END]``.
 
 The recorder itself wraps ``SerialCommunicator.get_response`` with an
 ``autospec=True`` ``side_effect`` that **delegates to the real bound
-method** rather than replacing it with a stub -- a stub would return no
-real ``Response`` object and the state machine would never advance past its
-first call. Empirically confirmed (`.venv/ci-replica`, this session):
+method**, not a stub -- a stub would return no real ``Response`` object and
+the state machine would never advance past its first call.
 ``autospec=True`` on a class-level method patch DOES pass the instance as
 the mock's own first recorded argument (visible on ``mock.call_args``), but
 a wrapper function declared as ``def _recorder(self, *args, **kwargs)``
@@ -73,7 +69,7 @@ Python argument binding -- so ``args`` INSIDE the wrapper already excludes
 it. This module's recorder stores exactly that already-self-free
 ``(args, kwargs)`` pair, so ``args[0]`` (when present) is whatever the call
 site actually passed as its first argument after ``self`` -- nothing at all
-for a bare ``self.comm.get_response()`` (INIT/END, D-13), or the resolved
+for a bare ``self.comm.get_response()`` (INIT/END), or the resolved
 ``timeout`` for a write-path MAIN-phase call.
 """
 
@@ -125,7 +121,7 @@ def _timeout_of(call) -> float | None:
 
     ``self`` is already excluded from the recorded ``args`` (see the module
     docstring), so ``args[0]`` -- when present -- IS the ``timeout``
-    positional. A bare ``self.comm.get_response()`` call (INIT/END, D-13)
+    positional. A bare ``self.comm.get_response()`` call (INIT/END)
     carries no further positional or keyword argument at all; this returns
     ``None`` for that case rather than ``DEFAULT_RESPONSE_TIMEOUT``, so
     callers can tell "argument-free" apart from "explicitly resolved to the
@@ -199,16 +195,16 @@ def _drive_data_operation_and_record_timeouts(
     with a 4-byte input file, recording every ``get_response`` timeout.
 
     Shared by the write-path positive proofs (``method_name="write_eprom"``)
-    and D-12's negative proof for verify (``method_name="verify_eprom"``).
+    and the negative proof for verify (``method_name="verify_eprom"``).
 
     ``pulse_delay`` overrides the command's ``pulse-delay`` and
     ``max_chunk`` sets ``firmware_max_chunk``. Together they fix the inputs
     of the host's own budget calculation (``write_budget.block_budget_s``).
 
     One MAIN-phase data round trip either way, so the recorded call list is
-    always exactly ``[INIT, MAIN, MAIN, END]`` (202-01 D-01/D-02:
-    ``verify_eprom`` drives ``_main_phase_read_data``, a pull -- it never
-    sends or receives ``MSG_OK_REQ_DATA``. Feeding the file's own bytes back
+    always exactly ``[INIT, MAIN, MAIN, END]`` (``verify_eprom`` drives
+    ``_main_phase_read_data``, a pull -- it never sends or receives
+    ``MSG_OK_REQ_DATA``. Feeding the file's own bytes back
     as the one ``MSG_DATA_CHUNK`` payload keeps the driven verify a clean
     match, so ``ok`` is genuinely 0).
 
@@ -258,7 +254,7 @@ def _drive_write_and_record_timeouts(
 def _drive_erase_and_record_timeouts(make_comm, fake_serial):
     """Drive ``erase_eprom`` (falls through to ``_main_phase_simple`` -- no
     ``main_phase_handler``, no data file, no ``MSG_OK_REQ_DATA``), recording
-    every ``get_response`` timeout. D-12's negative proof for the OTHER
+    every ``get_response`` timeout. The negative proof for the OTHER
     shared machinery ``write_eprom`` never touches at all.
 
     The recorded call list is always exactly ``[INIT, MAIN, END]``.
@@ -279,7 +275,7 @@ def _drive_erase_and_record_timeouts(make_comm, fake_serial):
 def _drive_blank_check_and_record_timeouts(make_comm, fake_serial):
     """Drive ``check_eprom_blank``, recording every ``get_response`` timeout.
 
-    202-05 D-02: ``check_eprom_blank`` shares ``_main_phase_read_data`` with
+    ``check_eprom_blank`` shares ``_main_phase_read_data`` with
     ``verify_eprom``/``read_eprom``. An explicit ``size_str`` bounds the read
     to one small chunk, and the fed ``MSG_DATA_CHUNK`` is all-0xFF so the
     driven blank-check is genuinely blank (``ok == 0``). The recorded call
@@ -352,33 +348,24 @@ def test_a_protocol_without_an_eprom_row_falls_back_to_120s() -> None:
 
 
 def test_non_write_paths_keep_default_timeout(tmp_path, make_comm, fake_serial) -> None:
-    """D-12's negative proof, and the most important test in this module.
+    """The negative proof, and the most important test in this module.
 
-    Pre-202-01, ``verify_eprom`` shared ``_main_phase_send_data`` with
-    ``write_eprom``, and this test's verify half proved that sharing the
-    function did not leak the write path's budget onto verify -- via an
-    EXPLICIT resolution (``response_timeout=None -> DEFAULT_RESPONSE_TIMEOUT``
-    inside that shared function).
-
-    202-01 D-01/D-02 moves ``verify_eprom`` onto ``_main_phase_read_data``
-    instead (the same pull-based handler ``read_eprom`` drives) -- a
-    completely different function that has never had a ``response_timeout``
-    parameter, or any concept of a write-style budget, to begin with. Its
-    ``get_response()`` calls are unconditionally bare, which is a STRONGER
-    guarantee than an explicit resolution: verify now has no code path
-    through which a write budget could reach it even by accident. The
-    bare call still costs exactly ``DEFAULT_RESPONSE_TIMEOUT`` on a dead
+    ``verify_eprom`` drives ``_main_phase_read_data`` (the same pull-based
+    handler ``read_eprom`` drives) -- a function that has no
+    ``response_timeout`` parameter, or any concept of a write-style budget.
+    Its ``get_response()`` calls are unconditionally bare: verify has no
+    code path through which a write budget could reach it even by accident.
+    The bare call still costs exactly ``DEFAULT_RESPONSE_TIMEOUT`` on a dead
     board, because that is ``get_response``'s own default parameter value --
     this test's job below is to prove the call stays bare (never gains an
-    explicit override), not that a resolution mechanism ran.
+    explicit override).
 
     ``erase_eprom`` exercises the OTHER shared machinery
-    (``_main_phase_simple`` / ``_execute_phase``) that this plan never
-    touches at all -- its calls must stay truly bare, both before and after
-    202-01. ``check_eprom_blank`` moved onto the SAME read-pull shape as
-    verify in 202-05 -- its MAIN-phase calls must stay bare for the same
-    reason verify's do (no write-style budget parameter exists on that code
-    path at all).
+    (``_main_phase_simple`` / ``_execute_phase``) -- its calls must stay
+    truly bare. ``check_eprom_blank`` uses the SAME read-pull shape as
+    verify -- its MAIN-phase calls must stay bare for the same reason
+    verify's do (no write-style budget parameter exists on that code path
+    at all).
 
     A genuinely dead board must still report in ten seconds on every one of
     these -- inheriting the write path's multi-minute budget would turn a
@@ -388,12 +375,12 @@ def test_non_write_paths_keep_default_timeout(tmp_path, make_comm, fake_serial) 
     verify_ok, verify_calls = _drive_data_operation_and_record_timeouts(
         tmp_path, make_comm, fake_serial, method_name="verify_eprom"
     )
-    assert verify_ok == 0, "D-12/202-01 D-10: the driven verify must report a match (0)"
+    assert verify_ok == 0, "the driven verify must report a match (0)"
 
     verify_main_timeouts = [_timeout_of(c) for c in _main_phase_calls(verify_calls)]
     assert all(t is None for t in verify_main_timeouts), (
-        "202-01 D-01/D-02: verify_eprom's MAIN-phase get_response calls "
-        "(now _main_phase_read_data, shared with read_eprom, never "
+        "verify_eprom's MAIN-phase get_response calls "
+        "(_main_phase_read_data, shared with read_eprom, never "
         "_main_phase_send_data) must stay argument-free -- get_response's "
         f"own {DEFAULT_RESPONSE_TIMEOUT}s default is what bounds a dead "
         f"board, not a resolved override; got {verify_main_timeouts}"
@@ -403,11 +390,11 @@ def test_non_write_paths_keep_default_timeout(tmp_path, make_comm, fake_serial) 
     blank_ok, blank_calls = _drive_blank_check_and_record_timeouts(
         blank_comm, blank_serial
     )
-    assert blank_ok == 0, "202-05 D-10: the driven blank-check must report blank (0)"
+    assert blank_ok == 0, "the driven blank-check must report blank (0)"
 
     erase_serial, erase_comm = fresh_serial_and_comm()
     erase_ok, erase_calls = _drive_erase_and_record_timeouts(erase_comm, erase_serial)
-    assert erase_ok is True, "D-12: the driven erase must complete successfully"
+    assert erase_ok is True, "the driven erase must complete successfully"
 
     for label, calls in (
         ("check_eprom_blank", blank_calls),
@@ -415,11 +402,11 @@ def test_non_write_paths_keep_default_timeout(tmp_path, make_comm, fake_serial) 
     ):
         timeouts = [_timeout_of(c) for c in calls]
         assert all(t is None for t in timeouts), (
-            f"D-12: {label}'s get_response calls must stay argument-free "
+            f"{label}'s get_response calls must stay argument-free "
             f"(bare get_response()); got {timeouts}"
         )
         assert 120.0 not in timeouts, (
-            f"D-12: {label} must never see the write-path's 120.0 fallback "
+            f"{label} must never see the write-path's 120.0 fallback "
             f"timeout; got {timeouts}"
         )
 
@@ -427,27 +414,23 @@ def test_non_write_paths_keep_default_timeout(tmp_path, make_comm, fake_serial) 
 def test_init_and_end_phases_keep_default_timeout(
     tmp_path, make_comm, fake_serial
 ) -> None:
-    """D-13: a write's INIT and END phases stay argument-free even though its
+    """A write's INIT and END phases stay argument-free even though its
     MAIN phase uses the write budget. The INIT phase of a write
     (erase plus chunked blank check) emits one ``MSG_DATA_PROGRESS`` per
     chunk and each yielded frame resets the read loop's ``start_time``
     (``firestarter/serial_comm.py``), so its 10 s window is fed by
     construction; the END phase for ``CMD_WRITE`` is a bare ack round trip
-    because ``firestarter_operation_end`` is ``NULL`` for it. Threading the
-    budget into ``_execute_phase`` would buy nothing and widen the blast
-    radius -- this is why ``_execute_phase`` keeps its bare
-    ``get_response()`` call untouched.
+    because ``firestarter_operation_end`` is ``NULL`` for it, so
+    ``_execute_phase`` keeps its bare ``get_response()`` call.
 
-    The contrast half (MAIN *does* carry the budget) is asserted
-    in the SAME test and against the SAME drive -- this is also what makes
-    the test genuinely fail before Task 2 lands: today nothing is threaded
-    at all, so the MAIN calls would be argument-free too, and an INIT/END
-    -only assertion would pass on the current code for the wrong reason.
+    The contrast half (MAIN *does* carry the budget) is asserted in the
+    SAME test and against the SAME drive, so an INIT/END-only assertion
+    cannot pass for the wrong reason when no budget is threaded at all.
     """
     ok, calls = _drive_write_and_record_timeouts(
         tmp_path, make_comm, fake_serial, pulse_delay=1000, max_chunk=1024
     )
-    assert ok is True, "D-13: the driven write must complete successfully"
+    assert ok is True, "the driven write must complete successfully"
     assert len(calls) == 4, (
         f"expected [INIT, MAIN, MAIN, END]; got {len(calls)}: {calls}"
     )
@@ -456,7 +439,7 @@ def test_init_and_end_phases_keep_default_timeout(
 
     main_timeouts = [_timeout_of(main_call_1), _timeout_of(main_call_2)]
     assert _BUDGET_0X07_1000US_1024B in main_timeouts, (
-        "HOST-01: expected this write's own MAIN phase to carry the "
+        "expected this write's own MAIN phase to carry the "
         f"{_BUDGET_0X07_1000US_1024B} s budget so this test can prove the "
         f"CONTRAST with INIT/END; got {main_timeouts}"
     )
@@ -464,17 +447,17 @@ def test_init_and_end_phases_keep_default_timeout(
     for label, call in (("INIT", init_call), ("END", end_call)):
         timeout = _timeout_of(call)
         assert timeout is None, (
-            f"D-13: the write's {label}-phase get_response call must stay "
+            f"the write's {label}-phase get_response call must stay "
             "argument-free (bare get_response()) even though the MAIN phase "
             f"carries a budget; got timeout={timeout}"
         )
 
 
-# Test 6 -- Pitfall 6's fake-clock oracle.
+# Test 6 -- the fake-clock oracle.
 
 
 def test_long_gap_within_budget_does_not_time_out(make_comm, fake_serial) -> None:
-    """Pitfall 6 (`143-RESEARCH.md`): ``_FakeSerial.read()`` returns ``b""``
+    """``_FakeSerial.read()`` returns ``b""``
     immediately when its buffer is empty, and the read loop sleeps 1 ms per
     empty read without resetting ``start_time`` (``firestarter/serial_comm.py``)
     -- so a naive version of this test, one that actually waited out a real
@@ -530,7 +513,7 @@ def test_long_gap_within_budget_does_not_time_out(make_comm, fake_serial) -> Non
         f"{response.type!r}"
     )
     assert wall_elapsed < 1.0, (
-        "Pitfall 6 guard: this test must complete in well under a second of "
+        "this test must complete in well under a second of "
         f"REAL wall clock; took {wall_elapsed:.3f}s -- the empty-read bound "
         "(or the production sleep-per-empty-read) may have regressed"
     )

@@ -1,4 +1,4 @@
-"""CLI-surface tests for `dev lock-status` (Phase 151, LOCK-02/03/04).
+"""CLI-surface tests for `dev lock-status`.
 
 Every leg drives `firestarter dev lock-status <chip> [--force]` end to end
 through `click.testing.CliRunner`, with a `Mock(spec=EpromOperator)` standing
@@ -12,28 +12,26 @@ This exercises the real Click command body -- the real
 classifier, and the real `render_lock_status` renderer -- and mocks only the
 one seam that would otherwise need a real board attached.
 
-D-10's exit-code map is the spine of this file: every leg that checks an
+The exit-code map is the spine of this file: every leg that checks an
 exit code checks the printed class token in the *same* assertion block,
 never the code alone -- a bare `$?` of `2` is ambiguous across four
 different classes (`not_readable` / `not_implemented` / `undocumented_alias`
-/ `no_mechanism`), and this codebase already carries a cautionary precedent
-of a `max()`-based exit-code defect (`dev test`'s `max(1, 2) == 2`) that a
-code-only assertion would never have caught.
+/ `no_mechanism`), so a code-only assertion cannot catch a wrong class
+that shares the exit code.
 
 Concrete chip names used here, each independently verified against the
 real, committed `chip_database.json` via `protection_gate_for_entry`, so no
 leg here has to fabricate a hand-built fake entry:
 
   - `27C256`   -- protocol 0x07, UV-EPROM -> `no_mechanism`.
-  - `AM28F010` -- protocol 0x10 -> `not_implemented` (D-02: documented
-    readable, but this release implements no read for this protocol).
+  - `AM28F010` -- protocol 0x10 -> `not_implemented` (documented
+    readable, but no read is implemented for this protocol).
   - `AT28C256` -- protocol 0x0D -> `not_readable`.
   - `W29C020`  -- protocol 0x05, the `W29C020,W29C020C,W29C022` DB entry ->
     `undocumented_alias`, because `W29C022` is nowhere in
-    `lockable-proms.md` and D-06's unanimity rule refuses the whole entry
-    regardless of how the bare-`W29C020` C-17 tiebreak resolves. This is
-    the measured consequence D-06/D-07 record: no `0x05` row answers by
-    default, not even the operator's own `W29C020`.
+    `lockable-proms.md` and the unanimity rule refuses the whole entry
+    regardless of how the bare-`W29C020` tiebreak resolves. No `0x05` row
+    answers with a state claim by default, `W29C020` included.
   - `W29C040`  -- protocol 0x05, the `W29C040,W29C042` DB entry -> also
     `undocumented_alias`, but the two aliases carry two DIFFERENT
     readability annotations (`W29C040` is documented-not-readable,
@@ -42,11 +40,11 @@ leg here has to fabricate a hand-built fake entry:
     at the gate, so this is the only chip used here for a real (mocked)
     silicon read: `protected` / `unprotected` / `firmware_outdated`.
 
-No leg here asserts that the operator's own `W29C020` reports a state
-class -- that is unreachable by design under D-06 -- and no leg asserts
-that any sequence (`0x05` or `0x06`) is itself correct or silicon-validated
-(151-DESIGN.md §8): every assertion is about the CLI's *routing* of a class
-token to an exit code, never about whether a decode is right.
+No leg here asserts that `W29C020` reports a state class -- the unanimity
+rule makes that unreachable -- and no leg asserts that any sequence
+(`0x05` or `0x06`) is itself correct or silicon-validated: every assertion
+is about the CLI's *routing* of a class token to an exit code, never about
+whether a decode is right.
 """
 
 from __future__ import annotations
@@ -148,7 +146,7 @@ _MATRIX_CASES = {
 }
 
 assert set(_MATRIX_CASES) == set(PROTECTION_CLASSES), (
-    "every one of D-09's eight class tokens must have exactly one matrix case"
+    "every one of the eight class tokens must have exactly one matrix case"
 )
 
 
@@ -172,7 +170,7 @@ def _configure_operator(mock_operator: MagicMock, mock_config) -> None:
     "class_token", list(PROTECTION_CLASSES), ids=list(PROTECTION_CLASSES)
 )
 def test_matrix_class_token_and_exit_code(runner: CliRunner, class_token: str) -> None:
-    """D-10's whole contract, one leg per class: the printed token AND the
+    """The whole exit-code contract, one leg per class: the printed token AND the
     exit code are asserted together, in this one block, never separately.
     """
     chip, force, mock_config, expected_exit = _MATRIX_CASES[class_token]
@@ -197,7 +195,7 @@ def test_matrix_class_token_and_exit_code(runner: CliRunner, class_token: str) -
 
 
 def test_exit_zero_reachable_only_from_silicon_only_tokens() -> None:
-    """CLI-level restatement of D-10's `$? == 0` contract: exactly the two
+    """CLI-level restatement of the `$? == 0` contract: exactly the two
     silicon-only tokens exit 0, and both cases feed a real device payload.
     """
     zero_exit_tokens = {
@@ -244,7 +242,7 @@ def test_an_undocumented_alias_runs_the_probe_without_force(
 def test_forced_probe_is_never_a_state_claim(
     runner: CliRunner, decode_byte: int
 ) -> None:
-    """D-07's opt-in cannot be read as a guarantee: forcing past the
+    """The --force opt-in cannot be read as a guarantee: forcing past the
     `W29C020` table refusal always prints `unadjudicated_probe` and exits 4
     -- never a `SILICON_ONLY_TOKENS` member -- regardless of what the fed
     decode byte says, including the code that would otherwise decode as a
@@ -270,7 +268,7 @@ def test_forced_probe_is_never_a_state_claim(
 
 
 def test_force_does_not_change_the_wire_flags_word(runner: CliRunner) -> None:
-    """C-16 / 151-DESIGN.md §6: firmware's `FLAG_FORCE` means one specific
+    """The firmware's `FLAG_FORCE` means one specific
     thing -- downgrade a chip-ID mismatch to a warning -- and `lock-status`
     performs no chip-ID check, so the bit is never set here. The
     `operation_flags` word `read_protection_status` receives must be
@@ -304,7 +302,7 @@ def test_force_does_not_change_the_wire_flags_word(runner: CliRunner) -> None:
 
 
 def test_unknown_command_error_maps_to_firmware_outdated(runner: CliRunner) -> None:
-    """D-04: an `EpromOperationError` whose `error_code` is
+    """An `EpromOperationError` whose `error_code` is
     `MSG_ERR_UNKNOWN_CMD` means the attached firmware predates this
     command and does not recognise it at all -- surfaced as `firmware_outdated`,
     exit 3, never a state and never a bare "Programmer error".
@@ -344,7 +342,7 @@ def test_unrelated_error_code_does_not_map_to_firmware_outdated(
 
 
 def test_raw_byte_visible_in_hex_on_forced_probe(runner: CliRunner) -> None:
-    """D-03: the probe's raw result must survive even when the class is not
+    """The probe's raw result must survive even when the class is not
     a state claim -- a raw byte with bits set in BOTH nibbles must appear
     rendered in hex in the forced-probe output.
     """

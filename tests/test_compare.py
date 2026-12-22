@@ -1,17 +1,13 @@
-"""Tests for `firestarter/compare.py` -- the 202-01/202-02/202-03 streaming
-comparison engine (D-01/D-02/D-03/D-04/D-05/D-13/D-14/D-16).
+"""Tests for `firestarter/compare.py` -- the streaming comparison engine.
 
 Drives `CompareAccumulator` directly from a synthetic generator of
 (address, bytes) chunk pairs -- no operator, no serial, no bench hardware.
-This is deliberate: the engine is stdlib-only (see the module's own
-import-set invariant, pinned by a fresh-interpreter run in this file), so
-most of this file's tests need nothing beyond that either. The one
-deliberate exception is the D-03 corpus (`TestClassifyFingerprintCorpus`),
-which imports `firestarter.chip_test` and a fixture from
-`tests/test_chip_test.py` on purpose -- proving the STREAMED path and the
-DELEGATING `chip_test.classify_fingerprint` agree is the entire point of
-that class, so it cannot stay import-light the way the rest of this file
-does.
+The engine is stdlib-only (see the module's own import-set invariant, pinned
+by a fresh-interpreter run in this file), so most of this file's tests need
+nothing beyond that either. The one exception is the corpus
+(`TestClassifyFingerprintCorpus`), which imports `firestarter.chip_test` and
+a fixture from `tests/test_chip_test.py`: that class proves that the STREAMED
+path and the DELEGATING `chip_test.classify_fingerprint` agree.
 """
 
 from __future__ import annotations
@@ -23,9 +19,8 @@ from collections.abc import Iterator
 import pytest
 
 # The only two names in this file that reach outside `firestarter.compare`
-# and stdlib -- used exclusively by the D-03 corpus (`TestClassifyFingerprintCorpus`)
-# below, nowhere else in this file. `_SCATTERED_OFFSETS` is reused verbatim
-# from `tests/test_chip_test.py` rather than re-derived (per the plan): it
+# and stdlib -- used only by the corpus (`TestClassifyFingerprintCorpus`)
+# below. `_SCATTERED_OFFSETS` comes from `tests/test_chip_test.py`: it
 # is the one hand-tuned input in the suite already measured to sit below
 # the 0.9 clustering threshold (~0.81) -- a fresh set of offsets risks
 # landing in address-line by accident.
@@ -47,12 +42,10 @@ from firestarter.compare import (
 )
 from tests.test_chip_test import _SCATTERED_OFFSETS
 
-# CMP-03 / T-202-01 peak-allocation ceiling (RESEARCH.md "Measured: the
-# mechanism works, with enormous margin"): the streaming shape peaked at
-# 4231 B clean and 86738 B on the all-differing 512 KiB case; the
-# materialised shape (a device-sized offset list -- exactly what D-02
-# forbids) peaked at 22571672 B; the tracemalloc noise floor is 88 B. A
-# 1 MiB ceiling sits ~12x above the worst measured streaming peak and ~21x
+# Peak-allocation ceiling: the streaming shape peaked at 4231 B clean and
+# 86738 B on the all-differing 512 KiB case; the materialised shape (a
+# device-sized offset list) peaked at 22571672 B; the tracemalloc noise floor
+# is 88 B. A 1 MiB ceiling sits ~12x above the worst measured streaming peak and ~21x
 # below the materialised one, so it cannot realistically flake.
 PEAK_ALLOCATION_CEILING_BYTES = 1_048_576
 
@@ -69,7 +62,7 @@ def _iter_chunks(
     `pattern` is one of "all_match" (byte-identical), "single_byte" (one
     differing byte at `differ_offset`), "all_differ" (every byte differs)
     or "alternating" (every other byte differs -- the pattern that
-    maximises the coalesced range count, per D-16).
+    maximises the coalesced range count).
     """
     address = 0
     while address < size:
@@ -202,7 +195,7 @@ class TestCompareAccumulatorSingleMismatch:
 
 
 class TestCompareAccumulatorRangeCap:
-    """D-16: past `max_ranges` retained ranges, further ranges roll into
+    """Past `max_ranges` retained ranges, further ranges roll into
     `extra_ranges`/`extra_bytes`, computed from running counters, never from
     a list length."""
 
@@ -236,8 +229,8 @@ class TestCompareAccumulatorRangeCap:
 
 
 class TestRenderCompareLines:
-    """D-13's exact one-line-per-range format; D-16's tail line; D-14's
-    bucket summary line (202-03)."""
+    """The exact one-line-per-range format, the tail line and the bucket
+    summary line."""
 
     def test_single_range_exact_text(self) -> None:
         result = CompareResult(
@@ -257,7 +250,7 @@ class TestRenderCompareLines:
         assert lines == ["Mismatch 0x000400-0x000400 (1 bytes)"]
 
     def test_no_expected_or_actual_value_ever_printed(self) -> None:
-        """D-13/D-15: never print a byte value, only start/end/count."""
+        """Never print a byte value, only start/end/count."""
         result = CompareResult(
             total=2,
             compared=2,
@@ -330,7 +323,7 @@ class TestRenderCompareLines:
         assert lines == ["Mismatch 0x000000-0x000000 (1 bytes)"]
 
     def test_bucket_summary_line_exact_text(self) -> None:
-        """D-14's own worked example, verbatim."""
+        """A worked example of the bucket summary line, verbatim."""
         result = CompareResult(
             total=65536,
             compared=65536,
@@ -386,7 +379,7 @@ class TestRenderCompareLines:
 
 
 class TestFinaliseAlwaysClassifies:
-    """202-03 Task 3: `CompareAccumulator.finalise()` populates
+    """`CompareAccumulator.finalise()` populates
     `CompareResult.fingerprint` unconditionally -- clean or mismatching,
     every `finalise()` call classifies, so `verify_eprom` and every other
     caller gets a diagnosis without asking for one separately."""
@@ -419,7 +412,7 @@ class TestFinaliseAlwaysClassifies:
 
 
 class TestCompareAccumulatorPeakAllocation:
-    """CMP-03 / T-202-01: peak traced allocation stays under
+    """Peak traced allocation stays under
     `PEAK_ALLOCATION_CEILING_BYTES` across all four fault patterns, and
     does not grow when the simulated device size doubles.
 
@@ -461,10 +454,9 @@ class TestCompareAccumulatorPeakAllocation:
     def test_peak_allocation_flat_in_device_size(self) -> None:
         """A materialised device-sized offset list would grow ~4x when the
         device size quadruples; the streaming shape does not grow at all.
-        This turns CMP-03's 'bounded independently of device size' into a
-        measured property rather than a single threshold, and it is the
-        assertion that survives a machine with different allocator
-        behaviour than the one RESEARCH.md measured on."""
+        This measures that the peak is bounded independently of the device
+        size, so the assertion also holds on a machine with a different
+        allocator."""
         chunk_size = 1024
 
         def _peak_for(size: int) -> int:
@@ -524,7 +516,7 @@ class TestCompareAccumulatorFastPath:
 
 
 class TestCompareAccumulatorAdjacencyAndOverlap:
-    """CMP-03/CMP-05: a span straddling a chunk boundary coalesces into one
+    """A span straddling a chunk boundary coalesces into one
     range; two spans separated by exactly one matching byte stay two
     ranges; two touching spans merge into one; and no two retained ranges
     ever touch or overlap."""
@@ -608,7 +600,7 @@ class TestCompareAccumulatorAdjacencyAndOverlap:
 
 
 class TestCompareAccumulatorOrdering:
-    """CMP-03/CMP-05: `ranges` is sorted ascending by `start`, and the same
+    """`ranges` is sorted ascending by `start`, and the same
     input produces the same ordering on every run."""
 
     def test_ranges_sorted_ascending_by_start(self) -> None:
@@ -643,7 +635,7 @@ class TestCompareAccumulatorOrdering:
 
 
 class TestCompareAccumulatorEmptyAndSingleByte:
-    """CMP-03 empty case: a zero-length read-back compares as perfect
+    """The empty case: a zero-length read-back compares as perfect
     equality byte-for-byte -- only a length gate (owned by the caller, not
     this module) distinguishes it from a genuine clean pass. The engine's
     job is to report that honestly (a well-formed, zero-valued
@@ -694,7 +686,7 @@ class TestCompareAccumulatorEmptyAndSingleByte:
 
 
 class TestCompareAccumulatorRangeCapBoundary:
-    """D-16: the retained-range cap at exactly `MAX_RETAINED_RANGES - 1`,
+    """The retained-range cap at exactly `MAX_RETAINED_RANGES - 1`,
     `MAX_RETAINED_RANGES` and `MAX_RETAINED_RANGES + 1` coalesced ranges,
     using the module's real default cap -- unlike
     `TestCompareAccumulatorRangeCap` above, which overrides `max_ranges`
@@ -738,12 +730,10 @@ class TestCompareAccumulatorRangeCapBoundary:
 
 
 class TestCompareAccumulatorAlternatingPrecision:
-    """D-16's stated worst case: the alternating pattern over a 512 KiB
-    device produces ~262144 coalesced single-byte ranges. The retained
-    list caps at `MAX_RETAINED_RANGES` but the tail counters must stay
-    exact -- the standing prohibition this plan carries (`must_haves.
-    prohibitions`): the cap may bound what is SHOWN, never what is
-    COUNTED."""
+    """The worst case: the alternating pattern over a 512 KiB device
+    produces ~262144 coalesced single-byte ranges. The retained list caps
+    at `MAX_RETAINED_RANGES` but the tail counters must stay exact: the cap
+    may bound what is SHOWN, never what is COUNTED."""
 
     def test_extra_ranges_and_extra_bytes_exact_for_512kib_alternating(self) -> None:
         size = 512 * 1024
@@ -768,13 +758,11 @@ class TestCompareAccumulatorAlternatingPrecision:
 
 
 class TestClassifyStreamed:
-    """202-03 (D-02/D-03): `classify_streamed`'s own direct unit coverage,
-    one test per bucket plus the two traps this task's acceptance criteria
-    name explicitly (the 256/257 clustering boundary, and the tie-break to
-    the lowest bit index). The D-03 EQUALITY corpus against a transcribed
-    batch reference lives separately, in `TestClassifyStreamedCorpus` below
-    (Task 2) -- these tests instead pin `classify_streamed`'s own behaviour
-    in isolation, independent of that comparison."""
+    """`classify_streamed`'s own direct unit coverage: one test per bucket
+    plus two traps (the 256/257 clustering boundary, and the tie-break to
+    the lowest bit index). The EQUALITY corpus against a transcribed batch
+    reference is in `TestClassifyFingerprintCorpus` below -- these tests pin
+    `classify_streamed`'s own behaviour in isolation."""
 
     def test_blank_contact_bucket(self) -> None:
         length = 256
@@ -813,10 +801,8 @@ class TestClassifyStreamed:
 
     def test_transport_bucket(self) -> None:
         # FP_TRANSPORT is unreachable through the real `verify`/`dev test`
-        # call path today (`repeat_divergent=True` never flows from a
-        # single-run compare) -- filed as CMP-F2, deliberately DEFERRED, not
-        # fixed here. Constructed directly, as the flagged measured project
-        # fact requires, rather than through any production call site.
+        # call path (`repeat_divergent=True` never flows from a single-run
+        # compare), so the test calls `classify_streamed` directly.
         length = 1024
         expected = bytes((i * 11) & 0xFF for i in range(length))
         actual = bytearray(expected)
@@ -952,8 +938,7 @@ threshold)."""
 
 
 class TestDiffSummary:
-    """202-03 (D-02): `diff_summary` replaces `chip_test._diff_offsets` --
-    same four values, minus the materialised offset list."""
+    """`diff_summary` gives four values and no materialised offset list."""
 
     def test_equal_arrays_zero_bad(self) -> None:
         a = bytes([1, 2, 3, 4])
@@ -998,7 +983,7 @@ class TestDiffSummary:
         assert summary.first_offset is None
 
     def test_result_carries_a_bad_count_not_an_offset_list(self) -> None:
-        """D-02: `diff_summary` must never expose a materialised list of
+        """`diff_summary` must never expose a materialised list of
         every mismatching offset -- `DiffSummary` has no such field."""
         summary = diff_summary(b"\x00" * 4, b"\xff" * 4)
 
@@ -1013,12 +998,10 @@ def _batch_classify_fingerprint_reference(
     repeat_divergent: bool | None = None,
     addr_base: int = 0,
 ) -> Fingerprint:
-    """A transcription of `chip_test.classify_fingerprint`'s PRE-refactor
-    batch body (as it stood before 202-03 D-02), held here so the D-03
-    corpus below compares two INDEPENDENT computations rather than one
-    against itself. Deliberately duplicated, not imported or delegated --
-    delegating to `classify_streamed` here would make the whole corpus
-    vacuous (both sides would be the same code)."""
+    """A batch implementation of `chip_test.classify_fingerprint`, held
+    here so the corpus below compares two INDEPENDENT computations. Do not
+    import or delegate it: delegating to `classify_streamed` here would make
+    the whole corpus vacuous (both sides would be the same code)."""
     cmp_len = min(len(expected), len(actual))
     diff_offsets = [o for o in range(cmp_len) if expected[o] != actual[o]]
     bad = len(diff_offsets)
@@ -1103,10 +1086,10 @@ def _corpus_pattern(length: int, multiplier: int = 7) -> bytes:
     return bytes((i * multiplier) & 0xFF for i in range(length))
 
 
-# D-03's corpus: (name, expected, actual, kwargs) rows, each with a comment
+# The corpus: (name, expected, actual, kwargs) rows, each with a comment
 # recording why it is in the table. Spans all five buckets (rows 1-6) and
-# the four traps RESEARCH.md named (rows 7-12): the 256/257 clustering
-# boundary, a bit-index tie, and zero-/unequal-length inputs.
+# four traps (rows 7-12): the 256/257 clustering boundary, a bit-index tie,
+# and zero-/unequal-length inputs.
 _CORPUS: list[tuple[str, bytes, bytes, dict]] = []
 
 # 1. blank/contact: read-back is near-all 0xFF despite a non-blank expected
@@ -1116,7 +1099,7 @@ _near_all_ff_expected = _corpus_pattern(256)
 _CORPUS.append(("near_all_ff_blank_contact", _near_all_ff_expected, b"\xff" * 256, {}))
 
 # 2. address-line, addr_base=0: a clean power-of-two high-bit clustering
-# fault -- the baseline Pitfall-3 comparison pairs with row 3 below.
+# fault -- the baseline that pairs with row 3 below.
 _al0_len = 0x400
 _al0_expected = bytes(_al0_len)
 _al0_actual = bytearray(_al0_expected)
@@ -1129,7 +1112,7 @@ _CORPUS.append(
 
 # 3. address-line, addr_base=0x8000: same fault pattern, non-zero base --
 # proves clustering keys on the ABSOLUTE address (addr_base + offset), not
-# the raw offset (Pitfall 3), and that the candidate-bit RANGE bound stays
+# the raw offset, and that the candidate-bit RANGE bound stays
 # keyed to the compared LENGTH, not the addr_base-inflated absolute address.
 _al_base = 0x8000
 _al1_len = 0x400
@@ -1221,12 +1204,11 @@ _CORPUS.append(("unequal_length", b"\x01\x02\x03\x04\x05", b"\x01\x02\x09", {}))
 
 
 class TestClassifyFingerprintCorpus:
-    """D-03: the streamed path (`chip_test.classify_fingerprint`, delegating
+    """The streamed path (`chip_test.classify_fingerprint`, delegating
     to `classify_streamed`) and an independently transcribed batch
     reference must agree on the WHOLE `Fingerprint` object, not a
-    field-by-field subset -- a whole-object comparison catches a field the
-    refactor forgot to populate, which a hand-written field list would also
-    forget to check."""
+    field-by-field subset -- a whole-object comparison catches a field that
+    is not populated, which a hand-written field list could also miss."""
 
     @pytest.mark.parametrize(
         "name,expected,actual,kwargs",
@@ -1273,7 +1255,7 @@ _FORBIDDEN_MODULES = (
 
 
 class TestImportPurity:
-    """D-01: using `compare.py` loads none of the four forbidden modules. A
+    """Using `compare.py` loads none of the four forbidden modules. A
     fresh interpreter imports it and runs a whole compare and
     classification, so a function-local lazy import on those paths counts
     too."""

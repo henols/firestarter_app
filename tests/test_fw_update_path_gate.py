@@ -4,22 +4,18 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Regression suite for the "a pre-release app cannot update pre-CAP-02 firmware"
-deadlock (debug session `.planning/debug/fw-update-blocked-release-fw.md`).
+Tests for the firmware-update path on firmware that the version gate refuses.
 
-Two independent defects are pinned here.
+Two independent behaviours are pinned here.
 
-D1 — the firmware-update read path was blocked by the version gate it exists
-to resolve. `SerialCommunicator._probe_port` refuses any ack that carries no
-CAP-02 identity tail, and `FirmwareManager.manage_firmware_update` calls
-`check_current_firmware` as its FIRST statement, which re-raises
-`FirmwareOutdatedError`. Measured on the bench: `fw`, `fw --install`,
-`fw --force`, `fw --install` on a beta app and `fw --firmware-version 3.0.0b19` all
-aborted on two Uno-class boards running 3.0.0b11 firmware (ack body
-`01 02 00 41` — no identity tail) with ZERO calls to the download or install
-paths. Meanwhile the version was sitting in the very next ack as
-`OK: FW: 3.0.0b11:uno`. The fix is an explicit, caller-declared
-`allow_outdated_firmware` waiver, scoped to the version refusals only.
+The waiver: the firmware-update read path must not be blocked by the version
+gate it exists to resolve. `SerialCommunicator._probe_port` refuses any ack
+that carries no identity tail, and `FirmwareManager.manage_firmware_update`
+calls `check_current_firmware` as its FIRST statement. Firmware such as
+3.0.0b11 sends an ack with no identity tail (ack body `01 02 00 41`) and
+sends its version in the next ack as `OK: FW: 3.0.0b11:uno`. The update path
+therefore passes an explicit, caller-declared `allow_outdated_firmware`
+waiver, scoped to the version refusals only.
 
 The pair of tests per case is the point: every waiver test has a twin that
 proves the strict path is UNCHANGED without the flag. The waiver must never
@@ -27,10 +23,11 @@ become reachable from a chip operation, so TestWaiverPlumbing pins that
 find_and_connect keeps the strict gate by default and that the updater is the
 caller that opts in.
 
-D2 — the channel choice for a beta app was once gated on
-`--install`, so on a pre-release app bare `fw` compared against the newest
-STABLE firmware (2.0.6) and reported "already up to date", and `fw --force`
-resolved the stable asset — a DOWNGRADE to firmware this host cannot speak to.
+The channel: on a pre-release app, every `fw` invocation resolves the
+pre-release channel, with or without `--install`. Otherwise bare `fw` would
+compare against the newest STABLE firmware and report "already up to date",
+and `fw --force` would resolve the stable asset — a DOWNGRADE to firmware
+this host cannot speak to.
 """
 
 import contextlib
@@ -50,12 +47,10 @@ from .fixtures.ready_ack import ready_ack_frame
 
 @contextlib.contextmanager
 def _probe_with_identity(identity, *later_replies: bytes):
-    """Open a fake port whose setup ack carries the CAP-02 identity string.
+    """Open a fake port whose setup ack carries the identity string.
 
-    Same shape as tests/test_fwguard.py's helper — deliberately duplicated
-    rather than imported so this file states its own preconditions. None
-    sends the 2-byte ack of firmware before CAP-02. `later_replies` follow
-    the ack on the wire.
+    Same shape as tests/test_fwguard.py's helper. None sends the 2-byte ack
+    that carries no identity. `later_replies` follow the ack on the wire.
     """
     ack = ready_ack_frame(identity=identity) + b"".join(later_replies)
     with port_opens(AnsweringSerial(ack)):
@@ -73,12 +68,12 @@ def _probe(**kwargs):
     )
 
 
-# D1 — the waiver, and its twin proving the strict path is unchanged
+# The waiver, and its twin proving the strict path is unchanged
 
 
 class TestOutdatedFirmwareWaiverScope:
     def test_absent_identity_is_tolerated_on_the_update_path(self):
-        """D1 core: pre-CAP-02 ack must NOT abort the firmware-update read."""
+        """An ack with no identity must NOT abort the firmware-update read."""
         with _probe_with_identity(None):
             comm = _probe(allow_outdated_firmware=True)
         assert comm is not None, (
@@ -106,9 +101,9 @@ class TestOutdatedFirmwareWaiverScope:
         assert comm is not None
 
     def test_pre_v3_identity_still_refuses_without_the_waiver(self):
-        """Twin: LFW-05 / LHOST-04 refusal is untouched for chip operations."""
+        """Twin: the too-old refusal still applies for chip operations."""
         with _probe_with_identity("2.0.11:uno"):
-            with pytest.raises(FirmwareOutdatedError, match="pre-v1.2"):
+            with pytest.raises(FirmwareOutdatedError, match="too old for this CLI"):
                 _probe()
 
     def test_waiver_does_not_touch_the_shield_revision_gate(self):
@@ -194,13 +189,13 @@ class TestWaiverPlumbing:
 
 
 class TestUpdateDecisionReachedOnPreCap02Firmware:
-    """The end-to-end regression: the update decision must be REACHED."""
+    """End to end: the update decision must be REACHED."""
 
     def test_manage_firmware_update_reaches_the_download_boundary(self, monkeypatch):
-        """No identity in the ack, version from the legacy text ack, then install.
+        """No identity in the ack, version from the text ack, then install.
 
         Drives the real check_current_firmware against a fake connection that
-        reproduces the bench boards exactly: first ack "Ready" with
+        reproduces such a board: first ack "Ready" with
         firmware_identity None, second ack "FW: 3.0.0b11:uno".
         """
         downloads = []
@@ -247,8 +242,8 @@ class TestUpdateDecisionReachedOnPreCap02Firmware:
     def test_the_deadlock_shape_is_gone(self, monkeypatch):
         """manage_firmware_update must not propagate the gate's refusal.
 
-        Pins the causal chain rather than the message: an ack with no identity
-        must no longer produce FirmwareOutdatedError out of the update path.
+        Pins the causal chain, not the message: an ack with no identity must
+        not produce FirmwareOutdatedError out of the update path.
         """
         monkeypatch.setattr(
             "firestarter.serial_comm.SerialCommunicator._list_potential_ports",
@@ -261,14 +256,14 @@ class TestUpdateDecisionReachedOnPreCap02Firmware:
         )
         monkeypatch.setattr(fm, "_download_firmware_file", lambda url: None)
 
-        # The second ack is the legacy text line with the version.
+        # The second ack is the text line with the version.
         with _probe_with_identity(None, b"OK: FW: 3.0.0b11:uno\n"):
             # Not raising is the assertion. Return value is False because
             # the (stubbed) download fails, which is a later stage.
             fm.manage_firmware_update(install_flag=True, port_override="/dev/null")
 
 
-# D2 — channel resolution on a pre-release app
+# Channel resolution on a pre-release app
 
 
 class TestChannelAutoRouteIsNotGatedOnInstall:

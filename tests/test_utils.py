@@ -1,6 +1,5 @@
-"""Phase 42 / ERR-03 fallback coverage lift for ``firestarter.utils`` (D-14
-fallback per CONTEXT). Small surface, easy targeted lifts to clear the 70%
-floor.
+"""Coverage for ``firestarter.utils``. Small surface, targeted tests to clear
+the 70% floor.
 """
 
 import pytest

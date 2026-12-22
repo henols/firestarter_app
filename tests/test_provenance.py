@@ -5,19 +5,10 @@ Copyright (c) 2024 Henrik Olsson
 Permission is hereby granted under MIT license.
 
 Pytest unit tests for the auto-capture-only submittability model in
-`firestarter/diagnostic_report.py` (v1.21 Phase 112 Plan 04).
+`firestarter/diagnostic_report.py`.
 
-REVERSAL: this module previously tested the interactive tester-input
-collector (RPT-04, D-04/D-05/D-06) -- a collector function, a human-input
-dataclass, and enumerated choice-list constants for shield revision and
-chip origin. Per the operator-approved descope recorded in `112-UAT.md`
-(test 2), that entire model is gone: those choice strings contained a
-path-separator character that collided with the third-party prompt
-library's own separator-rendered choice display, rejecting natural inputs
-like `new`/`used`/`2.0`. Every question that model asked is now either
-firmware/DB auto-captured (`hw_revision`, `fw_board_identity`, `protocol`)
-or dropped as self-reported-and-unverifiable/redundant (chip origin,
-UV-eraser ownership, pot-touched).
+The report asks the tester nothing. `hw_revision`, `fw_board_identity` and
+`protocol` are auto-captured from the firmware and the database.
 
 Bench-free: no TTY, no serial -- `AutoCapture`/`DiagnosticReport` are plain
 dataclasses assembled directly (mirrors the `test_diagnostic_report.py`
@@ -25,27 +16,17 @@ seam).
 
 Test taxonomy:
 
-  Auto-captured hw_revision, single-source flow-through (RPT-01, RPT-02)
+  Auto-captured hw_revision, single-source flow-through
     test_hw_revision_auto_captured   -> hw_revision flows through
                                          to_dict()["auto_capture"] and the
                                          rendered table
     test_hw_revision_none_is_honest  -> None surfaces as None, never a
                                          fabricated value
 
-  Auto-capture-only submittability (Phase 112 Plan 04)
+  Auto-capture-only submittability
     test_is_submittable_auto_capture_only -> True on complete auto-capture,
                                               False when a required
                                               auto-captured field is blank
-
-  Reintroduction guard
-    test_no_interactive_provenance_symbols -> the deleted collector
-                                               function, dataclass, and
-                                               choice-list constants no
-                                               longer exist
-
-References:
-  - .planning/phases/112-dev-test-handler-wiring/112-UAT.md (test 2, root_cause)
-  - .planning/phases/112-dev-test-handler-wiring/112-04-PLAN.md
 """
 
 from __future__ import annotations
@@ -112,6 +93,3 @@ def test_is_submittable_auto_capture_only():
         fw_board_identity=None,
     )
     assert is_submittable(honest_none) is True
-
-
-# Reintroduction guard

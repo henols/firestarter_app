@@ -141,9 +141,9 @@ class TestTriggerReset:
         assert avrdude.port == "/dev/ttyACM2"
 
     def test_a_failed_listing_does_not_make_every_port_new(self, bus):
-        """pyserial can raise while the Leonardo re-enumerates. Before, the
-        failure read as "no ports", so the next listing made the Uno look like
-        the new bootloader port."""
+        """pyserial can raise while the Leonardo re-enumerates. The failure
+        must not read as "no ports", or the next listing would make the Uno
+        look like the new bootloader port."""
         states, _ = bus
         states += [
             {"/dev/ttyACM0": UNO, "/dev/ttyACM2": LEO},
@@ -156,7 +156,7 @@ class TestTriggerReset:
         assert avrdude.port == "/dev/ttyACM3"
 
     def test_unknown_location_takes_any_new_port(self, bus):
-        """Where the OS gives no USB location, the follow works as before."""
+        """Where the OS gives no USB location, the follow takes any new port."""
         states, _ = bus
         states += [{"COM3": None}, {"COM3": None, "COM4": None}]
         avrdude = _bare("COM3")
@@ -238,8 +238,8 @@ class TestExecuteCommand:
         assert cmd[cmd.index("-P") + 1] == "COM4"
 
     def test_port_is_where_the_sketch_came_back(self, bus, monkeypatch):
-        """Bench, 2026-12-13: the Leonardo on ttyACM2 came back on ttyACM3
-        after a probe, so a flash on ttyACM2 then failed."""
+        """A Leonardo on ttyACM2 can come back on ttyACM3 after a probe, so
+        the flash must go to the port the sketch came back on."""
         states, _ = bus
         states += [{"/dev/ttyACM2": LEO}, {}, {"/dev/ttyACM2": LEO}]
         _fake_popen(

@@ -1,9 +1,9 @@
-"""CliRunner tests for `dev validate-family` subcommand (71-06 Task 1).
+"""CliRunner tests for `dev validate-family` subcommand.
 
 Covers:
-- No-hardware SKIP-deferred exit 0 (D-06)
+- No-hardware SKIP-deferred exit 0
 - Artifact emitted with SKIP-deferred Tier-3 cells
-- Artifact named validation-matrix.json (hyphen, not underscore — Pitfall 4)
+- Artifact named validation-matrix.json (hyphen, not underscore)
 - 'all' family argument emits cells for all 6 families
 """
 
@@ -36,10 +36,9 @@ def make_app_context(
     firmware_manager: FirmwareManager | Mock | None = None,
     eprom_presenter: EpromConsolePresenter | Mock | None = None,
 ) -> AppContext:
-    """Typed local delegate onto tests/conftest.py's shared factory (Phase 132
-    Plan 05, RETIRE-05, D-10) -- preserves this module's one non-default
-    behaviour: the leading `port` parameter, and the explicit port-clearing
-    on a freshly-built ConfigManager.
+    """Typed local delegate onto tests/conftest.py's shared factory -- adds
+    this module's one non-default behaviour: the leading `port` parameter,
+    and the explicit port-clearing on a freshly-built ConfigManager.
 
     If `port` is given, sets it on a fresh ConfigManager (no-persist);
     otherwise the config's port is explicitly CLEARED, which triggers the
@@ -47,9 +46,7 @@ def make_app_context(
     load-bearing, not defensive: ConfigManager is a process-wide singleton
     (its instance registry lives in firestarter/config.py), so a port set
     by an earlier test in the same session would otherwise leak into this
-    one. `port` is kept even though no call site in this module passes it
-    today -- dropping it would be a silent behavioural narrowing in a plan
-    whose subject is typing, not test coverage.
+    one.
     """
     if config_manager is None:
         config_manager = ConfigManager()
@@ -69,7 +66,7 @@ def make_app_context(
 
 
 class TestSkipDeferredPath:
-    """No-hardware invocation (D-06): exit 0, emit SKIP-deferred artifact."""
+    """No-hardware invocation: exit 0, emit SKIP-deferred artifact."""
 
     def test_no_hardware_exits_0(self, runner: CliRunner, tmp_path: Path) -> None:
         """dev validate-family eprom with no port/board/chip/source exits 0."""
@@ -188,7 +185,7 @@ class TestSkipDeferredPath:
 
 
 class TestArtifactNaming:
-    """Artifact filename is validation-matrix.json (hyphen), never underscore (Pitfall 4)."""
+    """Artifact filename is validation-matrix.json (hyphen), never underscore."""
 
     def test_artifact_named_with_hyphen(
         self, runner: CliRunner, tmp_path: Path

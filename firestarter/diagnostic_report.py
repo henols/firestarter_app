@@ -51,17 +51,16 @@ from firestarter.timestamps import iso_cet
 # ---------------------------------------------------------------------------
 
 SCHEMA_VERSION = "2.3"  # baked into to_dict() output
-NOT_MEASURED = "not measured"  # honest fallback, never a false 0
-# Distinct from NOT_MEASURED: this field was never ASKED, rather than asked and
-# empty. Reusing NOT_MEASURED would conflate the two.
+NOT_MEASURED = "not measured"  # fallback, never a false 0
+# Distinct from NOT_MEASURED: this field was never ASKED (NOT_MEASURED means
+# asked and empty).
 NOT_REPORTED = "not reported"
 
-"""ATTR-06 (D-14): the sentence the report says about its own rail readings.
+"""The sentence the report says about its own rail readings.
 `hw_read_voltage` energizes and measures the boost-regulator rail only -- it
 asserts no socket-routing bit, so a rig with VPP unhooked still reads a
 healthy rail. Computed ONCE here, exported by `to_dict()` under
-`rail_reading_disclosure`, and read by `render()` off the exported dict --
-the same single-sourcing discipline `write_coverage`/`sdp_hold_state` use.
+`rail_reading_disclosure`, and read by `render()` off the exported dict.
 States what the reading does NOT show; never a claim that it proves
 anything (advisory voice, matching `_DISPOSITION_*` below)."""
 _RAIL_READING_DISCLOSURE = (
@@ -85,17 +84,15 @@ class AutoCapture:
     input from the dev test handler (which captures `version:board` off the transient
     per-operation `comm.programmer_info`, when an orchestrator-safe live
     source is reachable) -- this dataclass and this module NEVER fetch it
-    themselves and NEVER import the serial-transport class (Pitfall 1).
+    themselves and NEVER import the serial-transport class.
     `host_version` is the caller-supplied `firestarter.__version__` string
-    (read at the call site, not stored as a class default, so a future
-    version bump is always live).
+    (read at the call site, not stored as a class default).
 
     `hw_revision` is `str | None` -- the coarse silkscreen-bucket string the
     firmware/codec produce (e.g. a "Rev 2.0-class"-style label), or `None`
-    when not measured. It is ALWAYS auto-captured (reversing an earlier
-    "always human-asked" precision argument) -- this
+    when not measured. It is ALWAYS auto-captured -- this
     dataclass and this module never prompt a human for it, and a coarse or
-    absent reading is an accepted, honest outcome rather than a gap.
+    absent reading is an accepted outcome, not a gap.
     """
 
     host_version: str
@@ -107,17 +104,17 @@ class AutoCapture:
     chip_id_actual: int | None = None
     chip_id_mismatch_reason: str | None = None
     canonical_part_number: str | None = None
-    """The matched database row's alias for `chip` (RPT-F1), selected by
+    """The matched database row's alias for `chip`, selected by
     `cli_handlers._canonical_part_number` and stamped once alongside
-    `protocol`. `chip` deliberately keeps the operator's raw token, because
-    `dedup_fingerprint`'s pre-image starts with it (D-16); this field sits
-    outside that hash's explicit five-entry allow-list, which is the whole
+    `protocol`. `chip` keeps the operator's raw token, because
+    `dedup_fingerprint`'s pre-image starts with it; this field sits
+    outside that hash's explicit allow-list, which is the whole
     exclusion mechanism -- an unresolvable token leaves it `None` and every
     consumer falls back to `chip` rather than render the word `None`."""
 
 
 # ---------------------------------------------------------------------------
-# TransportHealth -- honest "not measured" fallback
+# TransportHealth -- "not measured" fallback
 # ---------------------------------------------------------------------------
 
 
@@ -127,16 +124,15 @@ class TransportHealth:
 
     Every counter defaults to `None` -- "not measured". `decode_failures`,
     `timeouts`, `probe_timeouts`, `resync_length_missing` and
-    `resync_body_truncated` are wired from `firestarter.transport_counters`
-    (Phase 176 plans 01, 02 and 03); once a run has happened each carries a
-    real integer, and reads `not measured` only before one has. The
-    remaining three stay `not measured` for good reason, each recorded here
-    so a future phase looking to "fix" them reads why it should not:
+    `resync_body_truncated` are wired from `firestarter.transport_counters`;
+    once a run has happened each carries a real integer, and reads
+    `not measured` only before one has. The remaining three always read
+    `not measured`, for these reasons:
 
     `cobs_errors` -- COBS on this link is OUTBOUND ONLY. `cobs_encode` is
     called from `_send_framed` and the data-chunk path; `cobs_decode`
-    exists but has zero production call sites, verified tree-wide -- every
-    caller is a test module. The inbound path is magic-preamble plus length
+    has no production call site -- every caller is a test module. The
+    inbound path is magic-preamble plus length
     plus CRC8 framing, not COBS, so a COBS decode error is an event the host
     cannot have.
 
@@ -145,9 +141,8 @@ class TransportHealth:
     (short/truncated frame, CRC mismatch, unknown message id, a text-only
     catalog entry arriving as an id frame, and a param-shape mismatch), so
     the counter at that seam is `decode_failures` and naming it
-    `crc_failures` would claim a precision it does not have. Reaching a true
-    CRC count requires changing `codec.decode_id_frame`'s return type, which
-    is out of this phase's scope.
+    `crc_failures` would claim a precision it does not have. A true CRC
+    count needs a different `codec.decode_id_frame` return type.
 
     `retries` -- there is NO host-side transport retry loop anywhere.
     `_read_and_parse_lines` re-syncs by continuing the byte loop and never
@@ -191,27 +186,19 @@ def _is_transport_suspect(th: TransportHealth) -> bool:
     """True only when a counter is PRESENT (not None) AND elevated.
 
     Absent counters can never fabricate suspicion -- mirrors the
-    honest `indeterminate` fingerprint bucket. Scans `_SUSPECT_SCANNED_FIELDS`
-    by name rather than a hard-coded tuple, so extending the scanned domain
-    (as `decode_failures` does here) is a data change, not a rule change --
-    the guard clause itself, both conjuncts and their order, is unchanged.
+    `indeterminate` fingerprint bucket. Scans `_SUSPECT_SCANNED_FIELDS`
+    by name, so extending the scanned domain is a data change, not a rule
+    change.
 
-    `probe_timeouts` is deliberately in `_SUSPECT_EXCLUDED_FIELDS`, never in
+    `probe_timeouts` is in `_SUSPECT_EXCLUDED_FIELDS`, never in
     `_SUSPECT_SCANNED_FIELDS`: port-discovery failures are ordinary on a
     multi-board rig and are not link sickness, so counting them toward
     suspicion would report a healthy rig as sick.
 
-    `_SUSPECT_THRESHOLD` stays `5`. Its basis: the counter that would have
-    inflated it is `timeouts`, which pays one timeout per wrong candidate
-    port on every connect that has to walk past one -- at the 32 connects a
-    single at28c256 run costs, an unscoped global counter would cross `5` by
-    the sixth wrong-port probe and report a healthy three-board rig as
-    transport-suspect. Scoping those into `probe_timeouts` (Phase 176 plan
-    02) is what justifies `5` against how the remaining scanned counters
-    actually behave, rather than leaving it as the untouched default chosen
-    while every counter was still dormant. A per-counter threshold was
-    considered and rejected: it is more work for a distinction the scoping
-    above already draws.
+    `_SUSPECT_THRESHOLD` is `5`. A wrong candidate port costs one timeout
+    on every connect that walks past it, and a single at28c256 run makes
+    32 connects, so those timeouts go to `probe_timeouts`, not `timeouts`;
+    otherwise a healthy three-board rig would cross `5`.
     """
     for name in _SUSPECT_SCANNED_FIELDS:
         value = getattr(th, name)
@@ -223,16 +210,6 @@ def _is_transport_suspect(th: TransportHealth) -> bool:
 # ---------------------------------------------------------------------------
 # Submittability -- auto-capture-only, no human gate
 # ---------------------------------------------------------------------------
-#
-# REVERSAL: this section previously held the
-# interactive tester-input-collection model -- a collector function, a
-# human-input dataclass, and enumerated choice-list constants for shield
-# revision and chip origin. All deleted (operator-approved, 112-UAT.md test
-# 2): the choice strings contained a path-separator character that collided
-# with the third-party prompt library's own separator-rendered choice
-# display, rejecting natural inputs like `new`/`used`/`2.0`; and every
-# question asked was either firmware/DB-queryable (shield/hw/fw) or
-# self-reported-and-unverifiable (chip origin, UV eraser ownership).
 
 
 def is_submittable(ac: AutoCapture) -> bool:
@@ -243,9 +220,8 @@ def is_submittable(ac: AutoCapture) -> bool:
     is complete: `chip` (the name under test), `protocol` (the DB-derived
     algorithm), and `host_version` (always populated by the caller) are all
     present. `hw_revision`/`fw_board_identity` are informational-best-effort
-    (coarse bucket or honest `None` is acceptable) and never gate
-    submittability -- gating on a field that can honestly read `None` on a
-    perfectly good report would defeat the auto-capture-only intent.
+    (coarse bucket or `None` is acceptable) and never gate
+    submittability: they can read `None` on a good report.
     """
     return bool(ac.chip) and bool(ac.protocol) and bool(ac.host_version)
 
@@ -255,22 +231,12 @@ def is_submittable(ac: AutoCapture) -> bool:
 # ---------------------------------------------------------------------------
 
 
-# The SDP leg's ACCEPTED, RECORDED cost to this function -- NOT a bug. The
-# SDP leg's six new steps (see
-# `chip_test._SDP_LEG_STEP_ORDER` for the ordered tuple by name -- not
-# spelled out literally here: this module is a declared non-registry,
-# re-measured every run by `test_non_registry_still_has_no_ops`'s AST
-# inversion guard for zero op vocabulary, including hyphenated op-value
-# string literals) necessarily re-key every one of the 43 measured ALLOW
-# chips through the hashed `op=verdict:cls` triples below -- b14/b15-era
-# reports stop grouping with v1.30-era ones and their accumulated N>=2
-# promotion counts reset; gh#20's orphaned id `00e121446ceb` is a recorded
-# instance. REJECTED: excluding the SDP steps from this hash (preserves
-# continuity and the promotion ladder, but two reports differing ONLY in
-# their SDP outcome would then dedup identically -- a leaked lock grouping
-# with a held one, blinding the mechanism that decides which reports get
-# triaged); carrying a second legacy fingerprint (preserves continuity
-# without blinding dedup, but adds a field and a hash nothing else needs).
+# The SDP leg's steps (`chip_test._SDP_LEG_STEP_ORDER`; not spelled out
+# here: this module is a declared non-registry, checked by
+# `test_non_registry_still_has_no_ops`'s AST guard for zero op vocabulary,
+# including hyphenated op-value string literals) are in the hashed
+# `op=verdict:cls` triples below, so two reports that differ ONLY in their
+# SDP outcome (a leaked lock and a held one) get different ids.
 def dedup_fingerprint(report: DiagnosticReport) -> str:
     """Deterministic 12-char hex short-hash keying report dedup.
 
@@ -278,7 +244,7 @@ def dedup_fingerprint(report: DiagnosticReport) -> str:
     classification, plus `repeat_policy_tag`, `coverage_tag` and
     `compare_path_tag` when non-empty.
 
-    It deliberately EXCLUDES every volatile field -- timestamps, host version,
+    It EXCLUDES every volatile field -- timestamps, host version,
     measured millivolts, error_code and the free-text `reason` -- so a clean
     re-test of the same chip with the same outcome shape dedups to the SAME id,
     and no scrubbable free text can influence it.
@@ -290,18 +256,15 @@ def dedup_fingerprint(report: DiagnosticReport) -> str:
     run out of a full run's dedup group, so a partial run can never contribute
     to that group's N>=2 promotion count.
 
-    The op string alone is no longer sufficient, though: a UV part's write and a
+    The op string alone is not sufficient: a UV part's write and a
     non-UV full-device write can BOTH report `op="write"` with wildly different
     coverage. `coverage_tag` supplies the missing discriminator, appended only
-    when the policy is full-device -- so every already-filed fingerprint stays
-    byte-identical and no historical group is re-keyed.
+    when the policy is full-device, so slot and fixed runs stay untagged.
 
-    A host-path comparison (Phase 202) and a firmware-path comparison of the
+    A host-path comparison and a firmware-path comparison of the
     same chip are likewise mechanically different measurements.
     `compare_path_tag` supplies that discriminator, appended only when a
-    step's compare ran on the host engine -- every already-filed report was
-    produced by the firmware path, so that side stays untagged and no
-    already-filed fingerprint moves.
+    step's compare ran on the host engine; the firmware path stays untagged.
     """
     ac = report.auto_capture
     parts = [ac.chip or "", str(ac.protocol or "")]
@@ -312,42 +275,18 @@ def dedup_fingerprint(report: DiagnosticReport) -> str:
     # nothing can be marginal and no read divergence is computed. The tag keeps it
     # out of the promotion group, so two fast runs can never promote a chip no
     # accurate run ever passed. The tag is empty for the default policy and the
-    # append is skipped, so accurate runs keep their existing fingerprints.
+    # append is skipped.
     policy = repeat_policy_tag(report.results)
     if policy:
         parts.append(policy)
-    # Coverage discriminator (quick-devtest-coverage-dedup, follow-up to
-    # 260821-wna) -- wired exactly as `repeat_policy_tag` immediately
-    # above: computed, and appended to `parts` ONLY when non-empty.
-    #
-    # The empty-default direction is the whole point and is deliberate.
-    # Slot/fixed runs stay untagged, so every ALREADY-FILED report's
-    # fingerprint remains byte-identical and no historical `count_agreeing`
-    # group is re-keyed or reset. Only the newer, strictly-stronger
-    # full-device shape gets a tag. This is the same discipline quick task
-    # 260822-aq6 applied to `repeat_policy_tag` above ("returns `""` for
-    # the default policy and the append is skipped entirely... no
-    # historical group is re-keyed"), and the deliberate difference from
-    # an accepted full re-key.
+    # Coverage discriminator -- appended ONLY when non-empty. Slot/fixed
+    # runs stay untagged; only the full-device shape gets a tag.
     coverage = coverage_tag(report.results)
     if coverage:
         parts.append(coverage)
-    # Compare-path discriminator (Phase 206 Task 3, DEVTEST-02) -- wired
-    # exactly as `repeat_policy_tag`/`coverage_tag` above: computed, and
-    # appended to `parts` ONLY when non-empty.
-    #
-    # Contrast with the SDP leg's accepted full re-key recorded above (six
-    # new steps necessarily re-keying every one of the 43 measured ALLOW
-    # chips): that disposition was ACCEPTED and recorded. This one is the
-    # OPPOSITE disposition, on purpose: every already-filed report was
-    # produced by the firmware comparison path, so firmware/unknown/legacy
-    # stays untagged and no already-filed group is re-keyed. Only the
-    # newer, mechanically different host-path shape gets tagged. The cost
-    # is recorded here, not absorbed: from the first post-206 filing
-    # through `dev test --submit`, host-path reports form their own
-    # `count_agreeing` groups and that population's promotion ladder
-    # restarts -- confirmed by a human at this plan's `checkpoint:decision`
-    # (answer `land-as-specified`) before this landed.
+    # Compare-path discriminator -- appended ONLY when non-empty. The
+    # firmware/unknown path stays untagged; only the host-path shape gets
+    # a tag, so host-path reports form their own `count_agreeing` groups.
     compare = compare_path_tag(report.results)
     if compare:
         parts.append(compare)
@@ -366,12 +305,11 @@ _DISPOSITION_CANDIDATE = "suggests: candidate for community-reported (advisory)"
 _DISPOSITION_INCONCLUSIVE = "inconclusive -- needs N>=2 agreement (advisory)"
 _DISPOSITION_NO_CHANGE = "no change suggested (advisory)"
 
-# Graduation-ladder tag names. These are the
-# formalized report-side vocabulary the ladder taxonomy documents.
+# Graduation-ladder tag names: the report-side vocabulary of the ladder.
 # `_LADDER_COMMUNITY_CONFIRMED` is the
 # human-gated target reachable only after a maintainer manually promotes a
-# chip (N>=2 agreeing reports) via the unchanged `build_db.py` write
-# locus -- `build_db_diff` below NEVER assigns it.
+# chip (N>=2 agreeing reports) via `build_db.py` -- `build_db_diff` below
+# NEVER assigns it.
 _LADDER_COMMUNITY_REPORTED = "community-reported"
 _LADDER_COMMUNITY_FAIL = "community-fail"
 _LADDER_COMMUNITY_CONFIRMED = "community-confirmed"  # human-only; never auto-emitted
@@ -384,9 +322,8 @@ class DbDiff:
     `ladder_state` tag.
 
     `proposed_disposition` is always plainly-labeled descriptive triage
-    text, and this module NEVER writes it back to the database. Schema 2.3
-    dropped `current_support_status`: the database holds no status.
-    `ladder_state` is likewise a
+    text, and this module NEVER writes it back to the database (the
+    database holds no status). `ladder_state` is likewise a
     report-side-only label (one of `_LADDER_COMMUNITY_REPORTED` /
     `_LADDER_COMMUNITY_FAIL` / `_LADDER_NONE`) -- `_LADDER_COMMUNITY_CONFIRMED`
     is the human-gated target and is NEVER auto-assigned here. It exists to
@@ -404,21 +341,20 @@ def build_db_diff(name: str, db: Any, results: list[StepResult]) -> DbDiff:
     NEVER calls any write/set method on `db`. `ladder_state` never becomes
     `_LADDER_COMMUNITY_CONFIRMED` -- that state is human-gated only.
 
-    D-21's fourth-arm precondition: a run in which the write step was
-    applicable and did not run (`chip_test._write_step_was_refused`,
-    verdict SKIPPED) must not propose the same disposition a verified PASS
-    proposes -- the hole is pre-existing and reachable on any refused
-    write, not UV-specific, and it is closed here rather than as a
-    UV-specific carve-out. `NA` is deliberately NOT a refusal (a write that
-    was never going to run in the first place), so an unsupported-write
-    part's disposition is unaffected.
+    The candidate arm requires that the write step was not refused: a run
+    in which the write step was applicable and did not run
+    (`chip_test._write_step_was_refused`, verdict SKIPPED) must not propose
+    the same disposition a verified PASS proposes. This applies to any
+    refused write, not only UV. `NA` is NOT a refusal (a write that was
+    never going to run in the first place), so an unsupported-write part's
+    disposition is unaffected.
     """
     verdicts = {r.verdict for r in results}
     has_indeterminate_fingerprint = any(
         r.fingerprint is not None and r.fingerprint.classification == "indeterminate"
         for r in results
     )
-    """D-04's ladder guard: a run whose status axis reads ERROR did not
+    """Ladder guard: a run whose status axis reads ERROR did not
     execute validly, so it must never be proposed for `community-reported`
     graduation regardless of how clean its verdicts otherwise look. Read
     via `getattr` with the COMPLETE default so a duck-typed result object
@@ -455,18 +391,14 @@ def build_db_diff(name: str, db: Any, results: list[StepResult]) -> DbDiff:
 
 def _identity_cell(value: object) -> str:
     """Render-only substitution for an absent identity value. Used ONLY inside
-    `render()` -- never in `to_dict()`, which is
-    where the `NOT_MEASURED` precedent substitutes and where the contract requires
-    the fenced report JSON to keep typed `null` (machine consumers keep
-    testing `is None`, so PROV-04's backward-compatibility story stays ONE
-    case instead of two).
+    `render()` -- never in `to_dict()`: the fenced report JSON keeps typed
+    `null`, and machine consumers test `is None`.
 
     Returns `NOT_REPORTED` when `value` is `None` OR the empty string, and
     `str(value)` otherwise -- an explicit two-clause condition, never an
-    `or`-coalescing expression, whose real sin is swallowing arbitrary
-    falsy values (e.g. `0`) with no decision behind it. An identity with no
-    printable content carries no evidence to preserve, and an empty cell is
-    precisely the blank rendering PROV-05 forbids. A PARTIALLY mangled
+    `or`-coalescing expression, which would swallow other falsy values
+    (e.g. `0`). An identity with no printable content carries no evidence
+    to preserve, and the table must not show an empty cell. A PARTIALLY mangled
     identity is different: `hardware.py`'s `_scrub_identity`
     leaves it non-empty with `?` substituted for bad bytes, so it still
     renders here and stays visibly faulty.
@@ -478,9 +410,9 @@ def _identity_cell(value: object) -> str:
 
 def _hex_cell(value: object, digits: int) -> str:
     """Render-only hex formatter for `render()` -- never used by `to_dict()`,
-    which keeps the raw typed value (mirrors `_identity_cell`'s own
-    recorded reasoning: a render-boundary substitution must never leak into
-    the canonical serializable mapping).
+    which keeps the raw typed value (as for `_identity_cell`, a
+    render-boundary substitution must never leak into the canonical
+    serializable mapping).
 
     Parses `value` with base 0 (`int(str(value), 0)`), so both a production
     decimal-shaped string (`"13"`) and an already-hex test-fixture string
@@ -490,15 +422,11 @@ def _hex_cell(value: object, digits: int) -> str:
 
     Returns `str(value)` UNCHANGED -- never `NOT_REPORTED` -- when `value`
     is `None` or cannot be parsed as an integer (catches only `ValueError`/
-    `TypeError`, never a bare `Exception`). This deliberately does NOT
-    reuse `_identity_cell`'s absent-value marker: a live gate
-    (test_absent_identity_renders_the_explicit_marker_in_both_rows) asserts
-    `NOT_REPORTED` appears exactly twice in the whole table, and the
-    already records that the chip-ID row legitimately renders `None`/`None`
-    on a minimal report -- rendering `NOT_REPORTED` here would both break
-    that count and contradict that recorded rationale. The operator asked
-    only that an absent/non-numeric value not crash the render, not that
-    it print a specific marker.
+    `TypeError`, never a bare `Exception`). This does NOT reuse
+    `_identity_cell`'s absent-value marker: `NOT_REPORTED` appears exactly
+    twice in the whole table
+    (test_absent_identity_renders_the_explicit_marker_in_both_rows), and
+    the chip-ID row renders `None`/`None` on a minimal report.
     """
     if value is None:
         return str(value)
@@ -512,10 +440,9 @@ def _hex_cell(value: object, digits: int) -> str:
 def _state_cell(value: object) -> str:
     """Render-only truncation of `sdp_hold_state` to its bare state token.
 
-    Currently a no-op passthrough: `sdp_hold_state()` returns a bare token with
-    nothing to truncate. KEPT defensively -- it costs nothing and stays correct
-    if an older or foreign report dict carrying a colon-bearing value is fed
-    through `render()`.
+    A no-op passthrough for the values `sdp_hold_state()` returns (a bare
+    token with nothing to truncate). It truncates a foreign report dict
+    that carries a colon-bearing value.
     """
     text = str(value)
     return text.split(":", 1)[0].strip()
@@ -526,13 +453,7 @@ def _rail_cell(before: object, after: object) -> str:
     `"<before> / <after> mV"`, or a single `NOT_MEASURED` when NEITHER end
     was sampled (rather than repeating the sentinel twice).
 
-    Renders only the bracketed pair. The `vpp_mv`/`vpe_mv` standalone
-    slots are deliberately NOT shown: they exist for a non-destructive
-    reading, and since every run is destructive (the sampler is
-    always built) NOTHING in the code path assigns them, so they printed
-    `not measured` on every single run beside real bracket numbers. They
-    stay in `to_dict()` -- this only stops the box repeating two dead
-    fields (operator, 2026-08-21).
+    Renders only the bracketed pair.
     """
     b, a = str(before), str(after)
     if b == NOT_MEASURED and a == NOT_MEASURED:
@@ -582,26 +503,26 @@ def _runs_cell(run_count: object) -> str:
 
 
 def _write_coverage_line(result: StepResult, step: Step | None) -> str | None:
-    """Render/JSON D-F line: names write coverage whenever the write did
-    NOT plainly cover the full device -- `None` when nothing should be
-    shown (a non-write step, or a plain unexcluded full-device write).
+    """Render/JSON write-coverage line: names write coverage whenever the
+    write did NOT plainly cover the full device -- `None` when nothing
+    should be shown (a non-write step, or a plain unexcluded full-device
+    write).
 
-    Follow-up fix (found post-1893-green-suite by external review):
     `step.reason` -- the PLAN-TIME disclosure `derive_plan` records (e.g.
     a flash4 boot-block exclusion, or a hostile-`memory-size` fallback) --
     is read here, NEVER `result.reason` (`StepResult.reason`), which
-    `_dispatch_multi_run` legitimately clears to `""` on a clean OK write
-    (chip_test.py). Reading `StepResult.reason` was the original defect:
-    a SUCCESSFUL carved full-device write (W29C040) disclosed NOTHING
-    (`step_row["reason"]` was `""`), and a whole-device-is-boot-block
-    FIXED-policy fallback (AT29C256/257/LV256) rendered misleading UV
-    slot wording ("N bits clearable") on a chip that was never masked.
+    `_dispatch_multi_run` clears to `""` on a clean OK write
+    (chip_test.py). With `StepResult.reason`, a SUCCESSFUL carved
+    full-device write (W29C040) would disclose NOTHING, and a
+    whole-device-is-boot-block FIXED-policy fallback (AT29C256/257/LV256)
+    would render UV slot wording ("N bits clearable") on a chip that is
+    never masked.
 
     `step` is `None` for every step that is not the located write/
     write-partial step (see `DiagnosticReport._write_step_index`) -- this
     function is a no-op for all of them.
 
-    D-20's slots-remaining arithmetic: the number an operator reads is
+    Slots-remaining arithmetic: the number an operator reads is
     slots left AFTER this run. `WriteTarget.slots_remaining` is the
     resolve-time count, taken BEFORE the write executes and therefore
     necessarily including the slot about to be written -- the resolver
@@ -609,8 +530,8 @@ def _write_coverage_line(result: StepResult, step: Step | None) -> str | None:
     write saturates exactly one slot, so "slots left" and "runs left" are
     the same number, but only after subtracting the run this line is
     about. The subtraction happens HERE, at the one point where both the
-    resolved count and the run's own outcome (`_write_step_was_refused`,
-    D-21) are both known -- a resolver that subtracted one would assert a
+    resolved count and the run's own outcome (`_write_step_was_refused`)
+    are both known -- a resolver that subtracted one would assert a
     consumption that may never occur.
     """
     if step is None:
@@ -636,9 +557,7 @@ def _write_coverage_line(result: StepResult, step: Step | None) -> str | None:
         return plan_reason or None
 
     if target.masked:
-        # A genuine masked UV write over one slot. (The blank-chip
-        # full-device branch that also produced `masked=True` was retired in
-        # quick task 260822-aq6 -- a UV write is always a slot now.)
+        # A masked UV write over one slot (a UV write is always a slot).
         #
         # `bits_cleared` is the PER-CYCLE tranche size, so the wording says
         # "this cycle" rather than implying a slot total.
@@ -665,7 +584,7 @@ def _write_coverage_line(result: StepResult, step: Step | None) -> str | None:
             )
         return line
 
-    # `fixed` policy, unmasked: a non-UV region write with no D-A mask
+    # `fixed` policy, unmasked: a non-UV region write with no UV mask
     # (partial-scope non-UV, or a hostile/malformed-`memory-size`
     # fallback, or a UV part too small to hold a slot). State the REAL
     # plan-time reason when `derive_plan` recorded one -- "N bits
@@ -685,16 +604,13 @@ def _write_coverage_line(result: StepResult, step: Step | None) -> str | None:
 class DiagnosticReport:
     """The single source object every `dev test` run produces.
 
-    Composes the Phase-108/109 `Plan`, `list[StepResult]`, and `BannerCounts`
-    objects (never redefined here, never recomputed) plus the new
-    `AutoCapture`/`TransportHealth` sub-objects. The measured-voltage slot is
-    split into destructive-run before/after pairs
+    Composes the `Plan`, `list[StepResult]`, and `BannerCounts`
+    objects (never redefined here, never recomputed) plus the
+    `AutoCapture`/`TransportHealth` sub-objects. The measured voltages are
+    destructive-run before/after pairs
     per rail (`vpp_before_mv`/`vpp_after_mv`/`vpe_before_mv`/`vpe_after_mv`).
-    Schema 2.0 dropped the standalone non-destructive `vpp_mv`/`vpe_mv`
-    slots that shape used to also carry -- no code path had ever assigned
-    them (RPT-B1).
 
-    `db_diff` (plan 03) is the advisory, read-only DB-diff -- a
+    `db_diff` is the advisory, read-only DB-diff -- a
     proposed-disposition string derived purely from the sweep verdicts. It is `None` when no `build_db_diff` call has been
     composed in yet.
     """
@@ -712,7 +628,7 @@ class DiagnosticReport:
     db_diff: DbDiff | None = None
     # the carriage half only --
     # a plain `str`, NEVER a `bool` and NEVER a key named `locked` or
-    # `protection_enabled` (P-06 prevention 3: a JSON `true` on such a key
+    # `protection_enabled` (a JSON `true` on such a key
     # is read as ground truth for a protection state this chip family
     # cannot report at all). Defaults to `""` (unassigned); the VALUE is
     # assigned by `cli_handlers.py` from `chip_test.sdp_hold_state(plan,
@@ -725,8 +641,8 @@ class DiagnosticReport:
     """The carriage half only -- a plain `str`, declared and serialised
     here, never derived here. Defaults to `""` (unassigned); the VALUE is
     assigned by `cli_handlers.py` from `chip_test.run_status(results)`,
-    beside the `sdp_hold_state` assignment above. Deliberately excluded
-    from `dedup_fingerprint`'s hash input (D-08) -- that function builds
+    beside the `sdp_hold_state` assignment above. Excluded
+    from `dedup_fingerprint`'s hash input -- that function builds
     its hash from an explicit allow-list with no reflection over dataclass
     fields, so this field's absence from that list is the whole exclusion
     mechanism."""
@@ -741,7 +657,7 @@ class DiagnosticReport:
     `.json`, `to_json_block()` inside the `.md`), so a value computed
     inside `to_dict()` would differ between the console and the saved
     artifact. `None` when no CLI-entry stamp exists (a direct handler call,
-    e.g. from a unit test). Deliberately excluded from `dedup_fingerprint`'s
+    e.g. from a unit test). Excluded from `dedup_fingerprint`'s
     hash input, same mechanism as `run_status` above -- that function
     builds its hash from an explicit allow-list with no reflection over
     dataclass fields, so this field's absence from that list is the whole
@@ -749,14 +665,14 @@ class DiagnosticReport:
     log_capture: dict[str, Any] | None = None
     """The `log_capture.snapshot()` mapping, carried and serialised
     verbatim -- this class builds no such mapping itself. Follows
-    `db_diff`'s honesty convention: `None` means no capture window ran (a
+    `db_diff`'s convention: `None` means no capture window ran (a
     synthetic report built directly in a unit test), a mapping means one
     did, and an empty `entries` list inside that mapping means the window
     ran and captured nothing. STAMPED by `cli_handlers.py` before the first
     render, exactly as `elapsed` is: `to_dict()` runs three times per run
     (console render, the saved `.json`, `to_json_block()` inside the `.md`),
     so a live read of the sink here would answer a different question on
-    each of the three calls. Deliberately excluded from `dedup_fingerprint`'s
+    each of the three calls. Excluded from `dedup_fingerprint`'s
     hash input, same mechanism as `run_status` and `elapsed` above -- that
     function builds its hash from an explicit allow-list with no reflection
     over dataclass fields, so this field's absence from that list is the
@@ -781,7 +697,7 @@ class DiagnosticReport:
 
     def _transport_dict(self) -> dict[str, Any]:
         """Substitute NOT_MEASURED for any None counter -- the ONE place in
-        this module that knows the sentinel string (Pitfall 3)."""
+        this module that knows the sentinel string."""
         th = self.transport
         return {
             "cobs_errors": NOT_MEASURED if th.cobs_errors is None else th.cobs_errors,
@@ -812,8 +728,8 @@ class DiagnosticReport:
     def _voltage_dict(self) -> dict[str, Any]:
         """Substitute NOT_MEASURED for any None voltage field -- the ONE
         place in this module that knows the sentinel string for a voltage
-        reading (mirrors `_transport_dict`, Pitfall 3). Readings land on the
-        100 mV grid the sampler reports at; an absent reading is honestly
+        reading (mirrors `_transport_dict`). Readings land on the
+        100 mV grid the sampler reports at; an absent reading is
         `NOT_MEASURED`, never a fabricated `0`."""
         return {
             "vpp_before_mv": (
@@ -831,7 +747,7 @@ class DiagnosticReport:
         }
 
     def _write_step_index(self) -> int | None:
-        """Structurally locate the shipped write/write-partial step's
+        """Structurally locate the write/write-partial step's
         index in `self.plan.steps` -- NEVER by comparing against a
         specific `OP_*` constant (`tests/test_op_registration_
         parity.py::test_non_registry_still_has_no_ops`; this class is a
@@ -842,7 +758,7 @@ class DiagnosticReport:
         `write_region`; the SDP leg's six steps (indistinguishable from a
         `fixed`-policy write by these two fields alone) always come LAST
         -- so the FIRST step carrying both `destructive=True` and a
-        non-`None` `write_region` is unambiguously the shipped write step.
+        non-`None` `write_region` is unambiguously the write step.
         `None` when `self.plan.steps` carries no such step (a synthetic/
         minimal report built with an empty `Plan`).
         """
@@ -861,43 +777,39 @@ class DiagnosticReport:
         """One `steps[]` element, keyed unconditionally so every element
         carries the same key set regardless of its op.
 
-        The four `fingerprint_*` siblings (RPT-A2) are read straight off the
+        The four `fingerprint_*` siblings are read straight off the
         `Fingerprint` the classifier already produced -- `total`, `bad`,
-        `bad_pct`, `evidence` -- so this is a serialization change with no
-        new computation and no second classifier. `fingerprint` keeps
-        carrying the classification string alone, because that string is
-        the only fingerprint component `dedup_fingerprint` hashes; the four
-        siblings are therefore additive and cannot re-key a filed report.
+        `bad_pct`, `evidence` -- with no new computation and no second
+        classifier. `fingerprint` carries the classification string alone,
+        because that string is the only fingerprint component
+        `dedup_fingerprint` hashes; the four siblings cannot re-key a report.
         `fingerprint_evidence` is bounded by construction: it carries a
         ratio, a flag, a first offset and one clustering score per
         candidate high address bit, never a list of offsets.
 
-        `compare_evidence` (Phase 206 Task 1, DEVTEST-01) is read straight
-        off `StepResult.compare_evidence` -- the blank-check step's own
+        `compare_evidence` is read straight off
+        `StepResult.compare_evidence` -- the blank-check step's own
         `bad`/`compared`/`first_offset`/`first_actual`/`ff_count`/`aborted`/
         classification mapping, captured through `_drive_region_compare`'s
-        `on_result` seam. It is additive for the same reason the four
-        `fingerprint_*` siblings are: `dedup_fingerprint` reads only
-        `fingerprint.classification`, never this field, so emitting it
-        cannot re-key a filed report.
+        `on_result` seam. `dedup_fingerprint` reads only
+        `fingerprint.classification`, never this field, so it cannot re-key
+        a report.
 
-        `compare_path` (Phase 206 Task 3, DEVTEST-02) is read straight off
+        `compare_path` is read straight off
         `StepResult.compare_path` -- `"host"` when the blank-check or
         verify step's comparison actually ran through the host engine,
         `""` otherwise. Emitted unconditionally, alongside
         `compare_evidence` above. `dedup_fingerprint` reads it only through
         `compare_path_tag`'s empty-default append, never by reflecting over
-        this dict, so emitting it here changes nothing about report
-        identity beyond what that deliberate, separately-committed append
-        already does.
+        this dict.
 
-        `divergence` (RPT-A3) carries the read step's own mapping straight
+        `divergence` carries the read step's own mapping straight
         off `StepResult.divergence` -- the engine is its single source, this
         method never derives it. It is a mapping whenever a comparison was
-        possible, with `bad` zero on agreement (D-11, mirroring PRUNE-03);
+        possible, with `bad` zero on agreement;
         `None` only when no comparison was possible.
 
-        `chip_id_detected` (RPT-A5) carries the id step's own
+        `chip_id_detected` carries the id step's own
         `StepResult.chip_id_detected` straight off the engine, unconditionally,
         on every step element. On a passing id check it is the host's own
         expected id echoed out of the command dict rather than an
@@ -906,52 +818,39 @@ class DiagnosticReport:
         actually reported; `None` when the id step never ran or returned no
         id.
         """
-        # Schema 1.6: the five `write_*` keys below
+        # The five `write_*` keys below
         # are read off `StepResult.write_target` -- `None` on every step
         # that isn't a write/verify, and `None` on a write/verify step that
         # was SKIPPED as saturated/refused (there is no resolved target to
-        # report on). `write_coverage` (follow-up fix, same schema
-        # version) is the D-F disclosure line -- `None` on every step
+        # report on). `write_coverage` is the write-coverage disclosure
+        # line -- `None` on every step
         # except the located write step (`step` is passed ONLY for that
-        # one row; see `_write_step_index`/`to_dict`). Additive INSIDE
-        # `steps[]` only, never a top-level key -- the top-level shape is
+        # one row; see `_write_step_index`/`to_dict`). These keys live INSIDE
+        # `steps[]` only, never at the top level -- the top-level shape is
         # pinned elsewhere and `parse_devtest_issue.py` consumes it.
         #
-        # Deliberate residual, recorded here rather than silently patched:
-        # `dedup_fingerprint` (above) intentionally does NOT read any of
-        # these fields, so it does NOT distinguish a full-device UV run
-        # from a slot run -- the chosen slot is volatile by design (D-B:
-        # the chip's own content is the state), so keying it into the hash
-        # would make every UV run its own group and destroy the N>=2
-        # agreement `count_agreeing` depends on. The coverage is recorded
-        # here as PROVENANCE instead, never as part of the dedup identity.
+        # `dedup_fingerprint` (above) does NOT read any of
+        # these fields: the chosen slot is volatile (the chip's own content
+        # is the state), so keying it into the hash would make every UV run
+        # its own group and destroy the N>=2 agreement `count_agreeing`
+        # depends on. The coverage is recorded here as PROVENANCE only.
         target = result.write_target
         return {
             "op": result.op,
             "verdict": result.verdict,
             "status": result.status,
-            # Schema 1.7: how many times the
-            # underlying operator method actually ran for this step. It has
-            # been 2 for every read/write/verify/erase since the
-            # N>=2 repeat policy and 1 for the ops that are
-            # single-run by design -- but the number reached NO consumer
-            # outside the test suite, so an operator watching `read, read,
-            # write, write` go past had no way to learn from the report that
-            # the doubling was deliberate. It is now stated on every
-            # disclosure surface, and a `--fast` run's `1` is what makes the
-            # weaker policy legible instead of silent.
+            # How many times the underlying operator method actually ran
+            # for this step: 2 for every read/write/verify/erase under the
+            # N>=2 repeat policy, 1 for the single-run ops and for every
+            # op of a `--fast` run.
             "run_count": result.run_count,
-            # Operator reversal of an earlier decision:
-            # an NA-verdict step reports NO reason anywhere, including this
+            # An NA-verdict step reports NO reason anywhere, including this
             # export dict -- and therefore in both the saved
             # `dev-test-<chip>.json` and the fenced JSON block inside the
             # saved/filed `.md`, since both derive from this same dict. The
-            # in-memory model (`StepResult.reason`) is untouched; only the
-            # exported value is suppressed here. `dedup_fingerprint` (above)
-            # already excludes `reason` from its hash, so this changes
-            # nothing about report identity/grouping. `sdp_hold_state` is a
-            # separate top-level field, not a step, and deliberately keeps
-            # carrying its `NOT-RUN: <reason>` prose -- out of scope here.
+            # in-memory model (`StepResult.reason`) keeps it; only the
+            # exported value is suppressed here. `sdp_hold_state` is a
+            # separate top-level field, not a step, and keeps its own text.
             "reason": "" if result.verdict == VERDICT_NA else result.reason,
             "error_code": result.error_code,
             "error_name": resolve_error_name(result.error_code),
@@ -970,20 +869,17 @@ class DiagnosticReport:
             ),
             "divergence": result.divergence,
             "chip_id_detected": result.chip_id_detected,
-            # Additive (Phase 206 Task 1, DEVTEST-01): the blank-check
-            # step's own compare evidence, unconditionally emitted, `None`
-            # where the step never reached the operator. Outside
-            # `dedup_fingerprint`'s five-entry allow-list -- see
+            # The blank-check step's own compare evidence, unconditionally
+            # emitted, `None` where the step never reached the operator.
+            # Outside `dedup_fingerprint`'s allow-list -- see
             # `StepResult.compare_evidence`'s own field comment.
             "compare_evidence": result.compare_evidence,
-            # Additive (Phase 206 Task 3, DEVTEST-02): which comparison
-            # engine the step's compare ran through, `""` where the step
-            # never reached it. `dedup_fingerprint` reads this only via
-            # `compare_path_tag`'s deliberate empty-default append -- see
+            # Which comparison engine the step's compare ran through, `""`
+            # where the step never reached it. `dedup_fingerprint` reads
+            # this only via `compare_path_tag`'s empty-default append -- see
             # `StepResult.compare_path`'s own field comment.
             "compare_path": result.compare_path,
-            # Schema 1.5: wall-clock seconds for the step, or `None` when it
-            # did not run. Additive -- every pre-1.5 consumer ignores it.
+            # Wall-clock seconds for the step, or `None` when it did not run.
             "duration_s": result.duration_s,
             "write_region_start": target.region[0] if target else None,
             "write_region_length": target.region[1] if target else None,
@@ -1034,13 +930,13 @@ class DiagnosticReport:
     def to_dict(self) -> dict[str, Any]:
         """CANONICAL serializable mapping -- the single source both render()
         and to_json_block() consume. Hand-written (NOT
-        `dataclasses.asdict()` wholesale, Pitfall 3): this is the ONE place
+        `dataclasses.asdict()` wholesale): this is the ONE place
         `schema_version` is baked in and the ONE place NOT_MEASURED is
         substituted for an absent transport counter.
 
-        `is_uv` carries the RPT-A4 read-through of `Plan.is_uv` --
-        `derive_plan`'s single decision, never re-derived here. Deliberately
-        excluded from `dedup_fingerprint`'s hash input (D-16) -- that
+        `is_uv` carries `Plan.is_uv` --
+        `derive_plan`'s single decision, never re-derived here. Excluded
+        from `dedup_fingerprint`'s hash input -- that
         function builds its hash from an explicit allow-list with no
         reflection over dataclass fields, so this field's absence from that
         list is the whole exclusion mechanism.
@@ -1074,42 +970,23 @@ class DiagnosticReport:
         never a second hand-maintained field list, never a
         re-parse of the JSON string produced by `to_json_block()`.
 
-        Quick task 260821-spg trimmed this table to what a tester actually
-        needs: `protocol` and both `chip_id` sides render as hex (via
-        `_hex_cell`, `None`-safe), each per-step row shows a bare verdict
-        with no per-step diagnostic-code suffix, and three noisier rows
-        (the raw transport counters, the submit-eligibility flag, and the
-        advisory database-diff block) are gone entirely from this table,
-        including the old "not computed" fallback for the last of those.
+        The table shows what a tester needs: `protocol` and both `chip_id`
+        sides render as hex (via `_hex_cell`, `None`-safe), each per-step
+        row shows a bare verdict, the step's `run_count` as `xN`
+        (`_runs_cell`) and its duration, `sdp_hold_state` renders as its
+        BARE state token via `_state_cell`, and each rail gets one
+        `_rail_cell` row. The raw transport counters, the
+        submit-eligibility flag and the advisory database-diff block are
+        not in this table; every value stays in the JSON/markdown artifact
+        and the filed issue body.
 
-        A follow-up on the same operator pass took two more bites:
-        `sdp_hold_state` renders as its BARE state token via `_state_cell`
-        (the `NOT-RUN: <reason>` sentence wrapped across three lines), and
-        the single six-value `voltage` row became one `_rail_cell` row per
-        rail. The two standalone slots that row used to also carry are gone
-        from the schema entirely now (RPT-B1) -- not merely hidden from this
-        console table.
-
-        `to_dict()` is unchanged throughout -- every one of those values is
-        still in the JSON/markdown artifact and the filed issue body; only
-        this console rendering got shorter.
-
-        Quick task 260822-aq6 added ONE cell back to each step row: the
-        step's own `run_count` as `xN` (`_runs_cell`), between the verdict
-        and the duration. It is the smallest thing that makes the
-        N>=2 repeat policy legible at the point an operator actually
-        notices it -- watching the same op go past twice.
-
-        RPT-F1: the title names `auto_capture.canonical_part_number` when
+        The title names `auto_capture.canonical_part_number` when
         present, falling back to `ac['chip']` -- read off `ac`, the mapping
         `to_dict()` already produced, never by re-selecting.
 
-        RPT-D2: the row that used to sum the per-step durations is gone --
-        that sum excluded the identity read, plan derivation, the artifact
-        write and the submit prompt, so it under-reported the run's real
-        cost. Its replacement is the `elapsed` row: a stored measurement of
-        the whole command, read off the exported dict rather than recomputed
-        here, omitted entirely when the value is absent.
+        The `elapsed` row is the stored measurement of the whole command,
+        read off the exported dict, not recomputed here, and omitted
+        entirely when the value is absent.
         """
         from rich.table import Table
 
@@ -1136,7 +1013,7 @@ class DiagnosticReport:
                 f"{_hex_cell(ac['chip_id_actual'], 4)}",
             )
 
-        # Only steps that actually RAN get a row (operator, 2026-08-21).
+        # Only steps that actually RAN get a row.
         # Gated on the engine's OWN `_RAN_VERDICTS` ({OK, BAD, marginal}) --
         # the same frozenset `count_applicable` uses for the banner's
         # `n_ran` -- so the number of step rows here is exactly the banner's
@@ -1149,12 +1026,9 @@ class DiagnosticReport:
                 continue
             took = _duration_cell(step_row.get("duration_s"))
             verdict = str(step_row["verdict"])
-            # `xN`: the step's own run count, on
-            # every step that ran, with no conditional. Showing `x1` on the
-            # single-run ops is the point rather than noise -- `read x2`
-            # sitting beside `blank-check x1` is what tells an operator that
-            # the doubled read they just watched go past was deliberate.
-            # Read off `d["steps"]`, never recomputed here.
+            # `xN`: the step's own run count, on every step that ran, `x1`
+            # included, so `read x2` beside `blank-check x1` shows the
+            # repeat policy. Read off `d["steps"]`, never recomputed here.
             runs = _runs_cell(step_row.get("run_count"))
             cells = [c for c in (verdict, runs, took) if c]
             table.add_row(f"step: {step_row['op']}", "  ".join(cells))
@@ -1166,26 +1040,20 @@ class DiagnosticReport:
             table.add_row("elapsed", _duration_cell(d["elapsed"]))
 
         # its own console row, never folded into a step's `reason`.
-        # Rendered via `_state_cell` -- a no-op passthrough today, since
-        # quick task 260822-hs stripped the NOT-RUN reason at its source
-        # (`chip_test.sdp_hold_state()`); see `_state_cell`'s own docstring
-        # for why the truncation stays rather than being deleted.
+        # Rendered via `_state_cell`.
         table.add_row("sdp_hold_state", _state_cell(d["sdp_hold_state"]))
 
-        # D-F: one extra row, only when the write
+        # One extra row, only when the write
         # did not cover the full device -- the slot range and clearable-bit
         # count for a slot write, the excluded range and reason for a
         # carved-out full-device write, or the saturation reason when
         # nothing was written. No row at all for a plain, unexcluded
-        # full-device write. Adds no console call and no new helper to
-        # `dev_test`'s body -- this lives entirely inside this module.
+        # full-device write.
         #
         # Read straight off `d["steps"]` -- `write_coverage` was already
         # computed once, in `to_dict()`/`_step_dict()`, off the located
         # write step's OWN row (`_write_step_index`:
-        # never a specific-`OP_*` comparison inside this class). Never a
-        # second computation here, and never a re-parse of the JSON string
-        # -- single-sourced, same discipline every other render() row uses.
+        # never a specific-`OP_*` comparison inside this class).
         write_idx = self._write_step_index()
         if write_idx is not None and write_idx < len(d["steps"]):
             coverage = d["steps"][write_idx].get("write_coverage")

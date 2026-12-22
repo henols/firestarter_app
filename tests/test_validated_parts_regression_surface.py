@@ -4,28 +4,24 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 195 Plan 03 -- criterion 4's regression surface (D-07, D-12), measured
-from the shipped database rather than transcribed from the roadmap.
+The regression surface of the validated protocol 0x05 parts, measured from
+the shipped database.
 
-The roadmap names four validated parts: W29C020, W29C040, SST39SF020 and
-AE29F2008. Measured against the shipped database, one of the four --
-SST39SF020 -- is not a protocol 0x05 part at all: it is algorithm 6
+The validated protocol 0x05 parts are W29C020, W29C040 and AE29F2008.
+SST39SF020 is not a protocol 0x05 part: it is algorithm 6
 (PROTO_FLASH_NOR_UNLOCK), handled by a different firmware file, so it never
-traverses the protocol 0x05 write path and cannot regress from this phase.
-This module asserts that correction in code, so a future reader who puts
-SST39SF020 back into this phase's blast radius meets a red test rather than
-running a bench pass that could not have proved anything.
+traverses the protocol 0x05 write path. This module asserts that in code, so
+a bench pass on SST39SF020 is not mistaken for protocol 0x05 evidence.
 
-The remaining three legs measure the rest of criterion 4's real shape: the
-page sizes the native suite must cover, the AE29F2008/W29C020 two-name
-silicon identity (a whole-row comparison, not a field list), and the
-page-alignment gate's verdict on the `dev test` write region of each of the
-27 rows whose algorithm is the flash4 protocol id, per write scope.
+The remaining legs measure: the page sizes the native suite must cover, the
+AE29F2008/W29C020 two-name silicon identity (a whole-row comparison, not a
+field list), and the page-alignment gate's verdict on the `dev test` write
+region of each of the 27 rows whose algorithm is the flash4 protocol id, per
+write scope.
 
 Every database read here goes directly to the generated JSON as data, or
 through EpromDatabase with the no-local-override convention -- never a
-fabricated fixture -- so this module's regression surface is measured, not
-transcribed.
+fabricated fixture.
 """
 
 from __future__ import annotations
@@ -103,13 +99,12 @@ def test_validated_parts_recorded_page_sizes():
 
 
 def test_ae29f2008_and_w29c020_are_the_same_silicon_under_two_names():
-    """The measured form of the ledger's own Notes finding: the two rows
-    are equal on every field, including the chip id -- except part_number,
-    which is the name itself and is definitionally different -- so a
-    second bench pass on AE29F2008 would be redundant, not additional
-    evidence. Compared as whole dictionaries rather than a field list, so a
-    future divergence on a field nobody thought to name still turns this
-    leg red."""
+    """The two rows are equal on every field, including the chip id --
+    except part_number, which is the name itself and is definitionally
+    different -- so a second bench pass on AE29F2008 would be redundant, not
+    additional evidence. Compared as whole dictionaries rather than a field
+    list, so a divergence on a field nobody thought to name still turns
+    this leg red."""
     ae29f2008 = dict(_raw_row("ASD", _AE29F2008_PART_NUMBER))
     w29c020 = dict(_raw_row("WINBOND", _W29C020_PART_NUMBER))
 
@@ -160,10 +155,9 @@ def test_dev_test_full_write_region_passes_the_alignment_gate_on_every_0x05_row(
 def test_dev_test_partial_write_region_is_refused_on_exactly_two_0x05_rows(
     tmp_path: Path,
 ):
-    """D-12, as a count rather than a sentence: the partial scope writes 256
-    bytes at the top of the device. That is a whole number of pages for 25 of
-    the 27 protocol 0x05 rows, and the gate refuses the remaining 2, both with
-    page size 512. None of the three protocol 0x05 validated parts is among
-    them."""
+    """As a count: the partial scope writes 256 bytes at the top of the
+    device. That is a whole number of pages for 25 of the 27 protocol 0x05
+    rows, and the gate refuses the remaining 2, both with page size 512.
+    None of the three protocol 0x05 validated parts is among them."""
     refused = _write_step_refusals("partial", tmp_path)
     assert refused == {"AT29BV040@ATMEL": 512, "AT29C040@ATMEL": 512}

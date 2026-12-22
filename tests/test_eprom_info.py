@@ -1,13 +1,8 @@
-"""Phase 42 / ERR-03 fallback coverage lift for ``EpromConsolePresenter`` (D-14
-fallback per CONTEXT — eprom_info.py at 19% is the largest gap).
+"""Coverage for ``EpromConsolePresenter`` and the database override merge.
 
 Targets the pure helper methods (``_json_output_formatted``,
-``_prepare_export_configuration_data``) and the
-not-found path through ``prepare_detailed_eprom_data``. The full
-``prepare_detailed_eprom_data`` happy path is NOT exercised here because it
-triggers the pre-existing ic_layout ``vpp-pin <= pin_count`` TypeError (the
-list-vs-int bug pinned by Phase 36 ``test_info_known_chip_stderr`` snapshot).
-That snapshot is the GATE-1.8b witness; the bug is deferred to v1.9.
+``_prepare_export_configuration_data``) and the not-found and happy paths
+through ``prepare_detailed_eprom_data``.
 """
 
 import copy
@@ -83,9 +78,7 @@ def test_export_does_not_alias_the_database(
 def test_exported_row_replaces_the_shipped_row_as_an_override() -> None:
     """An exported row, edited and loaded as an override, wins over the shipped row.
 
-    The merge used to key override rows on "name", which no 3.x row has, so
-    the edited row was appended and get_eprom_config still returned the
-    shipped one.
+    The edited row replaces the shipped row: it is not appended.
     """
     local = EpromDatabase(skip_local_override=True)
     raw, manufacturer = local.get_eprom_config("W27C512")
@@ -101,9 +94,9 @@ def test_exported_row_replaces_the_shipped_row_as_an_override() -> None:
 
 
 def test_override_keyed_by_name_replaces_the_shipped_row() -> None:
-    """3.1.0 matched override rows on `name`, and the wiki documents that key.
+    """An override row keyed by `name` replaces the shipped row.
 
-    An override file written that way must keep working.
+    The wiki documents that key, so an override file written that way must work.
     """
     local = EpromDatabase(skip_local_override=True)
     raw, manufacturer = local.get_eprom_config("W27C512")
@@ -169,12 +162,10 @@ def test_prepare_detailed_eprom_data_happy_path(
     db: EpromDatabase,
     presenter: EpromConsolePresenter,
 ) -> None:
-    """prepare_detailed_eprom_data returns non-None for W27C512 after ic_layout fix.
+    """prepare_detailed_eprom_data returns non-None for W27C512.
 
-    Phase 69 Plan 01 fixed the ic_layout list-vs-int crash; this test pins the
-    happy path that was previously un-testable (would always raise TypeError in
-    _generate_pin_names_for_display). W27C512 has a list-valued shared vpp/oe-pin
-    so it exercises the exact scalar-extraction path that was broken.
+    W27C512 has a list-valued shared vpp/oe-pin, so it exercises the
+    scalar-extraction path in _generate_pin_names_for_display.
     """
     eprom = db.get_eprom("W27C512")
     assert eprom is not None

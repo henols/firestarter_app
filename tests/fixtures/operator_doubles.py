@@ -81,8 +81,8 @@ def sdp_aware_operator() -> Mock:
     def _write_eprom(name, eprom_data, source_path, flags=0, address_str=None, **_kw):
         payload = Path(source_path).read_bytes()
         if state["locked"] and (flags & FLAG_SKIP_SDP_UNLOCK):
-            # Blocked: the chip ignores the write while locked, and the
-            # firmware's auto-unlock wrap was skipped on purpose.
+            # Blocked: the chip ignores the write while locked, and
+            # FLAG_SKIP_SDP_UNLOCK skips the firmware's auto-unlock wrap.
             pass
         else:
             state["image"] = payload

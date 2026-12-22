@@ -1,9 +1,8 @@
 """
-Tests for tools/build_db.py::resolve_pinout_key's proto_id=0x08 size fork
-(Phase 197 Plan 01 -- D-09).
+Tests for tools/build_db.py::resolve_pinout_key's proto_id=0x08 size fork.
 
-`_PGM_ON_PIN31_MAX_SIZE` was deleted and replaced with the derived boundary
-`(mem_size - 1).bit_length() <= 18`. This module pins that boundary against
+The fork uses the derived boundary `(mem_size - 1).bit_length() <= 18`.
+This module pins that boundary against
 every real `electrical.size_bytes` value shipped in `chip_database.json`
 (eleven distinct values) plus the 262144/262145 boundary pair, so a future
 edit to the pin-31 fork reddens immediately instead of silently drifting.
@@ -186,7 +185,7 @@ class TestSram28KeyComesFromAddressWidth:
 
 
 class TestNvram8kDoesNotHoldPin26High:
-    """henols/firestarter#286: pin 26 is the open-drain IRQ/FT output of the
+    """Pin 26 is the open-drain IRQ/FT output of the
     M48T59 and NC on the other 13-bit variant_lo 0x26 rows (DS1225(RW),
     BQ4010YMA(RW), FM1608, FM16W08). M48T08 (0x2E, E2 on pin 26) and the 6264
     class (0x00, CS2 on pin 26) keep the map that holds pin 26 high."""
@@ -211,7 +210,7 @@ class TestNvram8kDoesNotHoldPin26High:
 
 
 class TestAt29c256HasWeOnPin1:
-    """henols/firestarter#277: the only 28-pin pin-map-0 protocol 0x05 rows are
+    """The only 28-pin pin-map-0 protocol 0x05 rows are
     AT29C256 and AT29LV256, with WE on pin 1 and A14 on pin 27."""
 
     def test_resolves_to_its_own_map(self):
@@ -227,7 +226,7 @@ class TestAt29c256HasWeOnPin1:
 
 
 class TestThirtyTwoPinSram:
-    """henols/firestarter#314 and #287: a 32-pin SRAM has WE on pin 29, A14 on
+    """A 32-pin SRAM has WE on pin 29, A14 on
     pin 3 and A15 on pin 31. Pin 30 is held high at 17 address bits or fewer."""
 
     @pytest.mark.parametrize(
@@ -255,7 +254,7 @@ class TestThirtyTwoPinSram:
 
 
 class TestResetOnPin1:
-    """henols/firestarter#279: a 0x05/0x06 row whose infoic map bonds pin 1 with
+    """A 0x05/0x06 row whose infoic map bonds pin 1 with
     18 address lines or fewer has /RESET on pin 1, held high on DIP32_29F002."""
 
     _MAP = 12
@@ -292,7 +291,7 @@ class TestResetOnPin1:
 
 
 class TestBootBlockRpOnPin30:
-    """henols/firestarter#267: the protocol 0x10 rows of map 10 with variant_lo
+    """The protocol 0x10 rows of map 10 with variant_lo
     0x10/0x11 are the 28F001BX class, with RP# on pin 30. The map leaves pin 30
     unbonded, so only variant_lo finds them."""
 

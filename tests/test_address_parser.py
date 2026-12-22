@@ -4,7 +4,7 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 38 — address_parser unit tests (STRUCT-03).
+address_parser unit tests.
 
 Covers parse_address and parse_size: hex (0x prefix), decimal, None input,
 and invalid inputs that must raise ValueError.

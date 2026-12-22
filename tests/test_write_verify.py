@@ -4,14 +4,13 @@ Copyright (c) 2026 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 203 Plan 03 -- `write --verify` (WRITE-04, WRITE-05).
+`write --verify`.
 
-Task 2 (this file's operator-tier section): `EpromOperator.write_eprom` and
-`EpromOperator.verify_eprom` each gain a keyword-only `suppress_verdict_line`
-parameter, and `write_eprom` gains a second transient cause channel,
-`last_write_attempt_verdict`. Task 3 (appended below) drives the CLI tier's `--verify`/`--full`
-options and the seven-arm exit-code branch in `cli_handlers.write` -- see
-this plan's `exit_code_contract_resolved` section for the full table.
+Operator tier: `EpromOperator.write_eprom` and `EpromOperator.verify_eprom`
+each take a keyword-only `suppress_verdict_line` parameter, and
+`write_eprom` sets a second transient cause channel,
+`last_write_attempt_verdict`. CLI tier (below): the `--verify`/`--full`
+options and the seven-arm exit-code branch in `cli_handlers.write`.
 
 The operator tier drives the genuine `EpromOperator.write_eprom` /
 `verify_eprom` through a fake serial port, proving the suppression and the
@@ -246,7 +245,7 @@ def test_verify_eprom_size_str_none_resolves_region_to_input_file_length(
 ) -> None:
     """`verify_eprom` with `size_str=None` (the default) resolves its
     declared region to the input file's own length -- so `--verify`'s
-    region equals the written region for free (D-16), without the CLI tier
+    region equals the written region for free, without the CLI tier
     computing it. Proven here by an incomplete read-back: a shorter
     delivered payload than the (longer) file must report verdict 1, not a
     false 0 limited to the bytes actually read."""
@@ -306,9 +305,9 @@ def test_last_write_attempt_verdict_two_on_connect_failure(tmp_path) -> None:
 def test_last_write_attempt_verdict_two_on_mid_write_port_drop(tmp_path) -> None:
     """A genuine transport failure DURING the write (not at connect, not a
     firmware ERROR frame) also classifies as 2 -- arm 3 of the seven-arm
-    table, the one a plan review found missing: the write is the longest
-    and most hardware-stressed leg, so this is the LIKELIEST transport
-    failure of the three, not an exotic one."""
+    table: the write is the longest and most hardware-stressed leg, so
+    this is the LIKELIEST transport failure of the three, not an exotic
+    one."""
     payload = b"\xaa" * 8
     input_file = tmp_path / "port_drop.bin"
     input_file.write_bytes(payload)
@@ -382,10 +381,9 @@ def test_last_write_attempt_verdict_zero_when_skip_sdp_unlock_ack_check_fails(
 
 
 # =============================================================================
-# Task 3 -- `write --verify` and `--full` at the CLI tier
+# `write --verify` and `--full` at the CLI tier
 #
-# The exit-code table (`exit_code_contract_resolved` in
-# 203-03-PLAN.md), driven against a `Mock(spec=EpromOperator)` with fixed
+# The exit-code table, driven against a `Mock(spec=EpromOperator)` with fixed
 # `write_eprom`/`verify_eprom` return values and a fixed
 # `last_write_attempt_verdict`, one test per arm -- the
 # `tests/test_cli_handlers.py` house style (see its `test_verify_*` legs).
@@ -409,7 +407,7 @@ def test_write_verify_help_lists_verify_and_full(runner: CliRunner) -> None:
     assert result.exit_code == 0
     assert "--verify" in result.output
     assert "--full" in result.output
-    # D-13: all three exit codes and the "plain write is unchanged" clause
+    # All three exit codes and the "plain write is unchanged" clause
     # must be stated. Click wraps and re-indents help text, so collapse all
     # whitespace runs to a single space before substring-matching.
     collapsed = re.sub(r"\s+", " ", result.output)
@@ -490,8 +488,7 @@ def test_write_verify_arm4b_landed_but_sdp_skip_unacknowledged_exits_1(
     verdict 0 before the `--skip-sdp-unlock` ack check flipped `is_ok` to
     False (`last_write_attempt_verdict == 0`). Exit 1 (host-decided) --
     but the line must say the data LANDED, not that the write "did not
-    complete": today's no-write line is false here (203-REVIEW WR-01,
-    207.1 D-06)."""
+    complete": the no-write line would be false here."""
     operator = Mock(spec=EpromOperator)
     operator.write_eprom.return_value = False
     operator.last_write_attempt_verdict = 0
@@ -644,7 +641,7 @@ def test_could_not_verify_line_absent_from_the_other_six_arms(
 
 
 def test_verdict_constants_never_contain_the_forbidden_word() -> None:
-    """WRITE-05's structural guarantee, asserted over the five constants
+    """The structural guarantee, asserted over the five constants
     themselves -- not over one rendered run."""
     from firestarter.cli_handlers import (
         _WRITE_VERIFY_VERDICT_LANDED_UNACKNOWLEDGED,

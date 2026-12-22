@@ -25,9 +25,8 @@ import serial.tools.list_ports
 logger = logging.getLogger("UsbBoards")
 
 # The USB manufacturer string of the firmware's own CDC device (the MicroPetal
-# Uno). Match it, not the VID:PID: older firmware uses the pid.codes test PID
-# 1209:0001, and newer firmware uses 1209:FE57, which pid.codes has not
-# allocated yet.
+# Uno). Match it, not the VID:PID: the firmware uses the pid.codes test PID
+# 1209:0001 or 1209:FE57, which pid.codes has not allocated yet.
 FIRMWARE_USB_MANUFACTURER = "Firestarter"
 
 KIND_FIRESTARTER = "firestarter"
@@ -48,8 +47,8 @@ _LEONARDO_IDS = (
 # USB-serial bridge chips on Uno-class clones. Such a board has a 328P or a
 # 328PB. It never has a 32U4, so it never gets the 1200-baud reset.
 _SERIAL_BRIDGE_VIDS = {0x1A86: "CH340", 0x0403: "FTDI", 0x10C4: "CP210x"}
-# Manufacturer and description strings that an older scan matched. Kept, so a
-# board the scan found before is still found.
+# Manufacturer and description strings of USB-serial boards that have no known
+# USB identity.
 _MANUFACTURER_WORDS = ("Arduino", "FTDI", "CH340")
 _DESCRIPTION_WORDS = ("USB Serial",)
 
@@ -57,7 +56,7 @@ _LOADER_LABEL = "MicroPetal Uno (bootloader)"
 
 # The firmware's USB interface string: its version and board, the same text
 # that the firmware reports over serial, for example "3.3.2b6:micropetal".
-# Older firmware names the product there instead, which does not match.
+# Firmware that names the product there does not match.
 _FIRMWARE_INTERFACE_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+]*:[a-z0-9_]+")
 
 

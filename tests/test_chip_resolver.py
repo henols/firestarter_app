@@ -4,7 +4,7 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 39 Wave 1 — chip_resolver unit tests (DATA-01).
+chip_resolver unit tests.
 Refusals are calculated from the chip facts only (tools/DECODE-NOTES.md §14).
 
 Tests use EpromDatabase(skip_local_override=True) to pin against the packaged
@@ -155,7 +155,7 @@ def test_resolve_chip_refuses_missing_algorithm_before_convert_to_programmer(
 
 def test_the_27011_rows_are_refused(db):
     """The 27011 is page-addressed: 128 KB through 14 address lines. Reading it
-    would repeat the first 16 KB eight times (henols/firestarter#136). The pin
+    would repeat the first 16 KB eight times. The pin
     map is narrower than the chip, so resolve_chip refuses it."""
     for name in ("AT27C011", "D27011", "D27C011"):
         with pytest.raises(
@@ -237,8 +237,7 @@ def test_a_5v_class_vpp_byte_vcc_resolves(db):
 
 def test_a_wide_voltage_part_with_a_datasheet_override_resolves(db):
     """FM16W08's VPP byte names 3.3V but the datasheet range is 2.7-5.5V, so a
-    cited override sets vcc_mv to the 5V rail and the row resolves
-    (henols/firestarter#171)."""
+    cited override sets vcc_mv to the 5V rail and the row resolves."""
     raw, _ = db.get_eprom_config("FM16W08")
     assert raw["electrical"]["vcc_mv"] == 5000
     resolve_chip("FM16W08", db)

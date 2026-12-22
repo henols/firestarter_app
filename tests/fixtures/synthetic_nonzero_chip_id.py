@@ -1,4 +1,4 @@
-"""D-17's synthetic nonzero-chip-id fixture (v1.30 Phase 134, plan 134-10).
+"""A synthetic nonzero-chip-id fixture.
 
 WHAT THIS IS: a thin `EpromDatabase` subclass that answers `get_eprom(name)`
 for exactly ONE chip name with a COPY of that chip's real, shipped DB entry
@@ -12,33 +12,27 @@ it in this directory, it IS meant
 to be imported and instantiated at test run time: it drives the real CLI
 through `derive_plan`/`resolve_chip`/`run_plan`, not a text scanner.
 
-WHY THIS EXISTS (D-17, measured 2026-08-04, re-measured live at this plan's
-own Task 1): every one of the shipped database's SDP-ALLOW chips has
-`chip-id == 0` (see `tests/test_dev_test_cmd.py`'s own live re-measurement,
-which iterates the real database via `sdp_capability` rather than
-restating a count here). `derive_plan` reads that sentinel and emits
+WHY THIS EXISTS: every one of the shipped database's SDP-ALLOW chips has
+`chip-id == 0` (see `tests/test_dev_test_cmd.py`, which iterates the real
+database via `sdp_capability`). `derive_plan` reads that sentinel and emits
 `Step(op=OP_ID, supported=False, reason="no chip-id in DB entry")` for
 every one of them (`firestarter/chip_test.py` derive_plan's id-check arm),
 and `_id_step_closes_gate` never fires on an NA id step -- there is nothing
 to compare. This makes the chip-ID destructive gate STRUCTURALLY VACUOUS
 for the entire SDP-ALLOW population: no real `dev test` run against a
 shipped chip can ever exercise the id-step-mismatch -> gate-closes ->
-`sdp_lock` refused causal chain (laundering routes R1/R2, LEG-17). Without
-a synthetic nonzero chip-id, that chain can only be asserted about in
-prose, never actually driven end to end.
+`sdp_lock` refused causal chain. Without a synthetic nonzero chip-id,
+that chain cannot be driven end to end.
 
-WHAT THIS IS NOT, stated for the record (the v1.22 C-5 overclaim class):
-this fixture does NOT make routes R1/R2 reachable in production today.
-Every test built on it is UNREACHABLE-IN-PRODUCTION-TODAY, correct and
-ready if the shipped database ever gains a nonzero chip-id on an SDP-ALLOW
-entry, but pure DEFENCE-IN-DEPTH until then -- never live protection.
-Neither this file, nor any test importing it, nor any requirement/report
-text may describe the chip-ID gate as what protects an SDP-ALLOW chip
-TODAY -- it protects nothing today, by measurement. What actually protects
-an SDP-ALLOW chip today is D-08's baseline write/read-back gate and D-12's
-recovery wording; this fixture's own existence, and the vacuousness it
-exists to compensate for, is *why* those two are more load-bearing, not
-less.
+WHAT THIS IS NOT: this fixture does NOT make that chain reachable in
+production. Every test built on it is UNREACHABLE IN PRODUCTION with the
+shipped database: correct and ready if the database ever gains a nonzero
+chip-id on an SDP-ALLOW entry, but pure DEFENCE-IN-DEPTH until then --
+never live protection. Neither this file, nor any test importing it, nor
+any report text may describe the chip-ID gate as what protects an
+SDP-ALLOW chip -- with the shipped database it protects nothing. What
+protects an SDP-ALLOW chip is the baseline write/read-back gate and the
+recovery wording.
 """
 
 from __future__ import annotations
@@ -47,17 +41,17 @@ from typing import Any
 
 from firestarter.database import EpromDatabase
 
-# The real ALLOW chip this fixture derives from. Measured at plan time via
-# the shipped database: `protocol-id`/`algorithm` 13 (SDP_PROTOCOL_ID),
+# The real ALLOW chip this fixture derives from. In the shipped
+# database: `protocol-id`/`algorithm` 13 (SDP_PROTOCOL_ID),
 # `chip-id` 0, `memory-size` 32768, `pin-count` 28 -- every field copied
 # verbatim from the real entry; only `chip-id` is overridden below.
 SYNTHETIC_CHIP_NAME = "AT28C256"
 
 # Any nonzero value -- the real entry's own `chip-id` is 0 (the sentinel
-# `derive_plan` reads as "no chip-id in DB entry"). Deliberately NOT a real
-# catalog chip-id value scraped from some other chip's entry: this constant
-# must read, in-source, as synthetic, never as a second real chip's
-# identity smuggled in under AT28C256's name.
+# `derive_plan` reads as "no chip-id in DB entry"). It is NOT a real
+# catalog chip-id value from some other chip's entry: this constant must
+# read, in-source, as synthetic, never as a second real chip's identity
+# under AT28C256's name.
 SYNTHETIC_CHIP_ID = 0xBEEF
 
 

@@ -13,13 +13,12 @@ This generator's derivation is the HOST'S OWN LIVE CODE PATH — it imports
 `convert_to_programmer()` for each chip, then translates the resulting
 programmer dict into `bus_config_t` fields exactly the way
 `src/command_decoder.c`'s `apply_memory` in firestarter_fw does. It never
-reimplements `convert_to_programmer` — a reimplementation is a second thing
-that can be wrong, and the whole point of this generator is that the trace
-ground truth is NOT a transcription.
+reimplements `convert_to_programmer`: the trace ground truth comes from the
+live code path, not from a transcription.
 
 Shape:
   - Validate-first: validate_rows() raises ValueError on any derivation
-    violation BEFORE emission (T-116-02-STALE mitigation).
+    violation BEFORE emission.
   - Deterministic: fixed chip order, no timestamps, LF endings.
   - Banner: DO NOT EDIT with re-run instructions.
   - Path.write_text(encoding="utf-8", newline="\\n") for byte-identical output.
@@ -29,8 +28,6 @@ Exit codes:
   1 -- derived rows failed validation (a value diverged from the independently
        measured reference -- pinouts.json moved and the trace goldens are stale)
   2 -- a required chip or its pinout was not found in the chip database
-
-The same shape as the validation-header generator.
 """
 
 import argparse
@@ -80,7 +77,7 @@ _EXPECTED_MATCHING_LINES = [14, 13, 11, 17, 17]
 _EXPECTED_RW_LINE = [14, 14, 11, 22, 22]
 _EXPECTED_ADDRESS_MASK = [0xBFFF, 0x1FFF, 0x07FF, 0x1FFFF, 0x31FFFF]
 # A 24-pin chip's VCC is socket pin 28, bus line 13, and the host holds that
-# line high on every 24-pin map (henols/firestarter#302). No other 0x0D
+# line high on every 24-pin map. No other 0x0D
 # pinout has a static-high line.
 _EXPECTED_STATIC_HIGH_MASK = [0, 0, 1 << 13, 0, 0]
 
@@ -108,8 +105,7 @@ def derive_row(db, chip_name: str) -> dict:
     EpromDatabase.get_eprom() + convert_to_programmer() path -- never a
     reimplementation of that translation.
 
-    Field derivation mirrors src/command_decoder.c (apply_memory), which
-    derives the bus fields as the retired JSON parser's parse_bus_config did,
+    Field derivation mirrors src/command_decoder.c (apply_memory),
     field-for-field:
       address_lines[j] = bus[j]
       address_mask |= 1 << bus[j]
@@ -171,11 +167,10 @@ def derive_row(db, chip_name: str) -> dict:
 def derive_rows(pinouts_path: Path) -> list:
     """Derive all REPRESENTATIVE_CHIPS rows via the real EpromDatabase.
 
-    `pinouts_path` is a fail-closed input-override seam (added in this plan
-    to let the paired drift-gate pytest plant a deliberately-broken pinouts
-    file without editing the real, clean pinouts.json). It must exist -- a
-    missing override path is an error, never a silent fall-back to the real
-    file.
+    `pinouts_path` is a fail-closed input-override seam: a test can give a
+    broken pinouts file without editing the real pinouts.json. It must
+    exist -- a missing override path is an error, never a silent fall-back
+    to the real file.
 
     `EpromDatabase.__init__` has no constructor seam for an alternate
     pinouts.json path, so this loads the JSON at `pinouts_path` directly and
@@ -202,8 +197,8 @@ def derive_rows(pinouts_path: Path) -> list:
     return rows
 
 
-# 4. VALIDATION (T-116-02-STALE mitigation) -- load-bearing ordering: this
-#    MUST run and raise BEFORE any emission.
+# 4. VALIDATION -- load-bearing ordering: this MUST run and raise BEFORE any
+#    emission.
 
 
 def validate_rows(rows: list) -> None:
@@ -243,7 +238,7 @@ def validate_rows(rows: list) -> None:
         if row["vpp_pin"] is not None:
             raise ValueError(
                 f"{name}: unexpected vpp-pin {row['vpp_pin']!r} on a 0x0D pinout "
-                f"(all four 0x0D pinouts are 5V-only, SDP-F8)"
+                f"(all four 0x0D pinouts are 5V-only)"
             )
 
     for i, row in enumerate(rows):

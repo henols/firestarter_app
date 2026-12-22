@@ -6,8 +6,8 @@ Permission is hereby granted under MIT license.
 
 `bandgap_from_measured_vcc`: the host back-solves the bandgap calibration.
 
-The firmware did this until 3.3. These oracle values are the ones its native
-tests used, so the host gives the same stored bandgap for the same board.
+These are the firmware's own oracle values, so the host gives the same
+stored bandgap for the same board.
 """
 
 import pytest

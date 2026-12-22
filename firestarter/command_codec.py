@@ -12,8 +12,8 @@ firmware decodes. The layout comes from `firestarter.command_frame`, which is
 generated in the meta repo from `tools/protocol/command_frame.toml`.
 
 The encoder refuses every value the frame cannot carry, and every key it does
-not know. The JSON firmware ignored unknown keys; a binary frame has no slot
-for one, so dropping it silently would hide a host bug.
+not know. A binary frame has no slot for an unknown key, and dropping it
+silently would hide a host bug.
 """
 
 import json
@@ -30,7 +30,7 @@ BUS_CONFIG_KEY = "bus-config"
 _FORMAT_MAX = {"B": 0xFF, "H": 0xFFFF, "I": 0xFFFFFFFF}
 _MEMORY_KEYS = frozenset(key for _, key, _, _, bus in cf.MEMORY_FIELDS if not bus)
 _BUS_KEYS = frozenset(key for _, key, _, _, bus in cf.MEMORY_FIELDS if bus)
-# A retired config field has no key: it keeps its offset and is never sent.
+# A reserved config field has no key: it keeps its offset and is never sent.
 _CONFIG_KEYS = frozenset(key for _, key, _, _ in cf.CONFIG_FIELDS if key)
 _HEADER_KEYS = frozenset(COMMAND_KEYS + ("flags",))
 
@@ -38,9 +38,7 @@ _HEADER_KEYS = frozenset(COMMAND_KEYS + ("flags",))
 class CommandEncodeError(EpromOperationError, ValueError):
     """The command dict cannot be expressed as a binary command frame.
 
-    Raised before anything reaches the port. The JSON firmware accepted such
-    values and then shifted by them or truncated them, so a value the frame
-    cannot carry was never a value the firmware handled correctly.
+    Raised before anything reaches the port.
     """
 
 

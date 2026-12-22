@@ -1,74 +1,48 @@
 """
-Phase 175 Plan 01 (PRUNE-06) -- one structural claim, carried end to end: a
-`Plan` never emits a write with no verify behind it.
+One structural claim, carried end to end: a `Plan` never emits a write with
+no verify behind it.
 
-**What this module adds that `test_op_registration_parity.py` does not
-already cover.** That module is already a total, fail-closed `(op,
-registry)` gate over this same 13-op vocabulary, with an import-time
-`assert len(_ALL_OPS) == 13` that makes a fourteenth op fail collection of
-that module outright. This module's new axis is the **verify disposition**
--- for each op, whether a write it performs needs a verify oracle behind it
-and, when it does not, the named reason why. That is a distinct question
-from "is this op accounted for in the dispatch/derivation registries",
-which is what the parity module already answers; this module is not a
-duplicate of it. Separately, `tests/test_chip_test.py:1453-1476`
-(`test_cycle_block_bounds_matches_each_family_plan_shape`) already pins
-`cycle_block_bounds`'s block contents for four named chips one at a time;
-this module generalizes the same production helper across the whole
-database rather than restating those four chips' shapes.
+**Scope.** `test_op_registration_parity.py` gates the same 13-op vocabulary
+against the dispatch/derivation registries. This module's axis is the
+**verify disposition** -- for each op, whether a write it performs needs a
+verify oracle behind it and, when it does not, the named reason why.
+`tests/test_chip_test.py` (`test_cycle_block_bounds_matches_each_family_plan_shape`)
+pins `cycle_block_bounds`'s block contents for four named chips; this module
+applies the same production helper across the whole database.
 
-**The anti-vacuity rule, stated up front.** The trap this module exists to
-avoid is the one `tests/test_erase_flag_invariants.py`'s own docstring
-names: a selector that visits the wrong level of `db.proms`, or a sweep
-whose corpus turns out to have zero rows, makes every downstream assertion
-built on it pass vacuously -- the sweep reads green while proving nothing.
-Every sweep in this module therefore asserts its own corpus size as an
-absolute, pinned number before it asserts anything about violations, so a
-sweep that silently visited zero rows cannot read green.
+**The anti-vacuity rule.** A selector that visits the wrong level of
+`db.proms`, or a sweep whose corpus has zero rows, makes every downstream
+assertion built on it pass vacuously -- the sweep reads green while proving
+nothing (see `tests/test_erase_flag_invariants.py`). Every sweep in this
+module therefore asserts its own corpus size as an absolute, pinned number
+before it asserts anything about violations.
 
-**Why the exemption bucket is the deliverable.** `write_verify_violations`
-below is three lines; the reason each of the eleven non-write ops does not
-need a verify oracle is the actual work, and it is written down in
-`EXEMPT_REASONS` rather than left implicit. The load-bearing case is
+**The exemption bucket.** `write_verify_violations` below is three lines;
+the reason each of the eleven non-write ops does not need a verify oracle is
+written down in `EXEMPT_REASONS`. The load-bearing case is
 `OP_WRITE_INHIBITED`: its read-back **is** its oracle, and that read-back
-deliberately expects INEQUALITY, not equality --
-`_dispatch_sdp_leg` sets `source_payload, expected_readback = pattern_b,
-pattern_a` at `firestarter/chip_test.py:3291-3296`, meaning the step writes
-one pattern but expects to read back the OTHER one (a leaked lock is what
-would make it read back the pattern it wrote). A naive "every write needs a
-verify" predicate does not merely over-fire on the ~40 chips carrying a
-live SDP leg; if it were satisfied by attaching an `OP_VERIFY` behind
-`write-inhibited`, that verify would assert the opposite of what the step
-is trying to prove.
+expects INEQUALITY, not equality -- `_dispatch_sdp_leg` sets
+`source_payload, expected_readback = pattern_b, pattern_a`, so the step
+writes one pattern but expects to read back the OTHER one (a leaked lock is
+what would make it read back the pattern it wrote). An `OP_VERIFY` behind
+`write-inhibited` would assert the opposite of what the step is trying to
+prove.
 
-**Why the cycle-block rule is not re-implemented.** D-02 requires this
-module to call the production `cycle_block_bounds` helper rather than
-re-derive its own notion of "the same block". Measured directly: the
-helper's own docstring lists the UV plan shape as `blank-check,
-[write, verify]` -- a two-step block -- but `derive_plan` emits the erase
-step for a UV chip anyway, marked `supported=False` rather than omitted,
-and `cycle_block_bounds` does not filter on `Step.supported` when it walks
-`_CYCLE_BLOCK_OPS`. Measured against this plan's own corpus: all 270 UV
-plans (270 distinct UV part numbers, each at its single reachable scope)
-carry a real, three-step cycle block of `write, verify, erase(NA)`, not the
-two-step shape the helper's docstring family list describes. A rule built
-by reading that docstring, rather than by calling the helper, would be
-wrong on all 270 of them.
+**The cycle block comes from production.** This module calls the production
+`cycle_block_bounds` helper and does not re-derive "the same block".
+`derive_plan` emits the erase step for a UV chip marked `supported=False`
+rather than omitted, and `cycle_block_bounds` does not filter on
+`Step.supported` when it walks `_CYCLE_BLOCK_OPS`. So all 270 UV plans (270
+distinct UV part numbers, each at its single reachable scope) carry a
+three-step cycle block of `write, verify, erase(NA)`, not the two-step
+`[write, verify]` shape the helper's docstring family list describes.
 
-**Reachability.** A gate authored before the content it guards can be
-unreachable and prove nothing, so every anti-vacuity leg below was
-observed to fail before this module was trusted. Three mutated-corpus legs
+**Sensitivity.** Three mutated-corpus legs
 (`test_removing_the_verify_flags_every_write_bearing_plan`,
 `test_an_unsupported_verify_flags_every_write_bearing_plan`,
-`test_a_region_skewed_verify_flags_every_write_bearing_plan`) prove it is
-sensitive on all 677 shipped plans, not on one hand-picked example. On
-top of both, four deliberate weakenings of `write_verify_violations`
-itself (return nothing; drop the `supported` conjunct; drop the three
-field-equality conjuncts; turn the out-of-block violation into a skip)
-were each applied in turn and each observed to turn this module RED before
-being reverted -- the raw transcript of all four, plus the restored clean
-run, is committed at
-`.planning/phases/175-structural-sentinel-over-derive-plan/evidence/175-01-anti-vacuity-red-green.txt`.
+`test_a_region_skewed_verify_flags_every_write_bearing_plan`) prove
+`write_verify_violations` is sensitive on all 677 shipped plans, not on one
+hand-picked example.
 """
 
 from __future__ import annotations
@@ -103,7 +77,7 @@ EXEMPT_REASONS: dict[str, str] = {
     ),
     chip_test.OP_BLANK_CHECK: (
         "read-only, and it is itself an oracle for a preceding erase step "
-        "(D-05) -- an oracle does not need an oracle of its own."
+        "-- an oracle does not need an oracle of its own."
     ),
     chip_test.OP_VERIFY: (
         "verify IS the oracle this predicate requires other ops to have; "
@@ -113,9 +87,8 @@ EXEMPT_REASONS: dict[str, str] = {
         "erase clears the device toward a known state rather than staging "
         "particular bytes, so a byte-compare verify has no expected buffer "
         "to compare against. Its oracle is the blank-check step "
-        "`derive_plan` relocates to sit after it (D-05's own, "
-        "separately-named leg covers that pairing; this predicate does "
-        "not fold it in)."
+        "`derive_plan` relocates to sit after it (a separately-named test "
+        "covers that pairing; this predicate does not fold it in)."
     ),
     chip_test.OP_SDP_LOCK: (
         "changes the chip's software-data-protection state, not its "
@@ -161,8 +134,7 @@ EXEMPT_REASONS: dict[str, str] = {
 
 def module_op_constants():
     """Every `OP_*` string constant `chip_test` defines, discovered at
-    runtime rather than hardcoded -- the idiom copied from
-    `tests/test_chip_test_sdp_leg.py:840-846`."""
+    runtime, not hardcoded."""
     return {
         value
         for name, value in vars(chip_test).items()
@@ -174,7 +146,7 @@ def assert_total_partition(discovered):
     """Assert `REQUIRES_VERIFY` and `EXEMPT_REASONS` together account for
     every op in `discovered`, with no overlap and no empty reason.
 
-    Deliberately does NOT assert `len(discovered) == 13` -- that census
+    Does NOT assert `len(discovered) == 13` -- that census
     belongs to `test_op_census_is_thirteen` alone, so a fourteenth op fails
     THIS function's partition check rather than a count check that could be
     satisfied by coincidence."""
@@ -206,19 +178,18 @@ def write_verify_violations(plan):
     block.
 
     Calls `chip_test.cycle_block_bounds` once and never re-derives the
-    block rule (D-02). A write whose index is not inside the returned
+    block rule. A write whose index is not inside the returned
     half-open `[start, stop)` range is a VIOLATION, never a skip --
     `cycle_block_bounds` finds only the FIRST maximal run, so
     `[write, verify, sdp-lock, write, verify]` returns `(0, 2)` and the
     second write at index 3 sits entirely outside it; treating that as a
     skip would leave a second write unguarded. The shipped corpus carries
-    exactly one write per plan, so this arm is unreachable on it today.
+    exactly one write per plan, so this arm is unreachable on it.
 
-    An unsupported write is skipped by explicit decision, not by accident:
-    a step that never calls the operator cannot be "a write with no
-    oracle" in any observable sense. The shipped corpus contains zero
-    unsupported write steps, so this arm is currently unreachable and is
-    recorded as a measured fact, not left as an unexplained branch.
+    An unsupported write is skipped: a step that never calls the operator
+    cannot be "a write with no oracle" in any observable sense. The shipped
+    corpus contains zero unsupported write steps, so this arm is unreachable
+    on it.
     """
     bounds = chip_test.cycle_block_bounds(plan.steps)
     violations = []
@@ -285,7 +256,7 @@ def test_corpus_census_is_not_empty():
 
 
 def test_no_shipped_plan_emits_a_write_without_a_verify():
-    """Roadmap success criterion 2."""
+    """No shipped plan emits a write without a verify behind it."""
     corpus = plan_corpus()
     assert len(corpus) == len(PART_NUMBERS), (
         f"corpus size drifted to {len(corpus)} before this sweep could run "
@@ -303,9 +274,8 @@ def test_no_shipped_plan_emits_a_write_without_a_verify():
 
 
 def test_no_shipped_plan_carries_an_unsupported_write():
-    """Records `write_verify_violations`'s skip-an-NA-write arm as
-    measured-unreachable on the shipped corpus, rather than leaving it
-    untested."""
+    """Pins `write_verify_violations`'s skip-an-NA-write arm as unreachable
+    on the shipped corpus."""
     corpus = plan_corpus()
     unsupported_writes = sum(
         1
@@ -317,14 +287,11 @@ def test_no_shipped_plan_carries_an_unsupported_write():
 
 
 def test_one_chip_run_plan_alignment_smoke():
-    """Proves the shared `mock_operator` double is wired correctly before
-    plan 175-04 builds a 677-plan `run_plan` sweep on it.
-    `tests/test_chip_test.py:2612` is the shipped M8720 instance of the
-    same alignment claim for a different chip; this leaves that one alone
-    and cites it instead of restating it. `run_plan` with `runs < 2` and no
-    `allow_single_run=True` returns a single `StepResult(op="__plan__")`
-    (`firestarter/chip_test.py:1631-1642`), so the default `runs=2` used
-    here is deliberate, not incidental."""
+    """Proves the shared `mock_operator` double is wired correctly for a
+    whole-corpus `run_plan` sweep. `tests/test_chip_test.py` makes the same
+    alignment claim for M8720. `run_plan` with `runs < 2` and no
+    `allow_single_run=True` returns a single `StepResult(op="__plan__")`, so
+    this test uses the default `runs=2`."""
     plan = chip_test.derive_plan("AT28C256", REAL_DB, write_scope="full")
     results = chip_test.run_plan(plan, mock_operator(), REAL_DB)
     assert len(results) == len(plan.steps), (
@@ -381,8 +348,8 @@ def test_cycle_block_bounds_on_hand_built_shapes(ops, expected):
 
 
 def _write_bearing_plans():
-    """Shared selector for Part B's three mutated-corpus legs (D-09). Each
-    of those legs proves `write_verify_violations` is sensitive on all
+    """Shared selector for the three mutated-corpus legs. Each of those
+    legs proves `write_verify_violations` is sensitive on all
     677 shipped plans, not merely on one hand-built example, and each
     asserts this selector's size as an absolute number before mutating
     anything, so a sweep that silently visits zero rows cannot pass.
@@ -424,7 +391,7 @@ def test_removing_the_verify_flags_every_write_bearing_plan():
 
 
 def test_an_unsupported_verify_flags_every_write_bearing_plan():
-    """D-03, generalized across the whole corpus."""
+    """An unsupported verify is flagged, across the whole corpus."""
     write_bearing = _write_bearing_plans()
     assert len(write_bearing) == len(PART_NUMBERS), (
         f"write-bearing corpus size drifted to {len(write_bearing)} -- a "
@@ -450,7 +417,8 @@ def test_an_unsupported_verify_flags_every_write_bearing_plan():
 
 
 def test_a_region_skewed_verify_flags_every_write_bearing_plan():
-    """D-04, generalized across the whole corpus."""
+    """A verify whose region does not match the write is flagged, across
+    the whole corpus."""
     write_bearing = _write_bearing_plans()
     assert len(write_bearing) == len(PART_NUMBERS), (
         f"write-bearing corpus size drifted to {len(write_bearing)} -- a "
@@ -481,22 +449,17 @@ def test_a_region_skewed_verify_flags_every_write_bearing_plan():
 
 
 def erase_blank_check_violations(plan):
-    """Phase 175 Plan 02 (D-05): every executable erase step in
-    `plan.steps` with no `OP_BLANK_CHECK` step at a higher index inside the
-    same production-defined cycle block.
+    """Every executable erase step in `plan.steps` with no `OP_BLANK_CHECK`
+    step at a higher index inside the same production-defined cycle block.
 
     Calls `chip_test.cycle_block_bounds` exactly once, precisely as
     `write_verify_violations` above does, so the two legs cannot drift on
-    what a cycle block is. D-05 keeps this leg separately named and
-    separately reasoned from `write_verify_violations` rather than folding
-    both into one "every mutating op has an oracle" predicate, because
-    Phase 177 cites this sentinel as its licence and needs a leg that maps
-    1:1 onto PRUNE-06's wording.
+    what a cycle block is.
 
     An erase whose index is not inside the returned half-open `[start,
     stop)` range is a VIOLATION, never a skip. The shipped corpus never
     reaches this arm -- an executable erase always follows a write, because
-    `erase_is_executable` (`chip_test.py:639`) is gated by the same
+    `erase_is_executable` is gated by the same
     `write_execute` conjunct that gates the write step's own emission.
 
     The blank-check behind the erase must be supported: it is the erase's
@@ -522,8 +485,7 @@ def erase_blank_check_violations(plan):
 
 
 def test_every_executable_erase_has_a_blank_check_behind_it_in_the_block():
-    """Roadmap-adjacent D-05 leg. Generalizes
-    `tests/test_chip_test_blank_check_order.py`
+    """Generalizes `tests/test_chip_test_blank_check_order.py`
     (`test_at28c256_blank_check_runs_after_the_software_erase`) from one
     hand-pinned chip's absolute Plan.steps indexes to all 677 chips at
     their single reachable scope, scoped to the production cycle block
@@ -558,7 +520,7 @@ def test_live_erase_population_is_not_empty():
 
 
 def test_removing_the_blank_check_flags_every_live_erase_plan():
-    """D-05's mutated-corpus sensitivity leg, the erase-leg counterpart to
+    """The erase leg's mutated-corpus sensitivity leg, the counterpart to
     `test_removing_the_verify_flags_every_write_bearing_plan` above. Copy
     rule follows `_write_bearing_plans`' own docstring:
     `dataclasses.replace` on the steps list, never `copy.copy` and never an
@@ -588,13 +550,12 @@ def test_removing_the_blank_check_flags_every_live_erase_plan():
 
 
 def uv_policy_violations(plan):
-    """Phase 175 Plan 02 (D-12): `(index, op, reason)` tuples for every
-    step that breaks the `aq6` UV write-scope ceiling in either direction --
-    a UV plan claiming the full-device region policy, or a non-UV plan
-    claiming the uv-slot region policy. Both directions live in one helper
-    because D-12 requires the implication AND its converse: a
-    one-directional check would leave a non-UV plan free to claim the
-    uv-slot policy unguarded."""
+    """`(index, op, reason)` tuples for every step that breaks the UV
+    write-scope ceiling in either direction -- a UV plan claiming the
+    full-device region policy, or a non-UV plan claiming the uv-slot region
+    policy. Both directions live in one helper because the rule is the
+    implication AND its converse: a one-directional check would leave a
+    non-UV plan free to claim the uv-slot policy unguarded."""
     violations = []
     for index, candidate_step in enumerate(plan.steps):
         if (
@@ -623,13 +584,12 @@ def uv_policy_violations(plan):
 
 
 def uv_blank_check_order_violations(plan):
-    """Phase 175 Plan 02 (D-12): `(index, reason)` tuples proving a UV
-    plan's write step has an `OP_BLANK_CHECK` step at a strictly lower
-    index. `derive_plan` emits the UV blank-check BEFORE the write
-    deliberately (`chip_test.py:653-655`): the UV write is irrecoverable,
-    so the blank-check is the pre-write, operator-actionable finding, and a
-    non-blank part probes candidate slots top-down (`uv_slot_starts`,
-    `chip_test.py:2171`) and takes the first clearing the bit floors --
+    """`(index, reason)` tuples proving a UV plan's write step has an
+    `OP_BLANK_CHECK` step at a strictly lower index. `derive_plan` emits the
+    UV blank-check BEFORE the write: the UV write is irrecoverable, so the
+    blank-check is the pre-write, operator-actionable finding, and a
+    non-blank part probes candidate slots top-down (`uv_slot_starts`) and
+    takes the first clearing the bit floors --
     there is nothing left to check once the write has run. Returns an
     empty list for a non-UV plan, or a UV plan with no write step at all:
     both are vacuously clean."""
@@ -656,13 +616,13 @@ def test_no_uv_plan_claims_the_full_device_region_policy():
         if (violations := uv_policy_violations(plan))
     ]
     assert not offenders, (
-        f"{len(offenders)} plans violate the UV write-scope ceiling "
-        f"(D-12); first ten: {offenders[:10]}"
+        f"{len(offenders)} plans violate the UV write-scope ceiling; "
+        f"first ten: {offenders[:10]}"
     )
 
 
 def test_the_uv_slot_policy_is_claimed_only_by_uv_plans():
-    """The converse half of D-12's ceiling. The non-empty check is the
+    """The converse half of the UV write-scope ceiling. The non-empty check is the
     floor: a converse assertion over an empty set of uv-slot steps would
     pass vacuously."""
     corpus = plan_corpus()

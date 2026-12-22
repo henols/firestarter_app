@@ -4,42 +4,30 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-beta-probe-empty-input — regression coverage for the self-sustaining probe
-failure reported against the published beta (app 3.0.0b36 + firmware
-3.0.0b25) on Uno-class hardware.
+Probe recovery past a spurious `MSG_ERR_EMPTY_INPUT` frame on Uno-class
+hardware.
 
-Root cause, proven directly from `firestarter.cpp`'s CMD_IDLE decoder and
-`rurp_serial_utils.cpp`'s `_drain_to_delimiter`: `MSG_ERR_EMPTY_INPUT` is a
-generic catch-all the firmware reuses for any COBS/CRC/framing decode
-failure, not only a genuinely empty read. Uno-class boards have two other
-already-documented instances of the same hazard class in this file
-(`PREFIX_REGEX`'s rightmost-match comment for PD1/TX garbage, and firmware's
-`rurp_set_communication_mode()` for PD0/RX garbage around a DTR reset) — a
-stray frame of this kind can arrive interleaved with the genuine setup ack.
+`MSG_ERR_EMPTY_INPUT` is a generic catch-all the firmware reuses for any
+COBS/CRC/framing decode failure, not only a genuinely empty read
+(`firestarter.cpp`'s CMD_IDLE decoder and `rurp_serial_utils.cpp`'s
+`_drain_to_delimiter`). Uno-class boards have two other instances of the same
+hazard class (`serial_comm.py`'s `PREFIX_REGEX` rightmost-match comment for
+PD1/TX garbage, and firmware's `rurp_set_communication_mode()` for PD0/RX
+garbage around a DTR reset) — a stray frame of this kind can arrive
+interleaved with the genuine setup ack. Uno-class boards reset on every port
+open, so a probe that gave up on the first such frame would fail on every
+retry.
 
-`SerialCommunicator._probe_port` treated the FIRST post-send response as
-final: a spurious `MSG_ERR_EMPTY_INPUT` frame ahead of the real "OK: Ready"
-made the probe give up and disconnect, even though the genuine ack was
-already queued moments behind it (only `disconnect()`'s own opportunistic
-drain ever read it, too late to help). Because Uno-class boards reset on
-every port open, this reproduced on every retry — the self-sustaining trap
-the report describes.
+`SerialCommunicator._probe_port` reads past the generic error text for a
+bounded wall-clock deadline (`SETUP_ACK_RECOVERY_TIMEOUT_S`), discarding only
+responses whose text is that exact generic string. A noisy board can emit
+more than one such frame after the send, so one fixed retry is not enough.
 
-Live Uno hardware (`fault_inject_outgoing`, one or more leading 0x00 bytes
-ahead of the real COBS frame in a single write) reproduced this ordering
-byte-for-byte and proved a single fixed retry is under-built: the reporter's
-own log already shows TWO `Empty input` lines, and a board noisy enough to
-emit two after the send is not hypothetical. `_probe_port` now reads past
-the generic error text for a bounded wall-clock deadline
-(`SETUP_ACK_RECOVERY_TIMEOUT_S`) instead of exactly one extra read,
-discarding only responses whose text is that exact generic string.
-
-These tests replay the reporter's exact frame ordering through a
-`_FakeSerial` — no hardware, Uno or otherwise, is needed to prove the host
-logic. The one- and two-frame tests pin the fixed, correct behaviour (probe
-recovers past either count). The negative-control test confirms a genuine,
-non-recoverable decode error still fails the probe, bounded by the same
-deadline rather than hanging.
+These tests replay that frame ordering through a `_FakeSerial` — no hardware
+is needed to prove the host logic. The one- and two-frame tests pin that the
+probe recovers past either count. The negative-control test confirms a
+genuine, non-recoverable decode error still fails the probe, bounded by the
+same deadline rather than hanging.
 """
 
 from contextlib import contextmanager
@@ -89,10 +77,9 @@ def test_probe_port_recovers_from_spurious_empty_input_ahead_of_real_ack() -> No
 def test_probe_port_recovers_from_two_spurious_empty_input_frames_ahead_of_real_ack() -> (
     None
 ):
-    """The reporter's own log shows TWO `Empty input` lines before the real
-    ack. A single bounded retry survives one; it must also survive two,
-    which is exactly what a wall-clock deadline (rather than a fixed retry
-    count) buys.
+    """Two `Empty input` frames before the real ack. A single bounded retry
+    survives one; the probe must also survive two, which a wall-clock
+    deadline (rather than a fixed retry count) gives.
     """
     fake_ser = _FakeSerial()
     fake_ser.feed(build_frame(MSG_ERR_EMPTY_INPUT, b""))
@@ -114,7 +101,8 @@ def test_probe_port_recovers_from_two_spurious_empty_input_frames_ahead_of_real_
 
 def test_probe_port_still_fails_on_a_genuine_unrecoverable_error() -> None:
     """Negative control: a real rejection with nothing recoverable behind it
-    must still fail the probe — the fix must not paper over genuine errors.
+    must still fail the probe — the recovery must not paper over genuine
+    errors.
     """
     fake_ser = _FakeSerial()
     fake_ser.feed(build_frame(MSG_ERR_EMPTY_INPUT, b""))

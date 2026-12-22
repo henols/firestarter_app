@@ -76,7 +76,7 @@ def _block_text(block: dict[str, Any]) -> list[str]:
     return text
 
 
-# --- JMP-02: every pin map has an entry --------------------------------------------------------
+# --- Every pin map has an entry --------------------------------------------------------
 
 
 def test_every_shipped_pin_map_has_a_table_entry(db: EpromDatabase) -> None:
@@ -93,7 +93,7 @@ def test_every_entry_renders_all_three_revision_blocks() -> None:
         assert set(blocks[REV22_KEY]["jumpers"]) == {"jp4"}, key
 
 
-# --- JMP-01: the recorded facts agree with pinouts.json ---------------------------------------
+# --- The recorded facts agree with pinouts.json ---------------------------------------
 
 
 def test_recorded_vpp_landing_matches_pinouts(db: EpromDatabase) -> None:
@@ -155,7 +155,7 @@ def test_derive_pin1_signal_each_branch(pins: dict, expected: str) -> None:
     assert derive_pin1_signal(pins) == expected
 
 
-# --- Fail closed on an unknown pin map (D-E) ------------------------------------------------
+# --- Fail closed on an unknown pin map ------------------------------------------------
 
 
 def test_lookup_returns_none_for_an_unknown_or_absent_pin_map() -> None:
@@ -186,7 +186,7 @@ def test_a_known_pin_map_has_no_fail_closed_note(
     assert list(spec["jumpers"]) == [REV01_KEY, REV20_KEY, REV22_KEY]
 
 
-# --- JMP-03 / JMP-04: rendered output for every row ------------------------------------------
+# --- Rendered output for every row ------------------------------------------
 
 
 def test_every_row_gets_the_three_revision_blocks(
@@ -217,7 +217,7 @@ def test_no_row_shows_the_two_state_silkscreen_clause_or_jp3_labels_on_jp4(
         assert _silkscreen_line(rev22) is None, pin_map
 
 
-# --- JMP-05: the known wrong outputs are corrected -------------------------------------------
+# --- VPP-on-OE and 32-pin VPP-on-pin-1 maps -------------------------------------------
 
 
 def test_vpp_on_oe_maps_get_no_jp3_vpp_position_and_no_closed_jp4(
@@ -255,7 +255,7 @@ def test_32pin_vpp_on_pin1_maps_get_jp4_open_and_no_jumper(
         assert rev22["selected_label"] == Jp4Rev22.NO_JUMPER.value
 
 
-# --- JMP-06: VPP on socket pin 25 ------------------------------------------------------------
+# --- VPP on socket pin 25 ------------------------------------------------------------
 
 
 def test_2716_rows_state_vpp_unreachable_before_rev_2_2(
@@ -282,7 +282,7 @@ def test_only_socket_25_maps_state_vpp_unreachable(
     assert with_note == {"DIP24_2716", "DIP24_2532"}
 
 
-# --- JMP-07: "does not matter" only where the table says so ----------------------------------
+# --- "does not matter" only where the table says so ----------------------------------
 
 
 def test_does_not_matter_never_appears_on_rev_2_2(
@@ -324,7 +324,7 @@ def test_drawings_do_not_name_the_poles(rendered: list[tuple[str, dict]]) -> Non
             assert "28-pin pole" not in text, pin_map
 
 
-# --- JMP-08: Rev 0/1 matches rurp_schematics_rev1.pdf ----------------------------------------
+# --- Rev 0/1 matches rurp_schematics_rev1.pdf ----------------------------------------
 #
 # Transcribed from firestarter_fw/document/rurp_schematics_rev1.pdf (title block "Rev: 0"):
 #   JP1 "24pin ROM VCC": common = socket 28; pin 1 = A13 net; pin 3 = +5 V.

@@ -4,8 +4,7 @@ Copyright (c) 2026 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Phase 190 Plan 190-01 (URL-01 / URL-04 / D-09 / D-10 / D-11 / D-12): pins the
-failure-versus-empty split introduced in `FirmwareManager.list_releases` and
+Pins the failure-versus-empty split in `FirmwareManager.list_releases` and
 the `fw --list` handler that consumes it.
 
 Every `CliRunner().invoke(cli, argv)` call in this module leaves the pre-built
@@ -16,8 +15,8 @@ instead fall through to `logging.lastResort`, which writes to stderr. A
 stderr assertion written against an invocation carrying an injected context
 would therefore pass even if production routed the same message to stdout —
 it measures the test harness's own fallback logger, not the shipped CLI. The
-bare-invoke form has been measured byte-identical to a real subprocess run
-(190-RESEARCH.md), so it is used everywhere a stream is asserted on, at the
+bare-invoke form is byte-identical to a real subprocess run, so it is used
+everywhere a stream is asserted on, at the
 cost of driving the real `AppContext` construction path — which is why the
 CLI-level tests below patch `FirmwareManager.list_releases` at the class
 rather than through an injected mock.
@@ -28,8 +27,8 @@ anywhere in this module: a concatenation cannot support a claim about which
 stream a message landed on.
 
 No assertion here compares `result.stdout` to the empty string on the failure
-path. `list_releases`'s own `logger.error` line is retained by D-07 and still
-reaches stdout in production through `SingleLineStatusHandler`. The contract
+path. `list_releases`'s own `logger.error` line reaches stdout in
+production through `SingleLineStatusHandler`. The contract
 this module pins is narrower and exact: no JSON document appears on stdout on
 the failure path, not that stdout is silent.
 """
@@ -108,8 +107,8 @@ def test_fw_list_plain_on_failure_reports_endpoint_and_board_to_stderr(
 ) -> None:
     """`fw --list` with `list_releases` returning `None`: exit 1, the endpoint
     slug and the board name both appear on `result.stderr`, and no JSON
-    document appears on `result.stdout`. Reverting the handler's `is None`
-    guard makes this test fail: with the guard gone, `releases` is `None` and
+    document appears on `result.stdout`. Without the handler's `is None`
+    guard this test fails: `releases` is `None` and
     the plain-table branch's row loop over `None` raises `TypeError` instead
     of reaching this behaviour at all."""
     monkeypatch.setattr(FirmwareManager, "list_releases", lambda self, **_kw: None)
@@ -125,7 +124,7 @@ def test_fw_list_json_on_failure_exits_1(
     runner: CliRunner, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """`fw --list --json` with `list_releases` returning `None`: exit 1.
-    Reverting the guard makes this test fail: the `json_output` branch would
+    Without the guard this test fails: the `json_output` branch would
     then run unconditionally and `json.dumps(None)` completes without error,
     so the command would exit 0 instead."""
     monkeypatch.setattr(FirmwareManager, "list_releases", lambda self, **_kw: None)
@@ -138,8 +137,8 @@ def test_fw_list_json_on_failure_emits_no_document(
 ) -> None:
     """`fw --list --json` with `list_releases` returning `None`:
     `result.stdout` does not parse as JSON at all — neither `[]` nor the
-    `null` that `json.dumps(None)` would render. Reverting the guard makes
-    this test fail: `json.dumps(None)` would render `null`, which is
+    `null` that `json.dumps(None)` would render. Without the guard this
+    test fails: `json.dumps(None)` would render `null`, which is
     well-formed JSON and parses successfully to `None`, so the test would
     observe a parseable document instead of a parse failure."""
     monkeypatch.setattr(FirmwareManager, "list_releases", lambda self, **_kw: None)
@@ -168,10 +167,7 @@ def test_fw_list_json_on_genuine_empty_parses_to_empty_list(
 ) -> None:
     """`fw --list --json` with `list_releases` returning `[]`: exit 0 and
     `result.stdout` parses as JSON with an empty release list and an empty
-    attached-board list (the test bus is empty). Reverting the guard
-    makes this test fail only incidentally (this path never enters the
-    guard), but it is the D-13 companion this module carries so the two
-    genuine-empty cases sit next to their failure-path counterparts."""
+    attached-board list (the test bus is empty)."""
     monkeypatch.setattr(FirmwareManager, "list_releases", lambda self, **_kw: [])
     result = runner.invoke(cli, ["fw", "--list", "--json", "--board", "uno"])
     assert result.exit_code == 0
