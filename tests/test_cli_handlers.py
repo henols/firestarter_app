@@ -36,12 +36,12 @@ from firestarter.messages import (
 )
 
 from .conftest import (
-    ADAPTER_REQUIRED_TEST_CHIP,
-    ADAPTER_REQUIRED_TEST_REASON,
-    adapter_required_db,
+    UNDRIVABLE_PIN_TEST_CHIP,
+    UNDRIVABLE_PIN_TEST_REASON,
     connect_via,
     make_app_context,
     read_phase_frames,
+    undrivable_pin_db,
 )
 
 # Wave 2 tests (preserved)
@@ -94,7 +94,7 @@ def test_info_config_outputs_only_json(runner: CliRunner) -> None:
 
     db = EpromDatabase(skip_local_override=True)
     app = make_app_context(db=db, eprom_presenter=EpromConsolePresenter(db))
-    result = runner.invoke(cli, ["info", "W27C512", "-c", "-a"], obj=app)
+    result = runner.invoke(cli, ["info", "W27C512", "-c"], obj=app)
     assert result.exit_code == 0
     doc = json.loads(result.stdout)
     assert set(doc) == {"database", "pinmap"}
@@ -226,16 +226,16 @@ def test_info_no_crash(runner: CliRunner, chip: str) -> None:
     assert "Traceback (most recent call last)" not in result.output
 
 
-def test_info_adapter_required_no_crash(runner: CliRunner) -> None:
-    """`firestarter info` exits 0 for an adapter-required chip (synthetic row).
+def test_info_undrivable_pin_no_crash(runner: CliRunner) -> None:
+    """`firestarter info` exits 0 for a chip it cannot operate (synthetic row).
 
-    info does NOT refuse adapter-required chips — it displays them. This is the
+    info does NOT refuse such chips — it displays them. This is the
     correct Phase 68 behavior: the capability guard fires only in resolve_chip
     (the chip-op path), not in the info display path. REAL presenter required.
     """
-    db = adapter_required_db()
+    db = undrivable_pin_db()
     app = make_app_context(db=db, eprom_presenter=EpromConsolePresenter(db))
-    result = runner.invoke(cli, ["info", ADAPTER_REQUIRED_TEST_CHIP], obj=app)
+    result = runner.invoke(cli, ["info", UNDRIVABLE_PIN_TEST_CHIP], obj=app)
     assert result.exit_code == 0
     assert "Traceback (most recent call last)" not in result.output
     assert "ChipNotImplementedError" not in result.output
@@ -289,16 +289,14 @@ def test_read_operator_returns_false(runner: CliRunner) -> None:
     assert result.exit_code == 1
 
 
-def test_read_adapter_required_typed_refusal(runner: CliRunner) -> None:
-    """`firestarter read` of a chip that needs an adapter exits 1 with a typed
+def test_read_undrivable_pin_typed_refusal(runner: CliRunner) -> None:
+    """`firestarter read` of a chip with CE on an undrivable pin exits 1 with a typed
     refusal, before any wire dict is built. No Traceback in output."""
-    app = make_app_context(db=adapter_required_db())
-    result = runner.invoke(
-        cli, ["read", ADAPTER_REQUIRED_TEST_CHIP, "out.bin"], obj=app
-    )
+    app = make_app_context(db=undrivable_pin_db())
+    result = runner.invoke(cli, ["read", UNDRIVABLE_PIN_TEST_CHIP, "out.bin"], obj=app)
     assert result.exit_code == 1
     assert "Traceback (most recent call last)" not in result.output
-    assert ADAPTER_REQUIRED_TEST_CHIP in result.output
+    assert UNDRIVABLE_PIN_TEST_CHIP in result.output
 
 
 def test_read_low_vcc_typed_refusal(runner: CliRunner) -> None:
@@ -1412,19 +1410,19 @@ def test_dev_fault_inject_fail(runner: CliRunner) -> None:
 # since the AppContext short-circuit skips _setup_logging in the CLI group.
 
 
-def test_info_adapter_required_shows_why(runner: CliRunner, caplog) -> None:
-    """`firestarter info` shows "Cannot program" and the reason for a chip that
-    needs an adapter. Exit 0: info displays, never refuses."""
+def test_info_undrivable_pin_shows_why(runner: CliRunner, caplog) -> None:
+    """`firestarter info` shows "Cannot program" and the reason for a chip with
+    CE on an undrivable pin. Exit 0: info displays, never refuses."""
     import logging
 
-    db = adapter_required_db()
+    db = undrivable_pin_db()
     app = make_app_context(db=db, eprom_presenter=EpromConsolePresenter(db))
     with caplog.at_level(logging.WARNING, logger="EpromConsolePresenter"):
-        result = runner.invoke(cli, ["info", ADAPTER_REQUIRED_TEST_CHIP], obj=app)
+        result = runner.invoke(cli, ["info", UNDRIVABLE_PIN_TEST_CHIP], obj=app)
     assert result.exit_code == 0
     log_text = " ".join(r.getMessage() for r in caplog.records)
     assert "Cannot program" in log_text
-    assert ADAPTER_REQUIRED_TEST_REASON in log_text
+    assert UNDRIVABLE_PIN_TEST_REASON in log_text
     assert "Support status" not in log_text
 
 

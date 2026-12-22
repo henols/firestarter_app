@@ -865,7 +865,7 @@ def main():
 
                 # Site A: Unknown-protocol gate.
                 # Unknown-protocol chips (DataFlash 0x04, FWH 0x11, PLCC 0x0A,
-                # XICOR 0x34) are WARN-skipped: serial/SMD, adapter-class or
+                # XICOR 0x34) are WARN-skipped: serial/SMD, non-DIP or
                 # unsupported-bus parts that cannot physically run on RURP.
                 if proto_id not in KNOWN_PROTOCOLS:
                     print(

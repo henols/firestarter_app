@@ -288,9 +288,8 @@ class EpromSpecBuilder:
         # Start with a copy of the generic names
         pin_names = list(self._generic_pin_names_map[pin_count])
 
-        # Every name comes from the pin map (database.get_pin_signals), the same
-        # source as `info --adapter`. The generic names are only the fallback for a
-        # chip with no known pin map.
+        # Every name comes from the pin map (database.get_pin_signals). The generic
+        # names are only the fallback for a chip with no known pin map.
         pin_map_id = eprom_data.get("pin-map")
         signals = (
             self.db.get_pin_signals(

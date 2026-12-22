@@ -10,7 +10,7 @@ Wire: MAGIC_PREAMBLE_REF, _ref_crc8_ccitt, id_frame_body, build_frame,
 decoded_response, write_success_frames, read_phase_frames.
 Port and comm: fake_serial, AnsweringSerial, PortDropSerial, port_opens,
 make_comm, comm_on, fresh_serial_and_comm, connect_via.
-CLI: runner, make_app_context, adapter_required_db.
+CLI: runner, make_app_context, undrivable_pin_db.
 Autouse: _offline_gh, _short_drain_window, _isolated_config, _no_login_shell.
 
 The reference CRC implementation here is deliberately table-free (the
@@ -480,16 +480,16 @@ def make_app_context(
     )
 
 
-# A chip that needs an adapter is one whose pin map puts CE or OE on a pin the
-# shield does not drive with that function (the 27C301 layout). resolve_chip
-# calculates that from the pin map. Tests of that refusal use this synthetic
-# row, so a change to the real rows does not move them.
-ADAPTER_REQUIRED_TEST_CHIP = "ADAPTERTEST32"
-ADAPTER_REQUIRED_TEST_REASON = "The chip needs an adapter."
+# A chip whose pin map puts CE or OE on a pin the shield does not drive with
+# that function (the 27C301 layout) is not supported. resolve_chip calculates
+# that from the pin map. Tests of that refusal use this synthetic row, so a
+# change to the real rows does not move them.
+UNDRIVABLE_PIN_TEST_CHIP = "PINTEST32"
+UNDRIVABLE_PIN_TEST_REASON = "The chip is not supported."
 
 
-def adapter_required_db() -> EpromDatabase:
-    """A hardware-free database plus one synthetic row that needs an adapter.
+def undrivable_pin_db() -> EpromDatabase:
+    """A hardware-free database plus one synthetic row with CE on an undrivable pin.
 
     The row is a copy of the MBM27C1000 row (27C301 layout: CE on pin 2) with
     its own part number. Only the name differs, so the refusal comes from the
@@ -502,6 +502,6 @@ def adapter_required_db() -> EpromDatabase:
     db = EpromDatabase(skip_local_override=True)
     raw, manufacturer = db.get_eprom_config("MBM27C1000")
     row = copy.deepcopy(raw)
-    row["part_number"] = ADAPTER_REQUIRED_TEST_CHIP
+    row["part_number"] = UNDRIVABLE_PIN_TEST_CHIP
     db.proms[manufacturer].append(row)
     return db

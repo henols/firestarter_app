@@ -525,10 +525,9 @@ def _list_cmd(app: AppContext) -> None:
     is_flag=True,
     help="Print the EPROM database entry and pin map as JSON only.",
 )
-@click.option("-a", "--adapter", is_flag=True, help="Show adapter pin wiring table.")
 @click.pass_obj
 @map_typed_errors
-def info(app: AppContext, eprom: str, config: bool, adapter: bool) -> None:
+def info(app: AppContext, eprom: str, config: bool) -> None:
     """EPROM info."""
     eprom_details = app.db.get_eprom(eprom)
     if not eprom_details:
@@ -551,7 +550,6 @@ def info(app: AppContext, eprom: str, config: bool, adapter: bool) -> None:
         raw_config_data,
         manufacturer,
         include_export_config=config,
-        include_adapter=adapter,
     )
     if structured_details:
         if config:
@@ -560,10 +558,7 @@ def info(app: AppContext, eprom: str, config: bool, adapter: bool) -> None:
                 sys.exit(1)
             click.echo(app.eprom_presenter.export_config_json(export))
             sys.exit(0)
-        app.eprom_presenter.present_eprom_details(
-            structured_details,
-            show_adapter=adapter,
-        )
+        app.eprom_presenter.present_eprom_details(structured_details)
         sys.exit(0)
     sys.exit(1)
 
@@ -2774,8 +2769,8 @@ def dev_test(app: "AppContext", chip: str, fast: bool, submit: bool) -> None:
     # hard-fail BEFORE any hardware is energized when the chip name
     # is absent from the DB entirely (case A). Keyed strictly off
     # `get_eprom` emptiness -- NEVER a `resolve_chip` refusal -- so an
-    # in-DB chip that resolve_chip refuses (case B, e.g. one that needs an
-    # adapter) still runs the full community-validation sweep below.
+    # in-DB chip that resolve_chip refuses (case B, e.g. one with CE or OE on
+    # a pin the shield cannot drive) still runs the full community-validation sweep below.
     if not app.db.get_eprom(chip):
         raise ChipNotFoundError(f"{chip}: not found in database")
     # A name that selects chips that program differently is refused here,

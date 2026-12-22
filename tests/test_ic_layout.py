@@ -427,8 +427,8 @@ def test_every_chip_drawing_matches_its_pin_map(
         pins = db.pin_maps[pin_map]["pins"]
         expected = _expected_names(pins, eprom["pin-count"], nc_pins)
         assert spec_builder._generate_pin_names_for_display(eprom) == expected, key
-        adapter = db.get_adapter_table(eprom["pin-count"], pin_map, nc_pins)
-        assert [name for _, name in adapter] == expected, key
+        signals = db.get_pin_signals(eprom["pin-count"], pin_map, nc_pins)
+        assert signals == expected, key
     assert len({k[1] for k in seen}) == len(db.pin_maps)
 
 

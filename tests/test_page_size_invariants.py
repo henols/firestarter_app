@@ -138,8 +138,8 @@ _DIP24_2816_PAGE_SIZE_IDENTITIES = (
     _DIP24_2816_PAGE_SIZE_IDENTITIES_1 | _DIP24_2816_PAGE_SIZE_IDENTITIES_16
 )
 
-# The nine DIP24_2816 rows that were adapter-required and are now supported.
-_PROMOTED_FROM_ADAPTER_REQUIRED = frozenset(
+# The nine DIP24_2816 rows that were refused before and are now supported.
+_PROMOTED_TO_SUPPORTED = frozenset(
     {
         ("ATMEL", "AT28C04,AT28HC04"),
         ("ATMEL", "AT28C04E,AT28C04F"),
@@ -432,4 +432,4 @@ def test_0x0d_identities_unchanged_and_only_the_3v_rows_are_refused() -> None:
             except ChipNotImplementedError:
                 refused.add((mfr, chip["part_number"]))
     assert refused == set(_REFUSED_FOR_LOW_VCC), refused ^ set(_REFUSED_FOR_LOW_VCC)
-    assert not refused & set(_PROMOTED_FROM_ADAPTER_REQUIRED)
+    assert not refused & set(_PROMOTED_TO_SUPPORTED)

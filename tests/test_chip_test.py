@@ -801,7 +801,7 @@ def test_run_plan_verdict_vocabulary_and_na_not_executed():
 def test_run_plan_resolver_refusal_maps_to_skipped(monkeypatch):
     import firestarter.chip_test as chip_test_mod
 
-    spy = Mock(side_effect=ChipNotImplementedError("adapter-required"))
+    spy = Mock(side_effect=ChipNotImplementedError("not supported"))
     monkeypatch.setattr(chip_test_mod, "resolve_chip", spy)
 
     operator = mock_operator()

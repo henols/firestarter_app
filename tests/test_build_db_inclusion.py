@@ -225,7 +225,7 @@ class TestVppByteVcc:
 class TestDip24_2816Family:
     """The 24-pin 5V EEPROM family on DIP24_2816 is supported on 0x0D.
 
-    AT28C04/16, 28C04A/16A and UPD28C04 were adapter-required: a guard for a
+    AT28C04/16, 28C04A/16A and UPD28C04 were refused: a guard for a
     12V-on-WE path demoted them. That path does not exist on DIP24_2816, so the
     guard exempts that layout and they join their supported siblings.
     """
@@ -268,8 +268,8 @@ class TestDip24_2816Family:
 
 class TestShieldDrivesCeAndOeInPlace:
     """The shield wires one socket pin to its CE driver and one to its OE
-    driver. A pin map with CE, OE or an address line elsewhere needs an
-    adapter; resolve_chip calculates that from the pin map."""
+    driver. A pin map with CE, OE or an address line elsewhere is not
+    supported; resolve_chip calculates that from the pin map."""
 
     def test_the_shield_has_one_ce_and_one_oe_driver_per_package(self):
         from firestarter.database import ROM_CE, ROM_OE, pin_conversions
@@ -296,7 +296,7 @@ class TestShieldDrivesCeAndOeInPlace:
             "DIP24_2532": [20],
         }
 
-    def test_exactly_the_27c301_and_2532_rows_need_an_adapter(self):
+    def test_exactly_the_27c301_and_2532_rows_are_refused(self):
         from firestarter.chip_resolver import resolve_chip
         from firestarter.database import EpromDatabase
         from firestarter.exceptions import ChipNotImplementedError
@@ -311,7 +311,7 @@ class TestShieldDrivesCeAndOeInPlace:
                 try:
                     resolve_chip(name, db, force=True)
                 except ChipNotImplementedError as exc:
-                    if "needs an adapter" in str(exc):
+                    if "The chip is not supported." in str(exc):
                         refused.append(chip)
         assert sorted(c["part_number"] for c in refused) == [
             "2532",
