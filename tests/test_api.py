@@ -393,6 +393,62 @@ def test_write_with_a_negative_address_is_refused():
     operator.write_eprom.assert_not_called()
 
 
+def test_write_past_the_end_of_the_chip_is_refused(tmp_path):
+    operator = Mock(spec=EpromOperator)
+    data = tmp_path / "data.bin"
+    data.write_bytes(b"\x00" * 16)
+    with pytest.raises(RefusedError, match="declared size"):
+        _session(operator).write_file("M27C512", str(data), address=0x10000 - 8)
+    operator.write_eprom.assert_not_called()
+
+
+def test_write_at_the_end_of_the_chip_is_refused(tmp_path):
+    operator = Mock(spec=EpromOperator)
+    data = tmp_path / "data.bin"
+    data.write_bytes(b"\x00" * 16)
+    with pytest.raises(RefusedError):
+        _session(operator).write_file("M27C512", str(data), address=0x10000)
+    operator.write_eprom.assert_not_called()
+
+
+def test_write_inside_the_chip_from_an_address_is_allowed(tmp_path):
+    operator = Mock(spec=EpromOperator)
+    operator.write_eprom.return_value = True
+    data = tmp_path / "data.bin"
+    data.write_bytes(b"\x00" * 16)
+    _session(operator).write_file("M27C512", str(data), address=0x10000 - 16)
+    assert operator.write_eprom.call_args.kwargs["address_str"] == str(0x10000 - 16)
+
+
+def test_write_from_zero_with_the_full_chip_length_is_allowed(tmp_path):
+    operator = Mock(spec=EpromOperator)
+    operator.write_eprom.return_value = True
+    data = tmp_path / "data.bin"
+    data.write_bytes(b"\x00" * 0x10000)
+    _session(operator).write_file("M27C512", str(data), address=0)
+    assert operator.write_eprom.call_args.kwargs["address_str"] == "0"
+
+
+def test_write_from_zero_one_byte_over_the_chip_length_is_refused(tmp_path):
+    operator = Mock(spec=EpromOperator)
+    data = tmp_path / "data.bin"
+    data.write_bytes(b"\x00" * 0x10001)
+    with pytest.raises(RefusedError, match="declared size"):
+        _session(operator).write_file("M27C512", str(data), address=0)
+    operator.write_eprom.assert_not_called()
+
+
+def test_write_of_a_missing_file_with_an_address_fails_as_without_one(tmp_path):
+    missing = str(tmp_path / "nope.bin")
+    for address in (None, 0x100):
+        operator = Mock(spec=EpromOperator)
+        operator.write_eprom.return_value = False
+        with pytest.raises(OperationFailedError) as err:
+            _session(operator).write_file("M27C512", missing, address=address)
+        assert err.value.operation == "write"
+        operator.write_eprom.assert_called_once()
+
+
 def test_full_without_verify_is_refused():
     with pytest.raises(RefusedError):
         _session(Mock(spec=EpromOperator)).write_file("M27C512", "x.bin", full=True)
