@@ -23,3 +23,10 @@ SRAM_PROTOCOL_IDS = frozenset({0x0E, 0x27, 0x28, 0x29})
 EPROM_PROTOCOL_IDS = frozenset({0x07, 0x08, 0x0B})
 PIN1_VPP_PROTOCOL_IDS = frozenset({0x10})
 PROGRAMMING_VPP_PROTOCOL_IDS = frozenset({0x07, 0x08, 0x0B, 0x10})
+
+# The programming voltage limits: the route ceiling of the drop resistor and
+# the acceptance window of a reading.
+VPP_DROP_PATH_MAX_MV = 17380
+VPP_HIGH_HEADROOM_PCT = 3
+VPP_HIGH_HEADROOM_FLOOR_MV = 500
+VPP_LOW_TOLERANCE_PCT = 5

@@ -121,6 +121,12 @@ desktop UI (`firestarter_ui`).
 - `jumper_settings(revision, chip)` gives the shield jumper headers (`JumperSettings`) of a chip on
   the revision family of `ProgrammerInfo.revision` (`revision_family`). It opens no port. The data
   is `jumper_table.headers`, the same table that `info` draws.
+- `rail_target(chip)` (`api/voltage.py`) gives the programming voltage of a chip (`RailTarget`):
+  the rail the firmware uses (VPP through the drop resistor, or VPE), the target, and the
+  acceptance window (below `low_mv` the firmware warns; above `high_mv` a write stops). It is
+  None for a chip with no programming VPP. It opens no port. The route rule and the limits come
+  from the generated `eprom_rows.VPP_PATHS` and the `VPP_*` values of `protocols`, the same
+  tables the firmware is built from.
 - Messages for the operator that are not the result go to `on_notice(Notice)`. The CLI prints
   them on stdout.
 - `Session(verbose=True)` sets the firmware verbose flag on every chip operation. The CLI's `-v`

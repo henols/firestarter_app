@@ -52,6 +52,7 @@ from firestarter.api.types import (
     VoltageSample,
     WriteResult,
 )
+from firestarter.api.voltage import RailTarget, rail_target
 from firestarter.compare import CompareResult, MismatchRange
 from firestarter.exceptions import (
     AmbiguousChipNameError,
@@ -108,6 +109,7 @@ __all__ = [
     "R1_RANGE",
     "R2_RANGE",
     "REVISION_OVERRIDES",
+    "RailTarget",
     "RamTestResult",
     "RefusedError",
     "ReleaseInfo",
@@ -125,6 +127,7 @@ __all__ = [
     "jumper_settings",
     "list_boards",
     "newer_release",
+    "rail_target",
     "revision_family",
 ]
 
