@@ -613,7 +613,16 @@ class Session:
             on_notice, checks.skip_erase_notice(chip.name, chip.record, skip_erase)
         )
         require_page_size(chip.name, dict(chip.data), "write")
-        checks.check_address_size(chip.name, _text(address), None)
+        if address is not None:
+            checks.check_address_size(chip.name, _text(address), None)
+            checks.check_region(
+                chip.name,
+                chip.data,
+                _text(address),
+                None,
+                has_input=True,
+                input_length=os.path.getsize(path),
+            )
 
         op = self.operator
         self._hooks("write", on_progress, cancel)
