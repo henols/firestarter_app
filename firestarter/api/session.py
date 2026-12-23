@@ -614,14 +614,17 @@ class Session:
         )
         require_page_size(chip.name, dict(chip.data), "write")
         if address is not None:
-            checks.check_address_size(chip.name, _text(address), None)
+            try:
+                length: int | None = os.path.getsize(path)
+            except OSError:
+                length = None
             checks.check_region(
                 chip.name,
                 chip.data,
                 _text(address),
                 None,
                 has_input=True,
-                input_length=os.path.getsize(path),
+                input_length=length,
             )
 
         op = self.operator
