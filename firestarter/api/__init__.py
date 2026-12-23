@@ -26,6 +26,7 @@ from firestarter.api.jumpers import (
     revision_family,
 )
 from firestarter.api.log import LogLine, capture_log
+from firestarter.api.operations import ChipOperations, OperationSupport, chip_operations
 from firestarter.api.releases import (
     default_release_channel,
     install_needs_empty_socket,
@@ -80,6 +81,7 @@ __all__ = [
     "CalibrationChange",
     "Chip",
     "ChipIdResult",
+    "ChipOperations",
     "ChipNotFoundError",
     "ChipNotImplementedError",
     "CompareOutcome",
@@ -103,6 +105,7 @@ __all__ = [
     "Notice",
     "OperationCancelled",
     "OperationFailedError",
+    "OperationSupport",
     "ProgrammerInfo",
     "ProgrammerNotFoundError",
     "Progress",
@@ -120,6 +123,7 @@ __all__ = [
     "WriteResult",
     "capture_log",
     "checks",
+    "chip_operations",
     "default_release_channel",
     "firmware_boards",
     "install_needs_empty_socket",

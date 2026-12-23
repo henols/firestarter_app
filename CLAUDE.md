@@ -127,6 +127,11 @@ desktop UI (`firestarter_ui`).
   None for a chip with no programming VPP. It opens no port. The route rule and the limits come
   from the generated `eprom_rows.VPP_PATHS` and the `VPP_*` values of `protocols`, the same
   tables the firmware is built from.
+- `chip_operations(chip)` (`api/operations.py`) tells which of erase, blank check and chip ID a
+  chip supports (`ChipOperations`), each an `OperationSupport` with the reason when it is not. It
+  opens no port. Erase uses the rule of the `erase` command (`erase_support.erase_supported`).
+  Blank check is for an electrically erasable chip or a UV-EPROM, not an SRAM or FRAM. Chip ID
+  needs a chip ID in the database.
 - Messages for the operator that are not the result go to `on_notice(Notice)`. The CLI prints
   them on stdout.
 - `Session(verbose=True)` sets the firmware verbose flag on every chip operation. The CLI's `-v`
