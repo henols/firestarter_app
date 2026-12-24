@@ -3943,6 +3943,42 @@
       ]
     },
     {
+      "id": "MC28C04A",
+      "cite": "Memory_Datasheets/44/28C04A.pdf p.1 Pin Configurations (DIP)",
+      "pins": [
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "NC",
+        "OE",
+        "WE",
+        "NC",
+        "A8",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "28C04A",
+        "28C04AF"
+      ]
+    },
+    {
       "id": "MC28C16A",
       "cite": "Memory_Datasheets/32/28C16A.pdf p.1 Package Types (DIP)",
       "pins": [
