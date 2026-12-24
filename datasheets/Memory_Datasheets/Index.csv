@@ -147,7 +147,7 @@ Row,Document,PDF pages,Source
 45,45/HN27C301A.pdf,17,https://www.datasheetarchive.com/datasheet/HN27C301AFP/Renesas-Technology?term=HN27C301&version=1
 45,45/M27C1000.pdf,8,https://www.datasheetarchive.com/datasheet/M27C1000-10B1/STMicroelectronics?term=M27C1000&version=1
 45,45/SST37VF512.pdf,19,https://www.datasheetarchive.com/datasheet/SST37VF512/Silicon-Storage-Technology?term=SST37VF512&version=2
-47,47/BQ4011LY.pdf,16,https://media.digikey.com/pdf/data%20sheets/texas%20instruments%20pdfs/bq4011(y,ly)_rev_apr_2014.pdf
+47,47/BQ4011LY.pdf,16,"https://media.digikey.com/pdf/data%20sheets/texas%20instruments%20pdfs/bq4011(y,ly)_rev_apr_2014.pdf"
 47,47/FM1808B.pdf,12,https://media.digikey.com/pdf/Data%20Sheets/Cypress%20PDFs/FM1808B_PDIP_3-19-13.pdf
 47,47/FM18L08.pdf,13,https://www.farnell.com/datasheets/82491.pdf
 47,47/FM18W08.pdf,18,https://www.infineon.com/dgdl/Infineon-FM18W08_256-Kbit_(32_K_8)_Wide_Voltage_Bytewide_F-RAM_Memory-DataSheet-v06_00-EN.pdf?fileId=8ac78c8c7d0d8da4017d0ec89b424117
