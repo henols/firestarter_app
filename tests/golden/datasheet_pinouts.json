@@ -1833,8 +1833,7 @@
       "window": 0,
       "hardware_issue": null,
       "chips": [
-        "BQ4010YMA(RW)",
-        "BQ4010YMA(TEST)"
+        "BQ4010YMA(RW)"
       ]
     },
     {
