@@ -147,6 +147,7 @@ Row,Document,PDF pages,Source
 45,45/HN27C301A.pdf,17,https://www.datasheetarchive.com/datasheet/HN27C301AFP/Renesas-Technology?term=HN27C301&version=1
 45,45/M27C1000.pdf,8,https://www.datasheetarchive.com/datasheet/M27C1000-10B1/STMicroelectronics?term=M27C1000&version=1
 45,45/SST37VF512.pdf,19,https://www.datasheetarchive.com/datasheet/SST37VF512/Silicon-Storage-Technology?term=SST37VF512&version=2
+47,47/A27020.pdf,14,https://datasheet4u.com/datasheets/AMIC-Technology/A27020/157250
 47,47/AM27C010.pdf,12,https://www.datasheetarchive.com/datasheet/Am27C010/Advanced-Micro-Devices?term=AM27C010&version=1
 47,47/AM27C040.pdf,13,https://www.datasheetarchive.com/datasheet/Am27C040/Advanced-Micro-Devices?term=AM27C040&version=1
 47,47/AM27H010.pdf,12,https://www.datasheetarchive.com/datasheet/AM27H010/Advanced-Micro-Devices?term=AM27H010&version=1
@@ -160,8 +161,13 @@ Row,Document,PDF pages,Source
 47,47/AT27LV010A.pdf,9,https://datasheet4u.com/datasheets/Atmel/AT27LV010A/181130
 47,47/AT27LV020A.pdf,9,https://datasheet4u.com/datasheets/Atmel/AT27LV020A/181146
 47,47/AT27LV040A.pdf,12,https://datasheet4u.com/datasheets/Atmel/AT27LV040A/181168
+47,47/CY27H010.pdf,9,https://datasheet4u.com/datasheets/Cypress/CY27H010/900542
+47,47/EN27C010.pdf,12,https://datasheet4u.com/datasheets/EON/EN27C010/563144
 47,47/FM27C010.pdf,10,https://datasheet4u.com/datasheets/Fairchild-Semiconductor/FM27C010/1168472
 47,47/FM27C040.pdf,11,https://datasheet4u.com/datasheets/Fairchild-Semiconductor/FM27C040/1168473
+47,47/HT27C010.pdf,15,https://datasheet4u.com/datasheets/Holtek/HT27C010/170503
+47,47/HT27C020.pdf,15,https://datasheet4u.com/datasheets/Holtek/HT27C020/170504
+47,47/HT27C040.pdf,9,https://datasheet4u.com/datasheets/Holtek/HT27C040/509059
 47,47/I27C010.pdf,11,https://datasheet4u.com/datasheets/Intel/27C010/674570
 47,47/M27C2001.pdf,25,https://www.datasheetarchive.com/datasheet/M27C2001/STMicroelectronics?term=M27C2001&version=1
 47,47/M27C4001.pdf,15,https://www.datasheetarchive.com/datasheet/M27C4001/STMicroelectronics?term=M27C4001&version=1
@@ -171,6 +177,8 @@ Row,Document,PDF pages,Source
 47,47/M27W101.pdf,24,https://www.datasheetarchive.com/datasheet/M27W101/STMicroelectronics?term=M27W101&version=1
 47,47/M27W201.pdf,16,https://www.datasheetarchive.com/datasheet/M27W201/STMicroelectronics?term=M27W201&version=1
 47,47/M27W401.pdf,16,https://www.datasheetarchive.com/datasheet/M27W401/STMicroelectronics?term=M27W401&version=1
+47,47/MSM27C201.pdf,12,https://datasheet4u.com/datasheets/OKI/MSM27C201CZ/547668
+47,47/MSM27C401.pdf,14,https://datasheet4u.com/datasheets/OKI/MSM27C401CZ/547664
 47,47/MX27C1000.pdf,12,http://www.bitsavers.org/components/macronix/1993_Macronix_Memory_Data_Book.pdf
 47,47/MX27C2000.pdf,10,http://www.bitsavers.org/components/macronix/1993_Macronix_Memory_Data_Book.pdf
 47,47/MX27C2000A.pdf,15,https://datasheet4u.com/datasheets/Macronix-International/MX27C2000A/516316
@@ -180,6 +188,9 @@ Row,Document,PDF pages,Source
 47,47/NM27C010.pdf,10,https://www.wolfgangrobel.de/electronics/datasheets/eprom/27C010.pdf
 47,47/NM27C020.pdf,14,https://datasheet4u.com/datasheets/Fairchild-Semiconductor/NM27C020/455470
 47,47/NM27C040.pdf,11,https://www.futurlec.com/Datasheet/Memory/27C040.pdf
+47,47/NM27LV010.pdf,10,https://datasheet4u.com/datasheets/Fairchild-Semiconductor/NM27LV010/455480
+47,47/SMJ27C010A.pdf,11,https://datasheet4u.com/datasheets/Austin-Semiconductor/SMJ27C010A/652618
+47,47/SMJ27C040.pdf,11,https://datasheet4u.com/datasheets/Austin-Semiconductor/SMJ27C040/509060
 47,47/TMS27C010A.pdf,13,https://dosdays.co.uk/media/texas_instruments/TMS27C010_Datasheet.pdf
 47,47/TMS27C020.pdf,15,https://www.farnell.com/datasheets/93495.pdf
 47,47/TMS27C040.pdf,12,https://datasheet.octopart.com/TMS27C04012JL-Texas-Instruments-datasheet-114611.pdf
@@ -187,3 +198,6 @@ Row,Document,PDF pages,Source
 47,47/W27E010.pdf,15,https://datasheet4u.com/datasheets/Winbond/W27E010/369971
 47,47/W27E020.pdf,14,https://datasheet4u.com/datasheets/Winbond/W27E020/369972
 47,47/W27E040.pdf,15,https://datasheet4u.com/datasheets/Winbond/W27E040/369979
+47,47/W27L010.pdf,14,https://datasheet4u.com/datasheets/Winbond/W27L010/369983
+47,47/W27L02.pdf,15,https://datasheet4u.com/datasheets/Winbond/W27L02/369984
+47,47/WS27C010L.pdf,5,https://datasheet4u.com/datasheets/WSI/WS27C010L/1564255
