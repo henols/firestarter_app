@@ -1872,7 +1872,8 @@
       "window": 0,
       "hardware_issue": null,
       "chips": [
-        "BQ4011YMA"
+        "BQ4011YMA",
+        "BQ4011YMA(RW)"
       ]
     },
     {
@@ -2260,7 +2261,9 @@
       "hardware_issue": null,
       "chips": [
         "DS1230AB",
-        "DS1230Y"
+        "DS1230AB(RW)",
+        "DS1230Y",
+        "DS1230Y(RW)"
       ]
     },
     {
