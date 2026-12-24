@@ -47,6 +47,13 @@ Commit the regenerated database together with the change.
 
 [tools/DECODE-NOTES.md](tools/DECODE-NOTES.md) tells you how the generator decodes each field.
 
+`tests/test_datasheet_pinouts.py` checks the pin map of each database row against the DIP pinout of
+its datasheet (`tests/golden/datasheet_pinouts.json`). A difference fails the test. A difference
+only at a pin that the shield cannot serve is a warning that names the shield issue of the pinout.
+A row that differs now is in `KNOWN_FINDINGS`, as a strict expected failure: remove the entry when
+the row is fixed. To add or correct a datasheet pinout, edit `tools/pinmap/pinouts.toml` in the meta
+repository.
+
 ## Generated files
 
 Do not edit these files. Change the source, run the generator, and commit the result.
@@ -57,6 +64,7 @@ Do not edit these files. Change the source, run the generator, and commit the re
 | `firestarter/messages.py` | `tools/catalog/messages.toml` in the meta repository | `tools/catalog/sync_to_subrepos.sh` in the meta repository |
 | `firestarter/command_frame.py`, `tests/golden/command_vectors.json` | `tools/protocol/command_frame.toml` in the meta repository | `tools/protocol/sync_to_subrepos.sh` in the meta repository |
 | `firestarter/eprom_rows.py` | `tools/protocol/eprom_rows.toml` in the meta repository | `tools/protocol/sync_to_subrepos.sh` in the meta repository |
+| `tests/golden/datasheet_pinouts.json` | `tools/pinmap/pinouts.toml` in the meta repository | `tools/pinmap/sync_pinouts.sh` in the meta repository |
 | `firestarter/protocols.py` | `tools/protocol/protocols.toml` in the meta repository | `tools/protocol/sync_to_subrepos.sh` in the meta repository |
 
 `firestarter/data/pinouts.json` holds the pin maps. You edit it by hand. After a change, run
