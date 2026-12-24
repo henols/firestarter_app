@@ -15,4 +15,4 @@ The folders follow the original table numbers. Family sheets cover multiple part
 41–43  AMD supplements 19957, 20819 and 21183 and Eon EN29F002A protection supplement missing.
 44  Atmel AT28C04, AT28C04E, AT28C04F and AT28HC04 missing. Microchip 2804 missing. Exel XL2804A missing: the archive has only a 2-page listing. Atmel AT28MC020 and Catalyst CAT28C020 missing.
 45  Fujitsu MBM27C2000 missing. Hitachi HN27C301G and HN27C301AG (window packages) missing; the sheet of the plastic packages is included.
-46  61512 and 62512 SRAM rows missing. Winbond W24512 missing: the W24512A sheet has a different suffix, so it is not used.
+46  61512, 62512 and 628256 SRAM rows missing. Winbond W24512 missing: the W24512A sheet has a different suffix, so it is not used. Winbond W24010, W24020 and W24040 missing.
