@@ -43,3 +43,16 @@ def erase_accepted(
         and algorithm != FLASH4_PROTOCOL_ID
         and not dip24_2816_erase_gate.is_affected(pinout_key)
     )
+
+
+def erase_supported(
+    electrical_type: Any, algorithm: Any, pinout_key: Any = None
+) -> bool:
+    """True when the `erase` command can erase the chip.
+
+    This is `erase_accepted`, and also a flash4 part: the `erase` command sets
+    `FLAG_CAN_ERASE` for that one command.
+    """
+    return erase_accepted(electrical_type, algorithm, pinout_key) or (
+        is_electrically_erasable(electrical_type) and algorithm == FLASH4_PROTOCOL_ID
+    )
