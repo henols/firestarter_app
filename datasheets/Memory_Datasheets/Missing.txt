@@ -13,3 +13,4 @@ The folders follow the original table numbers. Family sheets cover multiple part
 32  X2816A variant. Microchip 28C16A included.
 37  TI TMS28F010A and Mitsubishi M5M28F101AFP variants.
 41–43  AMD supplements 19957, 20819 and 21183 and Eon EN29F002A protection supplement missing.
+44  Atmel AT28C04, AT28C04E, AT28C04F and AT28HC04 missing. Microchip 2804 missing. Exel XL2804A missing: the archive has only a 2-page listing. Atmel AT28MC020 and Catalyst CAT28C020 missing.
