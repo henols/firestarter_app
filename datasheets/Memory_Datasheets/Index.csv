@@ -14,6 +14,7 @@ Row,Document,PDF pages,Source
 7,07/RURP_Rev2_commit_title_block_0.kicad_sch,,https://github.com/AndersBNielsen/Relatively-Universal-ROM-Programmer/tree/28e0239f22b72397b2ec9a7acfc4497d31623e29/hardware
 7,07/RURP_Rev2_commit_title_block_0.pdf,,https://github.com/AndersBNielsen/Relatively-Universal-ROM-Programmer/tree/28e0239f22b72397b2ec9a7acfc4497d31623e29/hardware
 8,08/AT29C256.pdf,13,https://www.datasheetarchive.com/datasheet/AT29C256/Atmel?term=at29c256&version=1
+8,08/AT29C257.pdf,13,https://www.datasheetarchive.com/datasheet/AT29C257/Atmel?term=AT29C257&version=1
 8,08/AT29LV256.pdf,11,https://www.datasheetarchive.com/datasheet/AT29LV256/Atmel?term=at29lv256&version=1
 9,09/AT29C020.pdf,12,https://www.datasheetarchive.com/datasheet/AT29C020/Atmel?term=at29c020&version=1
 9,09/AT29C040A.pdf,18,https://www.datasheetarchive.com/datasheet/AT29C040A/Atmel?term=at29c040a&version=1
@@ -22,12 +23,17 @@ Row,Document,PDF pages,Source
 10,10/W29C040.pdf,21,https://www.datasheetarchive.com/datasheet/W29C040/Winbond-Electronics?term=w29c040&version=1
 10,10/W29C512A.pdf,21,https://www.datasheetarchive.com/datasheet/W29C512A/Winbond-Electronics?term=w29c512&version=1
 10,10/W29EE011.pdf,21,https://www.datasheetarchive.com/datasheet/W29EE011/Winbond-Electronics?term=w29ee011&version=1
+12,12/AT49BV001.pdf,22,https://www.datasheetarchive.com/datasheet/AT49BV001-12TI/Atmel?term=AT49BV001&version=2
+12,12/AT49BV001A.pdf,19,https://www.datasheetarchive.com/datasheet/AT49BV001ANT-55TI/Atmel?term=AT49BV001A&version=1
+12,12/AT49F001.pdf,17,https://www.datasheetarchive.com/datasheet/AT49F001/Atmel?term=at49f001&version=1
+12,12/AT49F001A.pdf,19,https://www.datasheetarchive.com/datasheet/AT49F001A/Atmel?term=at49f001a&version=1
 12,12/AT49F002.pdf,17,https://www.datasheetarchive.com/datasheet/AT49F002/Atmel?term=at49f002&version=1
 12,12/AT49F002A.pdf,21,https://www.datasheetarchive.com/datasheet/AT49F002A/Atmel?term=at49f002a&version=1
 12,12/AT49F040.pdf,11,https://www.datasheetarchive.com/datasheet/AT49F040/Atmel?term=at49f040&version=1
 13,13/W49F002U.pdf,24,https://www.datasheetarchive.com/datasheet/W49F002U/Winbond-Electronics?term=w49f002u&version=1
 14,14/SST29SF512-010-020-040.pdf,25,https://www.datasheetarchive.com/datasheet/SST29SF010/Silicon-Storage-Technology?term=sst29sf010&version=1
 15,15/AM29F010B.pdf,35,https://www.datasheetarchive.com/datasheet/Am29F010B/Advanced-Micro-Devices?term=am29f010b&version=1
+16,16/A29001.pdf,33,https://www.datasheetarchive.com/datasheet/A29001/AMIC-Technology?term=a29001&version=1
 16,16/A29002.pdf,33,https://www.datasheetarchive.com/datasheet/A29002/AMIC-Technology?term=a29002&version=1
 16,16/A290021.pdf,33,https://www.datasheetarchive.com/datasheet/A290021/AMIC-Technology?term=a290021&version=1
 16,16/AS29F002.pdf,23,https://www.datasheetarchive.com/datasheet/AS29F002B-120LC/Alliance-Semiconductor?term=as29f002&version=1
@@ -133,3 +139,11 @@ Row,Document,PDF pages,Source
 40,40/FM1208.pdf,11,https://www.datasheetarchive.com/datasheet/FM1208-250DC/Ramtron-International?term=fm1208&version=1
 40,40/FM1608.pdf,12,https://www.datasheetarchive.com/datasheet/FM1608/Ramtron-International?term=fm1608&version=1
 40,40/FM1808.pdf,12,https://www.datasheetarchive.com/datasheet/FM1808/Ramtron-International?term=fm1808&version=1
+44,44/28C04A.pdf,10,https://www.datasheetarchive.com/datasheet/28C04A/Microchip-Technology?term=28C04A&version=3
+44,44/CAT28C512.pdf,13,https://www.datasheetarchive.com/datasheet/CAT28C512/Catalyst-Semiconductor?term=CAT28C512&version=1
+44,44/UPD28C04.pdf,10,https://www.datasheetarchive.com/datasheet/UPD28C04/NEC?term=UPD28C04&version=1
+44,44/WE256K8.pdf,14,https://www.datasheetarchive.com/datasheet/WE256K8-150CC/White-Electronic-Designs?term=WE256K8&version=1
+44,44/X2804A.pdf,9,https://www.datasheetarchive.com/datasheet/X2804A/Xicor?term=X2804A&version=3
+45,45/HN27C301A.pdf,17,https://www.datasheetarchive.com/datasheet/HN27C301AFP/Renesas-Technology?term=HN27C301&version=1
+45,45/M27C1000.pdf,8,https://www.datasheetarchive.com/datasheet/M27C1000-10B1/STMicroelectronics?term=M27C1000&version=1
+45,45/SST37VF512.pdf,19,https://www.datasheetarchive.com/datasheet/SST37VF512/Silicon-Storage-Technology?term=SST37VF512&version=2
