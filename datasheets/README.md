@@ -10,7 +10,7 @@ The folder has two layouts.
 
 - **Flat files.** One PDF for each part, for example `M27C512.pdf`. The firmware tests cite these
   files by name only, for example `M27C512.pdf p.7`.
-- **`Memory_Datasheets/`.** Numbered folders `01` to `40`. One folder holds the documents for one
+- **`Memory_Datasheets/`.** Numbered folders `01` to `47`. One folder holds the documents for one
   row of the original source table. A firmware test cites a file in this folder by its path below
   `datasheets/`, for example `Memory_Datasheets/27/TMS2516.pdf p.3`.
 
@@ -23,7 +23,7 @@ PNG files in `images/`.
 - `Index.csv` has one line for each document: the table row, the path, the number of PDF pages
   and the source URL.
 - `Missing.txt` lists the documents that were not found, and the variants that replace them.
-  Folder `11` and the rows 41 to 43 have no files.
+  Folder `11` and the rows 41 to 43 and 46 have no files.
 - `07/` holds the RURP shield schematics (Rev 2, Rev 2.1 and Rev 2.3) as KiCad sources and PDFs.
   `Missing.txt` gives the status of each revision.
 
