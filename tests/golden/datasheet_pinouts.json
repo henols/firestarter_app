@@ -709,7 +709,7 @@
     },
     {
       "id": "AM27H010",
-      "cite": "Memory_Datasheets/47/AM27H010.pdf p.2 CONNECTION DIAGRAMS (DIP)",
+      "cite": "Memory_Datasheets/47/AM27H010.pdf p.2 CONNECTION DIAGRAMS (DIP; pin 6 from the PLCC drawing)",
       "pins": [
         "VPP",
         "A16",
@@ -6890,7 +6890,7 @@
     },
     {
       "id": "W27C020",
-      "cite": "W27C020.pdf p.1 Pin Configurations (32-pin DIP)",
+      "cite": "Memory_Datasheets/47/W27C020.pdf p.1 Pin Configurations (32-pin DIP)",
       "pins": [
         "VPP",
         "A16",
