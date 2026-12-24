@@ -2218,7 +2218,8 @@
       "window": 0,
       "hardware_issue": null,
       "chips": [
-        "BQ4013YMA(RW)"
+        "BQ4013YMA(RW)",
+        "BQ4013YMA(TEST)"
       ]
     },
     {
@@ -2261,7 +2262,8 @@
       "window": 0,
       "hardware_issue": null,
       "chips": [
-        "BQ4014YMA(RW)"
+        "BQ4014YMA(RW)",
+        "BQ4014YMA(TEST)"
       ]
     },
     {
@@ -2646,7 +2648,9 @@
       "hardware_issue": null,
       "chips": [
         "DS1245AB(RW)",
-        "DS1245Y(RW)"
+        "DS1245AB(TEST)",
+        "DS1245Y(RW)",
+        "DS1245Y(TEST)"
       ]
     },
     {
