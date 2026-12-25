@@ -1873,7 +1873,8 @@
       "hardware_issue": null,
       "chips": [
         "BQ4011YMA",
-        "BQ4011YMA(RW)"
+        "BQ4011YMA(RW)",
+        "BQ4011YMA(TEST)"
       ]
     },
     {
@@ -2264,8 +2265,10 @@
       "chips": [
         "DS1230AB",
         "DS1230AB(RW)",
+        "DS1230AB(TEST)",
         "DS1230Y",
-        "DS1230Y(RW)"
+        "DS1230Y(RW)",
+        "DS1230Y(TEST)"
       ]
     },
     {
@@ -2303,7 +2306,10 @@
       ],
       "window": 0,
       "hardware_issue": null,
-      "chips": []
+      "chips": [
+        "DS1230W(RW3.3V)",
+        "DS1230W(TEST3.3V)"
+      ]
     },
     {
       "id": "DS1245AB",
@@ -3670,6 +3676,7 @@
       "hardware_issue": null,
       "chips": [
         "M48T08",
+        "M48T08Y",
         "M48T18"
       ]
     },
