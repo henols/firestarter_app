@@ -3751,6 +3751,41 @@
       ]
     },
     {
+      "id": "M2716",
+      "cite": "Memory_Datasheets/47/M2716.pdf p.2 Figure 2 DIP Pin Connections",
+      "pins": [
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE/PGM",
+        "A10",
+        "OE",
+        "VPP",
+        "A9",
+        "A8",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "M2716@ST"
+      ]
+    },
+    {
       "id": "M2732A",
       "cite": "Memory_Datasheets/30/M2732A.pdf p.2 Figure 2 DIP Pin Connections",
       "pins": [
@@ -3783,6 +3818,41 @@
       "hardware_issue": null,
       "chips": [
         "M2732A@SGS-THOMSON"
+      ]
+    },
+    {
+      "id": "M2732A_INTEL",
+      "cite": "Memory_Datasheets/47/M2732A_INTEL.pdf p.1 Figure 2 Configuration",
+      "pins": [
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE/VPP",
+        "A11",
+        "A9",
+        "A8",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "M2732A@INTEL"
       ]
     },
     {
@@ -4559,6 +4629,41 @@
       "hardware_issue": null,
       "chips": [
         "MBM2732"
+      ]
+    },
+    {
+      "id": "MBM2732A",
+      "cite": "Memory_Datasheets/47/MBM2732A.pdf p.1 PIN ASSIGNMENT",
+      "pins": [
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE/VPP",
+        "A11",
+        "A9",
+        "A8",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "MBM2732A"
       ]
     },
     {
@@ -5628,6 +5733,42 @@
       ]
     },
     {
+      "id": "NMC2732",
+      "cite": "Memory_Datasheets/47/NMC2732.pdf p.1 Dual-In-Line Package",
+      "pins": [
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE/VPP",
+        "A11",
+        "A9",
+        "A8",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "NMC2732@FAIRCHILD",
+        "NMC2732@NSC"
+      ]
+    },
+    {
       "id": "NMC27C16",
       "cite": "Memory_Datasheets/29/NMC27C16.pdf p.2 Connection Diagram",
       "pins": [
@@ -5695,6 +5836,42 @@
       "hardware_issue": null,
       "chips": [
         "NMC27C16B"
+      ]
+    },
+    {
+      "id": "NMC27C32",
+      "cite": "Memory_Datasheets/47/NMC27C32.pdf p.2 Connection Diagram",
+      "pins": [
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE/VPP",
+        "A11",
+        "A9",
+        "A8",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "NMC27C32",
+        "NMC27C32H"
       ]
     },
     {
