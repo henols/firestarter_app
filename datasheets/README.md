@@ -10,7 +10,7 @@ The folder has two layouts.
 
 - **Flat files.** One PDF for each part, for example `M27C512.pdf`. The firmware tests cite these
   files by name only, for example `M27C512.pdf p.7`.
-- **`Memory_Datasheets/`.** Numbered folders `01` to `40`. One folder holds the documents for one
+- **`Memory_Datasheets/`.** Numbered folders `01` to `47`. One folder holds the documents for one
   row of the original source table. A firmware test cites a file in this folder by its path below
   `datasheets/`, for example `Memory_Datasheets/27/TMS2516.pdf p.3`.
 
