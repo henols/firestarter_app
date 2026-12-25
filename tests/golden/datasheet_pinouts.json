@@ -1962,7 +1962,8 @@
       "hardware_issue": null,
       "chips": [
         "BQ4011YMA",
-        "BQ4011YMA(RW)"
+        "BQ4011YMA(RW)",
+        "BQ4011YMA(TEST)"
       ]
     },
     {
@@ -2005,7 +2006,8 @@
       "window": 0,
       "hardware_issue": null,
       "chips": [
-        "BQ4013YMA(RW)"
+        "BQ4013YMA(RW)",
+        "BQ4013YMA(TEST)"
       ]
     },
     {
@@ -2048,7 +2050,8 @@
       "window": 0,
       "hardware_issue": null,
       "chips": [
-        "BQ4014YMA(RW)"
+        "BQ4014YMA(RW)",
+        "BQ4014YMA(TEST)"
       ]
     },
     {
@@ -2351,8 +2354,10 @@
       "chips": [
         "DS1230AB",
         "DS1230AB(RW)",
+        "DS1230AB(TEST)",
         "DS1230Y",
-        "DS1230Y(RW)"
+        "DS1230Y(RW)",
+        "DS1230Y(TEST)"
       ]
     },
     {
@@ -2390,7 +2395,10 @@
       ],
       "window": 0,
       "hardware_issue": null,
-      "chips": []
+      "chips": [
+        "DS1230W(RW3.3V)",
+        "DS1230W(TEST3.3V)"
+      ]
     },
     {
       "id": "DS1245AB",
@@ -2433,7 +2441,9 @@
       "hardware_issue": null,
       "chips": [
         "DS1245AB(RW)",
-        "DS1245Y(RW)"
+        "DS1245AB(TEST)",
+        "DS1245Y(RW)",
+        "DS1245Y(TEST)"
       ]
     },
     {
@@ -3843,6 +3853,7 @@
       "hardware_issue": null,
       "chips": [
         "M48T08",
+        "M48T08Y",
         "M48T18"
       ]
     },
@@ -5721,6 +5732,92 @@
       ]
     },
     {
+      "id": "SST29EE020",
+      "cite": "Memory_Datasheets/47/SST29EE020.pdf p.5 Figure 3 (32-pin PDIP)",
+      "pins": [
+        "NC",
+        "A16",
+        "A15",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "A13",
+        "A14",
+        "A17",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "SST29EE020"
+      ]
+    },
+    {
+      "id": "SST29EE512",
+      "cite": "Memory_Datasheets/47/SST29EE512.pdf p.5 Figure 3 (32-pin PDIP)",
+      "pins": [
+        "NC",
+        "NC",
+        "A15",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "A13",
+        "A14",
+        "NC",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "SST29EE512"
+      ]
+    },
+    {
       "id": "SST29SF010",
       "cite": "Memory_Datasheets/14/SST29SF512-010-020-040.pdf p.5 Figure 3 (32-pin PDIP)",
       "pins": [
@@ -6410,6 +6507,92 @@
       "chips": []
     },
     {
+      "id": "W29C011A",
+      "cite": "Memory_Datasheets/47/W29C011A.pdf p.2 Pin Configurations (32-pin DIP)",
+      "pins": [
+        "NC",
+        "A16",
+        "A15",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "A13",
+        "A14",
+        "NC",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "W29C011A"
+      ]
+    },
+    {
+      "id": "W29C020",
+      "cite": "Memory_Datasheets/47/W29C020.pdf p.2 Pin Configurations (32-pin DIP)",
+      "pins": [
+        "NC",
+        "A16",
+        "A15",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "A13",
+        "A14",
+        "A17",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "W29C020"
+      ]
+    },
+    {
       "id": "W29C020C",
       "cite": "W29C020C.pdf p.2 Pin Configurations (32-pin DIP)",
       "pins": [
@@ -6453,6 +6636,92 @@
       ]
     },
     {
+      "id": "W29C022",
+      "cite": "Memory_Datasheets/47/W29C022.pdf p.2 Pin Configurations (32-pin DIP)",
+      "pins": [
+        "NC",
+        "A16",
+        "A15",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "A13",
+        "A14",
+        "A17",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "W29C022"
+      ]
+    },
+    {
+      "id": "W29C042",
+      "cite": "Memory_Datasheets/47/W29C042.pdf p.2 Pin Configurations (32-pin DIP)",
+      "pins": [
+        "A18",
+        "A16",
+        "A15",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "A13",
+        "A14",
+        "A17",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "W29C042"
+      ]
+    },
+    {
       "id": "W29EE011",
       "cite": "Memory_Datasheets/10/W29EE011.pdf p.2 Pin Configurations (32-pin DIP)",
       "pins": [
@@ -6493,6 +6762,49 @@
       "hardware_issue": null,
       "chips": [
         "W29EE011"
+      ]
+    },
+    {
+      "id": "W29EE012",
+      "cite": "Memory_Datasheets/47/W29EE012.pdf p.2 Pin Configurations (32-pin DIP)",
+      "pins": [
+        "NC",
+        "A16",
+        "A15",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "A13",
+        "A14",
+        "NC",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "W29EE012"
       ]
     },
     {
