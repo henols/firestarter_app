@@ -8485,6 +8485,76 @@
       ]
     },
     {
+      "id": "X2816B",
+      "cite": "Memory_Datasheets/48/X2816B.pdf p.1 Pin Configurations (DIP)",
+      "pins": [
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "WE",
+        "A9",
+        "A8",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "X2816B"
+      ]
+    },
+    {
+      "id": "X2816C",
+      "cite": "Memory_Datasheets/48/X2816C.pdf p.1 Pin Configurations (DIP)",
+      "pins": [
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "WE",
+        "A9",
+        "A8",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "X2816C"
+      ]
+    },
+    {
       "id": "X2864A",
       "cite": "X2864A.pdf p.1 (3-41) Pin Configurations (DIP)",
       "pins": [
