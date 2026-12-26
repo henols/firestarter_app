@@ -1766,6 +1766,87 @@
       ]
     },
     {
+      "id": "AT28HC256",
+      "cite": "Memory_Datasheets/48/AT28HC256.pdf p.4 1. Package Types (28-Lead SOIC)",
+      "pins": [
+        "A14",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "A13",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "AT28HC256",
+        "AT28HC256E",
+        "AT28HC256F"
+      ]
+    },
+    {
+      "id": "AT28HC64B",
+      "cite": "Memory_Datasheets/48/AT28HC64B.pdf p.4 1. Package Types (28-Lead SOIC)",
+      "pins": [
+        "NC",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "NC",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "AT28HC64B",
+        "AT28HC64BF"
+      ]
+    },
+    {
       "id": "AT29C010A",
       "cite": "AT29C010A.pdf p.1 Pin Configurations (DIP Top View)",
       "pins": [
@@ -4831,6 +4912,46 @@
       "chips": [
         "28C16A",
         "28C16AF"
+      ]
+    },
+    {
+      "id": "MC28C64A",
+      "cite": "Memory_Datasheets/48/28C64A.pdf p.1 Package Types (DIP/SOIC)",
+      "pins": [
+        "RDY/BUSY",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "NC",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "28C64A",
+        "28C64AF"
       ]
     },
     {
@@ -8439,6 +8560,45 @@
       "hardware_issue": null,
       "chips": [
         "X28C256"
+      ]
+    },
+    {
+      "id": "X28HC64",
+      "cite": "Memory_Datasheets/48/X28HC64.pdf p.1 Pin Configurations (28 LD PDIP, SOIC)",
+      "pins": [
+        "NC",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "NC",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "X28HC64"
       ]
     }
   ]
