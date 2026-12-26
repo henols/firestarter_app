@@ -39,6 +39,8 @@ SOCKET, PINOUTS = pinout_check.load_golden()
 
 KNOWN_FINDINGS: dict[str, str] = {
     "FM1208": "the DIP24_6116 row puts A9 on the D/NV pin 22 and A10 on the NC pin 19",
+    "M48T129Y": "the DIP32_SRAM_CS2 row holds the open-drain IRQ/FT pin 30 high",
+    "M48Z129Y": "the DIP32_SRAM_CS2 row holds the open-drain BL pin 30 high",
 }
 
 
