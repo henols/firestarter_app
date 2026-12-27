@@ -1484,7 +1484,7 @@
     },
     {
       "id": "AT28C010",
-      "cite": "Memory_Datasheets/31/AT28C010.pdf p.1 Pin Configurations (PDIP)",
+      "cite": "AT28C010, AT28C010E: Memory_Datasheets/31/AT28C010.pdf p.1 Pin Configurations (PDIP); CAT28C010: Memory_Datasheets/48/CAT28C010.pdf p.2 Pin Configuration (DIP Package); M28010: Memory_Datasheets/48/M28010.pdf p.2 Figure 2A DIP Connections, DU at pins 1 and 30; WME128K8: Memory_Datasheets/48/WME128K8.pdf p.1 Figure 1 Pin Configuration (32 DIP)",
       "pins": [
         "NC",
         "A16",
@@ -1574,7 +1574,7 @@
     },
     {
       "id": "AT28C16",
-      "cite": "Memory_Datasheets/32/AT28C16.pdf p.1 Pin Configurations (PDIP, SOIC)",
+      "cite": "AT28C16, AT28C16E: Memory_Datasheets/32/AT28C16.pdf p.1 Pin Configurations (PDIP, SOIC); AT28C16F: Memory_Datasheets/48/AT28C16F.pdf p.1 Pin Configurations; CAT28C16A: Memory_Datasheets/48/CAT28C16A.pdf p.2 Pin Configuration (DIP Package)",
       "pins": [
         "A7",
         "A6",
@@ -1612,7 +1612,7 @@
     },
     {
       "id": "AT28C17",
-      "cite": "Memory_Datasheets/33/AT28C17.pdf p.1 Pin Configurations (PDIP, SOIC)",
+      "cite": "AT28C17, AT28C17E: Memory_Datasheets/33/AT28C17.pdf p.1 Pin Configurations (PDIP, SOIC); AT28C17F: Memory_Datasheets/48/AT28C17F.pdf p.1 Pin Configurations; 28C17A, 28C17AF: Memory_Datasheets/48/28C17A.pdf p.1 Package Types (DIP/SOIC); CAT28C17A: Memory_Datasheets/48/CAT28C17A.pdf p.2 Pin Configuration (DIP Package)",
       "pins": [
         "RDY/BUSY",
         "NC",
@@ -1656,7 +1656,7 @@
     },
     {
       "id": "AT28C256",
-      "cite": "AT28C256.pdf p.4 1. Package Types (28-Lead PDIP/SOIC)",
+      "cite": "AT28C256, AT28C256E, AT28C256F: AT28C256.pdf p.4 1. Package Types (28-Lead PDIP/SOIC); HN58C256AP: Memory_Datasheets/48/HN58C256A.pdf p.3 Pin Arrangement (HN58C256AP); M28256: Memory_Datasheets/48/M28256.pdf p.2 Figure 2A DIP Pin Connections; UPD28C256: Memory_Datasheets/48/UPD28C256.pdf p.1 Pin Configuration (28-Pin Plastic DIP)",
       "pins": [
         "A14",
         "A12",
@@ -1700,7 +1700,7 @@
     },
     {
       "id": "AT28C64",
-      "cite": "Memory_Datasheets/33/AT28C64.pdf p.1 Pin Configurations (PDIP, SOIC)",
+      "cite": "AT28C64, AT28C64E: Memory_Datasheets/33/AT28C64.pdf p.1 Pin Configurations (PDIP, SOIC); AT28C64F: Memory_Datasheets/48/AT28C64F.pdf p.1 Pin Configurations; CAT28C65: Memory_Datasheets/48/CAT28C65A.pdf p.2 Pin Configuration (DIP Package); KM28C65A: Memory_Datasheets/48/KM28C64A.pdf p.1 Pin Configuration; M28C64, M28C64A: Memory_Datasheets/48/M28C64.pdf p.2 Figure 2A DIP Connections",
       "pins": [
         "RDY/BUSY",
         "A12",
@@ -2705,7 +2705,7 @@
     },
     {
       "id": "CAT28C256",
-      "cite": "Memory_Datasheets/06/CAT28C256.pdf p.2 Pin Configuration (DIP Package)",
+      "cite": "CAT28C256: Memory_Datasheets/06/CAT28C256.pdf p.2 Pin Configuration (DIP Package); CAT28C257: Memory_Datasheets/48/CAT28C257.pdf p.2 Pin Configuration (DIP Package)",
       "pins": [
         "A14",
         "A12",
@@ -2788,7 +2788,7 @@
     },
     {
       "id": "CAT28C64B",
-      "cite": "CAT28C64B.pdf p.2 Pin Configuration (DIP Package)",
+      "cite": "CAT28C64B: CAT28C64B.pdf p.2 Pin Configuration (DIP Package); CAT28C64A: Memory_Datasheets/48/CAT28C64A.pdf p.2 Pin Configuration (DIP Package); KM28C64: Memory_Datasheets/48/KM28C64.pdf p.1 Pin Configuration; KM28C64A: Memory_Datasheets/48/KM28C64A.pdf p.1 Pin Configuration; UPD28C64: Memory_Datasheets/48/UPD28C64.pdf p.1 Pin Configuration (28-Pin Plastic DIP)",
       "pins": [
         "NC",
         "A12",
@@ -5672,7 +5672,7 @@
     },
     {
       "id": "MC28C04A",
-      "cite": "Memory_Datasheets/44/28C04A.pdf p.1 Pin Configurations (DIP)",
+      "cite": "28C04A, 28C04AF: Memory_Datasheets/44/28C04A.pdf p.1 Package Types (DIP); AT28C04, AT28C04E, AT28C04F: Memory_Datasheets/48/AT28C04.pdf p.1 Pin Configurations; UPD28C04: Memory_Datasheets/44/UPD28C04.pdf p.1 Pin Configuration; X2804A, X2804AI: Memory_Datasheets/44/X2804A.pdf p.1 Pin Configuration",
       "pins": [
         "A7",
         "A6",
