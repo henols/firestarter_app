@@ -137,6 +137,12 @@ EXPECTED_DIVERGENCES = {
         "held high",
         {"address-bus-pins", "rw-pin"},
     ),
+    "DIP32_NVRAM_128K": (
+        "SST39SF040",
+        "the DIP32_SRAM_CS2 pins; pin 30 is NC or an open-drain output and is "
+        "not held high",
+        {"address-bus-pins", "rw-pin"},
+    ),
 }
 
 

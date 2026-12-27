@@ -68,11 +68,16 @@ Three other pinout rules need no `variant_lo`:
 - **28-pin, `pm_idx` 0, protocol `0x05` → `DIP28_AT29C256`.** The only rows are AT29C256 and
   AT29LV256. **WE on pin 1, A14 on pin 27**, the reverse of the AT28C256 (`AT29C256.pdf` p.1;
   henols/firestarter#277).
-- **32-pin, `pm_idx` 0, SRAM → `DIP32_SRAM` / `DIP32_SRAM_CS2`** (`sram32_key()`). A JEDEC
-  32-pin SRAM has **WE on pin 29, A14 on pin 3, A15 on pin 31**; a 32-pin flash has A14 on pin 29,
-  A15 on pin 3 and WE on pin 31 (`HM628128D.pdf` p.3, `DS1245Y-AB.pdf` p.1, `M48T128Y.pdf`
-  Figure 1; henols/firestarter#314). With 17 address lines or fewer, pin 30 is CS2 (628128,
-  W24010) or NC (DS1245, BQ4013, M48T128) and is held high (henols/firestarter#287).
+- **32-pin, `pm_idx` 0, SRAM → `DIP32_SRAM` / `DIP32_SRAM_CS2` / `DIP32_NVRAM_128K`**
+  (`sram32_key()`). A JEDEC 32-pin SRAM has **WE on pin 29, A14 on pin 3, A15 on pin 31**; a
+  32-pin flash has A14 on pin 29, A15 on pin 3 and WE on pin 31 (`HM628128D.pdf` p.3,
+  `DS1245Y-AB.pdf` p.1, `M48T128Y.pdf` Figure 1; henols/firestarter#314). With 17 address lines
+  or fewer, pin 30 is CS2 (628128, W24010) or NC, and `DIP32_SRAM_CS2` holds it high
+  (henols/firestarter#287). The protocol `0x0E` rows of 17 address lines (DS1245(RW),
+  BQ4013YMA(RW), M48T128/M48T129/M48Z128/M48Z129) get `DIP32_NVRAM_128K`, which does **not**
+  hold pin 30 high: it is the open-drain IRQ/FT output on the M48T129Y and the open-drain BL
+  output on the M48Z129Y (`M48T129Y.pdf` p.5, p.6; `M48Z129Y.pdf` p.4; henols/firestarter#429),
+  and NC on the others.
 - **32-pin protocol `0x05`/`0x06` with pin 1 bonded → `DIP32_29F002`** (§11).
 
 **The 32-pin `proto_id == 0x08` cluster.** An earlier rule ignored `variant_lo` in this cluster and

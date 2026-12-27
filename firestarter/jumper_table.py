@@ -523,6 +523,16 @@ JUMPER_TABLE: Mapping[str, JumperEntry] = {
         rev20_jp4=Jp4Rev20.OPEN,
         rev22_jp4=Jp4Rev22.NO_JUMPER,
     ),
+    # The DIP32_SRAM_CS2 settings. The A17 net stays low, so pin 30 is not held high.
+    "DIP32_NVRAM_128K": JumperEntry(
+        vpp_lands=VppLanding.NONE,
+        pin1_signal="NC",
+        jp1=Jp1.A13,
+        jp2=Jp2.A17,
+        jp3=Jp3.NO_JUMPER,
+        rev20_jp4=Jp4Rev20.OPEN,
+        rev22_jp4=Jp4Rev22.NO_JUMPER,
+    ),
     "DIP32_28C040": JumperEntry(
         vpp_lands=VppLanding.NONE,
         pin1_signal="A18",

@@ -4484,7 +4484,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1245AB(RW),DS1245Y(RW)",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -4526,7 +4526,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1245W(RW3.3V)",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -11981,7 +11981,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T128Y,M48T129Y,M48Z128Y,M48Z129Y",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -12002,7 +12002,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T128V,M48T129V,M48Z128V,M48Z129V",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -14074,7 +14074,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T128Y,M48T129Y",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -14095,7 +14095,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T128V,M48T129V",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -15118,7 +15118,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4013YMA(RW)",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -15160,7 +15160,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4013LYMA(RW3.3V)",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
