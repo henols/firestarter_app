@@ -6308,10 +6308,7 @@
           22,
           16
         ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
+        "rw-pin": 14
       },
       "chip-id": 0,
       "flags": 0,
@@ -6376,10 +6373,7 @@
           22,
           16
         ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
+        "rw-pin": 14
       },
       "chip-id": 0,
       "flags": 0,
@@ -16581,10 +16575,7 @@
           22,
           16
         ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
+        "rw-pin": 14
       },
       "chip-id": 0,
       "flags": 0,
@@ -16615,10 +16606,7 @@
           22,
           16
         ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
+        "rw-pin": 14
       },
       "chip-id": 0,
       "flags": 0,
@@ -19498,10 +19486,7 @@
           22,
           16
         ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
+        "rw-pin": 14
       },
       "chip-id": 0,
       "flags": 0,
@@ -19532,10 +19517,7 @@
           22,
           16
         ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
+        "rw-pin": 14
       },
       "chip-id": 0,
       "flags": 0,
@@ -20900,10 +20882,7 @@
           22,
           16
         ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
+        "rw-pin": 14
       },
       "chip-id": 0,
       "flags": 0,
@@ -20968,10 +20947,7 @@
           22,
           16
         ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
+        "rw-pin": 14
       },
       "chip-id": 0,
       "flags": 0,

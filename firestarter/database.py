@@ -178,10 +178,16 @@ _MOVED_PIN_MAPS = {
         "AT29LV256 (WE on pin 1, A14 on pin 27). They use DIP28_AT29C256.",
     ),
     "DIP32_SST39SF040": (
-        ("DIP32_29F002", "DIP32_SRAM", "DIP32_SRAM_CS2"),
+        ("DIP32_29F002", "DIP32_SRAM", "DIP32_SRAM_CS2", "DIP32_NVRAM_128K"),
         "Your pin-map override for DIP32_SST39SF040 does not apply to the flash "
         "chips with RESET on pin 1 (DIP32_29F002) or to 32-pin SRAM, which has WE "
-        "on pin 29 (DIP32_SRAM, DIP32_SRAM_CS2).",
+        "on pin 29 (DIP32_SRAM, DIP32_SRAM_CS2, DIP32_NVRAM_128K).",
+    ),
+    "DIP32_SRAM_CS2": (
+        ("DIP32_NVRAM_128K",),
+        "Your pin-map override for DIP32_SRAM_CS2 does not apply to the 128K "
+        "NVRAM chips (DS1245, BQ4013, M48T128, M48T129, M48Z128, M48Z129). They "
+        "use DIP32_NVRAM_128K, which does not hold pin 30 high.",
     ),
     "DIP32_28F020": (
         ("DIP32_28F001BX",),
