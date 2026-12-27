@@ -5672,7 +5672,7 @@
     },
     {
       "id": "MC28C04A",
-      "cite": "28C04A, 28C04AF: Memory_Datasheets/44/28C04A.pdf p.1 Package Types (DIP); AT28C04, AT28C04E, AT28C04F: Memory_Datasheets/48/AT28C04.pdf p.1 Pin Configurations; UPD28C04: Memory_Datasheets/44/UPD28C04.pdf p.1 Pin Configuration; X2804A, X2804AI: Memory_Datasheets/44/X2804A.pdf p.1 Pin Configuration",
+      "cite": "28C04A, 28C04AF: Memory_Datasheets/44/28C04A.pdf p.1 Package Types (DIP); UPD28C04: Memory_Datasheets/44/UPD28C04.pdf p.1 Pin Configuration; X2804A, X2804AI: Memory_Datasheets/44/X2804A.pdf p.1 Pin Configuration",
       "pins": [
         "A7",
         "A6",
@@ -5704,9 +5704,6 @@
       "chips": [
         "28C04A",
         "28C04AF",
-        "AT28C04",
-        "AT28C04E",
-        "AT28C04F",
         "UPD28C04",
         "X2804A",
         "X2804AI"
