@@ -1644,6 +1644,8 @@
       "window": 0,
       "hardware_issue": null,
       "chips": [
+        "28C17A",
+        "28C17AF",
         "AT28C17",
         "AT28C17E",
         "AT28C17F",
