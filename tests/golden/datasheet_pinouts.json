@@ -1735,6 +1735,7 @@
         "AT28C64E",
         "AT28C64F",
         "CAT28C65",
+        "KM28C65A",
         "M28C64",
         "M28C64A"
       ]
@@ -2775,7 +2776,9 @@
       "hardware_issue": null,
       "chips": [
         "CAT28C64A",
-        "CAT28C64B"
+        "CAT28C64B",
+        "KM28C64",
+        "KM28C64A"
       ]
     },
     {
