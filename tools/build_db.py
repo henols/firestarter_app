@@ -332,16 +332,27 @@ def sram28_key(mem_size, variant_lo=None):
     return "DIP28_NVRAM_8K" if variant_lo == 0x26 else "DIP28_6264"
 
 
-def sram32_key(mem_size):
+def sram32_key(mem_size, proto_id=None):
     """Pin map of a 32-pin JEDEC SRAM/NVRAM, chosen by its address width.
 
     A 32-pin SRAM has WE on pin 29, A14 on pin 3 and A15 on pin 31, not the
-    flash pins of DIP32_SST39SF040. Pin 30 is A17 on an 18- or 19-bit part,
-    and CS2 (628128, W24010) or NC (DS1245, BQ4013, M48T128) on a part of
-    17 bits or fewer, where it is held high.
-    [VERIFIED: HM628128D.pdf p.3, p.5; DS1245Y-AB.pdf p.1; M48T128Y.pdf Fig. 1]
+    flash pins of DIP32_SST39SF040. Pin 30 is A17 on an 18- or 19-bit part.
+
+    On a part of 17 bits or fewer, a protocol 0x0E row gets DIP32_NVRAM_128K,
+    which does not hold pin 30 high: DS1245(RW), BQ4013YMA(RW) and the
+    M48T128/M48T129/M48Z128/M48Z129 TIMEKEEPER and ZEROPOWER rows. Pin 30 is
+    NC on the DS1245, BQ4013, M48T128Y and M48Z128, the open-drain IRQ/FT
+    output on the M48T129Y and the open-drain BL output on the M48Z129Y.
+    The other rows (628128, W24010, 61512, W24512 and the (TEST) rows) keep
+    DIP32_SRAM_CS2, where pin 30 is CS2 or NC and is held high.
+    [VERIFIED: infoic.xml @ a8efaedc — the 17-bit 32-pin pin-map-0 protocol
+     0x0E rows are the ones named above; HM628128D.pdf p.3, p.5;
+     DS1245Y-AB.pdf p.1; BQ4013.pdf p.1; M48T128Y.pdf Fig. 1; M48Z128.pdf
+     p.6; M48T129Y.pdf p.5, p.6; M48Z129Y.pdf p.4]
     """
-    return "DIP32_SRAM_CS2" if address_width(mem_size) <= 17 else "DIP32_SRAM"
+    if address_width(mem_size) > 17:
+        return "DIP32_SRAM"
+    return "DIP32_NVRAM_128K" if proto_id == 0x0E else "DIP32_SRAM_CS2"
 
 
 # The keys infoic pin maps 21 and 22 (variant_lo 0x13) resolve to.
@@ -443,7 +454,7 @@ def resolve_pinout_key(
             # SRAM/NVRAM (type=4; proto 0x0E/0x29): JEDEC 32-pin SRAM layout,
             # WE on pin 29 (sram32_key).
             if type_int == 4 or proto_id in {0x0E, 0x27, 0x28, 0x29}:
-                key = sram32_key(mem_size)
+                key = sram32_key(mem_size, proto_id)
             else:
                 key = "DIP32_SST39SF040"
         elif pm_idx in {5, 7, 9, 10, 11, 12, 13}:

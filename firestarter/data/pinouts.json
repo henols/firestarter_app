@@ -137,13 +137,23 @@
     },
     "DIP32_SRAM_CS2": {
         "name": "JEDEC 32-pin SRAM/NVRAM, 128 KB or less (CS2 on pin 30)",
-        "comment": "32-pin SRAM and NVRAM (infoic.xml pin map 0) with 17 address lines or fewer: 628128, 61512/62512, W24010, W24512, DS1245, BQ4013, M48T128. The pins of DIP32_SRAM. Pin 30 is CS2 (active high) on the HM628128D: while CS2 is low the part is in standby (Memory_Datasheets/03/HM628128D.pdf p.3, p.5). Pin 30 is NC on the DS1245 and the M48T128 (02/DS1245Y-AB.pdf p.1, 39/M48T128Y.pdf Figure 1). So pin 30 is held high. Pin 1 is NC on these parts.",
+        "comment": "32-pin SRAM and NVRAM (infoic.xml pin map 0) with 17 address lines or fewer, other than the protocol 0x0E rows (DIP32_NVRAM_128K): 628128, 61512/62512, W24010, W24512 and the DS1245 and BQ4013 (TEST) rows. The pins of DIP32_SRAM. Pin 30 is CS2 (active high) on the HM628128D: while CS2 is low the part is in standby (Memory_Datasheets/03/HM628128D.pdf p.3, p.5). Pin 30 is NC on the DS1245 and the BQ4013 (02/DS1245Y-AB.pdf p.1, 40/BQ4013.pdf p.1). So pin 30 is held high. Pin 1 is NC on these parts.",
         "pins": {
             "vcc-pin": [32], "gnd-pin": [16],
             "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 3, 31, 2],
             "data-bus-pins": [13, 14, 15, 17, 18, 19, 20, 21],
             "ce-pin": [22], "oe-pin": [24], "rw-pin": [29], "nc-pin": [1],
             "static-high-pins": [30]
+        }
+    },
+    "DIP32_NVRAM_128K": {
+        "name": "JEDEC 32-pin NVRAM, 128 KB (pin 30 not held high)",
+        "comment": "The 17-bit 32-pin SRAM rows of protocol 0x0E (infoic.xml pin map 0): DS1245(RW), BQ4013YMA(RW) and the M48T128/M48T129/M48Z128/M48Z129 rows. The pins of DIP32_SRAM_CS2, but pin 30 is not held high. Pin 30 is NC on the DS1245, BQ4013, M48T128Y and M48Z128 (Memory_Datasheets/02/DS1245Y-AB.pdf p.1, 40/BQ4013.pdf p.1, 39/M48T128Y.pdf Figure 1, 47/M48Z128.pdf p.6). On the M48T129Y it is IRQ/FT and on the M48Z129Y it is BL, both open-drain outputs (47/M48T129Y.pdf p.5, p.6, 47/M48Z129Y.pdf p.4), so a static-high pin drives against the part. The bus line of pin 30 stays low: an open-drain output only pulls low, so a low line does not drive against it. Pin 1 is NC, or RST (open drain) on the M48T129Y and M48Z129Y; its line also stays low.",
+        "pins": {
+            "vcc-pin": [32], "gnd-pin": [16],
+            "address-bus-pins": [12, 11, 10, 9, 8, 7, 6, 5, 27, 26, 23, 25, 4, 28, 3, 31, 2],
+            "data-bus-pins": [13, 14, 15, 17, 18, 19, 20, 21],
+            "ce-pin": [22], "oe-pin": [24], "rw-pin": [29], "nc-pin": [1]
         }
     },
     "DIP32_27C020": {

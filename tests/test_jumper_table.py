@@ -35,7 +35,7 @@ from firestarter.jumper_table import (
 from .plan_corpus import REAL_DB
 
 ROW_COUNT = 748
-PIN_MAP_COUNT = 26
+PIN_MAP_COUNT = 27
 
 
 @pytest.fixture(scope="module")
@@ -359,6 +359,7 @@ EXPECTED_REV01 = {
     "DIP32_29F002": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
     "DIP32_SRAM": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
     "DIP32_SRAM_CS2": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
+    "DIP32_NVRAM_128K": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
     "DIP32_28C040": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
 }
 
