@@ -1527,7 +1527,7 @@
     },
     {
       "id": "AT28C04",
-      "cite": "Memory_Datasheets/44/AT28C04.pdf p.1 Pin Configurations (DIP)",
+      "cite": "Memory_Datasheets/44/AT28C04.pdf p.1 Pin Configurations (DIP), p.9 Ordering Information (AT28C04E, AT28C04F)",
       "pins": [
         "A7",
         "A6",

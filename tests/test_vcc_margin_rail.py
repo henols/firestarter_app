@@ -244,7 +244,7 @@ def _vcc_decrease_offenders(
     return offenders
 
 
-def test_no_chip_vcc_ever_decreases():
+def test_vcc_never_decreases_except_refused_3v_or_datasheet_rows():
     """No chip's vcc_mv is lower than its own baseline value, except a 3V
     part that the generator refuses (DECODE-NOTES.md §9.6). A row whose
     vcc_mv a sourced datasheet override sets has exactly that value.
@@ -260,7 +260,8 @@ def test_no_chip_vcc_ever_decreases():
     )
 
     assert not offenders, (
-        "No chip's vcc_mv may ever decrease relative to the baseline -- "
+        "No chip's vcc_mv may decrease relative to the baseline, and a "
+        "sourced datasheet row must hold its datasheet vcc_mv -- "
         f"the margin-rail rule cannot lower a voltage by construction. "
         f"Offenders: {offenders}"
     )
