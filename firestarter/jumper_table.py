@@ -29,8 +29,8 @@ Sources:
   - JP3 common is the Q8 collector (the pin-1 VPE switch). Its other pins are socket pin 3 (the
     "28pin" side) and socket pin 1 (the "32pin" side).
   - No Rev 0/1 path reaches socket pin 25.
-- Rev 2.x (JP4): the upstream Rev 2.3 KiCad schematic and PCB, and a bench probe of a Rev 2.2
-  shield.
+- Rev 2.x (JP4): the Rev 2.3 schematic,
+  `datasheets/Memory_Datasheets/07/RURP_Rev2.3.kicad_sch`, and a bench probe of a Rev 2.2 shield.
   - The JP4 common pad goes to socket pin 1, which carries the pin-1 VPP node through the bridged
     JP5.
   - Rev 2.2 and later: the pole toward the board edge goes to socket pin 3 (28-pin pin 1). The pole
