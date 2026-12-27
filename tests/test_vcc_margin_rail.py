@@ -23,7 +23,8 @@ Coverage:
      are refused (DECODE-NOTES.md §9.6).
   3. No-decrease guard: no supported chip's `vcc_mv` is lower than its own
      baseline value. A chip whose VPP byte names a VCC below 4.5V may
-     decrease, but only if it is refused.
+     decrease, but only if it is refused. A sourced datasheet override of
+     `electrical.vcc_mv` may also lower it.
   4. `VCC_VOLTAGES[0x02]` decodes to 4000 -- the decode table
      itself is never edited, only the value read from it afterward; and
      the generator carries no `_PAGE_SIZE_BY_PART` attribute at all -- no
@@ -40,6 +41,8 @@ from pathlib import Path
 
 _FA_DIR = Path(__file__).parent.parent
 _DB_FILE = _FA_DIR / "firestarter" / "data" / "chip_database.json"
+
+_OVERRIDES_FILE = _FA_DIR / "tools" / "datasheet_overrides.json"
 
 _BASELINE_FILE = Path(
     os.environ.get(
@@ -59,6 +62,21 @@ _SHIELD_MIN_VCC_MV = 4500
 def _refused_low_vcc(chip: dict) -> bool:
     """True for a 3V row whose VCC the generator decoded from the VPP byte."""
     return _mv(chip["electrical"]["vcc_mv"]) < _SHIELD_MIN_VCC_MV
+
+
+def _sourced_vcc_override_keys() -> set[str]:
+    """`MANUFACTURER/ALIAS` keys whose datasheet sets `electrical.vcc_mv`."""
+    with open(_OVERRIDES_FILE, encoding="utf-8") as f:
+        overrides = json.load(f)
+    return {
+        key
+        for key, entry in overrides.items()
+        if entry["datasheet"] != "UNSOURCED" and "electrical.vcc_mv" in entry["fields"]
+    }
+
+
+def _vcc_from_datasheet(mfr: str, part: str, keys: set[str]) -> bool:
+    return any(f"{mfr}/{alias.strip()}" in keys for alias in part.split(","))
 
 
 # Shared helpers for the real-DB tests.
@@ -196,7 +214,8 @@ def test_exactly_55_chips_moved_4000_to_5000_onto_their_own_vdd():
 
 def test_no_chip_vcc_ever_decreases():
     """No chip's vcc_mv is lower than its own baseline value, except a 3V
-    part that the generator refuses (DECODE-NOTES.md §9.6).
+    part that the generator refuses (DECODE-NOTES.md §9.6), or a row whose
+    vcc_mv a sourced datasheet override sets.
 
     The margin-rail rule cannot violate this by construction (it only ever
     substitutes the higher vdd_mv for the 4000 mV rail), but this test
@@ -205,11 +224,12 @@ def test_no_chip_vcc_ever_decreases():
     current_db = _load_db(_DB_FILE)
     baseline_db = _load_db(_BASELINE_FILE)
     baseline_indexed = _index_baseline(baseline_db)
+    sourced = _sourced_vcc_override_keys()
 
     offenders = []
     for mfr, part, idx, chip in _iter_chips_with_keys(current_db):
         bl_chip = baseline_indexed.get((mfr, part, idx))
-        if bl_chip is None:
+        if bl_chip is None or _vcc_from_datasheet(mfr, part, sourced):
             continue
         bl_vcc_mv = _mv(bl_chip["electrical"]["vcc"])
         cu_vcc_mv = _mv(chip["electrical"]["vcc_mv"])

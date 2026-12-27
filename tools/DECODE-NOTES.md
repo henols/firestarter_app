@@ -405,7 +405,8 @@ With the completed table they decode to 1800 mV. A 1.8 V program rail is not cre
 28C-class parallel EEPROM. These twelve rows therefore keep `vdd_mv: 5000`. Twelve explicit
 entries in `tools/datasheet_overrides.json` hold that value. The `EXEL/XL2804A` entry cites its
 datasheet (`datasheets/Memory_Datasheets/44/XL2804A.pdf`, 5 V-only operation, including write).
-The other eleven are `UNSOURCED`. Index `0x06` stays in the
+The same entry holds its `vcc_mv` at 5000: the decoded 5500 is above the datasheet VCC range,
+5 V ± 5 % (page 4). The other eleven are `UNSOURCED`. Index `0x06` stays in the
 table.
 
 **The VPP byte gives the same kind of value.** `W27E257` has VPP index `0x80`, which decodes to
@@ -472,7 +473,8 @@ index would use the same fallback, with no message.
 have the two equal, and 366 rows have vdd greater. 28 + 373 + 366 = 767, the full filtered
 population. `build_db.py` does not assert this predicate at build time. These counts were measured
 before §9.6. The VPP-byte VCC moves four 3 V rows (28LV64A, M28LV64 and the two M28C64-xxW rows)
-out of the group, so the shipped database has 24 rows with `vdd_mv < vcc_mv`, all at 5500.
+out of the group. The `EXEL/XL2804A` override (§9.3) holds its `vcc_mv` at 5000 and moves one
+more row out, so the shipped database has 23 rows with `vdd_mv < vcc_mv`, all at 5500.
 
 ### 9.5 Limits
 
