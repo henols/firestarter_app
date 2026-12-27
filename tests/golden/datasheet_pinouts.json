@@ -1762,7 +1762,8 @@
       "window": 0,
       "hardware_issue": null,
       "chips": [
-        "AT28C64B"
+        "AT28C64B",
+        "AT28C64B(Non-Standard)"
       ]
     },
     {
@@ -8971,7 +8972,8 @@
       "window": 0,
       "hardware_issue": null,
       "chips": [
-        "X28HC64"
+        "X28HC64",
+        "X28HC64(NonStandard)"
       ]
     }
   ]
