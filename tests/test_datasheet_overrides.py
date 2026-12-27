@@ -76,8 +76,9 @@ twelve held entries are load-bearing, and the vdd/vcc predicate pinned
 against the emitted database:
   19. `test_exactly_twelve_held_0x06_carveout_entries` -- the shipped file
       carries exactly twelve entries whose sole field pair is
-      `electrical.vdd_mv` was 1800 / is 5000, all `UNSOURCED`, all ending
-      in a `Closed by:` sentence, derived from the file rather than
+      `electrical.vdd_mv` was 1800 / is 5000. The XL2804A entry cites its
+      vendored datasheet; every other one is `UNSOURCED` and ends in a
+      `Closed by:` sentence. The set is derived from the file rather than
       hardcoded.
   20. `TestHeldEntryIsLoadBearing` -- a synthetic held entry applied to a
       matching decoded view yields 5000; the same entry with its `is`
@@ -357,8 +358,9 @@ _DATASHEET_OVERRIDES_FILE = Path(
 )
 
 _UNSOURCED = "UNSOURCED"
-_EXPECTED_UNSOURCED_COUNT = 18
+_EXPECTED_UNSOURCED_COUNT = 17
 _EXPECTED_ENTRY_COUNT = 28
+_SOURCED_0x06_ENTRIES = ["EXEL/XL2804A"]
 
 _MBM27C4001_ALIAS_SET = {"MBM27C4001"}
 
@@ -421,11 +423,11 @@ class TestShippedOverrideFileContract:
         held_pair = {"electrical.vdd_mv": {"was": 1800, "is": 5000}}
         held = {k: v for k, v in data.items() if v.get("fields") == held_pair}
         assert len(held) == 12, sorted(held)
-        assert all(v["datasheet"] == _UNSOURCED for v in held.values()), sorted(
-            k for k, v in held.items() if v["datasheet"] != _UNSOURCED
-        )
-        assert all("Closed by:" in v["note"] for v in held.values()), sorted(
-            k for k, v in held.items() if "Closed by:" not in v["note"]
+        sourced = sorted(k for k, v in held.items() if v["datasheet"] != _UNSOURCED)
+        assert sourced == _SOURCED_0x06_ENTRIES, sourced
+        unsourced = {k: v for k, v in held.items() if v["datasheet"] == _UNSOURCED}
+        assert all("Closed by:" in v["note"] for v in unsourced.values()), sorted(
+            k for k, v in unsourced.items() if "Closed by:" not in v["note"]
         )
 
 

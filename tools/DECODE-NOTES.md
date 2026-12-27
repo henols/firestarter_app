@@ -403,7 +403,9 @@ deleted. This section holds the correct provenance.
 Twelve rows have voltage word `0x64xx`: seven EXEL, three ST and two SGS-THOMSON 28C-class parts.
 With the completed table they decode to 1800 mV. A 1.8 V program rail is not credible for a 5 V
 28C-class parallel EEPROM. These twelve rows therefore keep `vdd_mv: 5000`. Twelve explicit
-`UNSOURCED` entries in `tools/datasheet_overrides.json` hold that value. Index `0x06` stays in the
+entries in `tools/datasheet_overrides.json` hold that value. The `EXEL/XL2804A` entry cites its
+datasheet (`datasheets/Memory_Datasheets/44/XL2804A.pdf`, 5 V-only operation, including write).
+The other eleven are `UNSOURCED`. Index `0x06` stays in the
 table.
 
 **The VPP byte gives the same kind of value.** `W27E257` has VPP index `0x80`, which decodes to
