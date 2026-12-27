@@ -283,6 +283,14 @@ Row,Document,PDF pages,Source
 48,48/28C64A.pdf,10,https://ww1.microchip.com/downloads/en/DeviceDoc/11109K.pdf
 48,48/AT28HC256.pdf,32,"https://ww1.microchip.com/downloads/aemDocuments/documents/MPD/ProductDocuments/DataSheets/AT28HC256-256-Kbit-32,768x8-High-Speed-Parallel-EEPROM-DS20006428.pdf"
 48,48/AT28HC64B.pdf,33,https://ww1.microchip.com/downloads/aemDocuments/documents/MPD/ProductDocuments/DataSheets/AT28HC64B-AT28HC64BF-64-Kbit-Industrial-High-Speed-Parallel-EEPROM-Page-Write-Software-Data-Protection-DS20006473.pdf
+48,48/AT28C16F.pdf,10,https://bitsavers.org/components/atmel/_dataBooks/1990_Atmel_Data_Book.pdf#page=130
+48,48/AT28C17F.pdf,10,https://bitsavers.org/components/atmel/_dataBooks/1990_Atmel_Data_Book.pdf#page=140
+48,48/AT28C64F.pdf,12,https://bitsavers.org/components/atmel/_dataBooks/1990_Atmel_Data_Book.pdf#page=150
+48,48/AT28HC16.pdf,12,https://bitsavers.org/components/atmel/_dataBooks/1990_Atmel_Data_Book.pdf#page=82
+48,48/AT28HC256L.pdf,14,https://bitsavers.org/components/atmel/_dataBooks/1990_Atmel_Data_Book.pdf#page=106
+48,48/AT28HC64.pdf,12,https://bitsavers.org/components/atmel/_dataBooks/1990_Atmel_Data_Book.pdf#page=94
+48,48/AT28MC010.pdf,10,https://bitsavers.org/components/atmel/_dataBooks/1990_Atmel_Data_Book.pdf#page=184
+48,48/AT28PC64.pdf,10,https://bitsavers.org/components/atmel/_dataBooks/1990_Atmel_Data_Book.pdf#page=162
 48,48/X28HC64.pdf,18,https://www.renesas.com/us/en/document/dst/x28hc64-datasheet
 48,48/X2816B.pdf,9,https://bitsavers.org/components/xicor/1990_Xicor_Data_Book.pdf#page=174
 48,48/X2816C.pdf,9,https://bitsavers.org/components/xicor/1990_Xicor_Data_Book.pdf#page=184
