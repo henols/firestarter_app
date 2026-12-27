@@ -1700,7 +1700,7 @@
     },
     {
       "id": "AT28C64",
-      "cite": "AT28C64, AT28C64E: Memory_Datasheets/33/AT28C64.pdf p.1 Pin Configurations (PDIP, SOIC); AT28C64F: Memory_Datasheets/48/AT28C64F.pdf p.1 Pin Configurations; CAT28C65: Memory_Datasheets/48/CAT28C65A.pdf p.2 Pin Configuration (DIP Package); KM28C65A: Memory_Datasheets/48/KM28C64A.pdf p.1 Pin Configuration; M28C64, M28C64A: Memory_Datasheets/48/M28C64.pdf p.2 Figure 2A DIP Connections",
+      "cite": "AT28C64, AT28C64E: Memory_Datasheets/33/AT28C64.pdf p.1 Pin Configurations (PDIP, SOIC); AT28C64F: Memory_Datasheets/48/AT28C64F.pdf p.1 Pin Configurations; CAT28C65 (inferred: no sheet prints this name; it is taken as the CAT28C65A that Memory_Datasheets/48/CAT28C65A.pdf prints): Memory_Datasheets/48/CAT28C65A.pdf p.2 Pin Configuration (DIP Package); KM28C65A: Memory_Datasheets/48/KM28C64A.pdf p.1 Pin Configuration; M28C64: Memory_Datasheets/48/M28C64.pdf p.2 Figure 2A DIP Connections; M28C64A (inferred: no sheet prints this name; it is taken as the M28C64-A that the same sheet prints on p.1 and p.6): Memory_Datasheets/48/M28C64.pdf p.2 Figure 2A DIP Connections",
       "pins": [
         "RDY/BUSY",
         "A12",
