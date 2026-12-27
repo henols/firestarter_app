@@ -1523,7 +1523,8 @@
       "hardware_issue": null,
       "chips": [
         "AT28C010",
-        "AT28C010E"
+        "AT28C010E",
+        "CAT28C010"
       ]
     },
     {
@@ -1603,7 +1604,8 @@
       "chips": [
         "AT28C16",
         "AT28C16E",
-        "AT28C16F"
+        "AT28C16F",
+        "CAT28C16A"
       ]
     },
     {
@@ -1644,7 +1646,8 @@
       "chips": [
         "AT28C17",
         "AT28C17E",
-        "AT28C17F"
+        "AT28C17F",
+        "CAT28C17A"
       ]
     },
     {
@@ -1726,7 +1729,8 @@
       "chips": [
         "AT28C64",
         "AT28C64E",
-        "AT28C64F"
+        "AT28C64F",
+        "CAT28C65"
       ]
     },
     {
@@ -2681,7 +2685,8 @@
       "window": 0,
       "hardware_issue": null,
       "chips": [
-        "CAT28C256"
+        "CAT28C256",
+        "CAT28C257"
       ]
     },
     {
@@ -2763,6 +2768,7 @@
       "window": 0,
       "hardware_issue": null,
       "chips": [
+        "CAT28C64A",
         "CAT28C64B"
       ]
     },
