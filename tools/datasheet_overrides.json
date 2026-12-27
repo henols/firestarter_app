@@ -7,9 +7,10 @@
     }
   },
   "EXEL/XL2804A": {
-    "datasheet": "UNSOURCED",
-    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the XL2804A, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No EXEL datasheet for the XL2804A is vendored in this repository. Closed by: EXEL's own datasheet for the XL2804A, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/44/XL2804A.pdf",
+    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. The datasheet gives one supply for all modes: page 1 lists 5 Volt-only Operation, Including Write, and page 4 gives the DC characteristics at VCC = 5 V +/- 5 %. The program rail is therefore 5000 mV. The decoded vcc_mv of 5500 is a programmer rail index, not the part supply, and lies above the 5.25 V maximum of that range; the operating VCC is the 5000 mV nominal.",
     "fields": {
+      "electrical.vcc_mv": { "was": 5500, "is": 5000 },
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
     }
   },

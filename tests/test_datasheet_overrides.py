@@ -76,8 +76,9 @@ twelve held entries are load-bearing, and the vdd/vcc predicate pinned
 against the emitted database:
   19. `test_exactly_twelve_held_0x06_carveout_entries` -- the shipped file
       carries exactly twelve entries whose sole field pair is
-      `electrical.vdd_mv` was 1800 / is 5000, all `UNSOURCED`, all ending
-      in a `Closed by:` sentence, derived from the file rather than
+      `electrical.vdd_mv` was 1800 / is 5000. The XL2804A entry cites its
+      vendored datasheet; every other one is `UNSOURCED` and ends in a
+      `Closed by:` sentence. The set is derived from the file rather than
       hardcoded.
   20. `TestHeldEntryIsLoadBearing` -- a synthetic held entry applied to a
       matching decoded view yields 5000; the same entry with its `is`
@@ -357,8 +358,9 @@ _DATASHEET_OVERRIDES_FILE = Path(
 )
 
 _UNSOURCED = "UNSOURCED"
-_EXPECTED_UNSOURCED_COUNT = 18
+_EXPECTED_UNSOURCED_COUNT = 17
 _EXPECTED_ENTRY_COUNT = 28
+_SOURCED_0x06_ENTRIES = ["EXEL/XL2804A"]
 
 _MBM27C4001_ALIAS_SET = {"MBM27C4001"}
 
@@ -418,14 +420,18 @@ class TestShippedOverrideFileContract:
     def test_exactly_twelve_held_0x06_carveout_entries(self):
         with open(_DATASHEET_OVERRIDES_FILE, encoding="utf-8") as f:
             data = json.load(f)
-        held_pair = {"electrical.vdd_mv": {"was": 1800, "is": 5000}}
-        held = {k: v for k, v in data.items() if v.get("fields") == held_pair}
+        held_pair = {"was": 1800, "is": 5000}
+        held = {
+            k: v
+            for k, v in data.items()
+            if v.get("fields", {}).get("electrical.vdd_mv") == held_pair
+        }
         assert len(held) == 12, sorted(held)
-        assert all(v["datasheet"] == _UNSOURCED for v in held.values()), sorted(
-            k for k, v in held.items() if v["datasheet"] != _UNSOURCED
-        )
-        assert all("Closed by:" in v["note"] for v in held.values()), sorted(
-            k for k, v in held.items() if "Closed by:" not in v["note"]
+        sourced = sorted(k for k, v in held.items() if v["datasheet"] != _UNSOURCED)
+        assert sourced == _SOURCED_0x06_ENTRIES, sourced
+        unsourced = {k: v for k, v in held.items() if v["datasheet"] == _UNSOURCED}
+        assert all("Closed by:" in v["note"] for v in unsourced.values()), sorted(
+            k for k, v in unsourced.items() if "Closed by:" not in v["note"]
         )
 
 
@@ -473,7 +479,7 @@ class TestVddBelowVccPredicate:
     value hangs off this predicate -- this is a test, not a build-time
     assertion."""
 
-    def test_the_24_row_group_is_exact_and_matches_the_5500_rail(self):
+    def test_the_23_row_group_is_exact_and_matches_the_5500_rail(self):
         with open(
             _APP_ROOT / "firestarter" / "data" / "chip_database.json",
             encoding="utf-8",
@@ -484,8 +490,9 @@ class TestVddBelowVccPredicate:
             r for r in rows if r["electrical"]["vdd_mv"] < r["electrical"]["vcc_mv"]
         ]
         at_5500 = [r for r in rows if r["electrical"]["vcc_mv"] == 5500]
-        # 24: the 3V 28LV64A, M28LV64 and M28C64-xxW rows carry 3300.
-        assert len(below) == 24, len(below)
+        # 23: the 3V 28LV64A, M28LV64 and M28C64-xxW rows carry 3300, and the
+        # EXEL/XL2804A override holds vcc_mv at its datasheet 5000.
+        assert len(below) == 23, len(below)
         assert {id(r) for r in below} == {id(r) for r in at_5500}, (
             len(below),
             len(at_5500),

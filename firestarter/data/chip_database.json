@@ -5002,7 +5002,7 @@
         "pin_count": 24,
         "size_bytes": 512,
         "type": "EEPROM",
-        "vcc_mv": 5500,
+        "vcc_mv": 5000,
         "vdd_mv": 5000
       },
       "part_number": "XL2804A",

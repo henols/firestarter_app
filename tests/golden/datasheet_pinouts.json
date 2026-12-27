@@ -1530,6 +1530,43 @@
       ]
     },
     {
+      "id": "AT28C04",
+      "cite": "Memory_Datasheets/44/AT28C04.pdf p.1 Pin Configurations (DIP), p.9 Ordering Information (AT28C04E, AT28C04F)",
+      "pins": [
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "NC",
+        "OE",
+        "WE",
+        "NC",
+        "A8",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "AT28C04",
+        "AT28C04E",
+        "AT28C04F"
+      ]
+    },
+    {
       "id": "AT28C040",
       "cite": "Memory_Datasheets/31/AT28C040.pdf p.1 Pin Configurations (Side Braze)",
       "pins": [
@@ -9624,6 +9661,41 @@
       "chips": [
         "X28HC64",
         "X28HC64(NonStandard)"
+      ]
+    },
+    {
+      "id": "XL2804A",
+      "cite": "Memory_Datasheets/44/XL2804A.pdf p.1 Pin Configuration (24 Pin PDIP)",
+      "pins": [
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "NC",
+        "OE",
+        "WE",
+        "NC",
+        "A8",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "XL2804A"
       ]
     }
   ]
