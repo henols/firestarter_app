@@ -37,8 +37,9 @@ Sources:
     toward the ZIF socket goes to socket pin 25 (24-pin pin 21).
   - Rev 2.0/2.1: two positions. The "Closed" destination is inferred to be socket pin 3, but no one
     has measured it. The entries that depend on it have `probe_pending=True`.
-- Rev 2.x socket pin 30: the upstream Rev 2.0, 2.1 and 2.3 KiCad PCB files, which have the same
-  net. No jumper reaches socket pin 30. Q10 (MMBT3906, emitter on +5 V) drives it high while the
+- Rev 2.x socket pin 30: the Rev 2.1 and Rev 2.3 schematics,
+  `datasheets/Memory_Datasheets/07/RURP_Rev2.1.kicad_sch` and `RURP_Rev2.3.kicad_sch`, which have
+  the same circuit. No jumper reaches socket pin 30. Q10 (MMBT3906, emitter on +5 V) drives it high while the
   A17 net (U4 pin 15, bus line 20) is high, through R22 and Q9 (MMBT3904). Otherwise R18 (4k7)
   pulls it to GND.
 """
@@ -527,8 +528,9 @@ JUMPER_TABLE: Mapping[str, JumperEntry] = {
         rev20_jp4=Jp4Rev20.OPEN,
         rev22_jp4=Jp4Rev22.NO_JUMPER,
     ),
-    # The DIP32_SRAM_CS2 settings. The pin map drives no bus line 20, so the A17 net stays low
-    # and socket pin 30 stays low: on Rev 0/1 through JP2, on Rev 2.x through R18.
+    # The 128K 0x0E NVRAM rows use the same jumpers as DIP32_SRAM_CS2. The pin map drives no bus
+    # line 20, so the A17 net stays low and socket pin 30 stays low: on Rev 0/1 through JP2, on
+    # Rev 2.x through R18.
     "DIP32_NVRAM_128K": JumperEntry(
         vpp_lands=VppLanding.NONE,
         pin1_signal="NC",
