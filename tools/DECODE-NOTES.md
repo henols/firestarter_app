@@ -401,13 +401,22 @@ deleted. This section holds the correct provenance.
 ### 9.3 The twelve rows at vdd index `0x06`
 
 Twelve rows have voltage word `0x64xx`: seven EXEL, three ST and two SGS-THOMSON 28C-class parts.
-With the completed table they decode to 1800 mV. A 1.8 V program rail is not credible for a 5 V
-28C-class parallel EEPROM. These twelve rows therefore keep `vdd_mv: 5000`. Twelve explicit
-entries in `tools/datasheet_overrides.json` hold that value. The `EXEL/XL2804A` entry cites its
-datasheet (`datasheets/Memory_Datasheets/44/XL2804A.pdf`, 5 V-only operation, including write).
-The same entry holds its `vcc_mv` at 5000: the decoded 5500 is above the datasheet VCC range,
-5 V ± 5 % (page 4). The other eleven are `UNSOURCED`. Index `0x06` stays in the
-table.
+With the completed table they decode to 1800 mV. A 1.8 V program rail is not credible for a 28C-class
+parallel EEPROM. Twelve explicit entries in `tools/datasheet_overrides.json` replace the value.
+Index `0x06` stays in the table.
+
+- Ten rows are 5 V parts and get `vdd_mv: 5000`. Seven of them cite a vendored datasheet that
+  gives 5 V-only operation, including write: `EXEL/XL2804A` (`44/XL2804A.pdf`), `EXEL/XL2816A`,
+  `EXEL/XLE28C16B`, `EXEL/XLE28C64B`, `EXEL/XLE28C256` (`48/XL2816A.pdf`, `48/XL28C16B.pdf`,
+  `48/XL28C64B.pdf`, `48/XL28C256.pdf`), and `ST/M28C64` and `SGS-THOMSON/M28C64`
+  (`48/M28C64.pdf`, 4.5-5.5 V). The paths are under `datasheets/Memory_Datasheets/`.
+- `EXEL/XL2804A` also holds `vcc_mv` at 5000: its datasheet gives VCC 5 V ± 5 % (page 4), and
+  the decoded 5500 is above that range. The other rows keep 5500. The `XL2816A` row also carries
+  the `XLE28C16A` and `XLS28C16A` names, and the XL28C16A datasheet gives 5 V ± 10 %.
+- `EXEL/XLE2865A`, `EXEL/XLE28C64A` and `ST/M28LV64` are `UNSOURCED`. No datasheet for these
+  parts was found. `ST/M28LV64` is a low-voltage part, so its 5000 makes no claim about the part.
+- The two `M28C64-xxW` rows (`ST`, `SGS-THOMSON`) are the 2.7-3.6 V variant of `48/M28C64.pdf`.
+  Their entries give `vdd_mv: 3300`, the same value as their `vcc_mv`.
 
 **The VPP byte gives the same kind of value.** `W27E257` has VPP index `0x80`, which decodes to
 13500 mV. Its datasheet (`datasheets/W27E257.pdf`, Revision A3, page 7) gives a program voltage of
@@ -455,8 +464,8 @@ more. The field records what the model can select, and it clamps there.
 **The edge case and the dead branch.** `xg_vpp_voltages[]` has two indices above `0xF0`:
 `0xF1` = 25000 and `0xF2` = 21000.
 
-- These are the same two values as the `is` values of the six `UNSOURCED` NMOS entries in
-  `tools/datasheet_overrides.json`. Those entries came from a different source.
+- These are the same two values as the `is` values of the NMOS 2716/2732 entries in
+  `tools/datasheet_overrides.json`. Those entries cite the part datasheets, not this table.
 - No filtered row has `0xF1` or `0xF2` today. A regeneration with the completed table gives the
   same database, byte for byte.
 - No test can reach either branch until upstream adds an `infoic.xml` row with one of these low
@@ -686,14 +695,14 @@ The filter is every row with `electrical.vpp_mv` at 18000 mV or more. The map is
 | drop-resistor | 18000 mV | MITSUBISHI | M5M27C128 | 0x07 | DIP28_27128 | Upstream decode, `0xF0` saturation, as above. |
 | drop-resistor | 18000 mV | NEC | UPD2764,UPD2764C,UPD2764D | 0x07 | DIP28_2764 | Upstream decode, `0xF0` saturation, as above. |
 | drop-resistor | 18000 mV | TI | TMS2764 | 0x07 | DIP28_2764 | Upstream decode, `0xF0` saturation, as above. |
-| direct-vpe | 25000 mV | INTEL | 2732,2732A,M2732,M2732A | 0x0B | DIP24_2732 | An `UNSOURCED` entry in `tools/datasheet_overrides.json` holds it. No datasheet citation. |
-| direct-vpe | 25000 mV | INTEL | M2716,M2716M | 0x0B | DIP24_2716 | An `UNSOURCED` override entry holds it. No datasheet citation. |
-| direct-vpe | 25000 mV | SGS-THOMSON | ETC2716,M2716 | 0x0B | DIP24_2716 | An `UNSOURCED` override entry holds it. No datasheet citation. |
-| direct-vpe | 25000 mV | ST | ETC2716,M2716 | 0x0B | DIP24_2716 | An `UNSOURCED` override entry holds it. No datasheet citation. |
+| direct-vpe | 25000 mV | INTEL | 2732,2732A,M2732,M2732A | 0x0B | DIP24_2732 | Changed from the Intel 2732 datasheet (`Memory_Datasheets/30/2732.pdf` p. 6), 18000 → 25000. Right for the 2732 and M2732 only: the 2732A programs at 21 V, absolute maximum 22 V (`Memory_Datasheets/30/M2732A.pdf` pp. 3, 6). |
+| direct-vpe | 25000 mV | INTEL | M2716,M2716M | 0x0B | DIP24_2716 | Changed from its datasheet (`Memory_Datasheets/47/M2716M.pdf` p. 6), 18000 → 25000. |
+| direct-vpe | 25000 mV | SGS-THOMSON | ETC2716,M2716 | 0x0B | DIP24_2716 | Changed from its datasheet (`Memory_Datasheets/47/M2716.pdf` pp. 1, 6), 18000 → 25000. |
+| direct-vpe | 25000 mV | ST | ETC2716,M2716 | 0x0B | DIP24_2716 | Changed from its datasheet (`Memory_Datasheets/47/M2716.pdf` pp. 1, 6), 18000 → 25000. |
 | direct-vpe | 25000 mV | TEXAS INSTRUMENTS | 2516 | 0x0B | DIP24_2716 | Hardcoded in the supplement (`tools/extra_chips.json`), `UNVERIFIED`, no write proof. Not from the decode or the override file. |
 | direct-vpe | 25000 mV | TEXAS INSTRUMENTS | 2532 | 0x0B | DIP24_2532 | Hardcoded in the supplement (`tools/extra_chips.json`), `UNVERIFIED`, no write proof. Not from the decode or the override file. `resolve_chip` refuses it: the shield drives its pin 18 (A11) as CE. |
-| direct-vpe | 21000 mV | SGS-THOMSON | M2732A | 0x0B | DIP24_2732 | An `UNSOURCED` override entry holds it. No datasheet citation. |
-| direct-vpe | 21000 mV | ST | M2732A | 0x0B | DIP24_2732 | An `UNSOURCED` override entry holds it. No datasheet citation. |
+| direct-vpe | 21000 mV | SGS-THOMSON | M2732A | 0x0B | DIP24_2732 | Changed from its datasheet (`Memory_Datasheets/30/M2732A.pdf` pp. 3, 6), 18000 → 21000. |
+| direct-vpe | 21000 mV | ST | M2732A | 0x0B | DIP24_2732 | Changed from its datasheet (`Memory_Datasheets/30/M2732A.pdf` pp. 3, 6), 18000 → 21000. |
 | direct-vpe | 18000 mV | AMD | AM2716 | 0x0B | DIP24_2716 | Upstream decode, `0xF0` saturation, as above. |
 | direct-vpe | 18000 mV | AMD | AM2732,AM2732A | 0x0B | DIP24_2732 | Upstream decode, `0xF0` saturation, as above. |
 | direct-vpe | 18000 mV | FAIRCHILD | NMC27C16 | 0x0B | DIP24_2716 | Upstream decode, `0xF0` saturation, as above. |

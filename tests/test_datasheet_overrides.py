@@ -72,11 +72,11 @@ The two whole-file legs, the sort gate and the type check:
       correctly-shaped multi-entry file loads cleanly.
 
 The 0x06 carve-out structural check, the planted-mutation proof that the
-twelve held entries are load-bearing, and the vdd/vcc predicate pinned
+held entries are load-bearing, and the vdd/vcc predicate pinned
 against the emitted database:
-  19. `test_exactly_twelve_held_0x06_carveout_entries` -- the shipped file
-      carries exactly twelve entries whose sole field pair is
-      `electrical.vdd_mv` was 1800 / is 5000. The XL2804A entry cites its
+  19. `test_exactly_ten_held_0x06_carveout_entries` -- the shipped file
+      carries exactly ten entries whose `electrical.vdd_mv` pair is
+      was 1800 / is 5000. The entries in `_SOURCED_0x06_ENTRIES` cite a
       vendored datasheet; every other one is `UNSOURCED` and ends in a
       `Closed by:` sentence. The set is derived from the file rather than
       hardcoded.
@@ -85,7 +85,7 @@ against the emitted database:
       mutated yields the mutated value instead, proving the emitted number
       tracks the entry rather than merely agreeing with it; applied to a
       non-matching decoded view it raises, naming the stale pair.
-  21. `TestVddBelowVccPredicate` -- over the emitted database, exactly 24
+  21. `TestVddBelowVccPredicate` -- over the emitted database, exactly 23
       rows have `vdd_mv` strictly below `vcc_mv`, that set equals the
       `vcc_mv == 5500` set, and the three buckets (below/equal/above)
       partition the whole row population with none left uncounted. This is
@@ -358,9 +358,17 @@ _DATASHEET_OVERRIDES_FILE = Path(
 )
 
 _UNSOURCED = "UNSOURCED"
-_EXPECTED_UNSOURCED_COUNT = 17
+_EXPECTED_UNSOURCED_COUNT = 3
 _EXPECTED_ENTRY_COUNT = 28
-_SOURCED_0x06_ENTRIES = ["EXEL/XL2804A"]
+_SOURCED_0x06_ENTRIES = [
+    "EXEL/XL2804A",
+    "EXEL/XL2816A",
+    "EXEL/XLE28C16B",
+    "EXEL/XLE28C256",
+    "EXEL/XLE28C64B",
+    "SGS-THOMSON/M28C64",
+    "ST/M28C64",
+]
 
 _MBM27C4001_ALIAS_SET = {"MBM27C4001"}
 
@@ -417,7 +425,7 @@ class TestShippedOverrideFileContract:
             data = json.load(f)
         assert len(data) == _EXPECTED_ENTRY_COUNT, sorted(data)
 
-    def test_exactly_twelve_held_0x06_carveout_entries(self):
+    def test_exactly_ten_held_0x06_carveout_entries(self):
         with open(_DATASHEET_OVERRIDES_FILE, encoding="utf-8") as f:
             data = json.load(f)
         held_pair = {"was": 1800, "is": 5000}
@@ -426,7 +434,7 @@ class TestShippedOverrideFileContract:
             for k, v in data.items()
             if v.get("fields", {}).get("electrical.vdd_mv") == held_pair
         }
-        assert len(held) == 12, sorted(held)
+        assert len(held) == 10, sorted(held)
         sourced = sorted(k for k, v in held.items() if v["datasheet"] != _UNSOURCED)
         assert sourced == _SOURCED_0x06_ENTRIES, sourced
         unsourced = {k: v for k, v in held.items() if v["datasheet"] == _UNSOURCED}
@@ -441,7 +449,7 @@ _HELD_FIELDS = {"electrical.vdd_mv": {"was": 1800, "is": 5000}}
 
 
 class TestHeldEntryIsLoadBearing:
-    """A planted-mutation proof that the 12 held override entries actually
+    """A planted-mutation proof that the held override entries actually
     do the work, rather than merely coinciding with a value the decode
     happens to already hold."""
 
