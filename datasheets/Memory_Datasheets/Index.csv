@@ -197,6 +197,7 @@ Row,Document,PDF pages,Source
 47,47/FM18W08.pdf,18,https://www.infineon.com/dgdl/Infineon-FM18W08_256-Kbit_(32_K_8)_Wide_Voltage_Bytewide_F-RAM_Memory-DataSheet-v06_00-EN.pdf?fileId=8ac78c8c7d0d8da4017d0ec89b424117
 47,47/FM27C010.pdf,10,https://datasheet4u.com/datasheets/Fairchild-Semiconductor/FM27C010/1168472
 47,47/FM27C040.pdf,11,https://datasheet4u.com/datasheets/Fairchild-Semiconductor/FM27C040/1168473
+47,47/HN27C101AG.pdf,18,https://www.datasheetarchive.com/datasheet/HN27C101AG/Hitachi-Semiconductor?term=hn27c101ag&version=1
 47,47/HN27C101G.pdf,8,https://datasheet4u.com/datasheets/Hitachi/HN27C101G/501267
 47,47/HN27C4001.pdf,14,https://datasheet4u.com/datasheets/Hitachi/HN27C4001/544011
 47,47/HN482764G.pdf,5,https://www.datasheetarchive.com/datasheet/HN482764G/Hitachi-Semiconductor?term=HN482764&version=3
@@ -204,6 +205,9 @@ Row,Document,PDF pages,Source
 47,47/HT27C020.pdf,15,https://datasheet4u.com/datasheets/Holtek/HT27C020/170504
 47,47/HT27C040.pdf,9,https://datasheet4u.com/datasheets/Holtek/HT27C040/509059
 47,47/I27C010.pdf,11,https://datasheet4u.com/datasheets/Intel/27C010/674570
+47,47/I27C020.pdf,10,https://bitsavers.trailing-edge.com/components/intel/_dataBooks/1991_Intel_Memory_Products.pdf#page=403
+47,47/I27C040.pdf,10,https://bitsavers.trailing-edge.com/components/intel/_dataBooks/1991_Intel_Memory_Products.pdf#page=413
+47,47/IS27HC010.pdf,12,https://www.datasheetarchive.com/datasheet/IS27HC010/Integrated-Silicon-Solution?term=is27hc010&version=1
 47,47/LST28002.pdf,21,https://www.datasheetarchive.com/datasheet/LST28002?term=lst28002&id=b507000ea57c7fe2
 47,47/M2716.pdf,10,https://www.datasheetarchive.com/datasheet/M2716/STMicroelectronics?term=M2716&version=1
 47,47/M2716M.pdf,7,https://www.datasheetarchive.com/datasheet/M2716/Intel?term=M2716&version=2
@@ -232,6 +236,7 @@ Row,Document,PDF pages,Source
 47,47/M48Z512.pdf,11,https://www.datasheetarchive.com/datasheet/M48Z512Y-120PL1/STMicroelectronics?term=m48z512y&version=2
 47,47/M48Z58.pdf,21,https://www.st.com/resource/en/datasheet/m48z58.pdf
 47,47/MBM2732A.pdf,6,https://www.datasheetarchive.com/datasheet/MBM2732A-20/Fujitsu?term=MBM2732A&version=2
+47,47/MSM27C2000.pdf,7,https://bitsavers.trailing-edge.com/components/oki/_dataBooks/1990_OKI_Memory_Data_Book.pdf#page=554
 47,47/MSM27C201.pdf,12,https://datasheet4u.com/datasheets/OKI/MSM27C201CZ/547668
 47,47/MSM27C401.pdf,14,https://datasheet4u.com/datasheets/OKI/MSM27C401CZ/547664
 47,47/MX27C1000.pdf,12,http://www.bitsavers.org/components/macronix/1993_Macronix_Memory_Data_Book.pdf
@@ -246,6 +251,7 @@ Row,Document,PDF pages,Source
 47,47/NM27C020.pdf,14,https://datasheet4u.com/datasheets/Fairchild-Semiconductor/NM27C020/455470
 47,47/NM27C040.pdf,11,https://www.futurlec.com/Datasheet/Memory/27C040.pdf
 47,47/NM27LV010.pdf,10,https://datasheet4u.com/datasheets/Fairchild-Semiconductor/NM27LV010/455480
+47,47/NM27P040.pdf,11,https://www.datasheetarchive.com/datasheet/NM27P040/National-Semiconductor?term=nm27p040&version=1
 47,47/NMC2732.pdf,6,https://www.datasheetarchive.com/datasheet/NMC2732Q/National-Semiconductor?term=NMC2732&version=1
 47,47/NMC27C32.pdf,8,https://www.datasheetarchive.com/datasheet/NMC27C32-30/National-Semiconductor?term=NMC27C32&version=2
 47,47/PM29F004.pdf,23,https://www.datasheetarchive.com/datasheet/Pm29F004B-55PC/Programmable-Microelectronics?term=pm29f004&version=1
@@ -258,6 +264,7 @@ Row,Document,PDF pages,Source
 47,47/SST29EE512.pdf,27,https://www.datasheetarchive.com/datasheet/SST29EE512/Silicon-Storage-Technology?term=SST29EE512&version=1
 47,47/SST39SF010.pdf,23,https://www.datasheetarchive.com/datasheet/SST39SF010/Silicon-Storage-Technology?term=sst39sf010&version=1
 47,47/SST39SF020.pdf,24,https://www.datasheetarchive.com/datasheet/SST39SF020-70-4C-N/Silicon-Storage-Technology?term=sst39sf020&version=1
+47,47/TMS27C010.pdf,12,https://bitsavers.trailing-edge.com/components/ti/_dataBooks/1989_TI_MOS_Memory_Data_Book.pdf#page=415
 47,47/TMS27C010A.pdf,13,https://dosdays.co.uk/media/texas_instruments/TMS27C010_Datasheet.pdf
 47,47/TMS27C020.pdf,15,https://www.farnell.com/datasheets/93495.pdf
 47,47/TMS27C040.pdf,12,https://datasheet.octopart.com/TMS27C04012JL-Texas-Instruments-datasheet-114611.pdf

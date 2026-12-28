@@ -89,6 +89,22 @@
       "electrical.vdd_mv": { "was": 5500, "is": 6000 }
     }
   },
+  "INTEL/27C020": {
+    "datasheet": "datasheets/Memory_Datasheets/47/I27C020.pdf",
+    "note": "Intel 27C020 (290226), p.9 DC Programming Characteristics: VPP 12.5/12.75/13.0 V and VCP 6.0/6.25/6.5 V during Quick-Pulse Programming (p.8 Figure 4). The decoded 12.0 V is below the VPP minimum.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12750 },
+      "electrical.vdd_mv": { "was": 5500, "is": 6250 }
+    }
+  },
+  "INTEL/27C040": {
+    "datasheet": "datasheets/Memory_Datasheets/47/I27C040.pdf",
+    "note": "Intel 27C040 (290239), p.9 DC Programming Characteristics: VPP 12.5/12.75/13.0 V and VCP 6.0/6.25/6.5 V during Quick-Pulse Programming (p.8 Figure 3). The decoded 12.0 V is below the VPP minimum.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12750 },
+      "electrical.vdd_mv": { "was": 5500, "is": 6250 }
+    }
+  },
   "INTEL/M2716": {
     "datasheet": "UNSOURCED",
     "note": "Value 25000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, whose own comment cited an Intel datasheet for 25V VPP on the Intel NMOS 2716. No Intel datasheet for the 2716 is vendored in this repository, so that citation cannot be verified here. Closed by: Intel's own 2716 datasheet, vendored and git-tracked under datasheets/.",
@@ -101,6 +117,14 @@
     "note": "Value 25000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, whose own comment cited an Intel datasheet for 25V VPP on the Intel NMOS 2732. No Intel datasheet for the 2732 is vendored in this repository, so that citation cannot be verified here. Closed by: Intel's own 2732 datasheet, vendored and git-tracked under datasheets/.",
     "fields": {
       "electrical.vpp_mv": { "was": 18000, "is": 25000 }
+    }
+  },
+  "ISSI/IS27HC010": {
+    "datasheet": "datasheets/Memory_Datasheets/47/IS27HC010.pdf",
+    "note": "ISSI IS27HC010: p.3 programs at VPP 12.75 V +/- 0.25 V and VCC 6.25 V; p.8 DC Programming Characteristics give VPP 12.5-13.0 V and VCC 6.0-6.5 V. p.4 Note 5 says the IS27HC010 uses the same write algorithm as the IS27C010, which shares this row. The decoded 12.0 V is below the VPP minimum.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12750 },
+      "electrical.vdd_mv": { "was": 5500, "is": 6250 }
     }
   },
   "NEC/UPD27128": {
@@ -119,6 +143,13 @@
       "programming.pulse_duration_us": { "was": 200, "is": 1000 },
       "electrical.vpp_mv": { "was": 12000, "is": 21000 },
       "electrical.vdd_mv": { "was": 5500, "is": 6000 }
+    }
+  },
+  "NSC/NM27P040": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NM27P040.pdf",
+    "note": "National NM27P040 (TL/D/11367): p.6 Programming Characteristics give VCC 6.0/6.25/6.5 V during programming; p.7 Figure 1 and p.8 Table I program at VCC 6.25 V. The decoded 5.5 V is below the programming VCC minimum. The row VPP 13.0 V is inside the 12.5-13.0 V range of p.6.",
+    "fields": {
+      "electrical.vdd_mv": { "was": 5500, "is": 6250 }
     }
   },
   "RAMTRON/FM16W08": {
@@ -192,6 +223,14 @@
     "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. This part is a low-voltage (LV) EEPROM, so this entry makes no claim that 5 V is right for it -- only that 1.8 V is not credible for a low-voltage part either, and that the 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No ST datasheet for the M28LV64 is vendored in this repository. Closed by: ST's own datasheet for the M28LV64, vendored and git-tracked under datasheets/.",
     "fields": {
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
+    }
+  },
+  "TI/TMS27C010": {
+    "datasheet": "datasheets/Memory_Datasheets/47/TMS27C010.pdf",
+    "note": "TI TMS27C010 (Advance Information, January 1988): p.3 and p.7 Note 3 give VPP 12.5 V +/- 0.25 V and VCC 6.5 V during programming; p.9 gives tw(PGM) 0.45/0.5/0.55 ms. The decoded 12.0 V is below the VPP minimum and the decoded 200 us is below the pulse minimum.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12500 },
+      "programming.pulse_duration_us": { "was": 200, "is": 500 }
     }
   },
   "WINBOND/W27E257": {
