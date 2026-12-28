@@ -9299,7 +9299,7 @@
       "nc_pins": [
         30
       ],
-      "part_number": "M5M28F101,M5M28F101A",
+      "part_number": "M5M28F101",
       "pinout": "DIP32_28F020",
       "programming": {
         "algorithm": 16,
@@ -11474,27 +11474,6 @@
     {
       "electrical": {
         "pin_count": 32,
-        "size_bytes": 262144,
-        "type": "Flash/EEPROM",
-        "vcc_mv": 5000,
-        "vdd_mv": 5000,
-        "vpp_mv": 12000
-      },
-      "part_number": "M28F201",
-      "pinout": "DIP32_28F020",
-      "programming": {
-        "algorithm": 16,
-        "chip_id_check": true,
-        "chip_id_value": "0x000020f4",
-        "infoic_page_size_raw": 0,
-        "protect_off_before": false,
-        "protect_on_after": false,
-        "pulse_duration_us": 0
-      }
-    },
-    {
-      "electrical": {
-        "pin_count": 32,
         "size_bytes": 32768,
         "type": "Flash/EEPROM",
         "vcc_mv": 5000,
@@ -13526,27 +13505,6 @@
     {
       "electrical": {
         "pin_count": 32,
-        "size_bytes": 262144,
-        "type": "Flash/EEPROM",
-        "vcc_mv": 5000,
-        "vdd_mv": 5000,
-        "vpp_mv": 12000
-      },
-      "part_number": "M28F201",
-      "pinout": "DIP32_28F020",
-      "programming": {
-        "algorithm": 16,
-        "chip_id_check": true,
-        "chip_id_value": "0x000020f4",
-        "infoic_page_size_raw": 0,
-        "protect_off_before": false,
-        "protect_on_after": false,
-        "pulse_duration_us": 0
-      }
-    },
-    {
-      "electrical": {
-        "pin_count": 32,
         "size_bytes": 32768,
         "type": "Flash/EEPROM",
         "vcc_mv": 5000,
@@ -14928,33 +14886,12 @@
       "nc_pins": [
         30
       ],
-      "part_number": "TMS28F010,TMS28F010A,TMS28F010B",
+      "part_number": "TMS28F010,TMS28F010A",
       "pinout": "DIP32_28F020",
       "programming": {
         "algorithm": 16,
         "chip_id_check": true,
         "chip_id_value": "0x000089b4",
-        "infoic_page_size_raw": 0,
-        "protect_off_before": false,
-        "protect_on_after": false,
-        "pulse_duration_us": 0
-      }
-    },
-    {
-      "electrical": {
-        "pin_count": 32,
-        "size_bytes": 262144,
-        "type": "Flash/EEPROM",
-        "vcc_mv": 5000,
-        "vdd_mv": 5000,
-        "vpp_mv": 12000
-      },
-      "part_number": "TMS28F020",
-      "pinout": "DIP32_28F020",
-      "programming": {
-        "algorithm": 16,
-        "chip_id_check": true,
-        "chip_id_value": "0x000089bd",
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
