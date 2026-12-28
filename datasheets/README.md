@@ -27,6 +27,31 @@ PNG files in `images/`.
 - `07/` holds the RURP shield schematics (Rev 2, Rev 2.1 and Rev 2.3) as KiCad sources and PDFs.
   `Missing.txt` gives the status of each revision.
 
+## Transcriptions of scanned datasheets
+
+Some PDFs in `Memory_Datasheets/` are scans with no text layer. A text search cannot find a cited
+value in them. For each scanned PDF that a firmware test or a meta-repository pin map cites, a
+Markdown file with the same stem is beside the PDF, for example `29/AM2716B-AM2732B.md` beside
+`29/AM2716B-AM2732B.pdf`.
+
+- The first line is ``# <parts> — transcription of `Memory_Datasheets/<path>.pdf` ``.
+- The line `Pages in this file: <n>, <n>, ...` gives the PDF pages that the file transcribes.
+- Each transcribed page has one section `## PDF page <n>`. The number is the PDF page, the same
+  number that a citation uses, not the page number that is printed on the sheet.
+- A citation `Memory_Datasheets/29/AM2716B-AM2732B.pdf p.6` therefore points to the section
+  `## PDF page 6` of `29/AM2716B-AM2732B.md`.
+- A section transcribes the text and the tables of its page. A pinout is a table
+  `Pin | Signal | Signal | Pin`. A figure is a line `Figure: <caption>`, followed by the labels and
+  the values that the figure shows.
+- An active-low signal is written with a slash, for example `/CE`, `/OE` and `/PGM`.
+- `[unreadable: <what>]` marks a value that the scan does not show clearly.
+  `[uncertain: <value>]` marks a value that is only partly clear. Do not use a marked value as a
+  fact. Get a better copy of the document.
+
+A transcription covers only the cited pages. The PDF stays the source: if a transcription and its
+PDF page do not agree, the PDF is correct. `tests/test_datasheet_transcriptions.py` checks the
+structure of each transcription against `Index.csv`.
+
 ## Parts in both layouts
 
 These parts have a document in both layouts. The documents are different revisions. Both stay,
