@@ -156,6 +156,8 @@ Row,Document,PDF pages,Source
 47,47/A27020.pdf,14,https://datasheet4u.com/datasheets/AMIC-Technology/A27020/157250
 47,47/A29040A.pdf,31,https://www.datasheetarchive.com/datasheet/A29040A/AMIC-Technology?term=a29040a&version=1
 47,47/A29040B.pdf,32,https://www.datasheetarchive.com/datasheet/A29040BL-55/AMIC-Technology?term=a29040b&version=1
+47,47/AM2732.pdf,6,https://bitsavers.trailing-edge.com/components/amd/_dataBooks/1984_AMD_Bipolar_MOS_Memories_Data_Book.pdf#page=394
+47,47/AM2732A.pdf,7,https://bitsavers.trailing-edge.com/components/amd/_dataBooks/1984_AMD_Bipolar_MOS_Memories_Data_Book.pdf#page=400
 47,47/AM27C010.pdf,12,https://www.datasheetarchive.com/datasheet/Am27C010/Advanced-Micro-Devices?term=AM27C010&version=1
 47,47/AM27C040.pdf,13,https://www.datasheetarchive.com/datasheet/Am27C040/Advanced-Micro-Devices?term=AM27C040&version=1
 47,47/AM27H010.pdf,12,https://www.datasheetarchive.com/datasheet/AM27H010/Advanced-Micro-Devices?term=AM27H010&version=1
@@ -207,6 +209,7 @@ Row,Document,PDF pages,Source
 47,47/LST28002.pdf,21,https://www.datasheetarchive.com/datasheet/LST28002?term=lst28002&id=b507000ea57c7fe2
 47,47/M2716.pdf,10,https://www.datasheetarchive.com/datasheet/M2716/STMicroelectronics?term=M2716&version=1
 47,47/M2716M.pdf,7,https://www.datasheetarchive.com/datasheet/M2716/Intel?term=M2716&version=2
+47,47/M2732.pdf,6,https://bitsavers.trailing-edge.com/components/intel/_dataBooks/1981_Intel_Component_Data_Catalog.pdf#page=1134
 47,47/M2732A_INTEL.pdf,6,https://www.datasheetarchive.com/datasheet/M2732A/Intel?term=M2732A&version=1
 47,47/M27C2001.pdf,25,https://www.datasheetarchive.com/datasheet/M27C2001/STMicroelectronics?term=M27C2001&version=1
 47,47/M27C4001.pdf,15,https://www.datasheetarchive.com/datasheet/M27C4001/STMicroelectronics?term=M27C4001&version=1
@@ -247,7 +250,9 @@ Row,Document,PDF pages,Source
 47,47/NM27C040.pdf,11,https://www.futurlec.com/Datasheet/Memory/27C040.pdf
 47,47/NM27LV010.pdf,10,https://datasheet4u.com/datasheets/Fairchild-Semiconductor/NM27LV010/455480
 47,47/NMC2732.pdf,6,https://www.datasheetarchive.com/datasheet/NMC2732Q/National-Semiconductor?term=NMC2732&version=1
+47,47/NMC27C16Q.pdf,9,https://bitsavers.trailing-edge.com/components/national/_dataBooks/1984_National_MOS_Memory_Databook.pdf#page=80
 47,47/NMC27C32.pdf,8,https://www.datasheetarchive.com/datasheet/NMC27C32-30/National-Semiconductor?term=NMC27C32&version=2
+47,47/NMC27C32Q.pdf,9,https://bitsavers.trailing-edge.com/components/national/_dataBooks/1984_National_MOS_Memory_Databook.pdf#page=87
 47,47/PM29F004.pdf,23,https://www.datasheetarchive.com/datasheet/Pm29F004B-55PC/Programmable-Microelectronics?term=pm29f004&version=1
 47,47/PT28C020.pdf,2,https://datasheet4u.com/datasheets/PTC/PT28C020/635049
 47,47/S29C51001.pdf,17,https://www.datasheetarchive.com/datasheet/S29C51001T?term=s29c51001&id=74038013c5fe3fd8

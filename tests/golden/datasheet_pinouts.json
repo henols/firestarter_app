@@ -428,6 +428,76 @@
       ]
     },
     {
+      "id": "AM2732",
+      "cite": "Memory_Datasheets/47/AM2732.pdf p.2 CONNECTION DIAGRAM (D-24)",
+      "pins": [
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE/PGM",
+        "A10",
+        "OE/VPP",
+        "A11",
+        "A9",
+        "A8",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "AM2732"
+      ]
+    },
+    {
+      "id": "AM2732A",
+      "cite": "Memory_Datasheets/47/AM2732A.pdf p.2 CONNECTION DIAGRAM (D-24-4)",
+      "pins": [
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE/PGM",
+        "A10",
+        "OE/VPP",
+        "A11",
+        "A9",
+        "A8",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "AM2732A"
+      ]
+    },
+    {
       "id": "AM2732B",
       "cite": "Memory_Datasheets/29/AM2716B-AM2732B.pdf p.2 CONNECTION DIAGRAMS (DIP, notes 1 and 2)",
       "pins": [
