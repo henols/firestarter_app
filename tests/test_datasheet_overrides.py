@@ -43,7 +43,7 @@ The MBM27C4001 no-op-is-refused proof and the total entry count:
       proving the rule that keeps this row out of the shipped file is itself
       covered rather than merely obeyed.
   18. `test_total_entry_count_is_pinned_exactly` -- the shipped file holds
-      exactly 9 top-level entries.
+      exactly 29 top-level entries.
 
 The two whole-file legs, the sort gate and the type check:
   9. `test_unmatched_override_key_raises_after_the_loop_not_inside_it` --
@@ -358,7 +358,7 @@ _DATASHEET_OVERRIDES_FILE = Path(
 
 _UNSOURCED = "UNSOURCED"
 _EXPECTED_UNSOURCED_COUNT = 18
-_EXPECTED_ENTRY_COUNT = 28
+_EXPECTED_ENTRY_COUNT = 29
 
 _MBM27C4001_ALIAS_SET = {"MBM27C4001"}
 
