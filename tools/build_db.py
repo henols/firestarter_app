@@ -635,6 +635,7 @@ def interpret_timing(raw_hex, protocol_id):
 
 
 _OVERRIDABLE_DECODED_FIELDS = (
+    "electrical.type",
     "electrical.size_bytes",
     "electrical.pin_count",
     "electrical.vpp_mv",
@@ -643,6 +644,11 @@ _OVERRIDABLE_DECODED_FIELDS = (
     "programming.pulse_duration_us",
     "programming.page_size",
 )
+
+# classify() chooses between these two types of an EPROM-family row by the
+# erasable flag (0x10) alone. A type override may only swap them: SRAM and
+# Flash/EEPROM select other build paths and other firmware handlers.
+_OVERRIDABLE_TYPES = ("EEPROM", "UV-EPROM")
 
 
 def _validate_datasheet_overrides_shape(path, data):
@@ -849,6 +855,14 @@ def apply_datasheet_override(
                     f"equals the recorded prior {was!r} — refusing a no-op "
                     f"override"
                 )
+            if field_path == "electrical.type" and not (
+                was in _OVERRIDABLE_TYPES and is_ in _OVERRIDABLE_TYPES
+            ):
+                raise ValueError(
+                    f"{entry_key}: 'electrical.type' override {was!r} -> "
+                    f"{is_!r} is not between {list(_OVERRIDABLE_TYPES)!r} — "
+                    f"refusing to move a row to another build path"
+                )
             decoded[field_path] = is_
             written_by[field_path] = entry_key
     return decoded
@@ -1052,6 +1066,7 @@ def main():
                 )
 
                 _decoded_view = {
+                    "electrical.type": _etype,
                     "electrical.size_bytes": mem_size,
                     "electrical.pin_count": pin_count,
                     "electrical.vpp_mv": _d_vpp_mv,
@@ -1067,6 +1082,7 @@ def main():
                     _decoded_view,
                     consumed_keys=_consumed_override_keys,
                 )
+                _etype = _decoded_view["electrical.type"]
                 mem_size = _decoded_view["electrical.size_bytes"]
                 pin_count = _decoded_view["electrical.pin_count"]
                 if _bonded is not None:

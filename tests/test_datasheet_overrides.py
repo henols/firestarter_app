@@ -91,6 +91,12 @@ against the emitted database:
       partition the whole row population with none left uncounted. This is
       a test, not a build-time assertion -- nothing in `build_db.py` hangs
       off this predicate.
+
+The type override:
+  22. `test_type_is_overridable_from_eeprom_to_uv_eprom`,
+      `test_type_override_outside_the_eprom_family_raises` and
+      `test_stale_type_override_raises` -- `electrical.type` swaps only
+      between `EEPROM` and `UV-EPROM`; any other prior or value raises.
 """
 
 import json
@@ -144,6 +150,44 @@ def test_page_size_is_overridable_from_the_not_delivered_sentinel():
     decoded = {**_decoded(), "programming.page_size": 0}
     build_db.apply_datasheet_override(overrides, "FUJITSU", _ALIAS_SET, decoded)
     assert decoded["programming.page_size"] == 32, decoded
+
+
+def test_type_is_overridable_from_eeprom_to_uv_eprom():
+    overrides = {
+        _ROW_KEY: {"fields": {"electrical.type": {"was": "EEPROM", "is": "UV-EPROM"}}}
+    }
+    decoded = {**_decoded(), "electrical.type": "EEPROM"}
+    build_db.apply_datasheet_override(overrides, "FUJITSU", _ALIAS_SET, decoded)
+    assert decoded["electrical.type"] == "UV-EPROM", decoded
+
+
+@pytest.mark.parametrize(
+    ("was", "is_"),
+    [
+        ("EEPROM", "SRAM"),
+        ("UV-EPROM", "Flash/EEPROM"),
+        ("SRAM", "UV-EPROM"),
+        ("Flash/EEPROM", "EEPROM"),
+    ],
+)
+def test_type_override_outside_the_eprom_family_raises(was, is_):
+    overrides = {_ROW_KEY: {"fields": {"electrical.type": {"was": was, "is": is_}}}}
+    decoded = {**_decoded(), "electrical.type": was}
+    with pytest.raises(ValueError) as exc:
+        build_db.apply_datasheet_override(overrides, "FUJITSU", _ALIAS_SET, decoded)
+    message = str(exc.value)
+    assert _ROW_KEY in message, message
+    assert "electrical.type" in message, message
+    assert decoded["electrical.type"] == was, decoded
+
+
+def test_stale_type_override_raises():
+    overrides = {
+        _ROW_KEY: {"fields": {"electrical.type": {"was": "EEPROM", "is": "UV-EPROM"}}}
+    }
+    decoded = {**_decoded(), "electrical.type": "UV-EPROM"}
+    with pytest.raises(ValueError, match="stale"):
+        build_db.apply_datasheet_override(overrides, "FUJITSU", _ALIAS_SET, decoded)
 
 
 def test_stale_recorded_prior_raises():
@@ -359,7 +403,7 @@ _DATASHEET_OVERRIDES_FILE = Path(
 
 _UNSOURCED = "UNSOURCED"
 _EXPECTED_UNSOURCED_COUNT = 17
-_EXPECTED_ENTRY_COUNT = 29
+_EXPECTED_ENTRY_COUNT = 35
 _SOURCED_0x06_ENTRIES = ["EXEL/XL2804A"]
 
 _MBM27C4001_ALIAS_SET = {"MBM27C4001"}

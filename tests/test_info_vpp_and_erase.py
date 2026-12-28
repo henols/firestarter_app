@@ -135,7 +135,7 @@ def test_flash4_rows_say_erase_needs_firmware_3_2_2(
 
 def test_uv_rows_say_uv_erase_only(rows: list[tuple[dict, dict, dict]]) -> None:
     uv = [s for ic, _, s in rows if ic["electrical"]["type"] == "UV-EPROM"]
-    assert len(uv) == 32 + 166 + 106
+    assert len(uv) == 32 + 166 + 107
     assert all(s["can_erase_str"] == CAN_ERASE_UV_ONLY for s in uv)
 
 
