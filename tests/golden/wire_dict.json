@@ -5815,7 +5815,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12750
+      "vpp_mv": 12500
     },
     "CYPRESS|CY27C020|1": {
       "algorithm": 8,
@@ -8512,8 +8512,8 @@
       "flags": 0,
       "memory-size": 131072,
       "pin-count": 32,
-      "pulse-delay": 100,
-      "vpp_mv": 13000
+      "pulse-delay": 200,
+      "vpp_mv": 12500
     },
     "HITACHI|HN27C256AG,HN27C256AFP,HN27C256AP,HN27C256HG,HN27C256HP,HN27C256HFP|6": {
       "algorithm": 7,
@@ -8667,8 +8667,8 @@
       "flags": 0,
       "memory-size": 524288,
       "pin-count": 32,
-      "pulse-delay": 100,
-      "vpp_mv": 13000
+      "pulse-delay": 50,
+      "vpp_mv": 12500
     },
     "HITACHI|HN27C512G|9": {
       "algorithm": 7,
@@ -13800,7 +13800,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12500
     },
     "NEC|UPD27C128|5": {
       "algorithm": 7,
@@ -13862,7 +13862,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12500
     },
     "NEC|UPD27C256A|7": {
       "algorithm": 7,
@@ -13924,7 +13924,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12500
     },
     "NEC|UPD27C512|9": {
       "algorithm": 7,
@@ -15276,11 +15276,11 @@
         "vpp-pin": 21
       },
       "chip-id": 0,
-      "flags": 2,
+      "flags": 0,
       "memory-size": 262144,
       "pin-count": 32,
-      "pulse-delay": 100,
-      "vpp_mv": 12000
+      "pulse-delay": 10,
+      "vpp_mv": 12750
     },
     "PTC|PT28C040|2": {
       "algorithm": 8,

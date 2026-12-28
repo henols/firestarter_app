@@ -8,8 +8,9 @@ The programming supply of the 32-pin 0x08 rows whose datasheets are in
 datasheets/Memory_Datasheets/47/.
 
 Each case is a datasheet value, not a value read from the generator: the
-generated row must carry the nominal program VPP and program VCC of its
-datasheet, the override entry that holds it must cite that datasheet, and the
+generated row must carry the program VPP and program VCC of its datasheet
+(the nominal value; the lowest VPP for a row that also holds a name without a
+datasheet), the override entry that holds it must cite that datasheet, and the
 VPP acceptance window that the firmware applies around the row must contain
 the whole datasheet program-VPP range.
 """
@@ -27,10 +28,10 @@ _DB_FILE = _APP_ROOT / "firestarter" / "data" / "chip_database.json"
 _OVERRIDES_FILE = _APP_ROOT / "tools" / "datasheet_overrides.json"
 _SHEETS = "datasheets/Memory_Datasheets/47/"
 
-# (override key, part_number field, datasheet, VPP min, nominal, max, program VCC)
+# (override key, part_number field, datasheet, VPP min, row VPP, VPP max, program VCC)
 _ROWS = [
     ("AMIC/A27020", "A27020", "A27020", 12000, 12250, 12500, 5250),
-    ("CYPRESS/CY27H010", "CY27C010,CY27H010", "CY27H010", 12500, 12750, 13000, 6250),
+    ("CYPRESS/CY27H010", "CY27C010,CY27H010", "CY27H010", 12500, 12500, 13000, 6250),
     ("EON/EN27C010", "EN27C010", "EN27C010", 12500, 12750, 13000, 6250),
     ("HOLTEK/HT27C010", "HT27C010", "HT27C010", 12300, 12500, 12700, 6000),
     ("HOLTEK/HT27C020", "HT27C020", "HT27C020", 12300, 12500, 12700, 6000),

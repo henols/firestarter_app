@@ -1,7 +1,7 @@
 {
   "AMIC/A27020": {
     "datasheet": "datasheets/Memory_Datasheets/47/A27020.pdf",
-    "note": "AMIC A27020 datasheet, revision 1.1 dated June 16, 2005, changes VPP from 12.75V to 12.25V (page 1). Page 8, Programming Mode DC Characteristics: VCC = 5.25V +/- 0.25V, VPP = 12.25V +/- 0.25V. The mode table on page 3 gives VPP 12.25V and VCC 5.25V for Program, Program Verify and Program Inhibit. The decoded 12000 mV VPP is at the lower limit of the range and the decoded 5000 mV VCC is below it.",
+    "note": "AMIC A27020 datasheet, revision 1.1 dated June 16, 2005 (page 1). Page 8, Programming Mode DC Characteristics: VCC = 5.25V +/- 0.25V, VPP = 12.25V +/- 0.25V. The mode table on page 3 gives VPP 12.25V and VCC 5.25V for Program, Program Verify and Program Inhibit. The row VPP changes from the decoded 12000 mV to the 12250 mV nominal. The decoded 5000 mV VCC is the inclusive lower limit of 5.25V +/- 0.25V; the row VCC changes to the 5250 mV nominal.",
     "fields": {
       "electrical.vpp_mv": { "was": 12000, "is": 12250 },
       "electrical.vdd_mv": { "was": 5000, "is": 5250 }
@@ -16,9 +16,9 @@
   },
   "CYPRESS/CY27H010": {
     "datasheet": "datasheets/Memory_Datasheets/47/CY27H010.pdf",
-    "note": "Cypress CY27H010 datasheet, page 5, Table 1 Programming Electrical Characteristics: VPP Programming Power Supply 12.5 V min, 13 V max; VCCP Programming VCC 6.0 V min, 6.5 V max. The row holds the midpoint of each range. The row also carries the name CY27C010, which has no datasheet in the library, and takes the CY27H010 values. The decoded 12000 mV VPP and 5500 mV VCC are below these ranges.",
+    "note": "Cypress CY27H010 datasheet, page 5, Table 1 Programming Electrical Characteristics: VPP Programming Power Supply 12.5 V min, 13 V max; VCCP Programming VCC 6.0 V min, 6.5 V max. The row also carries the name CY27C010, which has no datasheet in the library, so the row cannot be split and takes the lowest datasheet VPP, 12.5 V. The row VCC is the 6.25 V midpoint of the VCCP range. The decoded 12000 mV VPP and 5500 mV VCC are below these ranges.",
     "fields": {
-      "electrical.vpp_mv": { "was": 12000, "is": 12750 },
+      "electrical.vpp_mv": { "was": 12000, "is": 12500 },
       "electrical.vdd_mv": { "was": 5500, "is": 6250 }
     }
   },
@@ -113,6 +113,24 @@
       "electrical.vdd_mv": { "was": 5500, "is": 6000 }
     }
   },
+  "HITACHI/HN27C101G": {
+    "datasheet": "datasheets/Memory_Datasheets/47/HN27C101G.pdf",
+    "note": "The datasheet names the HN27C101G series. The row holds six names, so the key HN27C101G changes the full row. PDF page 3 (data book page 587) gives the High Performance Programming flowchart: VPP = 12.5V +/- 0.3V, VCC = 6.0V +/- 0.25V, tPW = 0.2 ms +/- 5%, up to 25 pulses, then an over-program pulse tOPW = 0.2n ms. PDF page 6 (data book page 590) gives the same values in the page-programming flowchart and the DC Programming Characteristics table, and note 2 says that VPP must not exceed 13V including overshoot. The firmware sends no over-program pulse on protocol 0x08, and the shield holds VCC at 5V.",
+    "fields": {
+      "programming.pulse_duration_us": { "was": 100, "is": 200 },
+      "electrical.vpp_mv": { "was": 13000, "is": 12500 },
+      "electrical.vdd_mv": { "was": 5500, "is": 6000 }
+    }
+  },
+  "HITACHI/HN27C4001G": {
+    "datasheet": "datasheets/Memory_Datasheets/47/HN27C4001.pdf",
+    "note": "PDF page 1 gives a programming voltage of 12.5V +/- 0.3V. PDF page 6 gives the programming DC characteristics at VCC = 6.25V +/- 0.25V and VPP = 12.5V +/- 0.3V. PDF page 7 gives the programming AC characteristics at the same supplies, with tPW 47.5/50.0/52.5 us (min/typ/max). The shield holds VCC at 5V.",
+    "fields": {
+      "programming.pulse_duration_us": { "was": 100, "is": 50 },
+      "electrical.vpp_mv": { "was": 13000, "is": 12500 },
+      "electrical.vdd_mv": { "was": 5500, "is": 6250 }
+    }
+  },
   "HOLTEK/HT27C010": {
     "datasheet": "datasheets/Memory_Datasheets/47/HT27C010.pdf",
     "note": "Holtek HT27C010 datasheet, page 1 features: VPP=12.5V +/- 0.2V and VCC=6.0V +/- 0.2V for programming. The programming section on page 5 enters the programming mode with 12.5 V +/- 0.2 V on VPP and runs the programming algorithm at VCC=6.0V. The decoded 12000 mV VPP and 5500 mV VCC are outside these ranges.",
@@ -169,6 +187,27 @@
       "electrical.vdd_mv": { "was": 5500, "is": 6000 }
     }
   },
+  "NEC/UPD27C1001A": {
+    "datasheet": "datasheets/Memory_Datasheets/47/UPD27C1001A.pdf",
+    "note": "PDF page 5 gives the programming AC characteristics at VCC = +6.5V +/- 0.25V and VPP = +12.5V +/- 0.3V, with tPW 0.095/0.1/0.105 ms (min/typ/max). The row already has the datasheet program VCC (6500 mV) and pulse width (100 us). The decoded VPP of 12000 mV is below the 12.2V minimum. The shield holds VCC at 5V.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12500 }
+    }
+  },
+  "NEC/UPD27C2001": {
+    "datasheet": "datasheets/Memory_Datasheets/47/UPD27C2001.pdf",
+    "note": "PDF page 5 gives the programming AC characteristics at VCC = +6.5V +/- 0.25V and VPP = +12.5V +/- 0.3V, with tPW 0.095/0.1/0.105 ms (min/typ/max). The row already has the datasheet program VCC (6500 mV) and pulse width (100 us). The decoded VPP of 12000 mV is below the 12.2V minimum. The shield holds VCC at 5V.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12500 }
+    }
+  },
+  "NEC/UPD27C4001": {
+    "datasheet": "datasheets/Memory_Datasheets/47/UPD27C4001.pdf",
+    "note": "PDF page 4 gives the programming AC characteristics at VCC = +6.5V +/- 0.25V and VPP = +12.5V +/- 0.3V, with tPW 0.095/0.1/0.105 ms (min/typ/max). The row already has the datasheet program VCC (6500 mV) and pulse width (100 us). The decoded VPP of 12000 mV is below the 12.2V minimum. The shield holds VCC at 5V.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12500 }
+    }
+  },
   "OKI/MSM27C201": {
     "datasheet": "datasheets/Memory_Datasheets/47/MSM27C201.pdf",
     "note": "OKI MSM27C201 datasheet, page 7, programming electrical characteristics: Vcc = 6.25V +/- 0.25V, Vpp = 11.5V +/- 0.25V. The high-speed programming flow chart on page 9 gives VCC = 6.25V and VPP = 11.5V. The decoded 12000 mV VPP is above the 11.75 V maximum, and the decoded 6500 mV VCC is at the upper limit.",
@@ -183,6 +222,15 @@
     "fields": {
       "electrical.vpp_mv": { "was": 12000, "is": 11500 },
       "electrical.vdd_mv": { "was": 6500, "is": 6250 }
+    }
+  },
+  "PTC/PT28C020": {
+    "datasheet": "datasheets/Memory_Datasheets/47/PT28C020.pdf",
+    "note": "PDF page 1 names the part a 2M Bit OTP Memory IC with a 12.75V programming voltage and a typical programming pulse of 10 us, compatible with the 27C020 EPROM. An OTP part cannot be erased, so the row type is UV-EPROM: the database has no OTP type, and UV-EPROM is the EPROM-family type without electrical erase. The datasheet gives no program VCC, so electrical.vdd_mv stays at 5000.",
+    "fields": {
+      "electrical.type": { "was": "EEPROM", "is": "UV-EPROM" },
+      "programming.pulse_duration_us": { "was": 100, "is": 10 },
+      "electrical.vpp_mv": { "was": 12000, "is": 12750 }
     }
   },
   "RAMTRON/FM16W08": {
