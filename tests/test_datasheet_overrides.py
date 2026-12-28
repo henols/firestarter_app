@@ -447,7 +447,7 @@ _DATASHEET_OVERRIDES_FILE = Path(
 
 _UNSOURCED = "UNSOURCED"
 _EXPECTED_UNSOURCED_COUNT = 17
-_EXPECTED_ENTRY_COUNT = 43
+_EXPECTED_ENTRY_COUNT = 44
 _SOURCED_0x06_ENTRIES = ["EXEL/XL2804A"]
 
 _MBM27C4001_ALIAS_SET = {"MBM27C4001"}
@@ -521,6 +521,31 @@ class TestShippedOverrideFileContract:
         assert all("Closed by:" in v["note"] for v in unsourced.values()), sorted(
             k for k, v in unsourced.items() if "Closed by:" not in v["note"]
         )
+
+
+def _shipped_atmel_chip_id(part):
+    with open(
+        _APP_ROOT / "firestarter" / "data" / "chip_database.json", encoding="utf-8"
+    ) as f:
+        data = json.load(f)
+    ids = [
+        row["programming"]["chip_id_value"]
+        for row in data["ATMEL"]
+        if part in row["part_number"].split(",")
+    ]
+    assert len(ids) == 1, (part, ids)
+    return int(ids[0], 16)
+
+
+class TestShippedAt29ChipIds:
+    """AT29LV256.pdf p.4 note 4 and p.9 note 5: 1F/BC. AT29C256.pdf p.4
+    note 4: 1F/DC."""
+
+    def test_at29lv256_carries_its_datasheet_chip_id(self):
+        assert _shipped_atmel_chip_id("AT29LV256") == 0x1FBC
+
+    def test_at29c256_keeps_its_own_chip_id(self):
+        assert _shipped_atmel_chip_id("AT29C256") == 0x1FDC
 
 
 _HELD_ROW_KEY = "EXEL/XL2804A"
