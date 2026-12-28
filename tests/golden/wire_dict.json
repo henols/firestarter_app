@@ -9791,7 +9791,7 @@
       "memory-size": 16384,
       "pin-count": 28,
       "pulse-delay": 1000,
-      "vpp_mv": 18000
+      "vpp_mv": 21000
     },
     "INTEL|27128A,D27128A,D27128B|6": {
       "algorithm": 7,
@@ -9933,7 +9933,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 1000,
-      "vpp_mv": 18000
+      "vpp_mv": 21000
     },
     "INTEL|27C010,27C010A|11": {
       "algorithm": 8,
@@ -9965,7 +9965,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12750
     },
     "INTEL|27C020|12": {
       "algorithm": 8,
@@ -13768,7 +13768,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 1000,
-      "vpp_mv": 18000
+      "vpp_mv": 21000
     },
     "NEC|UPD27C1001A|4": {
       "algorithm": 8,
@@ -15563,7 +15563,7 @@
       "memory-size": 4096,
       "pin-count": 24,
       "pulse-delay": 1000,
-      "vpp_mv": 18000
+      "vpp_mv": 25000
     },
     "SGS-THOMSON|M23C1001|2": {
       "algorithm": 8,
@@ -18486,7 +18486,7 @@
       "memory-size": 4096,
       "pin-count": 24,
       "pulse-delay": 1000,
-      "vpp_mv": 18000
+      "vpp_mv": 25000
     },
     "ST|M27128A|2": {
       "algorithm": 7,

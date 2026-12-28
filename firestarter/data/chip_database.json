@@ -6986,7 +6986,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 18000
+        "vpp_mv": 21000
       },
       "part_number": "2764",
       "pinout": "DIP28_2764",
@@ -7028,7 +7028,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 18000
+        "vpp_mv": 21000
       },
       "part_number": "27128,D27128",
       "pinout": "DIP28_27128",
@@ -7154,7 +7154,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vpp_mv": 12750
       },
       "nc_pins": [
         30
@@ -9746,7 +9746,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 18000
+        "vpp_mv": 21000
       },
       "part_number": "UPD2764,UPD2764C,UPD2764D",
       "pinout": "DIP28_2764",
@@ -11026,7 +11026,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "ETC2732",
       "pinout": "DIP24_2732",
@@ -13103,7 +13103,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "ETC2732",
       "pinout": "DIP24_2732",

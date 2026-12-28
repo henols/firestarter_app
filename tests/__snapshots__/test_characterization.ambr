@@ -1011,15 +1011,15 @@
   | D27011              | INTEL            |   28 | 0x8985     | UV-EPROM    | 13.0v|
   | D27C011             | INTEL            |   28 | 0x8931     | UV-EPROM    | 13.0v|
   | 2732,2732A,M2732,M…*| INTEL            |   24 |            | UV-EPROM    | 25.0v|
-  | 2764                | INTEL            |   28 | 0x8908     | UV-EPROM    | 18.0v|
+  | 2764                | INTEL            |   28 | 0x8908     | UV-EPROM    | 21.0v|
   | 2764A               | INTEL            |   28 | 0x8908     | UV-EPROM    | 12.0v|
-  | 27128,D27128        | INTEL            |   28 | 0x8989     | UV-EPROM    | 18.0v|
+  | 27128,D27128        | INTEL            |   28 | 0x8989     | UV-EPROM    | 21.0v|
   | 27128A,D27128A,D271…| INTEL            |   28 | 0x8989     | UV-EPROM    | 12.0v|
   | D27256,M27256*      | INTEL            |   28 | 0x8904     | UV-EPROM    | 12.0v|
   | M2716,M2716M*       | INTEL            |   24 |            | UV-EPROM    | 25.0v|
   | P27256              | INTEL            |   28 | 0x8804     | UV-EPROM    | 12.0v|
   | 27512               | INTEL            |   28 | 0x890D     | UV-EPROM    | 12.0v|
-  | 27C010,27C010A*     | INTEL            |   32 | 0x8935     | UV-EPROM    | 12.0v|
+  | 27C010,27C010A*     | INTEL            |   32 | 0x8935     | UV-EPROM    | 12.8v|
   | 27C020              | INTEL            |   32 | 0x8934     | UV-EPROM    | 12.0v|
   | 27C040*             | INTEL            |   32 | 0x893D     | UV-EPROM    | 12.0v|
   | 27C128*             | INTEL            |   28 | 0x8983     | UV-EPROM    | 12.0v|
@@ -1137,7 +1137,7 @@
   | UPD27128            | NEC              |   28 |            | UV-EPROM    | 21.0v|
   | UPD27256            | NEC              |   28 |            | UV-EPROM    | 21.0v|
   | UPD27512            | NEC              |   28 |            | UV-EPROM    | 12.0v|
-  | UPD2764,UPD2764C,UP…| NEC              |   28 |            | UV-EPROM    | 18.0v|
+  | UPD2764,UPD2764C,UP…| NEC              |   28 |            | UV-EPROM    | 21.0v|
   | UPD27C1001A         | NEC              |   32 |            | UV-EPROM    | 12.0v|
   | UPD27C128           | NEC              |   28 |            | UV-EPROM    | 12.0v|
   | UPD27C2001          | NEC              |   32 |            | UV-EPROM    | 12.0v|
@@ -1196,7 +1196,7 @@
   | KM28C64             | SAMSUNG          |   28 |            | EEPROM      | -    |
   | KM28C64A,KM28C65A   | SAMSUNG          |   28 |            | EEPROM      | -    |
   | ETC2716,M2716*      | SGS-THOMSON      |   24 |            | UV-EPROM    | 25.0v|
-  | ETC2732             | SGS-THOMSON      |   24 |            | UV-EPROM    | 18.0v|
+  | ETC2732             | SGS-THOMSON      |   24 |            | UV-EPROM    | 25.0v|
   | M23C1001            | SGS-THOMSON      |   32 |            | UV-EPROM    | 12.0v|
   | M23C2001            | SGS-THOMSON      |   32 |            | UV-EPROM    | 12.0v|
   | M23C4001            | SGS-THOMSON      |   32 |            | UV-EPROM    | 12.0v|
@@ -1290,7 +1290,7 @@
   | SST39SF512,SST39SF5…| SST              |   32 | 0xBFB4     | Flash/EEPROM| -    |
   | SST39VF040,SST39VF0…| SST              |   32 | 0xBFD7     | Flash/EEPROM| -    |
   | ETC2716,M2716*      | ST               |   24 |            | UV-EPROM    | 25.0v|
-  | ETC2732             | ST               |   24 |            | UV-EPROM    | 18.0v|
+  | ETC2732             | ST               |   24 |            | UV-EPROM    | 25.0v|
   | M27128A             | ST               |   28 | 0x2089     | UV-EPROM    | 12.0v|
   | M27256*             | ST               |   28 | 0x2004     | UV-EPROM    | 12.0v|
   | M2732A*             | ST               |   24 |            | UV-EPROM    | 21.0v|
