@@ -1543,7 +1543,7 @@
         "rw-pin": 22
       },
       "chip-id": 14220,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -1575,7 +1575,7 @@
         "rw-pin": 22
       },
       "chip-id": 14093,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -1610,7 +1610,7 @@
         ]
       },
       "chip-id": 14220,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -1645,7 +1645,7 @@
         ]
       },
       "chip-id": 14093,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -1676,7 +1676,7 @@
         "rw-pin": 22
       },
       "chip-id": 14244,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -1769,7 +1769,7 @@
         "rw-pin": 22
       },
       "chip-id": 14244,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -17836,7 +17836,7 @@
         "rw-pin": 22
       },
       "chip-id": 48930,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -17868,7 +17868,7 @@
         "rw-pin": 22
       },
       "chip-id": 48932,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -17901,7 +17901,7 @@
         "rw-pin": 22
       },
       "chip-id": 48915,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -17931,7 +17931,7 @@
         "rw-pin": 22
       },
       "chip-id": 48928,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -17962,7 +17962,7 @@
         "rw-pin": 22
       },
       "chip-id": 48931,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -17994,7 +17994,7 @@
         "rw-pin": 22
       },
       "chip-id": 48933,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -18027,7 +18027,7 @@
         "rw-pin": 22
       },
       "chip-id": 48916,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -18057,7 +18057,7 @@
         "rw-pin": 22
       },
       "chip-id": 48929,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,

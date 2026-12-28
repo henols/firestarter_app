@@ -19,7 +19,11 @@ from pathlib import Path
 from typing import Any
 
 from firestarter.config import get_local_database, get_local_pin_maps
-from firestarter.constants import FLAG_CAN_ERASE
+from firestarter.constants import (
+    FLAG_CAN_ERASE,
+    FLAG_UNLOCK_555,
+    UNLOCK_555_ADDRESSES,
+)
 from firestarter.erase_support import erase_accepted
 
 ROM_CE = 0x100
@@ -514,6 +518,10 @@ class EpromDatabase:
         if page_size_val:
             data["page_size"] = int(page_size_val)
 
+        unlock_addresses = programming.get("unlock_addresses")
+        if unlock_addresses:
+            data["unlock-addresses"] = [int(a) for a in unlock_addresses]
+
         if pin_count and pinout_key:
             bus_config = self.get_bus_config(
                 pin_count, pinout_key, chip_address_width(data["memory-size"])
@@ -790,6 +798,9 @@ class EpromDatabase:
             full_eprom_data.get("pin-map"),
         ):
             simple_flags |= FLAG_CAN_ERASE  # FLAG_CAN_ERASE is 0x02
+        # Protocol 0x06 parts that decode the command cycles at 555h/2AAh.
+        if full_eprom_data.get("unlock-addresses") == UNLOCK_555_ADDRESSES:
+            simple_flags |= FLAG_UNLOCK_555
         programmer_data["flags"] = simple_flags
 
         return programmer_data

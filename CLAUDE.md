@@ -207,11 +207,13 @@ that value. If the ack has no size, the host uses 512.
 revision to `a8efaedc` so the build is reproducible. This repository has
 no copy of the XML. The script writes `firestarter/data/chip_database.json`.
 
-Two files add to the generated data. Do not change a generated row in any other place:
+Three files add to the generated data. Do not change a generated row in any other place:
 
 - `tools/extra_chips.json` — adds a real chip that `infoic.xml` does not list.
 - `tools/datasheet_overrides.json` — changes a generated field value. Each entry records the old
   value, the new value and a datasheet citation.
+- `tools/command_cycles.json` — adds `programming.unlock_addresses` to a protocol `0x06` row. Each
+  entry has a datasheet citation and a page.
 
 Key fields per chip entry:
 
@@ -232,6 +234,9 @@ Key fields per chip entry:
   (map 0). `info` labels these pins `NC`. The host gives the firmware only the address lines of the
   chip's own size (`memory-size`), so these pins are never on the address bus. See
   `tools/DECODE-NOTES.md` §11.
+- `unlock_addresses` — protocol `0x06` rows only (`programming`). `[1365, 682]` (555h/2AAh) when
+  the datasheet gives the command cycles at that pair. `convert_to_programmer` then sets
+  `FLAG_UNLOCK_555` (`0x800`). A row without it uses 5555h/2AAAh. See `tools/DECODE-NOTES.md` §15.
 
 `part_number` can hold more than one name in one comma-separated string, for example
 `W27C512,W27E512`. An exact-string match on one part number therefore misses rows. Split the field

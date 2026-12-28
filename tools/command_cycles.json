@@ -1,0 +1,114 @@
+{
+  "AMIC/A290021T": {
+    "datasheet": "datasheets/Memory_Datasheets/16/A290021.pdf",
+    "page": 11,
+    "unlock_addresses": [
+      1365,
+      682
+    ]
+  },
+  "AMIC/A290021U": {
+    "datasheet": "datasheets/Memory_Datasheets/16/A290021.pdf",
+    "page": 11,
+    "unlock_addresses": [
+      1365,
+      682
+    ]
+  },
+  "AMIC/A29002T": {
+    "datasheet": "datasheets/Memory_Datasheets/16/A29002.pdf",
+    "page": 11,
+    "unlock_addresses": [
+      1365,
+      682
+    ]
+  },
+  "AMIC/A29002U": {
+    "datasheet": "datasheets/Memory_Datasheets/16/A29002.pdf",
+    "page": 11,
+    "unlock_addresses": [
+      1365,
+      682
+    ]
+  },
+  "AMIC/A29010": {
+    "datasheet": "datasheets/Memory_Datasheets/17/A29010.pdf",
+    "page": 11,
+    "unlock_addresses": [
+      1365,
+      682
+    ]
+  },
+  "AMIC/A29512": {
+    "datasheet": "datasheets/Memory_Datasheets/17/A29512.pdf",
+    "page": 12,
+    "unlock_addresses": [
+      1365,
+      682
+    ]
+  },
+  "SST/SST29SF010": {
+    "datasheet": "datasheets/Memory_Datasheets/14/SST29SF512-010-020-040.pdf",
+    "page": 7,
+    "unlock_addresses": [
+      1365,
+      682
+    ]
+  },
+  "SST/SST29SF020": {
+    "datasheet": "datasheets/Memory_Datasheets/14/SST29SF512-010-020-040.pdf",
+    "page": 7,
+    "unlock_addresses": [
+      1365,
+      682
+    ]
+  },
+  "SST/SST29SF040": {
+    "datasheet": "datasheets/Memory_Datasheets/14/SST29SF512-010-020-040.pdf",
+    "page": 7,
+    "unlock_addresses": [
+      1365,
+      682
+    ]
+  },
+  "SST/SST29SF512": {
+    "datasheet": "datasheets/Memory_Datasheets/14/SST29SF512-010-020-040.pdf",
+    "page": 7,
+    "unlock_addresses": [
+      1365,
+      682
+    ]
+  },
+  "SST/SST29VF010": {
+    "datasheet": "datasheets/Memory_Datasheets/14/SST29SF512-010-020-040.pdf",
+    "page": 7,
+    "unlock_addresses": [
+      1365,
+      682
+    ]
+  },
+  "SST/SST29VF020": {
+    "datasheet": "datasheets/Memory_Datasheets/14/SST29SF512-010-020-040.pdf",
+    "page": 7,
+    "unlock_addresses": [
+      1365,
+      682
+    ]
+  },
+  "SST/SST29VF040": {
+    "datasheet": "datasheets/Memory_Datasheets/14/SST29SF512-010-020-040.pdf",
+    "page": 7,
+    "unlock_addresses": [
+      1365,
+      682
+    ]
+  },
+  "SST/SST29VF512": {
+    "datasheet": "datasheets/Memory_Datasheets/14/SST29SF512-010-020-040.pdf",
+    "page": 7,
+    "unlock_addresses": [
+      1365,
+      682
+    ]
+  }
+}

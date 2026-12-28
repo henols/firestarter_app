@@ -32,6 +32,9 @@ EXTRA_CHIPS_FILE = os.path.join(os.path.dirname(__file__), "extra_chips.json")
 DATASHEET_OVERRIDES_FILE = os.path.join(
     os.path.dirname(__file__), "datasheet_overrides.json"
 )
+# Datasheet command-cycle addresses of 0x06 rows that do not decode
+# 5555h/2AAAh (see apply_command_cycles).
+COMMAND_CYCLES_FILE = os.path.join(os.path.dirname(__file__), "command_cycles.json")
 
 # 2. PINOUT LIBRARY (The Missing Physical Layer)
 
@@ -775,6 +778,103 @@ def apply_datasheet_override(
     return decoded
 
 
+# The only command-cycle address pair that the firmware sends besides the
+# protocol default 5555h/2AAAh (FLAG_UNLOCK_555).
+UNLOCK_555_ADDRESSES = [0x555, 0x2AA]
+COMMAND_CYCLES_PROTOCOL = 0x06
+
+
+def _validate_command_cycles_shape(path, data):
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"{path}: top-level JSON value is {type(data).__name__}, not "
+            f"an object — refusing to load a malformed command-cycle file"
+        )
+    keys = list(data)
+    for i, (found, expected) in enumerate(zip(keys, sorted(keys))):
+        if found != expected:
+            raise ValueError(
+                f"{path}: top-level key {found!r} at position {i} breaks "
+                f"ascending order — expected {expected!r} there — refusing "
+                f"to load an unsorted command-cycle file"
+            )
+    app_root = os.path.dirname(os.path.dirname(os.path.abspath(path)))
+    for entry_key, entry in data.items():
+        if not isinstance(entry, dict) or set(entry) != {
+            "datasheet",
+            "page",
+            "unlock_addresses",
+        }:
+            raise ValueError(
+                f"{entry_key}: entry {entry!r} does not have exactly the keys "
+                f"'datasheet', 'page' and 'unlock_addresses' — refusing to "
+                f"load a malformed command-cycle entry"
+            )
+        datasheet = entry["datasheet"]
+        if not (
+            isinstance(datasheet, str)
+            and not os.path.isabs(datasheet)
+            and os.path.exists(os.path.join(app_root, datasheet))
+        ):
+            raise ValueError(
+                f"{entry_key}: datasheet {datasheet!r} is not a "
+                f"repository-relative path that exists — refusing to load an "
+                f"unverifiable citation"
+            )
+        page = entry["page"]
+        if type(page) is not int or page < 1:
+            raise ValueError(
+                f"{entry_key}: page {page!r} is not a positive integer — "
+                f"refusing to load an entry without a datasheet page"
+            )
+        if entry["unlock_addresses"] != UNLOCK_555_ADDRESSES or any(
+            type(a) is not int for a in entry["unlock_addresses"]
+        ):
+            raise ValueError(
+                f"{entry_key}: unlock_addresses {entry['unlock_addresses']!r} "
+                f"is not {UNLOCK_555_ADDRESSES!r}, the only pair the firmware "
+                f"can send besides its default — refusing to load it"
+            )
+
+
+def load_command_cycles(path):
+    with open(path) as f:
+        data = json.load(f)
+    _validate_command_cycles_shape(path, data)
+    return data
+
+
+def apply_command_cycles(cycles, mfg_name, alias_set, programming, consumed_keys):
+    """Set programming.unlock_addresses on a row that a command-cycle entry names.
+
+    A row that no entry names gets no field: the firmware then sends the
+    protocol default 5555h/2AAAh.
+    """
+    for alias in sorted(alias_set):
+        entry_key = f"{mfg_name}/{alias}"
+        entry = cycles.get(entry_key)
+        if entry is None:
+            continue
+        if programming["algorithm"] != COMMAND_CYCLES_PROTOCOL:
+            raise ValueError(
+                f"{entry_key}: row has algorithm {programming['algorithm']:#04x}, "
+                f"but command-cycle addresses apply to protocol "
+                f"{COMMAND_CYCLES_PROTOCOL:#04x} only — refusing to apply it"
+            )
+        consumed_keys.add(entry_key)
+        programming["unlock_addresses"] = list(entry["unlock_addresses"])
+
+
+def check_all_command_cycle_keys_consumed(cycles, consumed_keys):
+    unmatched = sorted(set(cycles) - set(consumed_keys))
+    if unmatched:
+        raise ValueError(
+            f"{unmatched!r} matched no row's MANUFACTURER/ALIAS in the "
+            f"decoded database — refusing to write {OUTPUT_FILE} with a "
+            f"dead command-cycle entry"
+        )
+
+
 def main():
     print("Downloading latest chip catalog (infoic.xml)...")
     try:
@@ -802,6 +902,8 @@ def main():
     _decode_failures = []
     _datasheet_overrides = load_datasheet_overrides(DATASHEET_OVERRIDES_FILE)
     _consumed_override_keys = set()
+    _command_cycles = load_command_cycles(COMMAND_CYCLES_FILE)
+    _consumed_command_cycle_keys = set()
 
     print("Processing and enriching data...")
 
@@ -1029,6 +1131,13 @@ def main():
                     },
                     "pinout": pinout_key,
                 }
+                apply_command_cycles(
+                    _command_cycles,
+                    mfg_name,
+                    _chip_aliases,
+                    chip_entry["programming"],
+                    _consumed_command_cycle_keys,
+                )
                 # VPP is a fact of a chip only when its protocol drives a
                 # programming voltage. A row on such a protocol always has
                 # vpp_mv: the decoded value when its pin map has a VPP pin,
@@ -1098,6 +1207,9 @@ def main():
                 complete_db[mfg_name] = chips
 
     check_all_override_keys_consumed(_datasheet_overrides, _consumed_override_keys)
+    check_all_command_cycle_keys_consumed(
+        _command_cycles, _consumed_command_cycle_keys
+    )
 
     # Merge tools/extra_chips.json after the decode loop, before the JSON write.
     # These are real parts that infoic.xml does not list (2516, 2532).

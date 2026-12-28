@@ -1090,7 +1090,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -1110,7 +1114,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -1133,7 +1141,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": true,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -1156,7 +1168,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -1181,7 +1197,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -1230,7 +1250,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -12636,7 +12660,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -12659,7 +12687,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -12679,7 +12711,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -12704,7 +12740,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -12728,7 +12768,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -12751,7 +12795,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -12771,7 +12819,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -12796,7 +12848,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
