@@ -332,6 +332,11 @@ record when a datasheet gives two:
 - For `NEC/UPD27128` and `NEC/UPD27256`, that is the high-speed value of 1000 µs
   (`tPW = 1 ms ± 5%`, data book pages 9-6 and 9-10). For the µPD27128 it is not the conventional
   50 ms pulse in the same table.
+- For the `HITACHI/HN27C101G` row, that is the High Performance Programming value of 200 µs
+  (`tPW = 0.2 ms ± 5%`, data book pages 587 and 590). For `HITACHI/HN27C4001G` it is 50 µs
+  (`tPW` typ 50.0 µs, PDF page 7). For `PTC/PT28C020` it is the typical pulse of 10 µs (PDF page 1).
+  The three NEC rows `UPD27C1001A`, `UPD27C2001` and `UPD27C4001` decode to 100 µs, which is the
+  datasheet `tPW` typ of 0.1 ms.
 - A correct value still gives an incomplete fast algorithm. The firmware does not implement the
   `tOPW` over-program pulse of the datasheet, whatever value `pulse_duration_us` has.
 
@@ -346,7 +351,8 @@ No shipped row reaches this branch against the pinned `infoic.xml`. The only tes
 `tests/test_build_db_interpret_timing.py`, with synthetic input.
 
 Related entries in `tools/datasheet_overrides.json`: `FUJITSU/MBM27128`, `FUJITSU/MBM27C1000`,
-`FUJITSU/MBM27C1001`, `NEC/UPD27128`, `NEC/UPD27256`.
+`FUJITSU/MBM27C1001`, `HITACHI/HN27C101G`, `HITACHI/HN27C4001G`, `NEC/UPD27128`, `NEC/UPD27256`,
+`PTC/PT28C020`.
 
 ---
 
@@ -414,6 +420,17 @@ table.
 11.75-12.25 V, and 14 V (VPE) only for erase. The `WINBOND/W27E257` entry in
 `tools/datasheet_overrides.json` holds the row at 12000 mV (henols/firestarter#23).
 
+Six `0x08` rows have the same kind of VPP value. Their datasheets are in
+`datasheets/Memory_Datasheets/47/`:
+
+- `NEC/UPD27C1001A`, `NEC/UPD27C2001` and `NEC/UPD27C4001` decode to 12000 mV. The datasheets give
+  VPP = 12.5 V ± 0.3 V, so the decoded value is below the minimum. The entries hold 12500 mV.
+- The `HITACHI/HN27C101G` row and `HITACHI/HN27C4001G` decode to 13000 mV. The datasheets give
+  VPP = 12.5 V ± 0.3 V, and the HN27C101G datasheet says that VPP must not exceed 13 V including
+  overshoot. The entries hold 12500 mV.
+- `PTC/PT28C020` decodes to 12000 mV. The datasheet gives a 12.75 V programming voltage. The entry
+  holds 12750 mV.
+
 ### 9.4 The evidence
 
 **The positive match.** Five datasheets give a program VCC of 6.0 V ± 0.25 V. Three are Fujitsu:
@@ -422,6 +439,9 @@ and `UPD27256`.
 
 - All five rows decode to vdd index `0x04`. `VCC_VOLTAGES` maps that index to 5500 mV.
 - `tools/datasheet_overrides.json` now holds each row at the datasheet value, 6000 mV.
+- Two Hitachi rows also decode to index `0x04`. The `HN27C101G` datasheet gives 6.0 V ± 0.25 V
+  (6000 mV), and the `HN27C4001` datasheet gives 6.25 V ± 0.25 V (6250 mV). Their entries hold
+  those values.
 - The model rail at index `0x05` (6500 mV) is nearer to the datasheet band than index `0x04`.
   This shows again that the index selects a model slot and does not follow the datasheet value.
 
@@ -481,9 +501,9 @@ more row out, so the shipped database has 23 rows with `vdd_mv < vcc_mv`, all at
 - **The datasheet evidence is n = 5, from two manufacturers: three Fujitsu and two NEC parts.**
   This document makes no claim that the 6.0 V ± 0.25 V value applies to other manufacturers at the
   same index.
-- **This document makes no claim about the 165 other rows at vdd index `0x04`.**
-  `VCC_VOLTAGES[0x04]` = 5500 is the index of the five datasheet-cited rows before their override.
-  165 more rows decode to that index.
+- **This document makes no claim about the 163 other rows at vdd index `0x04`.**
+  `VCC_VOLTAGES[0x04]` = 5500 is the index of the seven datasheet-cited rows (the five above and
+  the two Hitachi rows) before their override. 163 more rows decode to that index.
   Nobody has examined them yet. Each needs its own datasheet.
 - **The result does not say that the value of a row is correct.** It says what the field is: a
   programmer rail index. It does not say that a decoded or overridden voltage is right for a part.
@@ -496,7 +516,8 @@ more row out, so the shipped database has 23 rows with `vdd_mv < vcc_mv`, all at
   different part families. This is a second example of the result of this section.
 
 Sources: `tools/datasheet_overrides.json` entries `FUJITSU/MBM27128`, `FUJITSU/MBM27C1001`,
-`FUJITSU/MBM27C4001`, `NEC/UPD27128`, `NEC/UPD27256` and the twelve `0x06` entries.
+`FUJITSU/MBM27C4001`, `HITACHI/HN27C101G`, `HITACHI/HN27C4001G`, `NEC/UPD27128`, `NEC/UPD27256`
+and the twelve `0x06` entries.
 `database.c#L125-L126`, `database.c#L161-L170`, `database.c#L182-L190` and `upstream constants header#L84-L85`,
 all @ a8efaedc.
 
@@ -881,6 +902,14 @@ from `INFOIC2PLUS`. A matching catalog row is not necessarily supported by Fires
 
 Do not use unverified bit correlations as programming rules. Check the manufacturer's datasheet
 for the specific part before changing its behavior.
+
+An entry in `tools/datasheet_overrides.json` can set `electrical.type` when the datasheet
+contradicts the `0x10` result. The entry can only change `EEPROM` to `UV-EPROM` or the reverse:
+`SRAM` and `Flash/EEPROM` select other build paths and other firmware handlers, and
+`build_db.py` refuses them. The algorithm does not change. One row has such an entry:
+`PTC/PT28C020` has `0x10` set, but its datasheet (`datasheets/Memory_Datasheets/47/PT28C020.pdf`)
+names it an OTP part. The database has no OTP type, so the row is `UV-EPROM`, the EPROM-family type
+without electrical erase.
 
 ### 13.2 Size fields
 
