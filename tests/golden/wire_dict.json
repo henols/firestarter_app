@@ -7280,7 +7280,7 @@
       "flags": 0,
       "memory-size": 131072,
       "pin-count": 32,
-      "pulse-delay": 100,
+      "pulse-delay": 50,
       "vpp_mv": 12750
     },
     "FAIRCHILD|FM27C040|1": {
@@ -7313,7 +7313,7 @@
       "flags": 0,
       "memory-size": 524288,
       "pin-count": 32,
-      "pulse-delay": 100,
+      "pulse-delay": 50,
       "vpp_mv": 12750
     },
     "FAIRCHILD|FM27C256,NM27C256,NM27LC256,NMC27C256B,NMC27C256Q,NMC87C257Q,NMC87C257V|2": {
@@ -7436,7 +7436,7 @@
       "flags": 0,
       "memory-size": 262144,
       "pin-count": 32,
-      "pulse-delay": 100,
+      "pulse-delay": 50,
       "vpp_mv": 13000
     },
     "FAIRCHILD|NM27C040,NM27LV040,NM27P040|6": {
@@ -14164,7 +14164,7 @@
       "flags": 0,
       "memory-size": 262144,
       "pin-count": 32,
-      "pulse-delay": 100,
+      "pulse-delay": 50,
       "vpp_mv": 13000
     },
     "NSC|NM27C040|2": {

@@ -931,7 +931,7 @@
   | FM27C256,NM27C256,N…| FAIRCHILD        |   28 | 0x8F04     | UV-EPROM    | 13.0v|
   | FM27C512,NM27C512,N…| FAIRCHILD        |   28 | 0x8F85     | UV-EPROM    | 13.0v|
   | NM27C010,NM27LC010,…| FAIRCHILD        |   32 | 0x8F86     | UV-EPROM    | 13.0v|
-  | NM27C020,NM27LV020,…| FAIRCHILD        |   32 | 0x8F07     | UV-EPROM    | 13.0v|
+  | NM27C020,NM27LV020…*| FAIRCHILD        |   32 | 0x8F07     | UV-EPROM    | 13.0v|
   | NM27C040,NM27LV040,…| FAIRCHILD        |   32 | 0x8F08     | UV-EPROM    | 13.0v|
   | NM27C64Q,NM27LC64,N…| FAIRCHILD        |   28 | 0x8FC2     | UV-EPROM    | 13.0v|
   | NM27C128,NMC27C128B…| FAIRCHILD        |   28 | 0x8F83     | UV-EPROM    | 13.0v|
@@ -1159,10 +1159,10 @@
   | NM27LC010,NM27P010,…| NSC              |   32 | 0x8F86     | UV-EPROM    | 13.0v|
   | NM27LC64            | NSC              |   28 | 0x8FC2     | UV-EPROM    | 13.0v|
   | NM27LV010           | NSC              |   32 | 0x8F86     | UV-EPROM    | 13.0v|
-  | NM27LV020           | NSC              |   32 | 0x8F07     | UV-EPROM    | 13.0v|
+  | NM27LV020*          | NSC              |   32 | 0x8F07     | UV-EPROM    | 13.0v|
   | NM27LV040           | NSC              |   32 | 0x8F08     | UV-EPROM    | 13.0v|
   | NM27LV512           | NSC              |   28 | 0x8F85     | UV-EPROM    | 13.0v|
-  | NM27P020            | NSC              |   32 | 0x8F07     | UV-EPROM    | 13.0v|
+  | NM27P020*           | NSC              |   32 | 0x8F07     | UV-EPROM    | 13.0v|
   | NM27P040            | NSC              |   32 | 0x8F08     | UV-EPROM    | 13.0v|
   | NMC2732*            | NSC              |   24 |            | UV-EPROM    | 12.0v|
   | NMC27C16            | NSC              |   24 |            | UV-EPROM    | 18.0v|

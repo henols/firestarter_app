@@ -58,16 +58,25 @@
   },
   "FAIRCHILD/FM27C010": {
     "datasheet": "datasheets/Memory_Datasheets/47/FM27C010.pdf",
-    "note": "Page 5's DC programming characteristics give VPP Programming Supply Voltage 12.5 min, 12.75 typ, 13.0 max. Page 7 programs with VPP at 12.75V, and page 8's Table 1 Modes Selection gives VPP 12.75V for Programming, Program Verify and Program Inhibit.",
+    "note": "Page 4's AC programming characteristics give tPW Program Pulse Width 45 min, 50 typ, 105 max us. Page 5's DC programming characteristics give VPP Programming Supply Voltage 12.5 min, 12.75 typ, 13.0 max. Page 6's Figure 1 programming algorithm applies one 50 us pulse per step, up to 10 pulses. Page 7 programs with VPP at 12.75V and a series of 50 us pulses, and page 8's Table 1 Modes Selection gives VPP 12.75V for Programming, Program Verify and Program Inhibit.",
     "fields": {
+      "programming.pulse_duration_us": { "was": 100, "is": 50 },
       "electrical.vpp_mv": { "was": 12000, "is": 12750 }
     }
   },
   "FAIRCHILD/FM27C040": {
     "datasheet": "datasheets/Memory_Datasheets/47/FM27C040.pdf",
-    "note": "Page 5's DC programming characteristics give VPP Programming Supply Voltage 12.5 min, 12.75 typ, 13.0 max. Page 7 programs with VPP at 12.75V, and page 8's Table 1 Modes Selection gives VPP 12.75V for Programming, Program Verify and Program Inhibit.",
+    "note": "Page 5's programming characteristics give VPP Programming Supply Voltage 12.5 min, 12.75 typ, 13.0 max, and tPW Program Pulse Width 45 min, 50 typ, 105 max us. Page 6's Figure 1 programming algorithm applies one 50 us pulse per step, up to 10 pulses. Page 7 programs with VPP at 12.75V and a series of 50 us pulses, and page 8's Table 1 Modes Selection gives VPP 12.75V for Programming, Program Verify and Program Inhibit.",
     "fields": {
+      "programming.pulse_duration_us": { "was": 100, "is": 50 },
       "electrical.vpp_mv": { "was": 12000, "is": 12750 }
+    }
+  },
+  "FAIRCHILD/NM27C020": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NM27C020.pdf",
+    "note": "Page 7's AC programming characteristics give tPW Program Pulse Width 45 min, 50 typ, 105 max us. Page 9's Figure 1 programming algorithm applies one 50 us pulse per step, up to 10 pulses, and page 10 programs each address with a series of 50 us pulses. VPP 13.0V is inside the datasheet's 12.5 to 13.0V range. This row also carries the names NM27LV020 and NM27P020, which have no datasheet in the library.",
+    "fields": {
+      "programming.pulse_duration_us": { "was": 100, "is": 50 }
     }
   },
   "FUJITSU/MBM27128": {
@@ -172,6 +181,13 @@
     "note": "PDF page 4 gives the programming AC characteristics at VCC = +6.5V +/- 0.25V and VPP = +12.5V +/- 0.3V, with tPW 0.095/0.1/0.105 ms (min/typ/max). The row already has the datasheet program VCC (6500 mV) and pulse width (100 us). The decoded VPP of 12000 mV is below the 12.2V minimum. The shield holds VCC at 5V.",
     "fields": {
       "electrical.vpp_mv": { "was": 12000, "is": 12500 }
+    }
+  },
+  "NSC/NM27C020": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NM27C020.pdf",
+    "note": "Page 7's AC programming characteristics give tPW Program Pulse Width 45 min, 50 typ, 105 max us. Page 9's Figure 1 programming algorithm applies one 50 us pulse per step, up to 10 pulses, and page 10 programs each address with a series of 50 us pulses. VPP 13.0V is inside the datasheet's 12.5 to 13.0V range. The datasheet is the Fairchild issue of the National Semiconductor part; page 9 names the National Semiconductor algorithm as an alternative.",
+    "fields": {
+      "programming.pulse_duration_us": { "was": 100, "is": 50 }
     }
   },
   "PTC/PT28C020": {
