@@ -938,3 +938,21 @@ host sends `vpp_mv` 0 for a chip with a 0 or no `vpp_mv`, and the frame accepts 
 `vpp_mv` of 0 (`mem_util_refuse_missing_vpp`). The `0x0D` chip-ID step measures its rail against
 the datasheet A9 identification voltage, 12 V, a firmware constant.
 
+## 15. Names whose datasheet gives no DIP package
+
+`infoic.xml` files a part name without an `@PACKAGE` suffix as the DIP package, beside the
+`@PLCC32` and `@TSOP32` entries of the same part. The `package_details` field of that entry has no
+SMD bit, so the DIP filter of `build_db.py` keeps it. For some names the datasheet in the library
+lists the packages of the part, and none of them is DIP. The ZIF socket of the shield takes DIP
+parts only, so a row must not give such a name a DIP pinout.
+
+`tools/no_dip_names.json` lists these names. Each key is `MANUFACTURER/NAME`; each value has the
+`datasheet` (a path in `datasheets/`) and a `note` with the page and the packages that the sheet
+lists. The keys are sorted. `build_db.py` removes each listed name from the alias list of the row
+before it resolves the pinout. A row with no name left is not written, and the generator writes an
+`INFO:` line for it. A key that matches no row stops the build.
+
+The evidence rule: a name goes into the file only when its own datasheet is in the library and
+lists the packages of the part. A name with no datasheet in the library (`Missing.txt`) keeps the
+package that `infoic.xml` gives. A name that is dropped is not a fact of a row, so the row holds no
+package field and no status (§14).

@@ -32,6 +32,9 @@ EXTRA_CHIPS_FILE = os.path.join(os.path.dirname(__file__), "extra_chips.json")
 DATASHEET_OVERRIDES_FILE = os.path.join(
     os.path.dirname(__file__), "datasheet_overrides.json"
 )
+# Names that infoic.xml files as the DIP package, but whose own datasheet
+# lists its packages and none of them is DIP (see DECODE-NOTES.md §15).
+NO_DIP_NAMES_FILE = os.path.join(os.path.dirname(__file__), "no_dip_names.json")
 
 # 2. PINOUT LIBRARY (The Missing Physical Layer)
 
@@ -726,6 +729,71 @@ def check_all_override_keys_consumed(overrides, consumed_keys):
         )
 
 
+def _validate_no_dip_names_shape(path, data):
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"{path}: top-level JSON value is {type(data).__name__}, not an "
+            f"object — refusing to load a malformed no-DIP name file"
+        )
+    keys = list(data)
+    if keys != sorted(keys):
+        raise ValueError(
+            f"{path}: top-level keys {keys!r} are not in ascending order — "
+            f"refusing to load an unsorted no-DIP name file"
+        )
+    app_root = os.path.dirname(os.path.dirname(os.path.abspath(path)))
+    for entry_key, entry in data.items():
+        if entry_key.count("/") != 1 or not all(entry_key.split("/")):
+            raise ValueError(
+                f"{entry_key!r}: key is not MANUFACTURER/NAME — refusing to "
+                f"load a no-DIP entry that matches no row"
+            )
+        if not isinstance(entry, dict) or set(entry) != {"datasheet", "note"}:
+            raise ValueError(
+                f"{entry_key}: entry {entry!r} does not have exactly the keys "
+                f"'datasheet' and 'note' — refusing to load a malformed "
+                f"no-DIP entry"
+            )
+        datasheet = entry["datasheet"]
+        if not (
+            isinstance(datasheet, str)
+            and datasheet
+            and not os.path.isabs(datasheet)
+            and os.path.isfile(os.path.join(app_root, datasheet))
+        ):
+            raise ValueError(
+                f"{entry_key}: datasheet {datasheet!r} is not a "
+                f"repository-relative path to a file — a name is dropped only "
+                f"on a datasheet in the library"
+            )
+        note = entry["note"]
+        if not isinstance(note, str) or not note.strip():
+            raise ValueError(
+                f"{entry_key}: note {note!r} is empty — refusing to load a "
+                f"no-DIP entry that does not give the packages of the sheet"
+            )
+
+
+def load_no_dip_names(path):
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        data = json.load(f)
+    _validate_no_dip_names_shape(path, data)
+    return data
+
+
+def drop_no_dip_names(entries, mfg_name, names, consumed_keys):
+    kept = []
+    for alias in names:
+        entry_key = f"{mfg_name}/{alias}"
+        if entry_key in entries:
+            consumed_keys.add(entry_key)
+        else:
+            kept.append(alias)
+    return kept
+
+
 def apply_datasheet_override(
     overrides, mfg_name, alias_set, decoded, consumed_keys=None
 ):
@@ -813,6 +881,8 @@ def main():
     _decode_failures = []
     _datasheet_overrides = load_datasheet_overrides(DATASHEET_OVERRIDES_FILE)
     _consumed_override_keys = set()
+    _no_dip_names = load_no_dip_names(NO_DIP_NAMES_FILE)
+    _consumed_no_dip_keys = set()
 
     print("Processing and enriching data...")
 
@@ -883,9 +953,31 @@ def main():
                     )
                     continue
 
-                _chip_aliases = {
-                    a.split("@")[0].strip() for a in name.split(",") if a.strip()
-                }
+                # Upstream `name` is a comma-separated alias list where each
+                # alias may carry an @PACKAGE suffix (e.g.,
+                # "AT28C256,AT28C256@SOIC28,AT28C256E,AT28HC256,...").
+                # Split on comma first, strip the @-suffix from each piece and
+                # dedupe, so that every alias is kept. With database.py's
+                # alias-aware get_eprom_config lookup, `firestarter info
+                # <alias>` works for every alias.
+                _part_names = list(
+                    dict.fromkeys(
+                        a.split("@")[0].strip()
+                        for a in name.split(",")
+                        if a.split("@")[0].strip()
+                    )
+                )
+                _part_names = drop_no_dip_names(
+                    _no_dip_names, mfg_name, _part_names, _consumed_no_dip_keys
+                )
+                if not _part_names:
+                    print(
+                        f"INFO: skipping {mfg_name}/{name} — its datasheet gives "
+                        f"no DIP package ({os.path.basename(NO_DIP_NAMES_FILE)})",
+                        file=sys.stderr,
+                    )
+                    continue
+                _chip_aliases = set(_part_names)
 
                 # --- SYNTHESIZE "COMPLETE" DATA ---
 
@@ -992,20 +1084,7 @@ def main():
                 _width = address_width(mem_size)
 
                 chip_entry = {
-                    # Upstream `name` is a comma-separated alias list where each
-                    # alias may carry an @PACKAGE suffix (e.g.,
-                    # "AT28C256,AT28C256@SOIC28,AT28C256E,AT28HC256,...").
-                    # Split on comma first, strip the @-suffix from each piece,
-                    # dedupe and rejoin, so that every alias is kept. With
-                    # database.py's alias-aware get_eprom_config lookup,
-                    # `firestarter info <alias>` works for every alias.
-                    "part_number": ",".join(
-                        dict.fromkeys(
-                            a.split("@")[0].strip()
-                            for a in name.split(",")
-                            if a.split("@")[0].strip()
-                        )
-                    ),
+                    "part_number": ",".join(_part_names),
                     "electrical": {
                         "type": _etype,
                         "size_bytes": mem_size,
@@ -1109,6 +1188,7 @@ def main():
                 complete_db[mfg_name] = chips
 
     check_all_override_keys_consumed(_datasheet_overrides, _consumed_override_keys)
+    check_all_override_keys_consumed(_no_dip_names, _consumed_no_dip_keys)
 
     # Merge tools/extra_chips.json after the decode loop, before the JSON write.
     # These are real parts that infoic.xml does not list (2516, 2532).

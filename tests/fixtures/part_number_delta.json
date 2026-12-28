@@ -3,14 +3,14 @@
   "aggregate": {
     "aliases_chip_not_found": 0,
     "aliases_chip_not_implemented": 16,
-    "aliases_resolving_to_comma_joined": 514,
-    "aliases_token_differs_from_part_number": 942,
+    "aliases_resolving_to_comma_joined": 511,
+    "aliases_token_differs_from_part_number": 938,
     "aliases_token_equals_part_number": 11,
-    "distinct_aliases": 953,
-    "distinct_part_numbers": 677,
-    "part_numbers_not_lowercase_published_proxy": 732,
-    "part_numbers_with_comma": 234,
-    "rows": 746,
+    "distinct_aliases": 949,
+    "distinct_part_numbers": 675,
+    "part_numbers_not_lowercase_published_proxy": 729,
+    "part_numbers_with_comma": 233,
+    "rows": 743,
     "vendors": 59
   },
   "aliases": [
@@ -3783,13 +3783,6 @@
     {
       "differs": true,
       "resolve_status": "ok",
-      "resolved_part_number": "M28F201",
-      "resolves_to_comma_joined": false,
-      "token": "m28f201"
-    },
-    {
-      "differs": true,
-      "resolve_status": "ok",
       "resolved_part_number": "M28F256",
       "resolves_to_comma_joined": false,
       "token": "m28f256"
@@ -4203,16 +4196,9 @@
     {
       "differs": true,
       "resolve_status": "ok",
-      "resolved_part_number": "M5M28F101,M5M28F101A",
-      "resolves_to_comma_joined": true,
+      "resolved_part_number": "M5M28F101",
+      "resolves_to_comma_joined": false,
       "token": "m5m28f101"
-    },
-    {
-      "differs": true,
-      "resolve_status": "ok",
-      "resolved_part_number": "M5M28F101,M5M28F101A",
-      "resolves_to_comma_joined": true,
-      "token": "m5m28f101a"
     },
     {
       "differs": true,
@@ -5806,30 +5792,16 @@
     {
       "differs": true,
       "resolve_status": "ok",
-      "resolved_part_number": "TMS28F010,TMS28F010A,TMS28F010B",
+      "resolved_part_number": "TMS28F010,TMS28F010A",
       "resolves_to_comma_joined": true,
       "token": "tms28f010"
     },
     {
       "differs": true,
       "resolve_status": "ok",
-      "resolved_part_number": "TMS28F010,TMS28F010A,TMS28F010B",
+      "resolved_part_number": "TMS28F010,TMS28F010A",
       "resolves_to_comma_joined": true,
       "token": "tms28f010a"
-    },
-    {
-      "differs": true,
-      "resolve_status": "ok",
-      "resolved_part_number": "TMS28F010,TMS28F010A,TMS28F010B",
-      "resolves_to_comma_joined": true,
-      "token": "tms28f010b"
-    },
-    {
-      "differs": true,
-      "resolve_status": "ok",
-      "resolved_part_number": "TMS28F020",
-      "resolves_to_comma_joined": false,
-      "token": "tms28f020"
     },
     {
       "differs": true,
