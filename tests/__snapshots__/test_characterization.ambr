@@ -926,8 +926,8 @@
   | XLE28C64A,XLS28C64A | EXEL             |   28 |            | EEPROM      | -    |
   | XLE28C64B,XLS28C64B | EXEL             |   28 |            | EEPROM      | -    |
   | XLE28C256,XLS28C256 | EXEL             |   28 |            | EEPROM      | -    |
-  | FM27C010            | FAIRCHILD        |   32 | 0x8F86     | UV-EPROM    | 12.0v|
-  | FM27C040            | FAIRCHILD        |   32 | 0x8F08     | UV-EPROM    | 12.0v|
+  | FM27C010            | FAIRCHILD        |   32 | 0x8F86     | UV-EPROM    | 12.8v|
+  | FM27C040            | FAIRCHILD        |   32 | 0x8F08     | UV-EPROM    | 12.8v|
   | FM27C256,NM27C256,N…| FAIRCHILD        |   28 | 0x8F04     | UV-EPROM    | 13.0v|
   | FM27C512,NM27C512,N…| FAIRCHILD        |   28 | 0x8F85     | UV-EPROM    | 13.0v|
   | NM27C010,NM27LC010,…| FAIRCHILD        |   32 | 0x8F86     | UV-EPROM    | 13.0v|

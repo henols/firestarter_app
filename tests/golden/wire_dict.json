@@ -7281,7 +7281,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12750
     },
     "FAIRCHILD|FM27C040|1": {
       "algorithm": 8,
@@ -7314,7 +7314,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12750
     },
     "FAIRCHILD|FM27C256,NM27C256,NM27LC256,NMC27C256B,NMC27C256Q,NMC87C257Q,NMC87C257V|2": {
       "algorithm": 7,
