@@ -121,7 +121,7 @@
   },
   "ISSI/IS27HC010": {
     "datasheet": "datasheets/Memory_Datasheets/47/IS27HC010.pdf",
-    "note": "ISSI IS27HC010: p.3 programs at VPP 12.75 V +/- 0.25 V and VCC 6.25 V; p.8 DC Programming Characteristics give VPP 12.5-13.0 V and VCC 6.0-6.5 V. p.4 Note 5 says the IS27HC010 uses the same write algorithm as the IS27C010, which shares this row. The decoded 12.0 V is below the VPP minimum.",
+    "note": "ISSI IS27HC010: p.3 programs at VPP 12.75 V +/- 0.25 V and VCC 6.25 V; p.8 DC Programming Characteristics give VPP 12.5-13.0 V and VCC 6.0-6.5 V. p.4 Note 5 says the IS27HC010 uses the same write algorithm as the IS27C010, which shares this row. The IS27C010 sheet (47/IS27C010.pdf, EP014-1G) p.8 gives VPP 12.25-12.75 V and VCC 5.75-6.25 V: 12.75 V and 6.25 V are in the ranges of both parts. The decoded 12.0 V is below the IS27HC010 VPP minimum.",
     "fields": {
       "electrical.vpp_mv": { "was": 12000, "is": 12750 },
       "electrical.vdd_mv": { "was": 5500, "is": 6250 }
