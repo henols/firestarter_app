@@ -243,7 +243,7 @@
       "memory-size": 4096,
       "pin-count": 24,
       "pulse-delay": 500,
-      "vpp_mv": 18000
+      "vpp_mv": 21000
     },
     "AMD|AM2732B|3": {
       "algorithm": 11,
@@ -7611,7 +7611,7 @@
       "memory-size": 2048,
       "pin-count": 24,
       "pulse-delay": 500,
-      "vpp_mv": 18000
+      "vpp_mv": 25000
     },
     "FAIRCHILD|NMC27C16|10": {
       "algorithm": 11,
@@ -7639,7 +7639,7 @@
       "memory-size": 2048,
       "pin-count": 24,
       "pulse-delay": 500,
-      "vpp_mv": 18000
+      "vpp_mv": 25000
     },
     "FAIRCHILD|NMC27C32,NMC27C32E,NMC27C32EH,NMC27C32H,NMC27C32Q|13": {
       "algorithm": 11,
@@ -7667,7 +7667,7 @@
       "memory-size": 4096,
       "pin-count": 24,
       "pulse-delay": 200,
-      "vpp_mv": 18000
+      "vpp_mv": 25000
     },
     "FAIRCHILD|NMC27C32B,NMC27C32BQ|14": {
       "algorithm": 11,
@@ -14650,7 +14650,7 @@
       "memory-size": 2048,
       "pin-count": 24,
       "pulse-delay": 500,
-      "vpp_mv": 18000
+      "vpp_mv": 25000
     },
     "NSC|NMC27C16|16": {
       "algorithm": 11,
@@ -14678,7 +14678,7 @@
       "memory-size": 2048,
       "pin-count": 24,
       "pulse-delay": 500,
-      "vpp_mv": 18000
+      "vpp_mv": 25000
     },
     "NSC|NMC27C32B|19": {
       "algorithm": 11,

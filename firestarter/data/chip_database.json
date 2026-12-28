@@ -114,7 +114,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6500,
-        "vpp_mv": 18000
+        "vpp_mv": 21000
       },
       "part_number": "AM2732,AM2732A",
       "pinout": "DIP24_2732",
@@ -5365,7 +5365,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "NMC27C16",
       "pinout": "DIP24_2716",
@@ -5407,7 +5407,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "NMC27C16Q",
       "pinout": "DIP24_2716",
@@ -5428,7 +5428,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "NMC27C32,NMC27C32E,NMC27C32EH,NMC27C32H,NMC27C32Q",
       "pinout": "DIP24_2732",
@@ -10351,7 +10351,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6250,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "NMC27C16",
       "pinout": "DIP24_2716",
@@ -10393,7 +10393,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6250,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "NMC27C16Q",
       "pinout": "DIP24_2716",
