@@ -5348,6 +5348,45 @@
       "chips": []
     },
     {
+      "id": "M48T35AY",
+      "cite": "Memory_Datasheets/47/M48T35AY.pdf p.5 Figure 4. DIP Connections",
+      "pins": [
+        "A14",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "A13",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "M48T35AY"
+      ]
+    },
+    {
       "id": "M48T512Y",
       "cite": "Memory_Datasheets/39/M48T512Y.pdf p.3 Figure 3. 32-pin DIP Connections",
       "pins": [
@@ -5428,6 +5467,45 @@
       "chips": [
         "M48T59",
         "M48T59Y"
+      ]
+    },
+    {
+      "id": "M48Z08Y",
+      "cite": "Memory_Datasheets/47/M48Z08Y.pdf p.4 Figure 4. DIP Connections",
+      "pins": [
+        "NC",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "NC",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "M48Z08Y"
       ]
     },
     {
@@ -5517,6 +5595,84 @@
       ]
     },
     {
+      "id": "M48Z35AY",
+      "cite": "Memory_Datasheets/47/M48Z35AY.pdf p.4 Figure 4. DIP Connections",
+      "pins": [
+        "A14",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "A13",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "M48Z35AY"
+      ]
+    },
+    {
+      "id": "M48Z35V",
+      "cite": "Memory_Datasheets/47/M48Z35V.pdf p.2 Figure 2A. DIP Pin Connections",
+      "pins": [
+        "A14",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "A13",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "M48Z35V"
+      ]
+    },
+    {
       "id": "M48Z512",
       "cite": "Memory_Datasheets/47/M48Z512.pdf p.2 Figure 2. DIP Pin Connections",
       "pins": [
@@ -5557,6 +5713,46 @@
       "hardware_issue": null,
       "chips": [
         "M48Z512Y"
+      ]
+    },
+    {
+      "id": "M48Z59",
+      "cite": "Memory_Datasheets/47/M48Z59.pdf p.2 Figure 2A. DIP Pin Connections",
+      "pins": [
+        "RST",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "CS2",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "M48Z59",
+        "M48Z59Y"
       ]
     },
     {
@@ -8634,6 +8830,84 @@
       "hardware_issue": null,
       "chips": [
         "W24010"
+      ]
+    },
+    {
+      "id": "W24256",
+      "cite": "Memory_Datasheets/47/W24256.pdf p.1 Pin Configurations",
+      "pins": [
+        "A14",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "A13",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "W24256"
+      ]
+    },
+    {
+      "id": "W2464",
+      "cite": "Memory_Datasheets/47/W2464.pdf p.1 Pin Configurations",
+      "pins": [
+        "NC",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "GND",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "CS2",
+        "WE",
+        "VCC"
+      ],
+      "window": 0,
+      "hardware_issue": null,
+      "chips": [
+        "W2464"
       ]
     },
     {
