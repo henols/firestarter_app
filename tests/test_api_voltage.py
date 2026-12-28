@@ -19,7 +19,8 @@ def db() -> EpromDatabase:
     ("chip", "rail", "target", "low", "high"),
     [
         # 0x0B 24-pin UV-EPROM: the direct VPE route
-        ("M2732A", "VPE", 25000, 23750, 25750),
+        ("M2732", "VPE", 25000, 23750, 25750),
+        ("M2732A", "VPE", 21000, 19950, 21630),
         # 0x07 28-pin at 12 V: the drop route; the 500 mV floor sets the high limit
         ("AT27C256", "VPP", 12000, 11400, 12500),
         # 0x08 32-pin at 13 V
