@@ -699,6 +699,25 @@ def _validate_datasheet_overrides_shape(path, data):
                     f"not a {{'was', 'is'}} pair — refusing to load a "
                     f"malformed field entry"
                 )
+        if "split" in entry:
+            split = entry["split"]
+            if (
+                not isinstance(split, list)
+                or not split
+                or not all(isinstance(a, str) and a for a in split)
+                or split != sorted(set(split))
+            ):
+                raise ValueError(
+                    f"{entry_key}: split {split!r} is not a non-empty, "
+                    f"sorted list of unique alias names — refusing to load a "
+                    f"malformed split"
+                )
+            if not any(entry_key.endswith(f"/{a}") for a in split):
+                raise ValueError(
+                    f"{entry_key}: split {split!r} does not hold the entry's "
+                    f"own alias — refusing to split off a row that the "
+                    f"entry's fields do not reach"
+                )
         datasheet = entry["datasheet"]
         is_unsourced = datasheet == "UNSOURCED"
         is_valid_path = (
@@ -802,6 +821,45 @@ def drop_no_dip_names(entries, mfg_name, names, consumed_keys):
         else:
             kept.append(alias)
     return kept
+
+
+def alias_partitions(overrides, mfg_name, aliases):
+    """Split one upstream row's aliases into the rows that the generator emits.
+
+    An override entry with a ``split`` list takes those aliases out of the
+    upstream row into a row of their own, so that names which one infoic
+    record shares can carry different datasheet values. The remaining aliases
+    come first, in upstream order; then each split row, in upstream order.
+    """
+    splits = []
+    for alias in aliases:
+        entry = overrides.get(f"{mfg_name}/{alias}")
+        if entry is None or "split" not in entry:
+            continue
+        part = entry["split"]
+        missing = [a for a in part if a not in aliases]
+        if missing:
+            raise ValueError(
+                f"{mfg_name}/{alias}: split names {missing!r}, which the "
+                f"upstream row {aliases!r} does not hold — refusing to emit "
+                f"a row for an unknown alias"
+            )
+        if part not in splits:
+            splits.append(part)
+    taken = [a for part in splits for a in part]
+    if len(taken) != len(set(taken)):
+        raise ValueError(
+            f"{mfg_name}: split lists {splits!r} share an alias — refusing to "
+            f"emit one alias in two rows"
+        )
+    rest = [a for a in aliases if a not in taken]
+    if splits and not rest:
+        raise ValueError(
+            f"{mfg_name}: split lists {splits!r} take every alias of the "
+            f"upstream row {aliases!r} — the override fields alone change "
+            f"the whole row"
+        )
+    return [rest] + [[a for a in aliases if a in part] for part in splits]
 
 
 def apply_datasheet_override(
@@ -1094,7 +1152,7 @@ def main():
                         file=sys.stderr,
                     )
                     continue
-                _chip_aliases = set(_part_names)
+                _row_names = _part_names
 
                 # --- SYNTHESIZE "COMPLETE" DATA ---
 
@@ -1168,7 +1226,7 @@ def main():
                     else 0
                 )
 
-                _decoded_view = {
+                _row_decoded = {
                     "electrical.type": _etype,
                     "electrical.size_bytes": mem_size,
                     "electrical.pin_count": pin_count,
@@ -1179,138 +1237,143 @@ def main():
                     "programming.page_size": _d_page_size,
                     "programming.chip_id_value": ic.get("chip_id"),
                 }
-                apply_datasheet_override(
-                    _datasheet_overrides,
-                    mfg_name,
-                    _chip_aliases,
-                    _decoded_view,
-                    consumed_keys=_consumed_override_keys,
-                )
-                _etype = _decoded_view["electrical.type"]
-                mem_size = _decoded_view["electrical.size_bytes"]
-                pin_count = _decoded_view["electrical.pin_count"]
-                if _bonded is not None:
-                    # An override can change pin_count; the bond check below
-                    # uses the row's final pin count.
-                    _bonded = bonded_chip_pins(infoic_maps[pm_idx], pin_count)
-                _d_vpp_mv = _decoded_view["electrical.vpp_mv"]
-                _d_vcc_mv = _decoded_view["electrical.vcc_mv"]
-                _d_vdd_mv = _decoded_view["electrical.vdd_mv"]
-                _d_pulse = _decoded_view["programming.pulse_duration_us"]
-                _d_page_size = _decoded_view["programming.page_size"]
-                _d_chip_id = _decoded_view["programming.chip_id_value"]
-
-                _pins = _PINOUTS[pinout_key]["pins"]
-                _address_pins = _pins.get("address-bus-pins", [])
-                _width = address_width(mem_size)
-
-                chip_entry = {
-                    "part_number": ",".join(_part_names),
-                    "electrical": {
-                        "type": _etype,
-                        "size_bytes": mem_size,
-                        "pin_count": pin_count,
-                        "vcc_mv": _d_vcc_mv,
-                        "vdd_mv": _d_vdd_mv,
-                    },
-                    "programming": {
-                        "algorithm": proto_id,
-                        "pulse_duration_us": _d_pulse,
-                        "chip_id_check": True if (flags & 0x20) else False,
-                        "chip_id_value": _d_chip_id,
-                        # flags bit 14 = MP_OFF_PROTECT_BEFORE, bit 15 =
-                        # MP_PROTECT_AFTER [upstream src/database.c]. Decoded from
-                        # this <ic>'s own attributes and emitted for EVERY entry.
-                        "protect_off_before": True if (flags & 0x4000) else False,
-                        "protect_on_after": True if (flags & 0x8000) else False,
-                        "infoic_page_size_raw": raw_page_size,
-                        # page_size is keyed on PROVENANCE, not on the part: an
-                        # upstream record filed under 0x07/0x0B says nothing about
-                        # a 28C page buffer. Reads _upstream_proto_id, captured
-                        # before classify() reassigns it — so rows promoted into
-                        # 0x0D from another protocol never match, and keep the
-                        # firmware's AT28C floor.
-                        #
-                        # The one exception is DIP24_2816. Its upstream records
-                        # carry the real write granularity (1 = byte write, 16 on
-                        # X2816B/C and XLE28C16B), and without it the 0x0D
-                        # handler's 64-byte floor loads bytes during the write
-                        # cycle of a byte-write part, so every write fails.
-                        **({"page_size": _d_page_size} if _d_page_size else {}),
-                    },
-                    "pinout": pinout_key,
-                }
-                apply_command_cycles(
-                    _command_cycles,
-                    mfg_name,
-                    _chip_aliases,
-                    chip_entry["programming"],
-                    _consumed_command_cycle_keys,
-                )
-                # VPP is a fact of a chip only when its protocol drives a
-                # programming voltage. A row on such a protocol always has
-                # vpp_mv: the decoded value when its pin map has a VPP pin,
-                # else 0 (missing_vpp_warnings then warns). Every other row
-                # decodes VPP index 0x00 (12000), the same value on every 5V
-                # row: it is not a voltage of the chip, so the row has no
-                # vpp_mv. See DECODE-NOTES.md §14.
-                if proto_id in PROGRAMMING_VPP_PROTOCOL_IDS:
-                    chip_entry["electrical"]["vpp_mv"] = (
-                        _d_vpp_mv if "vpp-pin" in _pins else 0
+                for _part_names in alias_partitions(
+                    _datasheet_overrides, mfg_name, _row_names
+                ):
+                    _chip_aliases = set(_part_names)
+                    _decoded_view = dict(_row_decoded)
+                    apply_datasheet_override(
+                        _datasheet_overrides,
+                        mfg_name,
+                        _chip_aliases,
+                        _decoded_view,
+                        consumed_keys=_consumed_override_keys,
                     )
-                if _bonded is not None:
-                    # A line inside the chip's address width must be bonded
-                    # too: the host drives A0 .. A(width-1).
-                    _unbonded = unbonded_function_pins(pinout_key, _bonded) + [
-                        p for p in _address_pins[:_width] if p not in _bonded
-                    ]
-                    if _unbonded:
-                        _unbonded_failures.append(
-                            f"{mfg_name}/{name}: {pinout_key} uses pins {_unbonded}, "
-                            f"which infoic map {pm_idx} leaves unbonded"
+                    _etype = _decoded_view["electrical.type"]
+                    mem_size = _decoded_view["electrical.size_bytes"]
+                    pin_count = _decoded_view["electrical.pin_count"]
+                    if _bonded is not None:
+                        # An override can change pin_count; the bond check below
+                        # uses the row's final pin count.
+                        _bonded = bonded_chip_pins(infoic_maps[pm_idx], pin_count)
+                    _d_vpp_mv = _decoded_view["electrical.vpp_mv"]
+                    _d_vcc_mv = _decoded_view["electrical.vcc_mv"]
+                    _d_vdd_mv = _decoded_view["electrical.vdd_mv"]
+                    _d_pulse = _decoded_view["programming.pulse_duration_us"]
+                    _d_page_size = _decoded_view["programming.page_size"]
+                    _d_chip_id = _decoded_view["programming.chip_id_value"]
+
+                    _pins = _PINOUTS[pinout_key]["pins"]
+                    _address_pins = _pins.get("address-bus-pins", [])
+                    _width = address_width(mem_size)
+
+                    chip_entry = {
+                        "part_number": ",".join(_part_names),
+                        "electrical": {
+                            "type": _etype,
+                            "size_bytes": mem_size,
+                            "pin_count": pin_count,
+                            "vcc_mv": _d_vcc_mv,
+                            "vdd_mv": _d_vdd_mv,
+                        },
+                        "programming": {
+                            "algorithm": proto_id,
+                            "pulse_duration_us": _d_pulse,
+                            "chip_id_check": True if (flags & 0x20) else False,
+                            "chip_id_value": _d_chip_id,
+                            # flags bit 14 = MP_OFF_PROTECT_BEFORE, bit 15 =
+                            # MP_PROTECT_AFTER [upstream src/database.c]. Decoded from
+                            # this <ic>'s own attributes and emitted for EVERY entry.
+                            "protect_off_before": True if (flags & 0x4000) else False,
+                            "protect_on_after": True if (flags & 0x8000) else False,
+                            "infoic_page_size_raw": raw_page_size,
+                            # page_size is keyed on PROVENANCE, not on the part: an
+                            # upstream record filed under 0x07/0x0B says nothing about
+                            # a 28C page buffer. Reads _upstream_proto_id, captured
+                            # before classify() reassigns it — so rows promoted into
+                            # 0x0D from another protocol never match, and keep the
+                            # firmware's AT28C floor.
+                            #
+                            # The one exception is DIP24_2816. Its upstream records
+                            # carry the real write granularity (1 = byte write, 16 on
+                            # X2816B/C and XLE28C16B), and without it the 0x0D
+                            # handler's 64-byte floor loads bytes during the write
+                            # cycle of a byte-write part, so every write fails.
+                            **({"page_size": _d_page_size} if _d_page_size else {}),
+                        },
+                        "pinout": pinout_key,
+                    }
+                    apply_command_cycles(
+                        _command_cycles,
+                        mfg_name,
+                        _chip_aliases,
+                        chip_entry["programming"],
+                        _consumed_command_cycle_keys,
+                    )
+                    # VPP is a fact of a chip only when its protocol drives a
+                    # programming voltage. A row on such a protocol always has
+                    # vpp_mv: the decoded value when its pin map has a VPP pin,
+                    # else 0 (missing_vpp_warnings then warns). Every other row
+                    # decodes VPP index 0x00 (12000), the same value on every 5V
+                    # row: it is not a voltage of the chip, so the row has no
+                    # vpp_mv. See DECODE-NOTES.md §14.
+                    if proto_id in PROGRAMMING_VPP_PROTOCOL_IDS:
+                        chip_entry["electrical"]["vpp_mv"] = (
+                            _d_vpp_mv if "vpp-pin" in _pins else 0
                         )
-                    _nc_pins = nc_address_pins(pinout_key, _bonded)
-                    if _nc_pins:
-                        chip_entry["nc_pins"] = _nc_pins
-                if _width > len(_address_pins):
-                    print(
-                        f"WARN: {mfg_name}/{name} needs {_width} address lines; "
-                        f"{pinout_key} gives {len(_address_pins)}",
-                        file=sys.stderr,
-                    )
-                # Static-memory parts have ONE supply rail, so the upstream implementation's
-                # vcc (read) vs vdd (program) split is meaningless for them and
-                # upstream's lower test-rail vcc misreports the real supply. The
-                # shield feeds SRAM-class parts a fixed 5V, which is vdd.
-                #
-                # SRAM only. On UV-EPROM and Flash/EEPROM, vdd is the ELEVATED
-                # program rail (~6.5V) and must never be surfaced as operating Vcc.
-                #
-                # A 3V SRAM-class part (DS1230W, BQ4011LYMA) keeps its VPP-byte
-                # VCC: the one rail is 3.3V, and vdd does not say so.
-                if _etype == "SRAM":
-                    if not _low_vcc:
+                    if _bonded is not None:
+                        # A line inside the chip's address width must be bonded
+                        # too: the host drives A0 .. A(width-1).
+                        _unbonded = unbonded_function_pins(pinout_key, _bonded) + [
+                            p for p in _address_pins[:_width] if p not in _bonded
+                        ]
+                        if _unbonded:
+                            _unbonded_failures.append(
+                                f"{mfg_name}/{name}: {pinout_key} uses pins {_unbonded}, "
+                                f"which infoic map {pm_idx} leaves unbonded"
+                            )
+                        _nc_pins = nc_address_pins(pinout_key, _bonded)
+                        if _nc_pins:
+                            chip_entry["nc_pins"] = _nc_pins
+                    if _width > len(_address_pins):
+                        print(
+                            f"WARN: {mfg_name}/{name} needs {_width} address lines; "
+                            f"{pinout_key} gives {len(_address_pins)}",
+                            file=sys.stderr,
+                        )
+                    # Static-memory parts have ONE supply rail, so the upstream implementation's
+                    # vcc (read) vs vdd (program) split is meaningless for them and
+                    # upstream's lower test-rail vcc misreports the real supply. The
+                    # shield feeds SRAM-class parts a fixed 5V, which is vdd.
+                    #
+                    # SRAM only. On UV-EPROM and Flash/EEPROM, vdd is the ELEVATED
+                    # program rail (~6.5V) and must never be surfaced as operating Vcc.
+                    #
+                    # A 3V SRAM-class part (DS1230W, BQ4011LYMA) keeps its VPP-byte
+                    # VCC: the one rail is 3.3V, and vdd does not say so.
+                    if _etype == "SRAM":
+                        if not _low_vcc:
+                            chip_entry["electrical"]["vcc_mv"] = chip_entry["electrical"][
+                                "vdd_mv"
+                            ]
+                        chip_entry["electrical"]["non_volatile"] = sram_non_volatile(
+                            _upstream_proto_id, name, read_write_sram_parts
+                        )
+
+                    # Keyed on the decoded VALUE, not on the type: any chip that
+                    # lands on the TL866's low-margin verify rail reports it as an
+                    # operating supply. Substituting vdd can only raise the figure.
+                    #
+                    # Do NOT widen this to a type, algorithm or relational key: each
+                    # of those also selects genuinely-5V EEPROMs and sets them to
+                    # 3.3V.
+                    if chip_entry["electrical"]["vcc_mv"] == _VCC_MARGIN_RAIL_MV:
                         chip_entry["electrical"]["vcc_mv"] = chip_entry["electrical"][
                             "vdd_mv"
                         ]
-                    chip_entry["electrical"]["non_volatile"] = sram_non_volatile(
-                        _upstream_proto_id, name, read_write_sram_parts
-                    )
 
-                # Keyed on the decoded VALUE, not on the type: any chip that
-                # lands on the TL866's low-margin verify rail reports it as an
-                # operating supply. Substituting vdd can only raise the figure.
-                #
-                # Do NOT widen this to a type, algorithm or relational key: each
-                # of those also selects genuinely-5V EEPROMs and sets them to
-                # 3.3V.
-                if chip_entry["electrical"]["vcc_mv"] == _VCC_MARGIN_RAIL_MV:
-                    chip_entry["electrical"]["vcc_mv"] = chip_entry["electrical"][
-                        "vdd_mv"
-                    ]
-
-                chips.append(chip_entry)
-                total_chips += 1
+                    chips.append(chip_entry)
+                    total_chips += 1
 
             if chips:
                 complete_db[mfg_name] = chips
