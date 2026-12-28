@@ -1,4 +1,28 @@
 {
+  "ATMEL/AT27BV010": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AT27BV010.pdf",
+    "note": "p.9 ordering information: 32J (PLCC) and 32T (TSOP) only. No DIP package."
+  },
+  "ATMEL/AT27BV020": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AT27BV020.pdf",
+    "note": "p.10 ordering information: 42C (CBGA), 32J (PLCC), 32T (TSOP) and 32V (VSOP) only. No DIP package."
+  },
+  "ATMEL/AT27BV040": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AT27BV040.pdf",
+    "note": "p.9 ordering information: 32J (PLCC) and 32T (TSOP) only. No DIP package."
+  },
+  "ATMEL/AT27LV010A": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AT27LV010A.pdf",
+    "note": "p.9 ordering information: 32J (PLCC) and 32T (TSOP) only. No DIP package."
+  },
+  "ATMEL/AT27LV020A": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AT27LV020A.pdf",
+    "note": "p.9 ordering information: 32J (PLCC), 32T (TSOP) and 32V (VSOP) only. No DIP package."
+  },
+  "ATMEL/AT27LV040A": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AT27LV040A.pdf",
+    "note": "p.1 features and p.9 ordering information: 32J (PLCC) only; p.11 revision 0557E removes the TSOP and VSOP packages. No DIP package."
+  },
   "MITSUBISHI/M5M28F101A": {
     "datasheet": "datasheets/Memory_Datasheets/37/M5M28F101AFP.pdf",
     "note": "p.1 Outline: 32pin SOP (32P2M-A), 32pin PLCC (32P0) and 32pin TSOP type-I (32P3H-E, 32P3H-F) only. No DIP package."

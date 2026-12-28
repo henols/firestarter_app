@@ -1833,7 +1833,7 @@
       "nc_pins": [
         30
       ],
-      "part_number": "AT27BV010,AT27LV010,AT27LV010A",
+      "part_number": "AT27LV010",
       "pinout": "DIP32_27C020",
       "programming": {
         "algorithm": 8,
@@ -1854,7 +1854,7 @@
         "vdd_mv": 5500,
         "vpp_mv": 12000
       },
-      "part_number": "AT27BV020,AT27LV020,AT27LV020A",
+      "part_number": "AT27LV020",
       "pinout": "DIP32_27C020",
       "programming": {
         "algorithm": 8,
@@ -1875,7 +1875,7 @@
         "vdd_mv": 5500,
         "vpp_mv": 12000
       },
-      "part_number": "AT27BV040,AT27LV040,AT27LV040A",
+      "part_number": "AT27LV040",
       "pinout": "DIP32_STD",
       "programming": {
         "algorithm": 8,

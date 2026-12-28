@@ -2212,104 +2212,6 @@
       "pulse-delay": 500,
       "vpp_mv": 12000
     },
-    "ATMEL|AT27BV010,AT27LV010,AT27LV010A|14": {
-      "algorithm": 8,
-      "bus-config": {
-        "bus": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15,
-          16
-        ],
-        "rw-pin": 22,
-        "vpp-pin": 21
-      },
-      "chip-id": 7685,
-      "flags": 0,
-      "memory-size": 131072,
-      "pin-count": 32,
-      "pulse-delay": 100,
-      "vpp_mv": 12000
-    },
-    "ATMEL|AT27BV020,AT27LV020,AT27LV020A|15": {
-      "algorithm": 8,
-      "bus-config": {
-        "bus": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15,
-          16,
-          20
-        ],
-        "rw-pin": 22,
-        "vpp-pin": 21
-      },
-      "chip-id": 7814,
-      "flags": 0,
-      "memory-size": 262144,
-      "pin-count": 32,
-      "pulse-delay": 100,
-      "vpp_mv": 12000
-    },
-    "ATMEL|AT27BV040,AT27LV040,AT27LV040A|16": {
-      "algorithm": 8,
-      "bus-config": {
-        "bus": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15,
-          16,
-          20,
-          22
-        ],
-        "vpp-pin": 21
-      },
-      "chip-id": 7691,
-      "flags": 0,
-      "memory-size": 524288,
-      "pin-count": 32,
-      "pulse-delay": 100,
-      "vpp_mv": 12000
-    },
     "ATMEL|AT27BV256,AT27LV256A,AT27LV256R|17": {
       "algorithm": 7,
       "bus-config": {
@@ -2730,6 +2632,104 @@
       "pin-count": 28,
       "pulse-delay": 100,
       "vpp_mv": 13000
+    },
+    "ATMEL|AT27LV010|14": {
+      "algorithm": 8,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "rw-pin": 22,
+        "vpp-pin": 21
+      },
+      "chip-id": 7685,
+      "flags": 0,
+      "memory-size": 131072,
+      "pin-count": 32,
+      "pulse-delay": 100,
+      "vpp_mv": 12000
+    },
+    "ATMEL|AT27LV020|15": {
+      "algorithm": 8,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          20
+        ],
+        "rw-pin": 22,
+        "vpp-pin": 21
+      },
+      "chip-id": 7814,
+      "flags": 0,
+      "memory-size": 262144,
+      "pin-count": 32,
+      "pulse-delay": 100,
+      "vpp_mv": 12000
+    },
+    "ATMEL|AT27LV040|16": {
+      "algorithm": 8,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          20,
+          22
+        ],
+        "vpp-pin": 21
+      },
+      "chip-id": 7691,
+      "flags": 0,
+      "memory-size": 524288,
+      "pin-count": 32,
+      "pulse-delay": 100,
+      "vpp_mv": 12000
     },
     "ATMEL|AT28BV256,AT28LV256|21": {
       "algorithm": 13,

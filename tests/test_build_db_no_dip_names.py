@@ -19,8 +19,26 @@ _APP_ROOT = Path(__file__).resolve().parent.parent
 _SHIPPED = _APP_ROOT / "tools" / "no_dip_names.json"
 _DB_FILE = _APP_ROOT / "firestarter" / "data" / "chip_database.json"
 _SHEET = "datasheets/Memory_Datasheets/48/TMS28F020.pdf"
-_DROPPED = {"TMS28F010B", "TMS28F020", "M28F201", "M5M28F101A"}
-_KEPT = ("TMS28F010", "TMS28F010A", "M5M28F101")
+_DROPPED = {
+    "TMS28F010B",
+    "TMS28F020",
+    "M28F201",
+    "M5M28F101A",
+    "AT27BV010",
+    "AT27BV020",
+    "AT27BV040",
+    "AT27LV010A",
+    "AT27LV020A",
+    "AT27LV040A",
+}
+_KEPT = (
+    ("TMS28F010", "DIP32_28F020"),
+    ("TMS28F010A", "DIP32_28F020"),
+    ("M5M28F101", "DIP32_28F020"),
+    ("AT27LV010", "DIP32_27C020"),
+    ("AT27LV020", "DIP32_27C020"),
+    ("AT27LV040", "DIP32_STD"),
+)
 
 
 def _entry(**changes):
@@ -143,8 +161,8 @@ class TestShipped:
         }
         assert names.isdisjoint(_DROPPED)
 
-    @pytest.mark.parametrize("name", _KEPT)
-    def test_names_without_entry_still_resolve_on_dip(self, name):
+    @pytest.mark.parametrize(("name", "pinout"), _KEPT)
+    def test_names_without_entry_still_resolve_on_dip(self, name, pinout):
         db = EpromDatabase(skip_local_override=True)
         config, _ = db.get_eprom_config(name)
-        assert config["pinout"] == "DIP32_28F020"
+        assert config["pinout"] == pinout
