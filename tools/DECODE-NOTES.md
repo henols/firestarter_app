@@ -695,7 +695,7 @@ The filter is every row with `electrical.vpp_mv` at 18000 mV or more. The map is
 | drop-resistor | 18000 mV | MITSUBISHI | M5M27C128 | 0x07 | DIP28_27128 | Upstream decode, `0xF0` saturation, as above. |
 | drop-resistor | 18000 mV | NEC | UPD2764,UPD2764C,UPD2764D | 0x07 | DIP28_2764 | Upstream decode, `0xF0` saturation, as above. |
 | drop-resistor | 18000 mV | TI | TMS2764 | 0x07 | DIP28_2764 | Upstream decode, `0xF0` saturation, as above. |
-| direct-vpe | 25000 mV | INTEL | 2732,2732A,M2732,M2732A | 0x0B | DIP24_2732 | Changed from the Intel 2732 datasheet (`Memory_Datasheets/30/2732.pdf` p. 6), 18000 → 25000. Right for the 2732 and M2732 only: the 2732A programs at 21 V, absolute maximum 22 V (`Memory_Datasheets/30/M2732A.pdf` pp. 3, 6). |
+| direct-vpe | 25000 mV | INTEL | 2732,2732A,M2732,M2732A | 0x0B | DIP24_2732 | Changed from the Intel 2732 datasheet (`Memory_Datasheets/30/2732.pdf` p. 6), 18000 → 25000. This cite covers the 2732 and M2732 only. The 2732A and M2732A program at 21 V (`Memory_Datasheets/30/M2732A.pdf` pp. 3, 6), absolute maximum 22 V (`Memory_Datasheets/30/M2732A.pdf` p. 2, Table 2). henols/firestarter#413 tracks the 2732A and M2732A value. |
 | direct-vpe | 25000 mV | INTEL | M2716,M2716M | 0x0B | DIP24_2716 | Changed from its datasheet (`Memory_Datasheets/47/M2716M.pdf` p. 6), 18000 → 25000. |
 | direct-vpe | 25000 mV | SGS-THOMSON | ETC2716,M2716 | 0x0B | DIP24_2716 | Changed from its datasheet (`Memory_Datasheets/47/M2716.pdf` pp. 1, 6), 18000 → 25000. |
 | direct-vpe | 25000 mV | ST | ETC2716,M2716 | 0x0B | DIP24_2716 | Changed from its datasheet (`Memory_Datasheets/47/M2716.pdf` pp. 1, 6), 18000 → 25000. |

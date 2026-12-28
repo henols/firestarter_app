@@ -98,7 +98,7 @@
   },
   "INTEL/M2732": {
     "datasheet": "datasheets/Memory_Datasheets/30/2732.pdf",
-    "note": "The row also carries the 2732, 2732A and M2732A names. The Intel 2732 datasheet, page 6 (sheet 2-10), says that in the program mode the OE/VPP input is pulsed from a TTL level to 25 V. This value is right for the 2732 and M2732 only: the 2732A and M2732A program at 21 V +/- 0.5 V with an absolute maximum of 22 V (30/M2732A.pdf, pages 3 and 6).",
+    "note": "The row also carries the 2732, 2732A and M2732A names. The Intel 2732 datasheet, page 6 (sheet 2-10), says that in the program mode the OE/VPP input is pulsed from a TTL level to 25 V. This 25 V cite covers the 2732 and M2732 only. The 2732A and M2732A program at 21 V +/- 0.5 V (30/M2732A.pdf, pages 3 and 6) and have an absolute maximum VPP of 22 V (30/M2732A.pdf, page 2, Table 2). henols/firestarter#413 tracks the 2732A and M2732A value.",
     "fields": {
       "electrical.vpp_mv": { "was": 18000, "is": 25000 }
     }
