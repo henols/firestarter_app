@@ -646,6 +646,7 @@ _OVERRIDABLE_DECODED_FIELDS = (
     "electrical.vdd_mv",
     "programming.pulse_duration_us",
     "programming.page_size",
+    "programming.chip_id_value",
 )
 
 # classify() chooses between these two types of an EPROM-family row by the
@@ -1176,6 +1177,7 @@ def main():
                     "electrical.vdd_mv": _d_vdd_mv,
                     "programming.pulse_duration_us": _d_pulse,
                     "programming.page_size": _d_page_size,
+                    "programming.chip_id_value": ic.get("chip_id"),
                 }
                 apply_datasheet_override(
                     _datasheet_overrides,
@@ -1196,6 +1198,7 @@ def main():
                 _d_vdd_mv = _decoded_view["electrical.vdd_mv"]
                 _d_pulse = _decoded_view["programming.pulse_duration_us"]
                 _d_page_size = _decoded_view["programming.page_size"]
+                _d_chip_id = _decoded_view["programming.chip_id_value"]
 
                 _pins = _PINOUTS[pinout_key]["pins"]
                 _address_pins = _pins.get("address-bus-pins", [])
@@ -1214,7 +1217,7 @@ def main():
                         "algorithm": proto_id,
                         "pulse_duration_us": _d_pulse,
                         "chip_id_check": True if (flags & 0x20) else False,
-                        "chip_id_value": ic.get("chip_id"),
+                        "chip_id_value": _d_chip_id,
                         # flags bit 14 = MP_OFF_PROTECT_BEFORE, bit 15 =
                         # MP_PROTECT_AFTER [upstream src/database.c]. Decoded from
                         # this <ic>'s own attributes and emitted for EVERY entry.

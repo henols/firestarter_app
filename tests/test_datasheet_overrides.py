@@ -190,6 +190,50 @@ def test_stale_type_override_raises():
         build_db.apply_datasheet_override(overrides, "FUJITSU", _ALIAS_SET, decoded)
 
 
+def test_chip_id_value_is_an_overridable_field():
+    assert "programming.chip_id_value" in build_db._OVERRIDABLE_DECODED_FIELDS
+
+
+def test_chip_id_value_is_overridable():
+    overrides = {
+        _ROW_KEY: {
+            "fields": {
+                "programming.chip_id_value": {"was": "0x00001fdc", "is": "0x00001fbc"}
+            }
+        }
+    }
+    decoded = {**_decoded(), "programming.chip_id_value": "0x00001fdc"}
+    build_db.apply_datasheet_override(overrides, "FUJITSU", _ALIAS_SET, decoded)
+    assert decoded == {**_DECODED_TEMPLATE, "programming.chip_id_value": "0x00001fbc"}
+
+
+def test_chip_id_value_stale_was_raises():
+    overrides = {
+        _ROW_KEY: {
+            "fields": {
+                "programming.chip_id_value": {"was": "0x00001fdd", "is": "0x00001fbc"}
+            }
+        }
+    }
+    decoded = {**_decoded(), "programming.chip_id_value": "0x00001fdc"}
+    with pytest.raises(ValueError) as exc:
+        build_db.apply_datasheet_override(overrides, "FUJITSU", _ALIAS_SET, decoded)
+    message = str(exc.value)
+    assert "0x00001fdd" in message, message
+    assert "0x00001fdc" in message, message
+
+
+def test_chip_id_value_integer_was_does_not_match_the_string_decode():
+    overrides = {
+        _ROW_KEY: {
+            "fields": {"programming.chip_id_value": {"was": 0x1FDC, "is": 0x1FBC}}
+        }
+    }
+    decoded = {**_decoded(), "programming.chip_id_value": "0x00001fdc"}
+    with pytest.raises(ValueError):
+        build_db.apply_datasheet_override(overrides, "FUJITSU", _ALIAS_SET, decoded)
+
+
 def test_stale_recorded_prior_raises():
     overrides = {
         _ROW_KEY: {"fields": {"programming.pulse_duration_us": {"was": 999, "is": 500}}}
