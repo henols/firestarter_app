@@ -414,6 +414,22 @@ table.
 11.75-12.25 V, and 14 V (VPE) only for erase. The `WINBOND/W27E257` entry in
 `tools/datasheet_overrides.json` holds the row at 12000 mV (henols/firestarter#23).
 
+**Nine 32-pin `0x08` rows.** The datasheets in `datasheets/Memory_Datasheets/47/` give a program
+VPP and a program VCC that the decoded rail indices do not hold. One entry for each row in
+`tools/datasheet_overrides.json` holds the datasheet value (mV):
+
+| Row | VPP decoded → datasheet | Program VCC decoded → datasheet |
+|---|---|---|
+| `AMIC/A27020` | 12000 → 12250 | 5000 → 5250 |
+| `CYPRESS/CY27C010,CY27H010` | 12000 → 12750 | 5500 → 6250 |
+| `EON/EN27C010` | 12000 → 12750 | 5500 → 6250 |
+| `HOLTEK/HT27C010`, `HT27C020`, `HT27C040` | 12000 → 12500 | 5500 → 6000 |
+| `OKI/MSM27C201`, `MSM27C401` | 12000 → 11500 | 6500 → 6250 |
+| `WSI/WS27C010L` | 13000 → 12750 | 5500 → 6250 |
+
+A datasheet that gives a range (CY27H010: VPP 12.5-13 V, VCC 6.0-6.5 V) gives the midpoint. The
+library has no CY27C010 sheet; that name shares the row with CY27H010 and takes its values.
+
 ### 9.4 The evidence
 
 **The positive match.** Five datasheets give a program VCC of 6.0 V ± 0.25 V. Three are Fujitsu:
@@ -483,8 +499,8 @@ more row out, so the shipped database has 23 rows with `vdd_mv < vcc_mv`, all at
   same index.
 - **This document makes no claim about the 165 other rows at vdd index `0x04`.**
   `VCC_VOLTAGES[0x04]` = 5500 is the index of the five datasheet-cited rows before their override.
-  165 more rows decode to that index.
-  Nobody has examined them yet. Each needs its own datasheet.
+  165 more rows decode to that index. Six of them are in the nine-row table of §9.3 and have
+  their datasheet values. Nobody has examined the other 159 yet. Each needs its own datasheet.
 - **The result does not say that the value of a row is correct.** It says what the field is: a
   programmer rail index. It does not say that a decoded or overridden voltage is right for a part.
 - **The low nibble of the VPP byte is not a flag field.** An earlier version of this section read

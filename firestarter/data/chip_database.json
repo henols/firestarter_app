@@ -880,8 +880,8 @@
         "size_bytes": 262144,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5000,
-        "vpp_mv": 12000
+        "vdd_mv": 5250,
+        "vpp_mv": 12250
       },
       "part_number": "A27020",
       "pinout": "DIP32_27C020",
@@ -4119,8 +4119,8 @@
         "size_bytes": 131072,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vdd_mv": 6250,
+        "vpp_mv": 12750
       },
       "nc_pins": [
         30
@@ -4827,8 +4827,8 @@
         "size_bytes": 131072,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vdd_mv": 6250,
+        "vpp_mv": 12750
       },
       "nc_pins": [
         30
@@ -6282,8 +6282,8 @@
         "size_bytes": 131072,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vdd_mv": 6000,
+        "vpp_mv": 12500
       },
       "nc_pins": [
         30
@@ -6306,8 +6306,8 @@
         "size_bytes": 262144,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vdd_mv": 6000,
+        "vpp_mv": 12500
       },
       "part_number": "HT27C020",
       "pinout": "DIP32_27C020",
@@ -6327,8 +6327,8 @@
         "size_bytes": 524288,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vdd_mv": 6000,
+        "vpp_mv": 12500
       },
       "part_number": "HT27C040",
       "pinout": "DIP32_STD",
@@ -10436,8 +10436,8 @@
         "size_bytes": 262144,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 6500,
-        "vpp_mv": 12000
+        "vdd_mv": 6250,
+        "vpp_mv": 11500
       },
       "part_number": "MSM27C201",
       "pinout": "DIP32_27C020",
@@ -10457,8 +10457,8 @@
         "size_bytes": 524288,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 6500,
-        "vpp_mv": 12000
+        "vdd_mv": 6250,
+        "vpp_mv": 11500
       },
       "part_number": "MSM27C401",
       "pinout": "DIP32_STD",
@@ -15977,8 +15977,8 @@
         "size_bytes": 131072,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 13000
+        "vdd_mv": 6250,
+        "vpp_mv": 12750
       },
       "nc_pins": [
         30
