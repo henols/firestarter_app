@@ -7,9 +7,10 @@
     }
   },
   "EXEL/XL2804A": {
-    "datasheet": "UNSOURCED",
-    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the XL2804A, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No EXEL datasheet for the XL2804A is vendored in this repository. Closed by: EXEL's own datasheet for the XL2804A, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/44/XL2804A.pdf",
+    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. The datasheet gives one supply for all modes: page 1 lists 5 Volt-only Operation, Including Write, and page 4 gives the DC characteristics at VCC = 5 V +/- 5 %. The program rail is therefore 5000 mV. The decoded vcc_mv of 5500 is a programmer rail index, not the part supply, and lies above the 5.25 V maximum of that range; the operating VCC is the 5000 mV nominal.",
     "fields": {
+      "electrical.vcc_mv": { "was": 5500, "is": 5000 },
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
     }
   },
@@ -88,6 +89,24 @@
       "electrical.vdd_mv": { "was": 5500, "is": 6000 }
     }
   },
+  "HITACHI/HN27C101G": {
+    "datasheet": "datasheets/Memory_Datasheets/47/HN27C101G.pdf",
+    "note": "The datasheet names the HN27C101G series. The row holds six names, so the key HN27C101G changes the full row. PDF page 3 (data book page 587) gives the High Performance Programming flowchart: VPP = 12.5V +/- 0.3V, VCC = 6.0V +/- 0.25V, tPW = 0.2 ms +/- 5%, up to 25 pulses, then an over-program pulse tOPW = 0.2n ms. PDF page 6 (data book page 590) gives the same values in the page-programming flowchart and the DC Programming Characteristics table, and note 2 says that VPP must not exceed 13V including overshoot. The firmware sends no over-program pulse on protocol 0x08, and the shield holds VCC at 5V.",
+    "fields": {
+      "programming.pulse_duration_us": { "was": 100, "is": 200 },
+      "electrical.vpp_mv": { "was": 13000, "is": 12500 },
+      "electrical.vdd_mv": { "was": 5500, "is": 6000 }
+    }
+  },
+  "HITACHI/HN27C4001G": {
+    "datasheet": "datasheets/Memory_Datasheets/47/HN27C4001.pdf",
+    "note": "PDF page 1 gives a programming voltage of 12.5V +/- 0.3V. PDF page 6 gives the programming DC characteristics at VCC = 6.25V +/- 0.25V and VPP = 12.5V +/- 0.3V. PDF page 7 gives the programming AC characteristics at the same supplies, with tPW 47.5/50.0/52.5 us (min/typ/max). The shield holds VCC at 5V.",
+    "fields": {
+      "programming.pulse_duration_us": { "was": 100, "is": 50 },
+      "electrical.vpp_mv": { "was": 13000, "is": 12500 },
+      "electrical.vdd_mv": { "was": 5500, "is": 6250 }
+    }
+  },
   "INTEL/M2716": {
     "datasheet": "UNSOURCED",
     "note": "Value 25000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, whose own comment cited an Intel datasheet for 25V VPP on the Intel NMOS 2716. No Intel datasheet for the 2716 is vendored in this repository, so that citation cannot be verified here. Closed by: Intel's own 2716 datasheet, vendored and git-tracked under datasheets/.",
@@ -125,6 +144,36 @@
       "programming.pulse_duration_us": { "was": 200, "is": 1000 },
       "electrical.vpp_mv": { "was": 12000, "is": 21000 },
       "electrical.vdd_mv": { "was": 5500, "is": 6000 }
+    }
+  },
+  "NEC/UPD27C1001A": {
+    "datasheet": "datasheets/Memory_Datasheets/47/UPD27C1001A.pdf",
+    "note": "PDF page 5 gives the programming AC characteristics at VCC = +6.5V +/- 0.25V and VPP = +12.5V +/- 0.3V, with tPW 0.095/0.1/0.105 ms (min/typ/max). The row already has the datasheet program VCC (6500 mV) and pulse width (100 us). The decoded VPP of 12000 mV is below the 12.2V minimum. The shield holds VCC at 5V.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12500 }
+    }
+  },
+  "NEC/UPD27C2001": {
+    "datasheet": "datasheets/Memory_Datasheets/47/UPD27C2001.pdf",
+    "note": "PDF page 5 gives the programming AC characteristics at VCC = +6.5V +/- 0.25V and VPP = +12.5V +/- 0.3V, with tPW 0.095/0.1/0.105 ms (min/typ/max). The row already has the datasheet program VCC (6500 mV) and pulse width (100 us). The decoded VPP of 12000 mV is below the 12.2V minimum. The shield holds VCC at 5V.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12500 }
+    }
+  },
+  "NEC/UPD27C4001": {
+    "datasheet": "datasheets/Memory_Datasheets/47/UPD27C4001.pdf",
+    "note": "PDF page 4 gives the programming AC characteristics at VCC = +6.5V +/- 0.25V and VPP = +12.5V +/- 0.3V, with tPW 0.095/0.1/0.105 ms (min/typ/max). The row already has the datasheet program VCC (6500 mV) and pulse width (100 us). The decoded VPP of 12000 mV is below the 12.2V minimum. The shield holds VCC at 5V.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12500 }
+    }
+  },
+  "PTC/PT28C020": {
+    "datasheet": "datasheets/Memory_Datasheets/47/PT28C020.pdf",
+    "note": "PDF page 1 names the part a 2M Bit OTP Memory IC with a 12.75V programming voltage and a typical programming pulse of 10 us, compatible with the 27C020 EPROM. An OTP part cannot be erased, so the row type is UV-EPROM: the database has no OTP type, and UV-EPROM is the EPROM-family type without electrical erase. The datasheet gives no program VCC, so electrical.vdd_mv stays at 5000.",
+    "fields": {
+      "electrical.type": { "was": "EEPROM", "is": "UV-EPROM" },
+      "programming.pulse_duration_us": { "was": 100, "is": 10 },
+      "electrical.vpp_mv": { "was": 12000, "is": 12750 }
     }
   },
   "RAMTRON/FM16W08": {

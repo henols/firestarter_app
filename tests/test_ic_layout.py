@@ -439,6 +439,7 @@ def test_every_chip_drawing_matches_its_pin_map(
         ("AT49F002", 1, "RST"),  # DIP32_29F002: static-high pin 1 (/RESET)
         ("P28F001BX-T", 30, "RP"),  # DIP32_28F001BX: static-high pin 30
         ("628128", 30, "CE2"),  # DIP32_SRAM_CS2
+        ("DS1245AB(RW)", 30, "NC"),  # DIP32_NVRAM_128K: pin 30 not held high
         ("628128", 29, "WE"),
         ("628512", 3, "A14"),  # DIP32_SRAM
         ("628512", 31, "A15"),

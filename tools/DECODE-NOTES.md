@@ -68,11 +68,16 @@ Three other pinout rules need no `variant_lo`:
 - **28-pin, `pm_idx` 0, protocol `0x05` → `DIP28_AT29C256`.** The only rows are AT29C256 and
   AT29LV256. **WE on pin 1, A14 on pin 27**, the reverse of the AT28C256 (`AT29C256.pdf` p.1;
   henols/firestarter#277).
-- **32-pin, `pm_idx` 0, SRAM → `DIP32_SRAM` / `DIP32_SRAM_CS2`** (`sram32_key()`). A JEDEC
-  32-pin SRAM has **WE on pin 29, A14 on pin 3, A15 on pin 31**; a 32-pin flash has A14 on pin 29,
-  A15 on pin 3 and WE on pin 31 (`HM628128D.pdf` p.3, `DS1245Y-AB.pdf` p.1, `M48T128Y.pdf`
-  Figure 1; henols/firestarter#314). With 17 address lines or fewer, pin 30 is CS2 (628128,
-  W24010) or NC (DS1245, BQ4013, M48T128) and is held high (henols/firestarter#287).
+- **32-pin, `pm_idx` 0, SRAM → `DIP32_SRAM` / `DIP32_SRAM_CS2` / `DIP32_NVRAM_128K`**
+  (`sram32_key()`). A JEDEC 32-pin SRAM has **WE on pin 29, A14 on pin 3, A15 on pin 31**; a
+  32-pin flash has A14 on pin 29, A15 on pin 3 and WE on pin 31 (`HM628128D.pdf` p.3,
+  `DS1245Y-AB.pdf` p.1, `M48T128Y.pdf` Figure 1; henols/firestarter#314). With 17 address lines
+  or fewer, pin 30 is CS2 (628128, W24010) or NC, and `DIP32_SRAM_CS2` holds it high
+  (henols/firestarter#287). The protocol `0x0E` rows of 17 address lines (DS1245(RW),
+  BQ4013YMA(RW), M48T128/M48T129/M48Z128/M48Z129) get `DIP32_NVRAM_128K`, which does **not**
+  hold pin 30 high: it is the open-drain IRQ/FT output on the M48T129Y and the open-drain BL
+  output on the M48Z129Y (`M48T129Y.pdf` p.5, p.6; `M48Z129Y.pdf` p.4; henols/firestarter#429),
+  and NC on the others.
 - **32-pin protocol `0x05`/`0x06` with pin 1 bonded → `DIP32_29F002`** (§11).
 
 **The 32-pin `proto_id == 0x08` cluster.** An earlier rule ignored `variant_lo` in this cluster and
@@ -327,6 +332,11 @@ record when a datasheet gives two:
 - For `NEC/UPD27128` and `NEC/UPD27256`, that is the high-speed value of 1000 µs
   (`tPW = 1 ms ± 5%`, data book pages 9-6 and 9-10). For the µPD27128 it is not the conventional
   50 ms pulse in the same table.
+- For the `HITACHI/HN27C101G` row, that is the High Performance Programming value of 200 µs
+  (`tPW = 0.2 ms ± 5%`, data book pages 587 and 590). For `HITACHI/HN27C4001G` it is 50 µs
+  (`tPW` typ 50.0 µs, PDF page 7). For `PTC/PT28C020` it is the typical pulse of 10 µs (PDF page 1).
+  The three NEC rows `UPD27C1001A`, `UPD27C2001` and `UPD27C4001` decode to 100 µs, which is the
+  datasheet `tPW` typ of 0.1 ms.
 - A correct value still gives an incomplete fast algorithm. The firmware does not implement the
   `tOPW` over-program pulse of the datasheet, whatever value `pulse_duration_us` has.
 
@@ -341,7 +351,8 @@ No shipped row reaches this branch against the pinned `infoic.xml`. The only tes
 `tests/test_build_db_interpret_timing.py`, with synthetic input.
 
 Related entries in `tools/datasheet_overrides.json`: `FUJITSU/MBM27128`, `FUJITSU/MBM27C1000`,
-`FUJITSU/MBM27C1001`, `NEC/UPD27128`, `NEC/UPD27256`.
+`FUJITSU/MBM27C1001`, `HITACHI/HN27C101G`, `HITACHI/HN27C4001G`, `NEC/UPD27128`, `NEC/UPD27256`,
+`PTC/PT28C020`.
 
 ---
 
@@ -398,13 +409,27 @@ deleted. This section holds the correct provenance.
 Twelve rows have voltage word `0x64xx`: seven EXEL, three ST and two SGS-THOMSON 28C-class parts.
 With the completed table they decode to 1800 mV. A 1.8 V program rail is not credible for a 5 V
 28C-class parallel EEPROM. These twelve rows therefore keep `vdd_mv: 5000`. Twelve explicit
-`UNSOURCED` entries in `tools/datasheet_overrides.json` hold that value. Index `0x06` stays in the
+entries in `tools/datasheet_overrides.json` hold that value. The `EXEL/XL2804A` entry cites its
+datasheet (`datasheets/Memory_Datasheets/44/XL2804A.pdf`, 5 V-only operation, including write).
+The same entry holds its `vcc_mv` at 5000: the decoded 5500 is above the datasheet VCC range,
+5 V ± 5 % (page 4). The other eleven are `UNSOURCED`. Index `0x06` stays in the
 table.
 
 **The VPP byte gives the same kind of value.** `W27E257` has VPP index `0x80`, which decodes to
 13500 mV. Its datasheet (`datasheets/W27E257.pdf`, Revision A3, page 7) gives a program voltage of
 11.75-12.25 V, and 14 V (VPE) only for erase. The `WINBOND/W27E257` entry in
 `tools/datasheet_overrides.json` holds the row at 12000 mV (henols/firestarter#23).
+
+Six `0x08` rows have the same kind of VPP value. Their datasheets are in
+`datasheets/Memory_Datasheets/47/`:
+
+- `NEC/UPD27C1001A`, `NEC/UPD27C2001` and `NEC/UPD27C4001` decode to 12000 mV. The datasheets give
+  VPP = 12.5 V ± 0.3 V, so the decoded value is below the minimum. The entries hold 12500 mV.
+- The `HITACHI/HN27C101G` row and `HITACHI/HN27C4001G` decode to 13000 mV. The datasheets give
+  VPP = 12.5 V ± 0.3 V, and the HN27C101G datasheet says that VPP must not exceed 13 V including
+  overshoot. The entries hold 12500 mV.
+- `PTC/PT28C020` decodes to 12000 mV. The datasheet gives a 12.75 V programming voltage. The entry
+  holds 12750 mV.
 
 ### 9.4 The evidence
 
@@ -414,6 +439,9 @@ and `UPD27256`.
 
 - All five rows decode to vdd index `0x04`. `VCC_VOLTAGES` maps that index to 5500 mV.
 - `tools/datasheet_overrides.json` now holds each row at the datasheet value, 6000 mV.
+- Two Hitachi rows also decode to index `0x04`. The `HN27C101G` datasheet gives 6.0 V ± 0.25 V
+  (6000 mV), and the `HN27C4001` datasheet gives 6.25 V ± 0.25 V (6250 mV). Their entries hold
+  those values.
 - The model rail at index `0x05` (6500 mV) is nearer to the datasheet band than index `0x04`.
   This shows again that the index selects a model slot and does not follow the datasheet value.
 
@@ -465,16 +493,17 @@ index would use the same fallback, with no message.
 have the two equal, and 366 rows have vdd greater. 28 + 373 + 366 = 767, the full filtered
 population. `build_db.py` does not assert this predicate at build time. These counts were measured
 before §9.6. The VPP-byte VCC moves four 3 V rows (28LV64A, M28LV64 and the two M28C64-xxW rows)
-out of the group, so the shipped database has 24 rows with `vdd_mv < vcc_mv`, all at 5500.
+out of the group. The `EXEL/XL2804A` override (§9.3) holds its `vcc_mv` at 5000 and moves one
+more row out, so the shipped database has 23 rows with `vdd_mv < vcc_mv`, all at 5500.
 
 ### 9.5 Limits
 
 - **The datasheet evidence is n = 5, from two manufacturers: three Fujitsu and two NEC parts.**
   This document makes no claim that the 6.0 V ± 0.25 V value applies to other manufacturers at the
   same index.
-- **This document makes no claim about the 165 other rows at vdd index `0x04`.**
-  `VCC_VOLTAGES[0x04]` = 5500 is the index of the five datasheet-cited rows before their override.
-  165 more rows decode to that index.
+- **This document makes no claim about the 163 other rows at vdd index `0x04`.**
+  `VCC_VOLTAGES[0x04]` = 5500 is the index of the seven datasheet-cited rows (the five above and
+  the two Hitachi rows) before their override. 163 more rows decode to that index.
   Nobody has examined them yet. Each needs its own datasheet.
 - **The result does not say that the value of a row is correct.** It says what the field is: a
   programmer rail index. It does not say that a decoded or overridden voltage is right for a part.
@@ -487,7 +516,8 @@ out of the group, so the shipped database has 24 rows with `vdd_mv < vcc_mv`, al
   different part families. This is a second example of the result of this section.
 
 Sources: `tools/datasheet_overrides.json` entries `FUJITSU/MBM27128`, `FUJITSU/MBM27C1001`,
-`FUJITSU/MBM27C4001`, `NEC/UPD27128`, `NEC/UPD27256` and the twelve `0x06` entries.
+`FUJITSU/MBM27C4001`, `HITACHI/HN27C101G`, `HITACHI/HN27C4001G`, `NEC/UPD27128`, `NEC/UPD27256`
+and the twelve `0x06` entries.
 `database.c#L125-L126`, `database.c#L161-L170`, `database.c#L182-L190` and `upstream constants header#L84-L85`,
 all @ a8efaedc.
 
@@ -873,6 +903,14 @@ from `INFOIC2PLUS`. A matching catalog row is not necessarily supported by Fires
 Do not use unverified bit correlations as programming rules. Check the manufacturer's datasheet
 for the specific part before changing its behavior.
 
+An entry in `tools/datasheet_overrides.json` can set `electrical.type` when the datasheet
+contradicts the `0x10` result. The entry can only change `EEPROM` to `UV-EPROM` or the reverse:
+`SRAM` and `Flash/EEPROM` select other build paths and other firmware handlers, and
+`build_db.py` refuses them. The algorithm does not change. One row has such an entry:
+`PTC/PT28C020` has `0x10` set, but its datasheet (`datasheets/Memory_Datasheets/47/PT28C020.pdf`)
+names it an OTP part. The database has no OTP type, so the row is `UV-EPROM`, the EPROM-family type
+without electrical erase.
+
 ### 13.2 Size fields
 
 `page_size` describes the device write page in bytes. Transfer-block sizes in
@@ -929,3 +967,21 @@ host sends `vpp_mv` 0 for a chip with a 0 or no `vpp_mv`, and the frame accepts 
 `vpp_mv` of 0 (`mem_util_refuse_missing_vpp`). The `0x0D` chip-ID step measures its rail against
 the datasheet A9 identification voltage, 12 V, a firmware constant.
 
+## 15. Names whose datasheet gives no DIP package
+
+`infoic.xml` files a part name without an `@PACKAGE` suffix as the DIP package, beside the
+`@PLCC32` and `@TSOP32` entries of the same part. The `package_details` field of that entry has no
+SMD bit, so the DIP filter of `build_db.py` keeps it. For some names the datasheet in the library
+lists the packages of the part, and none of them is DIP. The ZIF socket of the shield takes DIP
+parts only, so a row must not give such a name a DIP pinout.
+
+`tools/no_dip_names.json` lists these names. Each key is `MANUFACTURER/NAME`; each value has the
+`datasheet` (a path in `datasheets/`) and a `note` with the page and the packages that the sheet
+lists. The keys are sorted. `build_db.py` removes each listed name from the alias list of the row
+before it resolves the pinout. A row with no name left is not written, and the generator writes an
+`INFO:` line for it. A key that matches no row stops the build.
+
+The evidence rule: a name goes into the file only when its own datasheet is in the library and
+lists the packages of the part. A name with no datasheet in the library (`Missing.txt`) keeps the
+package that `infoic.xml` gives. A name that is dropped is not a fact of a row, so the row holds no
+package field and no status (§14).

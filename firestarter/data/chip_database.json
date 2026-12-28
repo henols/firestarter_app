@@ -4484,7 +4484,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1245AB(RW),DS1245Y(RW)",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -4526,7 +4526,7 @@
         "vdd_mv": 5000
       },
       "part_number": "DS1245W(RW3.3V)",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -5002,7 +5002,7 @@
         "pin_count": 24,
         "size_bytes": 512,
         "type": "EEPROM",
-        "vcc_mv": 5500,
+        "vcc_mv": 5000,
         "vdd_mv": 5000
       },
       "part_number": "XL2804A",
@@ -6023,8 +6023,8 @@
         "size_bytes": 131072,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 13000
+        "vdd_mv": 6000,
+        "vpp_mv": 12500
       },
       "nc_pins": [
         30
@@ -6038,7 +6038,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 100
+        "pulse_duration_us": 200
       }
     },
     {
@@ -6131,8 +6131,8 @@
         "size_bytes": 524288,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 13000
+        "vdd_mv": 6250,
+        "vpp_mv": 12500
       },
       "part_number": "HN27C4001G",
       "pinout": "DIP32_STD",
@@ -6143,7 +6143,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 100
+        "pulse_duration_us": 50
       }
     },
     {
@@ -9299,7 +9299,7 @@
       "nc_pins": [
         30
       ],
-      "part_number": "M5M28F101,M5M28F101A",
+      "part_number": "M5M28F101",
       "pinout": "DIP32_28F020",
       "programming": {
         "algorithm": 16,
@@ -9767,7 +9767,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6500,
-        "vpp_mv": 12000
+        "vpp_mv": 12500
       },
       "nc_pins": [
         30
@@ -9812,7 +9812,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6500,
-        "vpp_mv": 12000
+        "vpp_mv": 12500
       },
       "part_number": "UPD27C2001",
       "pinout": "DIP32_27C020",
@@ -9854,7 +9854,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6500,
-        "vpp_mv": 12000
+        "vpp_mv": 12500
       },
       "part_number": "UPD27C4001",
       "pinout": "DIP32_STD",
@@ -10809,10 +10809,10 @@
       "electrical": {
         "pin_count": 32,
         "size_bytes": 262144,
-        "type": "EEPROM",
+        "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 12000
+        "vpp_mv": 12750
       },
       "part_number": "PT28C020",
       "pinout": "DIP32_27C020",
@@ -10823,7 +10823,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 100
+        "pulse_duration_us": 10
       }
     },
     {
@@ -11474,27 +11474,6 @@
     {
       "electrical": {
         "pin_count": 32,
-        "size_bytes": 262144,
-        "type": "Flash/EEPROM",
-        "vcc_mv": 5000,
-        "vdd_mv": 5000,
-        "vpp_mv": 12000
-      },
-      "part_number": "M28F201",
-      "pinout": "DIP32_28F020",
-      "programming": {
-        "algorithm": 16,
-        "chip_id_check": true,
-        "chip_id_value": "0x000020f4",
-        "infoic_page_size_raw": 0,
-        "protect_off_before": false,
-        "protect_on_after": false,
-        "pulse_duration_us": 0
-      }
-    },
-    {
-      "electrical": {
-        "pin_count": 32,
         "size_bytes": 32768,
         "type": "Flash/EEPROM",
         "vcc_mv": 5000,
@@ -11981,7 +11960,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T128Y,M48T129Y,M48Z128Y,M48Z129Y",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -12002,7 +11981,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T128V,M48T129V,M48Z128V,M48Z129V",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -13526,27 +13505,6 @@
     {
       "electrical": {
         "pin_count": 32,
-        "size_bytes": 262144,
-        "type": "Flash/EEPROM",
-        "vcc_mv": 5000,
-        "vdd_mv": 5000,
-        "vpp_mv": 12000
-      },
-      "part_number": "M28F201",
-      "pinout": "DIP32_28F020",
-      "programming": {
-        "algorithm": 16,
-        "chip_id_check": true,
-        "chip_id_value": "0x000020f4",
-        "infoic_page_size_raw": 0,
-        "protect_off_before": false,
-        "protect_on_after": false,
-        "pulse_duration_us": 0
-      }
-    },
-    {
-      "electrical": {
-        "pin_count": 32,
         "size_bytes": 32768,
         "type": "Flash/EEPROM",
         "vcc_mv": 5000,
@@ -14074,7 +14032,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T128Y,M48T129Y",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -14095,7 +14053,7 @@
         "vdd_mv": 5000
       },
       "part_number": "M48T128V,M48T129V",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -14928,33 +14886,12 @@
       "nc_pins": [
         30
       ],
-      "part_number": "TMS28F010,TMS28F010A,TMS28F010B",
+      "part_number": "TMS28F010,TMS28F010A",
       "pinout": "DIP32_28F020",
       "programming": {
         "algorithm": 16,
         "chip_id_check": true,
         "chip_id_value": "0x000089b4",
-        "infoic_page_size_raw": 0,
-        "protect_off_before": false,
-        "protect_on_after": false,
-        "pulse_duration_us": 0
-      }
-    },
-    {
-      "electrical": {
-        "pin_count": 32,
-        "size_bytes": 262144,
-        "type": "Flash/EEPROM",
-        "vcc_mv": 5000,
-        "vdd_mv": 5000,
-        "vpp_mv": 12000
-      },
-      "part_number": "TMS28F020",
-      "pinout": "DIP32_28F020",
-      "programming": {
-        "algorithm": 16,
-        "chip_id_check": true,
-        "chip_id_value": "0x000089bd",
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
@@ -15118,7 +15055,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4013YMA(RW)",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,
@@ -15160,7 +15097,7 @@
         "vdd_mv": 5000
       },
       "part_number": "BQ4013LYMA(RW3.3V)",
-      "pinout": "DIP32_SRAM_CS2",
+      "pinout": "DIP32_NVRAM_128K",
       "programming": {
         "algorithm": 14,
         "chip_id_check": false,

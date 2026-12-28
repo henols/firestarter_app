@@ -34,8 +34,8 @@ from firestarter.jumper_table import (
 
 from .plan_corpus import REAL_DB
 
-ROW_COUNT = 748
-PIN_MAP_COUNT = 26
+ROW_COUNT = 745
+PIN_MAP_COUNT = 27
 
 
 @pytest.fixture(scope="module")
@@ -247,7 +247,7 @@ def test_32pin_vpp_on_pin1_maps_get_jp4_open_and_no_jumper(
             "DIP32_28F001BX",
         )
     ]
-    assert len(rows) == 31 + 83 + 5 + 33 + 4
+    assert len(rows) == 31 + 83 + 5 + 30 + 4
     for spec in rows:
         rev20 = spec["jumpers"][REV20_KEY]["jumpers"]["jp4"]
         rev22 = spec["jumpers"][REV22_KEY]["jumpers"]["jp4"]
@@ -359,6 +359,7 @@ EXPECTED_REV01 = {
     "DIP32_29F002": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
     "DIP32_SRAM": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
     "DIP32_SRAM_CS2": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
+    "DIP32_NVRAM_128K": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
     "DIP32_28C040": (Jp1.A13, Jp2.A17, Jp3.NO_JUMPER),
 }
 

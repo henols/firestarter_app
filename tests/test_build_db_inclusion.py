@@ -636,7 +636,8 @@ class TestThirtyTwoPinVariantLoDispatch:
             (10, 0x10, 0x10, 131072, "DIP32_28F001BX"),
             (10, 0x11, 0x10, 131072, "DIP32_28F001BX"),
             (10, 0x13, 0x10, 131072, "DIP32_28F020"),
-            (0, 0x00, 0x0E, 131072, "DIP32_SRAM_CS2"),
+            (0, 0x00, 0x0E, 131072, "DIP32_NVRAM_128K"),
+            (0, 0x00, 0x29, 131072, "DIP32_SRAM_CS2"),
         ],
     )
     def test_thirty_two_pin_0x08_dispatch_forks_on_variant_lo(

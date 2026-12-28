@@ -6308,10 +6308,7 @@
           22,
           16
         ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
+        "rw-pin": 14
       },
       "chip-id": 0,
       "flags": 0,
@@ -6376,10 +6373,7 @@
           22,
           16
         ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
+        "rw-pin": 14
       },
       "chip-id": 0,
       "flags": 0,
@@ -8518,8 +8512,8 @@
       "flags": 0,
       "memory-size": 131072,
       "pin-count": 32,
-      "pulse-delay": 100,
-      "vpp_mv": 13000
+      "pulse-delay": 200,
+      "vpp_mv": 12500
     },
     "HITACHI|HN27C256AG,HN27C256AFP,HN27C256AP,HN27C256HG,HN27C256HP,HN27C256HFP|6": {
       "algorithm": 7,
@@ -8673,8 +8667,8 @@
       "flags": 0,
       "memory-size": 524288,
       "pin-count": 32,
-      "pulse-delay": 100,
-      "vpp_mv": 13000
+      "pulse-delay": 50,
+      "vpp_mv": 12500
     },
     "HITACHI|HN27C512G|9": {
       "algorithm": 7,
@@ -13152,7 +13146,7 @@
       "pulse-delay": 500,
       "vpp_mv": 12000
     },
-    "MITSUBISHI|M5M28F101,M5M28F101A|4": {
+    "MITSUBISHI|M5M28F101|4": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -13806,7 +13800,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12500
     },
     "NEC|UPD27C128|5": {
       "algorithm": 7,
@@ -13868,7 +13862,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12500
     },
     "NEC|UPD27C256A|7": {
       "algorithm": 7,
@@ -13930,7 +13924,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12500
     },
     "NEC|UPD27C512|9": {
       "algorithm": 7,
@@ -15282,11 +15276,11 @@
         "vpp-pin": 21
       },
       "chip-id": 0,
-      "flags": 2,
+      "flags": 0,
       "memory-size": 262144,
       "pin-count": 32,
-      "pulse-delay": 100,
-      "vpp_mv": 12000
+      "pulse-delay": 10,
+      "vpp_mv": 12750
     },
     "PTC|PT28C040|2": {
       "algorithm": 8,
@@ -16179,40 +16173,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "SGS-THOMSON|M28F201|22": {
-      "algorithm": 16,
-      "bus-config": {
-        "bus": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15,
-          16,
-          20
-        ],
-        "rw-pin": 22,
-        "vpp-pin": 21
-      },
-      "chip-id": 8436,
-      "flags": 2,
-      "memory-size": 262144,
-      "pin-count": 32,
-      "pulse-delay": 0,
-      "vpp_mv": 12000
-    },
-    "SGS-THOMSON|M28F256|23": {
+    "SGS-THOMSON|M28F256|22": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -16242,7 +16203,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "SGS-THOMSON|M28F512,M28F512B,M28F010|24": {
+    "SGS-THOMSON|M28F512,M28F512B,M28F010|23": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -16273,7 +16234,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "SGS-THOMSON|M29F002B,M29F002BB|25": {
+    "SGS-THOMSON|M29F002B,M29F002BB|24": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -16308,7 +16269,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M29F002BNB|28": {
+    "SGS-THOMSON|M29F002BNB|27": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -16340,7 +16301,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M29F002BNT,M29F002NT|27": {
+    "SGS-THOMSON|M29F002BNT,M29F002NT|26": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -16372,7 +16333,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M29F002BT,M29F002T|26": {
+    "SGS-THOMSON|M29F002BT,M29F002T|25": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -16407,7 +16368,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M29F010B|29": {
+    "SGS-THOMSON|M29F010B|28": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -16438,7 +16399,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M29F040B|30": {
+    "SGS-THOMSON|M29F040B|29": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -16471,7 +16432,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M29F512B|31": {
+    "SGS-THOMSON|M29F512B|30": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -16501,7 +16462,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M48T02,M48T12,M48Z02,M48Z12|39": {
+    "SGS-THOMSON|M48T02,M48T12,M48Z02,M48Z12|38": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -16529,7 +16490,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M48T08,M48T08Y,M48T18,M48T58,M48T58Y,M48Z08,M48Z08Y,M48Z18,M48Z58,M48Z58Y|40": {
+    "SGS-THOMSON|M48T08,M48T08Y,M48T18,M48T58,M48T58Y,M48Z08,M48Z08Y,M48Z18,M48Z58,M48Z58Y|39": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -16559,7 +16520,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M48T128V,M48T129V,M48Z128V,M48Z129V|46": {
+    "SGS-THOMSON|M48T128V,M48T129V,M48Z128V,M48Z129V|45": {
       "algorithm": 14,
       "bus-config": {
         "bus": [
@@ -16581,10 +16542,7 @@
           22,
           16
         ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
+        "rw-pin": 14
       },
       "chip-id": 0,
       "flags": 0,
@@ -16593,7 +16551,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M48T128Y,M48T129Y,M48Z128Y,M48Z129Y|45": {
+    "SGS-THOMSON|M48T128Y,M48T129Y,M48Z128Y,M48Z129Y|44": {
       "algorithm": 14,
       "bus-config": {
         "bus": [
@@ -16615,10 +16573,7 @@
           22,
           16
         ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
+        "rw-pin": 14
       },
       "chip-id": 0,
       "flags": 0,
@@ -16627,7 +16582,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M48T35AV,M48Z35V,M48Z35AV|42": {
+    "SGS-THOMSON|M48T35AV,M48Z35V,M48Z35AV|41": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -16656,7 +16611,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M48T35AY,M48Z35,M48Z35Y,M48Z35AY|41": {
+    "SGS-THOMSON|M48T35AY,M48Z35,M48Z35Y,M48Z35AY|40": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -16685,7 +16640,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M48T512V,M48T513V,M48Z512V|48": {
+    "SGS-THOMSON|M48T512V,M48T513V,M48Z512V|47": {
       "algorithm": 14,
       "bus-config": {
         "bus": [
@@ -16718,7 +16673,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M48T512Y,M48T513Y,M48Z512Y|47": {
+    "SGS-THOMSON|M48T512Y,M48T513Y,M48Z512Y|46": {
       "algorithm": 14,
       "bus-config": {
         "bus": [
@@ -16751,7 +16706,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M48T59,M48T59Y,M48Z59,M48Z59Y|43": {
+    "SGS-THOMSON|M48T59,M48T59Y,M48Z59,M48Z59Y|42": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -16778,7 +16733,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M48T59V,M48Z59V|44": {
+    "SGS-THOMSON|M48T59V,M48Z59V|43": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -16805,7 +16760,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "SGS-THOMSON|M87C257(8D)|33": {
+    "SGS-THOMSON|M87C257(8D)|32": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -16834,7 +16789,7 @@
       "pulse-delay": 100,
       "vpp_mv": 13000
     },
-    "SGS-THOMSON|M87C257|32": {
+    "SGS-THOMSON|M87C257|31": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -16863,7 +16818,7 @@
       "pulse-delay": 100,
       "vpp_mv": 13000
     },
-    "SGS-THOMSON|ST27128A|34": {
+    "SGS-THOMSON|ST27128A|33": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -16892,7 +16847,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "SGS-THOMSON|ST27256|35": {
+    "SGS-THOMSON|ST27256|34": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -16921,7 +16876,7 @@
       "pulse-delay": 200,
       "vpp_mv": 12000
     },
-    "SGS-THOMSON|ST2764A|36": {
+    "SGS-THOMSON|ST2764A|35": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -16949,7 +16904,7 @@
       "pulse-delay": 1000,
       "vpp_mv": 12000
     },
-    "SGS-THOMSON|ST27C256,TS27C256|37": {
+    "SGS-THOMSON|ST27C256,TS27C256|36": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -16978,7 +16933,7 @@
       "pulse-delay": 1000,
       "vpp_mv": 12000
     },
-    "SGS-THOMSON|TS27C64A|38": {
+    "SGS-THOMSON|TS27C64A|37": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -19069,40 +19024,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "ST|M28F201|20": {
-      "algorithm": 16,
-      "bus-config": {
-        "bus": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15,
-          16,
-          20
-        ],
-        "rw-pin": 22,
-        "vpp-pin": 21
-      },
-      "chip-id": 8436,
-      "flags": 2,
-      "memory-size": 262144,
-      "pin-count": 32,
-      "pulse-delay": 0,
-      "vpp_mv": 12000
-    },
-    "ST|M28F256|21": {
+    "ST|M28F256|20": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -19132,7 +19054,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "ST|M28F512,M28F512B,M28F010|22": {
+    "ST|M28F512,M28F512B,M28F010|21": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -19163,7 +19085,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "ST|M28LV64|23": {
+    "ST|M28LV64|22": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -19190,7 +19112,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M29F002B,M29F002BB|24": {
+    "ST|M29F002B,M29F002BB|23": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -19225,7 +19147,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M29F002BNB|27": {
+    "ST|M29F002BNB|26": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -19257,7 +19179,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M29F002BNT,M29F002NT|26": {
+    "ST|M29F002BNT,M29F002NT|25": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -19289,7 +19211,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M29F002BT,M29F002T|25": {
+    "ST|M29F002BT,M29F002T|24": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -19324,7 +19246,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M29F010B|28": {
+    "ST|M29F010B|27": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -19355,7 +19277,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M29F040B|29": {
+    "ST|M29F040B|28": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -19388,7 +19310,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M29F512B|30": {
+    "ST|M29F512B|29": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -19418,7 +19340,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M48T02,M48T12|39": {
+    "ST|M48T02,M48T12|38": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -19446,7 +19368,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M48T08,M48T08Y,M48T18,M48T58,M48T58Y|40": {
+    "ST|M48T08,M48T08Y,M48T18,M48T58,M48T58Y|39": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -19476,7 +19398,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M48T128V,M48T129V|46": {
+    "ST|M48T128V,M48T129V|45": {
       "algorithm": 14,
       "bus-config": {
         "bus": [
@@ -19498,10 +19420,7 @@
           22,
           16
         ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
+        "rw-pin": 14
       },
       "chip-id": 0,
       "flags": 0,
@@ -19510,7 +19429,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M48T128Y,M48T129Y|45": {
+    "ST|M48T128Y,M48T129Y|44": {
       "algorithm": 14,
       "bus-config": {
         "bus": [
@@ -19532,10 +19451,7 @@
           22,
           16
         ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
+        "rw-pin": 14
       },
       "chip-id": 0,
       "flags": 0,
@@ -19544,7 +19460,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M48T35AV|42": {
+    "ST|M48T35AV|41": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -19573,7 +19489,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M48T35AY|41": {
+    "ST|M48T35AY|40": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -19602,7 +19518,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M48T512V,M48T513V|48": {
+    "ST|M48T512V,M48T513V|47": {
       "algorithm": 14,
       "bus-config": {
         "bus": [
@@ -19635,7 +19551,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M48T512Y,M48T513Y|47": {
+    "ST|M48T512Y,M48T513Y|46": {
       "algorithm": 14,
       "bus-config": {
         "bus": [
@@ -19668,7 +19584,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M48T59,M48T59Y|43": {
+    "ST|M48T59,M48T59Y|42": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -19695,7 +19611,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M48T59V|44": {
+    "ST|M48T59V|43": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -19722,7 +19638,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ST|M87C257(8D)|32": {
+    "ST|M87C257(8D)|31": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -19751,7 +19667,7 @@
       "pulse-delay": 100,
       "vpp_mv": 13000
     },
-    "ST|M87C257|31": {
+    "ST|M87C257|30": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -19780,7 +19696,7 @@
       "pulse-delay": 100,
       "vpp_mv": 13000
     },
-    "ST|ST27128A|33": {
+    "ST|ST27128A|32": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -19809,7 +19725,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "ST|ST27256|34": {
+    "ST|ST27256|33": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -19838,7 +19754,7 @@
       "pulse-delay": 200,
       "vpp_mv": 12000
     },
-    "ST|ST2764A|35": {
+    "ST|ST2764A|34": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -19866,7 +19782,7 @@
       "pulse-delay": 1000,
       "vpp_mv": 12000
     },
-    "ST|ST27C256|36": {
+    "ST|ST27C256|35": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -19895,7 +19811,7 @@
       "pulse-delay": 1000,
       "vpp_mv": 12000
     },
-    "ST|TS27C256|37": {
+    "ST|TS27C256|36": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -19924,7 +19840,7 @@
       "pulse-delay": 1000,
       "vpp_mv": 12000
     },
-    "ST|TS27C64A|38": {
+    "ST|TS27C64A|37": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -20705,7 +20621,7 @@
       "pulse-delay": 500,
       "vpp_mv": 25000
     },
-    "TI|BQ4010YMA(RW)|14": {
+    "TI|BQ4010YMA(RW)|13": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -20732,7 +20648,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4010YMA(TEST)|15": {
+    "TI|BQ4010YMA(TEST)|14": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -20762,7 +20678,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4011LYMA(RW3.3V)|18": {
+    "TI|BQ4011LYMA(RW3.3V)|17": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -20791,7 +20707,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4011LYMA(TEST3.3V)|19": {
+    "TI|BQ4011LYMA(TEST3.3V)|18": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -20820,7 +20736,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4011YMA(RW)|16": {
+    "TI|BQ4011YMA(RW)|15": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -20849,7 +20765,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4011YMA(TEST)|17": {
+    "TI|BQ4011YMA(TEST)|16": {
       "algorithm": 40,
       "bus-config": {
         "bus": [
@@ -20878,7 +20794,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4013LYMA(RW3.3V)|22": {
+    "TI|BQ4013LYMA(RW3.3V)|21": {
       "algorithm": 14,
       "bus-config": {
         "bus": [
@@ -20900,10 +20816,7 @@
           22,
           16
         ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
+        "rw-pin": 14
       },
       "chip-id": 0,
       "flags": 0,
@@ -20912,7 +20825,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4013LYMA(TEST3.3V)|23": {
+    "TI|BQ4013LYMA(TEST3.3V)|22": {
       "algorithm": 41,
       "bus-config": {
         "bus": [
@@ -20946,8 +20859,39 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4013YMA(RW)|20": {
+    "TI|BQ4013YMA(RW)|19": {
       "algorithm": 14,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          15,
+          22,
+          16
+        ],
+        "rw-pin": 14
+      },
+      "chip-id": 0,
+      "flags": 0,
+      "memory-size": 131072,
+      "pin-count": 32,
+      "pulse-delay": 0,
+      "vpp_mv": 0
+    },
+    "TI|BQ4013YMA(TEST)|20": {
+      "algorithm": 41,
       "bus-config": {
         "bus": [
           0,
@@ -20980,41 +20924,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4013YMA(TEST)|21": {
-      "algorithm": 41,
-      "bus-config": {
-        "bus": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          15,
-          22,
-          16
-        ],
-        "rw-pin": 14,
-        "static-high": [
-          20
-        ]
-      },
-      "chip-id": 0,
-      "flags": 0,
-      "memory-size": 131072,
-      "pin-count": 32,
-      "pulse-delay": 0,
-      "vpp_mv": 0
-    },
-    "TI|BQ4014LYMA(RW3.3V)|26": {
+    "TI|BQ4014LYMA(RW3.3V)|25": {
       "algorithm": 14,
       "bus-config": {
         "bus": [
@@ -21046,7 +20956,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4014LYMA(TEST3.3V)|27": {
+    "TI|BQ4014LYMA(TEST3.3V)|26": {
       "algorithm": 41,
       "bus-config": {
         "bus": [
@@ -21078,7 +20988,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4014YMA(RW)|24": {
+    "TI|BQ4014YMA(RW)|23": {
       "algorithm": 14,
       "bus-config": {
         "bus": [
@@ -21110,7 +21020,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4014YMA(TEST)|25": {
+    "TI|BQ4014YMA(TEST)|24": {
       "algorithm": 41,
       "bus-config": {
         "bus": [
@@ -21142,7 +21052,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4015LYMA(RW3.3V)|30": {
+    "TI|BQ4015LYMA(RW3.3V)|29": {
       "algorithm": 14,
       "bus-config": {
         "bus": [
@@ -21175,7 +21085,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4015LYMA(TEST3.3V)|31": {
+    "TI|BQ4015LYMA(TEST3.3V)|30": {
       "algorithm": 41,
       "bus-config": {
         "bus": [
@@ -21208,7 +21118,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4015YMA(RW)|28": {
+    "TI|BQ4015YMA(RW)|27": {
       "algorithm": 14,
       "bus-config": {
         "bus": [
@@ -21241,7 +21151,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "TI|BQ4015YMA(TEST)|29": {
+    "TI|BQ4015YMA(TEST)|28": {
       "algorithm": 41,
       "bus-config": {
         "bus": [
@@ -21603,7 +21513,7 @@
       "pulse-delay": 100,
       "vpp_mv": 13000
     },
-    "TI|TMS28F010,TMS28F010A,TMS28F010B|11": {
+    "TI|TMS28F010,TMS28F010A|11": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -21635,40 +21545,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "TI|TMS28F020|12": {
-      "algorithm": 16,
-      "bus-config": {
-        "bus": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15,
-          16,
-          20
-        ],
-        "rw-pin": 22,
-        "vpp-pin": 21
-      },
-      "chip-id": 35261,
-      "flags": 2,
-      "memory-size": 262144,
-      "pin-count": 32,
-      "pulse-delay": 0,
-      "vpp_mv": 12000
-    },
-    "TI|TMS87C257|13": {
+    "TI|TMS87C257|12": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
