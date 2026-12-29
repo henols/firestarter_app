@@ -10292,7 +10292,7 @@
       "memory-size": 32768,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 12750
     },
     "INTEL|P27256|9": {
       "algorithm": 7,
@@ -11054,7 +11054,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12750
     },
     "MACRONIX(MXIC)|MX26C2000|1": {
       "algorithm": 8,

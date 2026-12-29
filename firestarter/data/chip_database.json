@@ -7328,7 +7328,7 @@
         "type": "Flash/EEPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 12000
+        "vpp_mv": 12750
       },
       "nc_pins": [
         3,
@@ -7852,7 +7852,7 @@
         "type": "EEPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 12000
+        "vpp_mv": 12750
       },
       "nc_pins": [
         30

@@ -1026,7 +1026,7 @@
   | 27C256*             | INTEL            |   28 | 0x898C     | UV-EPROM    | 12.0v|
   | 27C512*             | INTEL            |   28 | 0x89FD     | UV-EPROM    | 12.0v|
   | 87C257              | INTEL            |   28 | 0x8924     | UV-EPROM    | 13.0v|
-  | M28F256*            | INTEL            |   32 | 0x89B2     | Flash/EEPROM| 12.0v|
+  | M28F256*            | INTEL            |   32 | 0x89B2     | Flash/EEPROM| 12.8v|
   | P28F001BX-T         | INTEL            |   32 | 0x8994     | Flash/EEPROM| 12.0v|
   | P28F001BX-B         | INTEL            |   32 | 0x8995     | Flash/EEPROM| 12.0v|
   | P28F256A            | INTEL            |   32 | 0x89B9     | Flash/EEPROM| 12.0v|
@@ -1049,7 +1049,7 @@
   | LST28001            | LINKSMART        |   32 | 0x4001     | Flash/EEPROM| -    |
   | LST28002            | LINKSMART        |   32 | 0x4002     | Flash/EEPROM| -    |
   | LST28004            | LINKSMART        |   32 | 0x4003     | Flash/EEPROM| -    |
-  | MX26C1000           | MACRONIX(MXIC)   |   32 | 0xC2D2     | EEPROM      | 12.0v|
+  | MX26C1000           | MACRONIX(MXIC)   |   32 | 0xC2D2     | EEPROM      | 12.8v|
   | MX26C2000           | MACRONIX(MXIC)   |   32 | 0xC2C3     | EEPROM      | 12.0v|
   | MX26C4000           | MACRONIX(MXIC)   |   32 | 0xC2C0     | EEPROM      | 12.0v|
   | MX26LV004B          | MACRONIX(MXIC)   |   32 | 0xC2B6     | Flash/EEPROM| -    |
