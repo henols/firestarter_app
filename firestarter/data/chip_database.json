@@ -881,7 +881,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 12000
+        "vpp_mv": 12250
       },
       "part_number": "A27020",
       "pinout": "DIP32_27C020",
@@ -1090,7 +1090,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -1110,7 +1114,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -1133,7 +1141,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": true,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -1156,7 +1168,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -1181,7 +1197,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -1230,7 +1250,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -2630,7 +2654,7 @@
       "programming": {
         "algorithm": 5,
         "chip_id_check": true,
-        "chip_id_value": "0x00001fdc",
+        "chip_id_value": "0x00001fbc",
         "infoic_page_size_raw": 64,
         "page_size": 64,
         "protect_off_before": true,
@@ -4120,7 +4144,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vpp_mv": 12500
       },
       "nc_pins": [
         30
@@ -4828,7 +4852,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vpp_mv": 12750
       },
       "nc_pins": [
         30
@@ -5149,7 +5173,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vpp_mv": 12750
       },
       "nc_pins": [
         30
@@ -5163,7 +5187,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 100
+        "pulse_duration_us": 50
       }
     },
     {
@@ -5173,7 +5197,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vpp_mv": 12750
       },
       "part_number": "FM27C040",
       "pinout": "DIP32_STD",
@@ -5184,7 +5208,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 100
+        "pulse_duration_us": 50
       }
     },
     {
@@ -6023,8 +6047,8 @@
         "size_bytes": 131072,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 13000
+        "vdd_mv": 6000,
+        "vpp_mv": 12500
       },
       "nc_pins": [
         30
@@ -6038,7 +6062,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 100
+        "pulse_duration_us": 200
       }
     },
     {
@@ -6131,8 +6155,8 @@
         "size_bytes": 524288,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 13000
+        "vdd_mv": 6250,
+        "vpp_mv": 12500
       },
       "part_number": "HN27C4001G",
       "pinout": "DIP32_STD",
@@ -6143,7 +6167,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 100
+        "pulse_duration_us": 50
       }
     },
     {
@@ -6283,7 +6307,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vpp_mv": 12500
       },
       "nc_pins": [
         30
@@ -6307,7 +6331,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vpp_mv": 12500
       },
       "part_number": "HT27C020",
       "pinout": "DIP32_27C020",
@@ -6328,7 +6352,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vpp_mv": 12500
       },
       "part_number": "HT27C040",
       "pinout": "DIP32_STD",
@@ -7304,7 +7328,7 @@
         "type": "Flash/EEPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 12000
+        "vpp_mv": 12750
       },
       "nc_pins": [
         3,
@@ -7828,7 +7852,7 @@
         "type": "EEPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 12000
+        "vpp_mv": 12750
       },
       "nc_pins": [
         30
@@ -9767,7 +9791,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6500,
-        "vpp_mv": 12000
+        "vpp_mv": 12500
       },
       "nc_pins": [
         30
@@ -9812,7 +9836,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6500,
-        "vpp_mv": 12000
+        "vpp_mv": 12500
       },
       "part_number": "UPD27C2001",
       "pinout": "DIP32_27C020",
@@ -9854,7 +9878,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6500,
-        "vpp_mv": 12000
+        "vpp_mv": 12500
       },
       "part_number": "UPD27C4001",
       "pinout": "DIP32_STD",
@@ -10437,7 +10461,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6500,
-        "vpp_mv": 12000
+        "vpp_mv": 11500
       },
       "part_number": "MSM27C201",
       "pinout": "DIP32_27C020",
@@ -10458,7 +10482,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6500,
-        "vpp_mv": 12000
+        "vpp_mv": 11500
       },
       "part_number": "MSM27C401",
       "pinout": "DIP32_STD",
@@ -10809,10 +10833,10 @@
       "electrical": {
         "pin_count": 32,
         "size_bytes": 262144,
-        "type": "EEPROM",
+        "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 12000
+        "vpp_mv": 12750
       },
       "part_number": "PT28C020",
       "pinout": "DIP32_27C020",
@@ -10823,7 +10847,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 100
+        "pulse_duration_us": 10
       }
     },
     {
@@ -12615,7 +12639,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -12638,7 +12666,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -12658,7 +12690,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -12683,7 +12719,11 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "unlock_addresses": [
+          1365,
+          682
+        ]
       }
     },
     {
@@ -15977,8 +16017,8 @@
         "size_bytes": 131072,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 13000
+        "vdd_mv": 6250,
+        "vpp_mv": 12750
       },
       "nc_pins": [
         30
