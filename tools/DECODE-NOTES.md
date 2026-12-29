@@ -431,6 +431,26 @@ Six `0x08` rows have the same kind of VPP value. Their datasheets are in
 - `PTC/PT28C020` decodes to 12000 mV. The datasheet gives a 12.75 V programming voltage. The entry
   holds 12750 mV.
 
+**Nine 32-pin `0x08` rows.** The datasheets in `datasheets/Memory_Datasheets/47/` give a program
+VPP that the decoded rail index does not hold. One entry for each row in
+`tools/datasheet_overrides.json` holds the datasheet VPP (mV). The datasheet program VCC is given
+for reference; only `WSI/WS27C010L` overrides it:
+
+| Row | VPP decoded → datasheet | Program VCC decoded, datasheet |
+|---|---|---|
+| `AMIC/A27020` | 12000 → 12250 | 5000, 5.25 V ± 0.25 V |
+| `CYPRESS/CY27C010,CY27H010` | 12000 → 12500 | 5500, 6.0-6.5 V |
+| `EON/EN27C010` | 12000 → 12750 | 5500, 6.25 V |
+| `HOLTEK/HT27C010`, `HT27C020`, `HT27C040` | 12000 → 12500 | 5500, 6.0 V ± 0.2 V |
+| `OKI/MSM27C201`, `MSM27C401` | 12000 → 11500 | 6500, 6.25 V ± 0.25 V |
+| `WSI/WS27C010L` | 13000 → 12750 | 5500 → 6250, 6.25 V ± 0.25 V |
+
+The shield supplies a fixed 5 V VCC, so the program VCC of a row changes only the elevated-VCC
+warning, not the programming voltage.
+
+The library has no CY27C010 sheet. That name shares the row with CY27H010, so the row cannot be
+split, and it takes the lowest CY27H010 VPP (12.5-13 V gives 12500 mV).
+
 ### 9.4 The evidence
 
 **The positive match.** Five datasheets give a program VCC of 6.0 V ± 0.25 V. Three are Fujitsu:
@@ -503,8 +523,10 @@ more row out, so the shipped database has 23 rows with `vdd_mv < vcc_mv`, all at
   same index.
 - **This document makes no claim about the 163 other rows at vdd index `0x04`.**
   `VCC_VOLTAGES[0x04]` = 5500 is the index of the seven datasheet-cited rows (the five above and
-  the two Hitachi rows) before their override. 163 more rows decode to that index.
-  Nobody has examined them yet. Each needs its own datasheet.
+  the two Hitachi rows) before their override. 163 more rows decode to that index. Six of them
+  are in the nine-row table of §9.3. `WSI/WS27C010L` holds its datasheet value. The datasheets of
+  the other five give a higher program VCC, and their rows keep the decoded value. Nobody has
+  examined the other 157 yet. Each needs its own datasheet.
 - **The result does not say that the value of a row is correct.** It says what the field is: a
   programmer rail index. It does not say that a decoded or overridden voltage is right for a part.
 - **The low nibble of the VPP byte is not a flag field.** An earlier version of this section read

@@ -1269,7 +1269,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12250
     },
     "AMIC|A276308A|2": {
       "algorithm": 7,
@@ -5815,7 +5815,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12500
     },
     "CYPRESS|CY27C020|1": {
       "algorithm": 8,
@@ -6828,7 +6828,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12750
     },
     "EON|EN27C512|1": {
       "algorithm": 7,
@@ -8874,7 +8874,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12500
     },
     "HOLTEK|HT27C020|1": {
       "algorithm": 8,
@@ -8907,7 +8907,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12500
     },
     "HOLTEK|HT27C040|2": {
       "algorithm": 8,
@@ -8940,7 +8940,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12500
     },
     "HOLTEK|HT27C512|3": {
       "algorithm": 7,
@@ -14804,7 +14804,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 50,
-      "vpp_mv": 12000
+      "vpp_mv": 11500
     },
     "OKI|MSM27C401|1": {
       "algorithm": 8,
@@ -14837,7 +14837,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 50,
-      "vpp_mv": 12000
+      "vpp_mv": 11500
     },
     "OKI|MSM27C512|2": {
       "algorithm": 7,
@@ -22552,7 +22552,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 13000
+      "vpp_mv": 12750
     },
     "WSI|WS27C128F|2": {
       "algorithm": 7,
