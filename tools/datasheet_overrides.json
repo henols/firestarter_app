@@ -333,10 +333,11 @@
     }
   },
   "SGS-THOMSON/M2732A": {
-    "datasheet": "UNSOURCED",
-    "note": "Value 21000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, which sourced this figure from an Intel datasheet for the Intel NMOS 2732A and applied it to this SGS-THOMSON row with no SGS-THOMSON-specific datasheet backing it. No SGS-THOMSON datasheet for this part is vendored in this repository. Closed by: SGS-THOMSON's own datasheet for M2732A, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/30/M2732A.pdf",
+    "note": "The SGS-THOMSON M2732A sheet, page 6, Table 7 and Table 8 (programming mode): VCC = 5V +/- 5%, VPP = 21V +/- 0.5V, tPW (Chip Enable Program Pulse) 45 ms min, 55 ms max.",
     "fields": {
-      "electrical.vpp_mv": { "was": 18000, "is": 21000 }
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 },
+      "programming.pulse_duration_us": { "was": 500, "is": 50000 }
     }
   },
   "SGS-THOMSON/M28C64": {
@@ -361,10 +362,11 @@
     }
   },
   "ST/M2732A": {
-    "datasheet": "UNSOURCED",
-    "note": "Value 21000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, which sourced this figure from an Intel datasheet for the Intel NMOS 2732A and applied it to this ST row with no ST-specific datasheet backing it. No ST datasheet for this part is vendored in this repository. Closed by: ST's own datasheet for M2732A, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/30/M2732A.pdf",
+    "note": "The SGS-THOMSON M2732A sheet (ST is the successor company of SGS-THOMSON), page 6, Table 7 and Table 8 (programming mode): VCC = 5V +/- 5%, VPP = 21V +/- 0.5V, tPW (Chip Enable Program Pulse) 45 ms min, 55 ms max.",
     "fields": {
-      "electrical.vpp_mv": { "was": 18000, "is": 21000 }
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 },
+      "programming.pulse_duration_us": { "was": 500, "is": 50000 }
     }
   },
   "ST/M28C64": {

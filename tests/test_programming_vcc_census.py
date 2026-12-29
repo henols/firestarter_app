@@ -80,9 +80,9 @@ _FA_DIR = Path(__file__).parent.parent
 _DB_FILE = _FA_DIR / "firestarter" / "data" / "chip_database.json"
 _OVERRIDES_FILE = _FA_DIR / "tools" / "datasheet_overrides.json"
 
-_EXPECTED_DATABASE_ROWS = 745
-_EXPECTED_VDD_HISTOGRAM = {5500: 159, 6000: 14, 6250: 9, 6500: 105}
-_EXPECTED_ALGORITHM_HISTOGRAM = {7: 164, 8: 102, 11: 21}
+_EXPECTED_DATABASE_ROWS = 749
+_EXPECTED_VDD_HISTOGRAM = {5500: 155, 6000: 14, 6250: 9, 6500: 105}
+_EXPECTED_ALGORITHM_HISTOGRAM = {7: 164, 8: 102, 11: 17}
 _EXPECTED_VENDOR_COUNT = 34
 # The 27C301 / 27C1000 rows and the 2532: the shield drives an address pin
 # of theirs as OE or CE. The 27011 rows: their pin map reaches 16 KB of 128 KB.

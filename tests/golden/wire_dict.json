@@ -7554,8 +7554,8 @@
       "flags": 0,
       "memory-size": 4096,
       "pin-count": 24,
-      "pulse-delay": 500,
-      "vpp_mv": 13000
+      "pulse-delay": 50000,
+      "vpp_mv": 25000
     },
     "FAIRCHILD|NMC27C16B,NMC27C16BQ|11": {
       "algorithm": 11,
@@ -7641,7 +7641,7 @@
       "pulse-delay": 500,
       "vpp_mv": 18000
     },
-    "FAIRCHILD|NMC27C32,NMC27C32E,NMC27C32EH,NMC27C32H,NMC27C32Q|13": {
+    "FAIRCHILD|NMC27C32,NMC27C32E,NMC27C32Q|13": {
       "algorithm": 11,
       "bus-config": {
         "bus": [
@@ -7666,10 +7666,10 @@
       "flags": 0,
       "memory-size": 4096,
       "pin-count": 24,
-      "pulse-delay": 200,
-      "vpp_mv": 18000
+      "pulse-delay": 50000,
+      "vpp_mv": 25000
     },
-    "FAIRCHILD|NMC27C32B,NMC27C32BQ|14": {
+    "FAIRCHILD|NMC27C32B,NMC27C32BQ|15": {
       "algorithm": 11,
       "bus-config": {
         "bus": [
@@ -7696,6 +7696,34 @@
       "pin-count": 24,
       "pulse-delay": 200,
       "vpp_mv": 13000
+    },
+    "FAIRCHILD|NMC27C32EH,NMC27C32H|14": {
+      "algorithm": 11,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "static-high": [
+          13
+        ]
+      },
+      "chip-id": 0,
+      "flags": 0,
+      "memory-size": 4096,
+      "pin-count": 24,
+      "pulse-delay": 10000,
+      "vpp_mv": 25000
     },
     "FUJITSU|MB85R256H|0": {
       "algorithm": 13,
@@ -7812,7 +7840,7 @@
       "pulse-delay": 200,
       "vpp_mv": 12000
     },
-    "FUJITSU|MBM2732,MBM2732A,MBM27C32,MBM27C32A|4": {
+    "FUJITSU|MBM2732A|6": {
       "algorithm": 11,
       "bus-config": {
         "bus": [
@@ -7837,10 +7865,38 @@
       "flags": 0,
       "memory-size": 4096,
       "pin-count": 24,
-      "pulse-delay": 200,
-      "vpp_mv": 18000
+      "pulse-delay": 50000,
+      "vpp_mv": 21000
     },
-    "FUJITSU|MBM2764|5": {
+    "FUJITSU|MBM2732|5": {
+      "algorithm": 11,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "static-high": [
+          13
+        ]
+      },
+      "chip-id": 0,
+      "flags": 0,
+      "memory-size": 4096,
+      "pin-count": 24,
+      "pulse-delay": 50000,
+      "vpp_mv": 25000
+    },
+    "FUJITSU|MBM2764|7": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -7868,7 +7924,7 @@
       "pulse-delay": 200,
       "vpp_mv": 12000
     },
-    "FUJITSU|MBM27C1000P,MBM27C1000|6": {
+    "FUJITSU|MBM27C1000P,MBM27C1000|8": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -7900,7 +7956,7 @@
       "pulse-delay": 500,
       "vpp_mv": 12500
     },
-    "FUJITSU|MBM27C1001|7": {
+    "FUJITSU|MBM27C1001|9": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -7932,7 +7988,7 @@
       "pulse-delay": 500,
       "vpp_mv": 12500
     },
-    "FUJITSU|MBM27C128P|8": {
+    "FUJITSU|MBM27C128P|10": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -7961,7 +8017,7 @@
       "pulse-delay": 100,
       "vpp_mv": 18000
     },
-    "FUJITSU|MBM27C2000P,MBM27C2000|9": {
+    "FUJITSU|MBM27C2000P,MBM27C2000|11": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -7994,7 +8050,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12500
     },
-    "FUJITSU|MBM27C2001|10": {
+    "FUJITSU|MBM27C2001|12": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -8027,7 +8083,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "FUJITSU|MBM27C256A|11": {
+    "FUJITSU|MBM27C256A|13": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -8056,7 +8112,35 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "FUJITSU|MBM27C4001|12": {
+    "FUJITSU|MBM27C32,MBM27C32A|4": {
+      "algorithm": 11,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "static-high": [
+          13
+        ]
+      },
+      "chip-id": 0,
+      "flags": 0,
+      "memory-size": 4096,
+      "pin-count": 24,
+      "pulse-delay": 200,
+      "vpp_mv": 18000
+    },
+    "FUJITSU|MBM27C4001|14": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -8089,7 +8173,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12500
     },
-    "FUJITSU|MBM27C512|13": {
+    "FUJITSU|MBM27C512|15": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -8118,7 +8202,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "FUJITSU|MBM27C64|14": {
+    "FUJITSU|MBM27C64|16": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -8146,7 +8230,7 @@
       "pulse-delay": 100,
       "vpp_mv": 18000
     },
-    "FUJITSU|MBM28F010|15": {
+    "FUJITSU|MBM28F010|17": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -8178,7 +8262,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "FUJITSU|MBM29F002B|16": {
+    "FUJITSU|MBM29F002B|18": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -8213,7 +8297,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "FUJITSU|MBM29F002T|17": {
+    "FUJITSU|MBM29F002T|19": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -8248,7 +8332,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "FUJITSU|MBM29F040|18": {
+    "FUJITSU|MBM29F040|20": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -9764,7 +9848,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "INTEL|27128,D27128|5": {
+    "INTEL|27128,D27128|6": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -9793,7 +9877,7 @@
       "pulse-delay": 1000,
       "vpp_mv": 18000
     },
-    "INTEL|27128A,D27128A,D27128B|6": {
+    "INTEL|27128A,D27128A,D27128B|7": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -9822,7 +9906,7 @@
       "pulse-delay": 1000,
       "vpp_mv": 12000
     },
-    "INTEL|2732,2732A,M2732,M2732A|2": {
+    "INTEL|2732,M2732|2": {
       "algorithm": 11,
       "bus-config": {
         "bus": [
@@ -9847,10 +9931,38 @@
       "flags": 0,
       "memory-size": 4096,
       "pin-count": 24,
-      "pulse-delay": 500,
+      "pulse-delay": 50000,
       "vpp_mv": 25000
     },
-    "INTEL|27512|10": {
+    "INTEL|2732A,M2732A|3": {
+      "algorithm": 11,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "static-high": [
+          13
+        ]
+      },
+      "chip-id": 0,
+      "flags": 0,
+      "memory-size": 4096,
+      "pin-count": 24,
+      "pulse-delay": 50000,
+      "vpp_mv": 21000
+    },
+    "INTEL|27512|11": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -9879,7 +9991,7 @@
       "pulse-delay": 1000,
       "vpp_mv": 12000
     },
-    "INTEL|2764A|4": {
+    "INTEL|2764A|5": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -9907,7 +10019,7 @@
       "pulse-delay": 1000,
       "vpp_mv": 12000
     },
-    "INTEL|2764|3": {
+    "INTEL|2764|4": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -9935,7 +10047,7 @@
       "pulse-delay": 1000,
       "vpp_mv": 18000
     },
-    "INTEL|27C010,27C010A|11": {
+    "INTEL|27C010,27C010A|12": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -9967,7 +10079,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "INTEL|27C020|12": {
+    "INTEL|27C020|13": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -10000,7 +10112,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "INTEL|27C040|13": {
+    "INTEL|27C040|14": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -10033,7 +10145,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "INTEL|27C128|14": {
+    "INTEL|27C128|15": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -10062,7 +10174,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "INTEL|27C256|15": {
+    "INTEL|27C256|16": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -10091,7 +10203,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "INTEL|27C512|16": {
+    "INTEL|27C512|17": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -10120,7 +10232,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "INTEL|87C257|17": {
+    "INTEL|87C257|18": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -10178,7 +10290,7 @@
       "pulse-delay": 100,
       "vpp_mv": 13000
     },
-    "INTEL|D27256,M27256|7": {
+    "INTEL|D27256,M27256|8": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -10236,7 +10348,7 @@
       "pulse-delay": 100,
       "vpp_mv": 13000
     },
-    "INTEL|M2716,M2716M|8": {
+    "INTEL|M2716,M2716M|9": {
       "algorithm": 11,
       "bus-config": {
         "bus": [
@@ -10264,7 +10376,7 @@
       "pulse-delay": 500,
       "vpp_mv": 25000
     },
-    "INTEL|M28F256|18": {
+    "INTEL|M28F256|19": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -10294,7 +10406,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12750
     },
-    "INTEL|P27256|9": {
+    "INTEL|P27256|10": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -10323,7 +10435,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "INTEL|P28F001BX-B|20": {
+    "INTEL|P28F001BX-B|21": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -10358,7 +10470,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "INTEL|P28F001BX-T|19": {
+    "INTEL|P28F001BX-T|20": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -10393,7 +10505,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "INTEL|P28F010|23": {
+    "INTEL|P28F010|24": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -10425,7 +10537,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "INTEL|P28F020|24": {
+    "INTEL|P28F020|25": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -10458,7 +10570,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "INTEL|P28F256A|21": {
+    "INTEL|P28F256A|22": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -10488,7 +10600,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "INTEL|P28F512|22": {
+    "INTEL|P28F512|23": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -14593,8 +14705,8 @@
       "flags": 0,
       "memory-size": 4096,
       "pin-count": 24,
-      "pulse-delay": 500,
-      "vpp_mv": 12000
+      "pulse-delay": 50000,
+      "vpp_mv": 25000
     },
     "NSC|NMC27C16B|17": {
       "algorithm": 11,
@@ -15746,7 +15858,7 @@
       "flags": 0,
       "memory-size": 4096,
       "pin-count": 24,
-      "pulse-delay": 500,
+      "pulse-delay": 50000,
       "vpp_mv": 21000
     },
     "SGS-THOMSON|M27512|8": {
@@ -18571,7 +18683,7 @@
       "flags": 0,
       "memory-size": 4096,
       "pin-count": 24,
-      "pulse-delay": 500,
+      "pulse-delay": 50000,
       "vpp_mv": 21000
     },
     "ST|M27512|5": {

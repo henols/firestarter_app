@@ -34,7 +34,7 @@ from firestarter.jumper_table import (
 
 from .plan_corpus import REAL_DB
 
-ROW_COUNT = 745
+ROW_COUNT = 749
 PIN_MAP_COUNT = 27
 
 
@@ -302,7 +302,7 @@ def test_rev_2_0_does_not_matter_only_on_24pin_rows(
         if s["jumpers"][REV20_KEY]["jumpers"]["jp4"]["selected_label"]
         == Jp4Rev20.DOES_NOT_MATTER.value
     ]
-    assert len(rows) == 15 + 1 + 16 + 19 + 6
+    assert len(rows) == 15 + 1 + 20 + 19 + 6
     assert {p.split("_")[0] for p in rows} == {"DIP24"}
 
 
