@@ -985,3 +985,31 @@ The evidence rule: a name goes into the file only when its own datasheet is in t
 lists the packages of the part. A name with no datasheet in the library (`Missing.txt`) keeps the
 package that `infoic.xml` gives. A name that is dropped is not a fact of a row, so the row holds no
 package field and no status (§14).
+
+## 16. Command-cycle addresses: `programming.unlock_addresses`
+
+Protocol `0x06` sends its unlock and command cycles at 5555h/2AAAh. A part that compares only
+A10–A0 in a command cycle (Am29F040B, A29040) reads both 5555h and 555h as 555h, and both 2AAAh and
+2AAh as 2AAh. A part that compares more address bits ignores a cycle at the wrong pair:
+
+| Parts | Datasheet | Bits compared | Pair |
+|---|---|---|---|
+| SST39SF040, AS29F002, AT49F002, W39F010 | — | A14–A0 | 5555h/2AAAh |
+| SST29SF512, 010, 020, 040 | `Memory_Datasheets/14/SST29SF512-010-020-040.pdf` p.7 Table 4 | A14–A0 | 555h/2AAh |
+| AMIC A29002T/U, A290021T/U | `16/A29002.pdf`, `16/A290021.pdf` p.11 | A11–A0 | 555h/2AAh |
+| AMIC A29010 | `17/A29010.pdf` p.11 | A11–A0 | 555h/2AAh |
+| AMIC A29512 | `17/A29512.pdf` p.12 | A11–A0 | 555h/2AAh |
+
+`infoic.xml` has no field that tells the two groups apart: A29002T and AS29F002T have the same
+protocol, variant (`0x7180`), flags and pin map. `tools/command_cycles.json` therefore gives the
+pair for each `MANUFACTURER/ALIAS`, with the datasheet and the page. The generator writes
+`programming.unlock_addresses` `[1365, 682]` (555h, 2AAh) on the row. A row without the field uses
+5555h/2AAAh. The file accepts only that pair, and only on an algorithm `0x06` row. An entry that
+matches no row stops the generator.
+
+`convert_to_programmer` sets `FLAG_UNLOCK_555` (`0x800`) for a row with the field. The firmware
+then sends the 5555h and 2AAAh cycles of the `0x06` sequences at 555h and 2AAh. The program data
+cycle and the sector address of a sector erase do not change. `0x05` ignores the flag.
+
+A row whose part has no datasheet in `datasheets/` (A29512A, A29001T/U, A290011T/U, A29L040) has
+no entry. The 3 V SST29VF rows have no entry: no datasheet suite tests them.
