@@ -222,8 +222,8 @@
     }
   },
   "INTEL/M2732": {
-    "datasheet": "datasheets/Memory_Datasheets/30/2732.pdf",
-    "note": "The Intel 2732 sheet, page 3 mode table: VCC = +5V in program mode; page 6: OE/VPP at 25V selects program mode, with a 50 ms program pulse of at most 55 ms. datasheets/Memory_Datasheets/47/M2732A_INTEL.pdf page 4 gives 25V as the programming VPP of the M2732.",
+    "datasheet": "datasheets/Memory_Datasheets/47/M2732A_INTEL.pdf",
+    "note": "The Intel M2732A sheet, page 4 (7-11): programming of the M2732A is the same as that of the Intel M2732 except for the programming voltage, and OE/VPP is pulsed to 25V for the M2732. Table 1 on the same page gives VCC +5 in program mode, and the program pulse is a 50 ms active-low TTL pulse on CE, of at most 55 ms. The Intel 2732 sheet (datasheets/Memory_Datasheets/30/2732.pdf, page 6) gives the same 25V and 50 ms for the commercial part.",
     "fields": {
       "electrical.vdd_mv": { "was": 5500, "is": 5000 },
       "electrical.vpp_mv": { "was": 18000, "is": 25000 },

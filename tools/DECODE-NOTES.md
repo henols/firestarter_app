@@ -729,7 +729,7 @@ The filter is every row with `electrical.vpp_mv` at 18000 mV or more. The map is
 | drop-resistor | 18000 mV | MITSUBISHI | M5M27C128 | 0x07 | DIP28_27128 | Upstream decode, `0xF0` saturation, as above. |
 | drop-resistor | 18000 mV | NEC | UPD2764,UPD2764C,UPD2764D | 0x07 | DIP28_2764 | Upstream decode, `0xF0` saturation, as above. |
 | drop-resistor | 18000 mV | TI | TMS2764 | 0x07 | DIP28_2764 | Upstream decode, `0xF0` saturation, as above. |
-| direct-vpe | 25000 mV | INTEL | 2732,M2732 | 0x0B | DIP24_2732 | From its datasheet (`Memory_Datasheets/30/2732.pdf` p. 6), an entry in `tools/datasheet_overrides.json`. |
+| direct-vpe | 25000 mV | INTEL | 2732,M2732 | 0x0B | DIP24_2732 | From its datasheet (`Memory_Datasheets/47/M2732A_INTEL.pdf` p. 4 for the M2732, `Memory_Datasheets/30/2732.pdf` p. 6), an entry in `tools/datasheet_overrides.json`. |
 | direct-vpe | 25000 mV | FAIRCHILD | NMC2732 | 0x0B | DIP24_2732 | From the National NMC2732 datasheet (`Memory_Datasheets/30/NMC2732.pdf` p. 4). The archive has no Fairchild sheet. |
 | direct-vpe | 25000 mV | FAIRCHILD | NMC27C32,NMC27C32E,NMC27C32Q | 0x0B | DIP24_2732 | From its datasheet (`Memory_Datasheets/47/NMC27C32.pdf` p. 5). |
 | direct-vpe | 25000 mV | FAIRCHILD | NMC27C32EH,NMC27C32H | 0x0B | DIP24_2732 | From its datasheet (`Memory_Datasheets/47/NMC27C32.pdf` p. 5). |
