@@ -158,7 +158,8 @@
   },
   "INTEL/27128": {
     "datasheet": "datasheets/Memory_Datasheets/21/27128.pdf",
-    "note": "Intel 27128 datasheet: the D.C. and A.C. Programming Characteristics tables on page 4 and page 8 are measured at Vpp = 21V +/- 0.5V. Page 2's Absolute Maximum Ratings give +22V to -0.6V for Vpp during programming, and page 6 warns that exceeding 22V on pin 1 (Vpp) damages the device permanently. Vpp = Vcc for read.",
+    "note": "Intel 27128 datasheet: the D.C. and A.C. Programming Characteristics tables on page 4 and page 8 are measured at Vpp = 21V +/- 0.5V. Page 2's Absolute Maximum Ratings give +22V to -0.6V for Vpp during programming, and page 6 warns that exceeding 22V on pin 1 (Vpp) damages the device permanently. Vpp = Vcc for read. The sheet names the 27128 and its speed grades only. No datasheet in the library names the D27128, so it keeps the upstream decode and the 27128 is a row of its own.",
+    "split": ["27128"],
     "fields": {
       "electrical.vpp_mv": { "was": 18000, "is": 21000 }
     }
@@ -172,7 +173,8 @@
   },
   "INTEL/27C010": {
     "datasheet": "datasheets/Memory_Datasheets/47/I27C010.pdf",
-    "note": "Intel 27C010 datasheet, page 10, D.C. Programming Characteristics: VPP program voltage 12.5 min, 12.75 typ, 13.0 max V, with VCP 6.0/6.25/6.5 V. Note 3 requires a 0.1 uF capacitor between VPP and GND to suppress voltage overshoot. The typical value is the centre of the window.",
+    "note": "Intel 27C010 datasheet, page 10, D.C. Programming Characteristics: VPP program voltage 12.5 min, 12.75 typ, 13.0 max V, with VCP 6.0/6.25/6.5 V. Note 3 requires a 0.1 uF capacitor between VPP and GND to suppress voltage overshoot. The typical value is the centre of the window. Page 1 names the 27C010 only. No datasheet in the library names the 27C010A, so it keeps the upstream decode and the 27C010 is a row of its own.",
+    "split": ["27C010"],
     "fields": {
       "electrical.vpp_mv": { "was": 12000, "is": 12750 }
     }
@@ -357,7 +359,7 @@
   },
   "TI/TMS2764": {
     "datasheet": "datasheets/TMS2764.pdf",
-    "note": "TI TMS2764 datasheet, page 6 of the file (data book page 6-16), recommended conditions for the fast programming routine: Vpp 20.5 min, 21 nom, 21.5 max V, with Vcc 5.75/6/6.25 V and an initial PGM pulse of 0.95/1/1.05 ms. Note 4 requires a 0.1 uF capacitor between Vpp and GND. Page 4 (data book page 6-14) gives the absolute maximum Vpp as -0.6 V to 22 V.",
+    "note": "TI TMS2764 datasheet, page 6 of the file (data book page 6-16; the scan clips the first digit of the footer, and pages 4 and 5 print 6-14 and 6-15), recommended conditions for the fast programming routine: Vpp 20.5 min, 21 nom, 21.5 max V, with Vcc 5.75/6/6.25 V and an initial PGM pulse of 0.95/1/1.05 ms. Note 4 requires a 0.1 uF capacitor between Vpp and GND. Page 4 (data book page 6-14) gives the absolute maximum Vpp as -0.6 V to 22 V.",
     "fields": {
       "electrical.vpp_mv": { "was": 18000, "is": 21000 }
     }

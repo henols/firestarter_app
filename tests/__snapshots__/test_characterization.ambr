@@ -1013,13 +1013,15 @@
   | 2732,2732A,M2732,M…*| INTEL            |   24 |            | UV-EPROM    | 25.0v|
   | 2764                | INTEL            |   28 | 0x8908     | UV-EPROM    | 21.0v|
   | 2764A               | INTEL            |   28 | 0x8908     | UV-EPROM    | 12.0v|
-  | 27128,D27128        | INTEL            |   28 | 0x8989     | UV-EPROM    | 21.0v|
+  | D27128              | INTEL            |   28 | 0x8989     | UV-EPROM    | 18.0v|
+  | 27128               | INTEL            |   28 | 0x8989     | UV-EPROM    | 21.0v|
   | 27128A,D27128A,D271…| INTEL            |   28 | 0x8989     | UV-EPROM    | 12.0v|
   | D27256,M27256*      | INTEL            |   28 | 0x8904     | UV-EPROM    | 12.0v|
   | M2716,M2716M*       | INTEL            |   24 |            | UV-EPROM    | 25.0v|
   | P27256              | INTEL            |   28 | 0x8804     | UV-EPROM    | 12.0v|
   | 27512               | INTEL            |   28 | 0x890D     | UV-EPROM    | 12.0v|
-  | 27C010,27C010A*     | INTEL            |   32 | 0x8935     | UV-EPROM    | 12.8v|
+  | 27C010A             | INTEL            |   32 | 0x8935     | UV-EPROM    | 12.0v|
+  | 27C010*             | INTEL            |   32 | 0x8935     | UV-EPROM    | 12.8v|
   | 27C020              | INTEL            |   32 | 0x8934     | UV-EPROM    | 12.0v|
   | 27C040*             | INTEL            |   32 | 0x893D     | UV-EPROM    | 12.0v|
   | 27C128*             | INTEL            |   28 | 0x8983     | UV-EPROM    | 12.0v|

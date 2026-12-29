@@ -34,7 +34,7 @@ from firestarter.jumper_table import (
 
 from .plan_corpus import REAL_DB
 
-ROW_COUNT = 746
+ROW_COUNT = 748
 PIN_MAP_COUNT = 27
 
 
@@ -247,7 +247,7 @@ def test_32pin_vpp_on_pin1_maps_get_jp4_open_and_no_jumper(
             "DIP32_28F001BX",
         )
     ]
-    assert len(rows) == 31 + 83 + 5 + 30 + 4
+    assert len(rows) == 31 + 84 + 5 + 30 + 4
     for spec in rows:
         rev20 = spec["jumpers"][REV20_KEY]["jumpers"]["jp4"]
         rev22 = spec["jumpers"][REV22_KEY]["jumpers"]["jp4"]
