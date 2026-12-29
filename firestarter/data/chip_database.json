@@ -880,7 +880,7 @@
         "size_bytes": 262144,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5250,
+        "vdd_mv": 5000,
         "vpp_mv": 12250
       },
       "part_number": "A27020",
@@ -4119,7 +4119,7 @@
         "size_bytes": 131072,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 6250,
+        "vdd_mv": 5500,
         "vpp_mv": 12500
       },
       "nc_pins": [
@@ -4827,7 +4827,7 @@
         "size_bytes": 131072,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 6250,
+        "vdd_mv": 5500,
         "vpp_mv": 12750
       },
       "nc_pins": [
@@ -6282,7 +6282,7 @@
         "size_bytes": 131072,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 6000,
+        "vdd_mv": 5500,
         "vpp_mv": 12500
       },
       "nc_pins": [
@@ -6306,7 +6306,7 @@
         "size_bytes": 262144,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 6000,
+        "vdd_mv": 5500,
         "vpp_mv": 12500
       },
       "part_number": "HT27C020",
@@ -6327,7 +6327,7 @@
         "size_bytes": 524288,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 6000,
+        "vdd_mv": 5500,
         "vpp_mv": 12500
       },
       "part_number": "HT27C040",
@@ -10436,7 +10436,7 @@
         "size_bytes": 262144,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 6250,
+        "vdd_mv": 6500,
         "vpp_mv": 11500
       },
       "part_number": "MSM27C201",
@@ -10457,7 +10457,7 @@
         "size_bytes": 524288,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 6250,
+        "vdd_mv": 6500,
         "vpp_mv": 11500
       },
       "part_number": "MSM27C401",

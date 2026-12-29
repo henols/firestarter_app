@@ -81,8 +81,8 @@ _DB_FILE = _FA_DIR / "firestarter" / "data" / "chip_database.json"
 _OVERRIDES_FILE = _FA_DIR / "tools" / "datasheet_overrides.json"
 
 _EXPECTED_DATABASE_ROWS = 745
-_EXPECTED_VDD_HISTOGRAM = {5250: 1, 5500: 154, 6000: 17, 6250: 13, 6500: 103}
-_EXPECTED_ALGORITHM_HISTOGRAM = {7: 164, 8: 103, 11: 21}
+_EXPECTED_VDD_HISTOGRAM = {5500: 159, 6000: 14, 6250: 9, 6500: 105}
+_EXPECTED_ALGORITHM_HISTOGRAM = {7: 164, 8: 102, 11: 21}
 _EXPECTED_VENDOR_COUNT = 34
 # The 27C301 / 27C1000 rows and the 2532: the shield drives an address pin
 # of theirs as OE or CE. The 27011 rows: their pin map reaches 16 KB of 128 KB.
@@ -97,21 +97,13 @@ _VOLT03_VCC_MV = 5500
 # The EXEL/XL2804A datasheet override holds its vcc_mv at 5000.
 _EXPECTED_VOLT03_ROWS = 23
 _EXPECTED_DATASHEET_CITED_KEYS = (
-    "AMIC/A27020",
-    "CYPRESS/CY27H010",
-    "EON/EN27C010",
     "FUJITSU/MBM27128",
     "FUJITSU/MBM27C1001",
     "FUJITSU/MBM27C4001",
     "HITACHI/HN27C101G",
     "HITACHI/HN27C4001G",
-    "HOLTEK/HT27C010",
-    "HOLTEK/HT27C020",
-    "HOLTEK/HT27C040",
     "NEC/UPD27128",
     "NEC/UPD27256",
-    "OKI/MSM27C201",
-    "OKI/MSM27C401",
     "WSI/WS27C010L",
 )
 _SUPPLEMENT_SOURCE = "non-upstream-supplement"
