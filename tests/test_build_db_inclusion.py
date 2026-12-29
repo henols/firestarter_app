@@ -428,6 +428,35 @@ class TestNmosVppCorrection:
         for mfg, chip in found:
             assert chip["electrical"]["vpp_mv"] == 21000, f"{mfg}/{chip['part_number']}"
 
+    @pytest.mark.parametrize(
+        "mfg,part_number,vpp_mv",
+        [
+            ("INTEL", "2764", 21000),
+            ("INTEL", "27128", 21000),
+            ("INTEL", "D27128", 18000),
+            ("NEC", "UPD2764", 21000),
+            ("NEC", "UPD2764C,UPD2764D", 18000),
+            ("TI", "TMS2764", 21000),
+            ("SGS-THOMSON", "ETC2732", 25000),
+            ("ST", "ETC2732", 25000),
+            ("INTEL", "27C010", 12750),
+            ("INTEL", "27C010A", 12000),
+        ],
+    )
+    def test_datasheet_programming_vpp(self, mfg, part_number, vpp_mv):
+        """The programming VPP of the row (tools/datasheet_overrides.json).
+
+        D27128, UPD2764C, UPD2764D and 27C010A have no datasheet in the
+        library and keep the upstream decode.
+        """
+        rows = [
+            chip
+            for m, chip in _all_chips(_load_db())
+            if m == mfg and chip["part_number"] == part_number
+        ]
+        assert len(rows) == 1, f"{mfg}/{part_number}"
+        assert rows[0]["electrical"]["vpp_mv"] == vpp_mv
+
 
 class TestFactsOnly:
     """tools/DECODE-NOTES.md §14: a row holds facts only."""

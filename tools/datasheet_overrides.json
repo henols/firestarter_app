@@ -172,6 +172,29 @@
       "electrical.vpp_mv": { "was": 12000, "is": 12500 }
     }
   },
+  "INTEL/27128": {
+    "datasheet": "datasheets/Memory_Datasheets/21/27128.pdf",
+    "note": "Intel 27128 datasheet: the D.C. and A.C. Programming Characteristics tables on page 4 and page 8 are measured at Vpp = 21V +/- 0.5V. Page 2's Absolute Maximum Ratings give +22V to -0.6V for Vpp during programming, and page 6 warns that exceeding 22V on pin 1 (Vpp) damages the device permanently. Vpp = Vcc for read. The sheet names the 27128 and its speed grades only. No datasheet in the library names the D27128, so it keeps the upstream decode and the 27128 is a row of its own.",
+    "split": ["27128"],
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 }
+    }
+  },
+  "INTEL/2764": {
+    "datasheet": "datasheets/Memory_Datasheets/21/2764.pdf",
+    "note": "Intel 2764 datasheet: the D.C. and A.C. Programming Characteristics tables on page 4 and page 8 are measured at Vpp = 21V +/- 0.5V. Page 2's Absolute Maximum Ratings give +22V to -0.6V for Vpp during programming, and page 6 warns that exceeding 22V on pin 1 (Vpp) damages the device permanently. Vpp = Vcc for read.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 }
+    }
+  },
+  "INTEL/27C010": {
+    "datasheet": "datasheets/Memory_Datasheets/47/I27C010.pdf",
+    "note": "Intel 27C010 datasheet, page 10, D.C. Programming Characteristics: VPP program voltage 12.5 min, 12.75 typ, 13.0 max V, with VCP 6.0/6.25/6.5 V. Note 3 requires a 0.1 uF capacitor between VPP and GND to suppress voltage overshoot. The typical value is the centre of the window. Page 1 names the 27C010 only. No datasheet in the library names the 27C010A, so it keeps the upstream decode and the 27C010 is a row of its own.",
+    "split": ["27C010"],
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12750 }
+    }
+  },
   "INTEL/M2716": {
     "datasheet": "UNSOURCED",
     "note": "Value 25000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, whose own comment cited an Intel datasheet for 25V VPP on the Intel NMOS 2716. No Intel datasheet for the 2716 is vendored in this repository, so that citation cannot be verified here. Closed by: Intel's own 2716 datasheet, vendored and git-tracked under datasheets/.",
@@ -216,6 +239,14 @@
       "programming.pulse_duration_us": { "was": 200, "is": 1000 },
       "electrical.vpp_mv": { "was": 12000, "is": 21000 },
       "electrical.vdd_mv": { "was": 5500, "is": 6000 }
+    }
+  },
+  "NEC/UPD2764": {
+    "datasheet": "datasheets/Memory_Datasheets/21/UPD2764.pdf",
+    "note": "NEC uPD2764 datasheet, page 9-3 (page 3 of the file), High-speed Programming Mode: Vcc is raised to 6V +/- 0.25V, then Vpp is raised to 21V +/- 0.5V, and each address gets 1 ms +/- 5% PGM pulses. Program verify is at Vcc = 5V. Page 9-1 names the uPD2764, uPD2764-2, uPD2764-3 and uPD2764-4 only. No datasheet in the library names the UPD2764C or UPD2764D, so they keep the upstream decode and the UPD2764 is a row of its own.",
+    "split": ["UPD2764"],
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 }
     }
   },
   "NEC/UPD27C1001A": {
@@ -272,6 +303,13 @@
       }
     }
   },
+  "SGS-THOMSON/ETC2732": {
+    "datasheet": "datasheets/Memory_Datasheets/30/ETC2732.pdf",
+    "note": "ST/SGS-THOMSON ETC2732 datasheet, page 8, A.C. Characteristics for programming: Vpp = 25V +/- 1V. Note 2 gives 26 V as the maximum Vpp during programming; note 1 requires Vcc to be applied before or with Vpp, and a 0.1 uF capacitor between Vpp and GND.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
+    }
+  },
   "SGS-THOMSON/M2716": {
     "datasheet": "UNSOURCED",
     "note": "Value 25000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, which sourced this figure from an Intel datasheet for the Intel NMOS 2716 and applied it to this SGS-THOMSON row with no SGS-THOMSON-specific datasheet backing it. No SGS-THOMSON datasheet for this part is vendored in this repository. Closed by: SGS-THOMSON's own datasheet for ETC2716/M2716, vendored and git-tracked under datasheets/.",
@@ -298,6 +336,13 @@
     "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the M28C64-xxW, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No SGS-THOMSON datasheet for the M28C64-xxW is vendored in this repository. Closed by: SGS-THOMSON's own datasheet for the M28C64-xxW, vendored and git-tracked under datasheets/.",
     "fields": {
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
+    }
+  },
+  "ST/ETC2732": {
+    "datasheet": "datasheets/Memory_Datasheets/30/ETC2732.pdf",
+    "note": "ST/SGS-THOMSON ETC2732 datasheet, page 8, A.C. Characteristics for programming: Vpp = 25V +/- 1V. Note 2 gives 26 V as the maximum Vpp during programming; note 1 requires Vcc to be applied before or with Vpp, and a 0.1 uF capacitor between Vpp and GND.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
     }
   },
   "ST/M2716": {
@@ -333,6 +378,13 @@
     "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. This part is a low-voltage (LV) EEPROM, so this entry makes no claim that 5 V is right for it -- only that 1.8 V is not credible for a low-voltage part either, and that the 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No ST datasheet for the M28LV64 is vendored in this repository. Closed by: ST's own datasheet for the M28LV64, vendored and git-tracked under datasheets/.",
     "fields": {
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
+    }
+  },
+  "TI/TMS2764": {
+    "datasheet": "datasheets/TMS2764.pdf",
+    "note": "TI TMS2764 datasheet, page 6 of the file (data book page 6-16; the scan clips the first digit of the footer, and pages 4 and 5 print 6-14 and 6-15), recommended conditions for the fast programming routine: Vpp 20.5 min, 21 nom, 21.5 max V, with Vcc 5.75/6/6.25 V and an initial PGM pulse of 0.95/1/1.05 ms. Note 4 requires a 0.1 uF capacitor between Vpp and GND. Page 4 (data book page 6-14) gives the absolute maximum Vpp as -0.6 V to 22 V.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 }
     }
   },
   "WINBOND/W27E257": {

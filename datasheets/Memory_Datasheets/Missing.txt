@@ -8,6 +8,7 @@ The folders follow the original table numbers. Family sheets cover multiple part
 11  ASD AE29F2008 missing: searched 2026-12 (datasheetarchive, datasheet4u); no manufacturer datasheet found.
 16  IMT IM29F002 missing.
 17  Linksmart LST28001 and SyncMOS F29C51002 missing. S29C51002 included.
+21  Intel D27128 missing: 27128.pdf names only the 27128 and its speed grades. NEC UPD2764C and UPD2764D missing: UPD2764.pdf names only the uPD2764, uPD2764-2, uPD2764-3 and uPD2764-4.
 25  MX26C1000A, MX26C2000B and MX26C4000B variants.
 30  Atmel AT2732A missing. AMD Am2732B is in folder 29.
 32  X2816A variant. Microchip 28C16A included.

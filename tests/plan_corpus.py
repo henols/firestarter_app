@@ -15,7 +15,7 @@ record, and every downstream filter built on it returns an empty set and
 passes vacuously regardless of whether the real invariant holds. `all_rows`
 descends two levels for exactly this reason.
 
-**PART_NUMBERS.** 746 rows collapse to 677 distinct `part_number` values
+**PART_NUMBERS.** 748 rows collapse to 679 distinct `part_number` values
 because 65 part numbers appear on more than one row (multiple manufacturer
 listings, or database quirks). `derive_plan(name, db)`
 resolves every one of those duplicates to the same plan, so the corpus below

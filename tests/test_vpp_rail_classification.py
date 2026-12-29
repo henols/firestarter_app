@@ -51,10 +51,10 @@ entry is therefore never exercised by this census.
 THE DROP-RESISTOR EXCEPTION -- the rows above the 18000 mV floor come from
 two different sources:
 
-  - On the direct-VPE path, every above-floor row is either an UNSOURCED
-    NMOS override entry or a row hardcoded in the non-upstream supplement
-    file. None is
-    upstream-attested.
+  - On the direct-VPE path, every above-floor row is either an override
+    entry (UNSOURCED for the NMOS 2716/2732 rows, datasheet-cited for the
+    ETC2732 rows) or a row hardcoded in the non-upstream supplement file.
+    None is upstream-attested.
   - On the DROP-RESISTOR path, every above-floor row is either a
     datasheet-backed override that sets a value above 18000 mV or
     a supplement row in tools/extra_chips.json that cites a datasheet. Its
@@ -93,8 +93,8 @@ _UNMAPPED_PATH_LABEL = "unmapped"
 
 _SUPPLEMENT_SOURCE = "non-upstream-supplement"
 
-_EXPECTED_DROP_RESISTOR_MV_HISTOGRAM = {18000: 9, 21000: 5}
-_EXPECTED_DIRECT_VPE_MV_HISTOGRAM = {18000: 12, 21000: 2, 25000: 6}
+_EXPECTED_DROP_RESISTOR_MV_HISTOGRAM = {18000: 7, 21000: 9}
+_EXPECTED_DIRECT_VPE_MV_HISTOGRAM = {18000: 10, 21000: 2, 25000: 8}
 
 _EXPECTED_PATH_HISTOGRAM = {
     "drop-resistor": sum(_EXPECTED_DROP_RESISTOR_MV_HISTOGRAM.values()),

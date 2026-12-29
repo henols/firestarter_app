@@ -9764,36 +9764,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "INTEL|27128,D27128|5": {
-      "algorithm": 7,
-      "bus-config": {
-        "bus": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13
-        ],
-        "rw-pin": 14,
-        "vpp-pin": 15
-      },
-      "chip-id": 35209,
-      "flags": 0,
-      "memory-size": 16384,
-      "pin-count": 28,
-      "pulse-delay": 1000,
-      "vpp_mv": 18000
-    },
-    "INTEL|27128A,D27128A,D27128B|6": {
+    "INTEL|27128A,D27128A,D27128B|7": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -9821,6 +9792,35 @@
       "pin-count": 28,
       "pulse-delay": 1000,
       "vpp_mv": 12000
+    },
+    "INTEL|27128|6": {
+      "algorithm": 7,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "rw-pin": 14,
+        "vpp-pin": 15
+      },
+      "chip-id": 35209,
+      "flags": 0,
+      "memory-size": 16384,
+      "pin-count": 28,
+      "pulse-delay": 1000,
+      "vpp_mv": 21000
     },
     "INTEL|2732,2732A,M2732,M2732A|2": {
       "algorithm": 11,
@@ -9850,7 +9850,7 @@
       "pulse-delay": 500,
       "vpp_mv": 25000
     },
-    "INTEL|27512|10": {
+    "INTEL|27512|11": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -9933,9 +9933,9 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 1000,
-      "vpp_mv": 18000
+      "vpp_mv": 21000
     },
-    "INTEL|27C010,27C010A|11": {
+    "INTEL|27C010A|12": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -9967,7 +9967,39 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "INTEL|27C020|12": {
+    "INTEL|27C010|13": {
+      "algorithm": 8,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "rw-pin": 22,
+        "vpp-pin": 21
+      },
+      "chip-id": 35125,
+      "flags": 0,
+      "memory-size": 131072,
+      "pin-count": 32,
+      "pulse-delay": 100,
+      "vpp_mv": 12750
+    },
+    "INTEL|27C020|14": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -10000,7 +10032,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "INTEL|27C040|13": {
+    "INTEL|27C040|15": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -10033,7 +10065,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "INTEL|27C128|14": {
+    "INTEL|27C128|16": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -10062,7 +10094,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "INTEL|27C256|15": {
+    "INTEL|27C256|17": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -10091,7 +10123,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "INTEL|27C512|16": {
+    "INTEL|27C512|18": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -10120,7 +10152,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "INTEL|87C257|17": {
+    "INTEL|87C257|19": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -10178,7 +10210,36 @@
       "pulse-delay": 100,
       "vpp_mv": 13000
     },
-    "INTEL|D27256,M27256|7": {
+    "INTEL|D27128|5": {
+      "algorithm": 7,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "rw-pin": 14,
+        "vpp-pin": 15
+      },
+      "chip-id": 35209,
+      "flags": 0,
+      "memory-size": 16384,
+      "pin-count": 28,
+      "pulse-delay": 1000,
+      "vpp_mv": 18000
+    },
+    "INTEL|D27256,M27256|8": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -10236,7 +10297,7 @@
       "pulse-delay": 100,
       "vpp_mv": 13000
     },
-    "INTEL|M2716,M2716M|8": {
+    "INTEL|M2716,M2716M|9": {
       "algorithm": 11,
       "bus-config": {
         "bus": [
@@ -10264,7 +10325,7 @@
       "pulse-delay": 500,
       "vpp_mv": 25000
     },
-    "INTEL|M28F256|18": {
+    "INTEL|M28F256|20": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -10294,7 +10355,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12750
     },
-    "INTEL|P27256|9": {
+    "INTEL|P27256|10": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -10323,7 +10384,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "INTEL|P28F001BX-B|20": {
+    "INTEL|P28F001BX-B|22": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -10358,7 +10419,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "INTEL|P28F001BX-T|19": {
+    "INTEL|P28F001BX-T|21": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -10393,7 +10454,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "INTEL|P28F010|23": {
+    "INTEL|P28F010|25": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -10425,7 +10486,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "INTEL|P28F020|24": {
+    "INTEL|P28F020|26": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -10458,7 +10519,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "INTEL|P28F256A|21": {
+    "INTEL|P28F256A|23": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -10488,7 +10549,7 @@
       "pulse-delay": 0,
       "vpp_mv": 12000
     },
-    "INTEL|P28F512|22": {
+    "INTEL|P28F512|24": {
       "algorithm": 16,
       "bus-config": {
         "bus": [
@@ -13742,7 +13803,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "NEC|UPD2764,UPD2764C,UPD2764D|3": {
+    "NEC|UPD2764C,UPD2764D|3": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -13770,7 +13831,35 @@
       "pulse-delay": 1000,
       "vpp_mv": 18000
     },
-    "NEC|UPD27C1001A|4": {
+    "NEC|UPD2764|4": {
+      "algorithm": 7,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "rw-pin": 14,
+        "vpp-pin": 15
+      },
+      "chip-id": 0,
+      "flags": 0,
+      "memory-size": 8192,
+      "pin-count": 28,
+      "pulse-delay": 1000,
+      "vpp_mv": 21000
+    },
+    "NEC|UPD27C1001A|5": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -13802,7 +13891,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12500
     },
-    "NEC|UPD27C128|5": {
+    "NEC|UPD27C128|6": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -13831,7 +13920,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "NEC|UPD27C2001|6": {
+    "NEC|UPD27C2001|7": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -13864,7 +13953,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12500
     },
-    "NEC|UPD27C256A|7": {
+    "NEC|UPD27C256A|8": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -13893,7 +13982,7 @@
       "pulse-delay": 1000,
       "vpp_mv": 12000
     },
-    "NEC|UPD27C4001|8": {
+    "NEC|UPD27C4001|9": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -13926,7 +14015,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12500
     },
-    "NEC|UPD27C512|9": {
+    "NEC|UPD27C512|10": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -13955,7 +14044,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "NEC|UPD27C8001|10": {
+    "NEC|UPD27C8001|11": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -13988,7 +14077,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "NEC|UPD28C04|11": {
+    "NEC|UPD28C04|12": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -14015,7 +14104,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "NEC|UPD28C256|12": {
+    "NEC|UPD28C256|13": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -14044,7 +14133,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "NEC|UPD28C64|13": {
+    "NEC|UPD28C64|14": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -15563,7 +15652,7 @@
       "memory-size": 4096,
       "pin-count": 24,
       "pulse-delay": 1000,
-      "vpp_mv": 18000
+      "vpp_mv": 25000
     },
     "SGS-THOMSON|M23C1001|2": {
       "algorithm": 8,
@@ -18486,7 +18575,7 @@
       "memory-size": 4096,
       "pin-count": 24,
       "pulse-delay": 1000,
-      "vpp_mv": 18000
+      "vpp_mv": 25000
     },
     "ST|M27128A|2": {
       "algorithm": 7,
@@ -21353,7 +21442,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 1000,
-      "vpp_mv": 18000
+      "vpp_mv": 21000
     },
     "TI|TMS27C010A,TMS27PC010A|7": {
       "algorithm": 8,

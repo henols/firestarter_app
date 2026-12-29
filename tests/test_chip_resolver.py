@@ -259,7 +259,7 @@ def test_the_vcc_refusal_is_exactly_the_rows_below_4500_mv(db):
                     refused = "shield supplies 5V" in str(exc)
                 assert refused == (low_vcc and not force), (name, force)
             checked += 1
-    assert checked == 745
+    assert checked == 748
 
 
 def test_resolve_chip_accepts_an_18_line_intel_28f_chip(db):
