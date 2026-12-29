@@ -926,8 +926,8 @@
   | XLE28C64A,XLS28C64A | EXEL             |   28 |            | EEPROM      | -    |
   | XLE28C64B,XLS28C64B | EXEL             |   28 |            | EEPROM      | -    |
   | XLE28C256,XLS28C256 | EXEL             |   28 |            | EEPROM      | -    |
-  | FM27C010            | FAIRCHILD        |   32 | 0x8F86     | UV-EPROM    | 12.0v|
-  | FM27C040            | FAIRCHILD        |   32 | 0x8F08     | UV-EPROM    | 12.0v|
+  | FM27C010            | FAIRCHILD        |   32 | 0x8F86     | UV-EPROM    | 12.8v|
+  | FM27C040            | FAIRCHILD        |   32 | 0x8F08     | UV-EPROM    | 12.8v|
   | FM27C256,NM27C256,N…| FAIRCHILD        |   28 | 0x8F04     | UV-EPROM    | 13.0v|
   | FM27C512,NM27C512,N…| FAIRCHILD        |   28 | 0x8F85     | UV-EPROM    | 13.0v|
   | NM27C010,NM27LC010,…| FAIRCHILD        |   32 | 0x8F86     | UV-EPROM    | 13.0v|
@@ -1051,7 +1051,7 @@
   | LST28001            | LINKSMART        |   32 | 0x4001     | Flash/EEPROM| -    |
   | LST28002            | LINKSMART        |   32 | 0x4002     | Flash/EEPROM| -    |
   | LST28004            | LINKSMART        |   32 | 0x4003     | Flash/EEPROM| -    |
-  | MX26C1000           | MACRONIX(MXIC)   |   32 | 0xC2D2     | EEPROM      | 12.0v|
+  | MX26C1000           | MACRONIX(MXIC)   |   32 | 0xC2D2     | EEPROM      | 12.8v|
   | MX26C2000           | MACRONIX(MXIC)   |   32 | 0xC2C3     | EEPROM      | 12.0v|
   | MX26C4000           | MACRONIX(MXIC)   |   32 | 0xC2C0     | EEPROM      | 12.0v|
   | MX26LV004B          | MACRONIX(MXIC)   |   32 | 0xC2B6     | Flash/EEPROM| -    |

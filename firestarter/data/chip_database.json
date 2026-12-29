@@ -5173,7 +5173,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vpp_mv": 12750
       },
       "nc_pins": [
         30
@@ -5187,7 +5187,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 100
+        "pulse_duration_us": 50
       }
     },
     {
@@ -5197,7 +5197,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vpp_mv": 12750
       },
       "part_number": "FM27C040",
       "pinout": "DIP32_STD",
@@ -5208,7 +5208,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 100
+        "pulse_duration_us": 50
       }
     },
     {
@@ -7897,7 +7897,7 @@
         "type": "EEPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 12000
+        "vpp_mv": 12750
       },
       "nc_pins": [
         30
