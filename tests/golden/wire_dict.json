@@ -7641,7 +7641,7 @@
       "pulse-delay": 500,
       "vpp_mv": 18000
     },
-    "FAIRCHILD|NMC27C32,NMC27C32E,NMC27C32Q|13": {
+    "FAIRCHILD|NMC27C32,NMC27C32E|14": {
       "algorithm": 11,
       "bus-config": {
         "bus": [
@@ -7669,7 +7669,7 @@
       "pulse-delay": 50000,
       "vpp_mv": 25000
     },
-    "FAIRCHILD|NMC27C32B,NMC27C32BQ|15": {
+    "FAIRCHILD|NMC27C32B,NMC27C32BQ|16": {
       "algorithm": 11,
       "bus-config": {
         "bus": [
@@ -7697,7 +7697,7 @@
       "pulse-delay": 200,
       "vpp_mv": 13000
     },
-    "FAIRCHILD|NMC27C32EH,NMC27C32H|14": {
+    "FAIRCHILD|NMC27C32EH,NMC27C32H|15": {
       "algorithm": 11,
       "bus-config": {
         "bus": [
@@ -7724,6 +7724,34 @@
       "pin-count": 24,
       "pulse-delay": 10000,
       "vpp_mv": 25000
+    },
+    "FAIRCHILD|NMC27C32Q|13": {
+      "algorithm": 11,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "static-high": [
+          13
+        ]
+      },
+      "chip-id": 0,
+      "flags": 0,
+      "memory-size": 4096,
+      "pin-count": 24,
+      "pulse-delay": 200,
+      "vpp_mv": 18000
     },
     "FUJITSU|MB85R256H|0": {
       "algorithm": 13,

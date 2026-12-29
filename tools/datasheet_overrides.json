@@ -95,7 +95,11 @@
   },
   "FAIRCHILD/NMC27C32": {
     "datasheet": "datasheets/Memory_Datasheets/47/NMC27C32.pdf",
-    "note": "Page 5 (1-16) programming characteristics: VPP = 25V +/- 1V, VCC = 5V +/- 5%, tPW = 45/50/55 ms for the NMC27C32. Page 1 names the NMC27C32E as the extended-temperature NMC27C32. The NMC27C32Q is not in the sheet and keeps the NMC27C32 values.",
+    "note": "Page 5 (1-16) programming characteristics: VPP = 25V +/- 1V, VCC = 5V +/- 5%, tPW = 45/50/55 ms for the NMC27C32. Page 1 names the NMC27C32E as the extended-temperature NMC27C32. The NMC27C32Q is not in the sheet and keeps the upstream values, so the NMC27C32 and NMC27C32E are a row of their own.",
+    "split": [
+      "NMC27C32",
+      "NMC27C32E"
+    ],
     "fields": {
       "electrical.vdd_mv": { "was": 5500, "is": 5000 },
       "electrical.vpp_mv": { "was": 18000, "is": 25000 },

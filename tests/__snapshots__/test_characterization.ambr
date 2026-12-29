@@ -939,7 +939,8 @@
   | NMC27C16            | FAIRCHILD        |   24 |            | UV-EPROM    | 18.0v|
   | NMC27C16B,NMC27C16BQ| FAIRCHILD        |   24 |            | UV-EPROM    | 13.0v|
   | NMC27C16Q           | FAIRCHILD        |   24 |            | UV-EPROM    | 18.0v|
-  | NMC27C32,NMC27C32E,…| FAIRCHILD        |   24 |            | UV-EPROM    | 25.0v|
+  | NMC27C32Q           | FAIRCHILD        |   24 |            | UV-EPROM    | 18.0v|
+  | NMC27C32,NMC27C32E  | FAIRCHILD        |   24 |            | UV-EPROM    | 25.0v|
   | NMC27C32EH,NMC27C32H| FAIRCHILD        |   24 |            | UV-EPROM    | 25.0v|
   | NMC27C32B,NMC27C32…*| FAIRCHILD        |   24 |            | UV-EPROM    | 13.0v|
   | MB85R256H           | FUJITSU          |   28 |            | EEPROM      | -    |

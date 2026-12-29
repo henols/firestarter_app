@@ -207,7 +207,7 @@ def test_two_consecutive_walks_are_byte_equal() -> None:
 _NO_MECHANISM_ALGORITHM_COUNTS: dict[int, int] = {
     0x07: 173,
     0x08: 127,
-    0x0B: 36,
+    0x0B: 37,
     0x0E: 20,
     0x27: 2,
     0x28: 34,
@@ -516,7 +516,7 @@ def test_every_row_resolves() -> None:
     rows = [
         (vendor, chip["part_number"]) for vendor, chips in db.items() for chip in chips
     ]
-    assert len(rows) == 749
+    assert len(rows) == 750
     resolutions = _resolve_database_or_raise(db)
     resolved_keys = {_key(r.vendor, r.part_number) for r in resolutions}
     for vendor, part_number in rows:
