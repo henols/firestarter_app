@@ -1026,7 +1026,7 @@
   | 27C256*             | INTEL            |   28 | 0x898C     | UV-EPROM    | 12.0v|
   | 27C512*             | INTEL            |   28 | 0x89FD     | UV-EPROM    | 12.0v|
   | 87C257              | INTEL            |   28 | 0x8924     | UV-EPROM    | 13.0v|
-  | M28F256*            | INTEL            |   32 | 0x89B2     | Flash/EEPROM| 12.0v|
+  | M28F256*            | INTEL            |   32 | 0x89B2     | Flash/EEPROM| 12.8v|
   | P28F001BX-T         | INTEL            |   32 | 0x8994     | Flash/EEPROM| 12.0v|
   | P28F001BX-B         | INTEL            |   32 | 0x8995     | Flash/EEPROM| 12.0v|
   | P28F256A            | INTEL            |   32 | 0x89B9     | Flash/EEPROM| 12.0v|

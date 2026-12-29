@@ -10292,7 +10292,7 @@
       "memory-size": 32768,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 12750
     },
     "INTEL|P27256|9": {
       "algorithm": 7,
