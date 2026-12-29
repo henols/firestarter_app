@@ -11054,7 +11054,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12750
     },
     "MACRONIX(MXIC)|MX26C2000|1": {
       "algorithm": 8,
