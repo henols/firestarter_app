@@ -84,6 +84,22 @@
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
     }
   },
+  "FAIRCHILD/FM27C010": {
+    "datasheet": "datasheets/Memory_Datasheets/47/FM27C010.pdf",
+    "note": "Page 4's AC programming characteristics give tPW Program Pulse Width 45 min, 50 typ, 105 max us. Page 5's DC programming characteristics give VPP Programming Supply Voltage 12.5 min, 12.75 typ, 13.0 max. Page 6's Figure 1 programming algorithm applies one 50 us pulse per step, up to 10 pulses. Page 7 programs with VPP at 12.75V and a series of 50 us pulses, and page 8's Table 1 Modes Selection gives VPP 12.75V for Programming, Program Verify and Program Inhibit.",
+    "fields": {
+      "programming.pulse_duration_us": { "was": 100, "is": 50 },
+      "electrical.vpp_mv": { "was": 12000, "is": 12750 }
+    }
+  },
+  "FAIRCHILD/FM27C040": {
+    "datasheet": "datasheets/Memory_Datasheets/47/FM27C040.pdf",
+    "note": "Page 5's programming characteristics give VPP Programming Supply Voltage 12.5 min, 12.75 typ, 13.0 max, and tPW Program Pulse Width 45 min, 50 typ, 105 max us. Page 6's Figure 1 programming algorithm applies one 50 us pulse per step, up to 10 pulses. Page 7 programs with VPP at 12.75V and a series of 50 us pulses, and page 8's Table 1 Modes Selection gives VPP 12.75V for Programming, Program Verify and Program Inhibit.",
+    "fields": {
+      "programming.pulse_duration_us": { "was": 100, "is": 50 },
+      "electrical.vpp_mv": { "was": 12000, "is": 12750 }
+    }
+  },
   "FAIRCHILD/NMC2732": {
     "datasheet": "datasheets/Memory_Datasheets/47/NMC2732.pdf",
     "note": "Page 4 (5-69) programming characteristics: VPP = 25V +/- 1V, VCC = 5V +/- 5%, tPW = 45/50/55 ms (min/typ/max). The NMC prefix is National's; no Fairchild sheet for the NMC2732 is in the archive, so this row takes the National NMC2732 sheet.",
