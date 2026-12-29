@@ -33,6 +33,7 @@ from firestarter.constants import (
     FLAG_OP_VOLTAGE,
     FLAG_SKIP_FINAL_VERIFY,
     FLAG_SKIP_SDP_UNLOCK,
+    FLAG_UNLOCK_555,
 )
 from firestarter.database import ROM_CE, ROM_OE, EpromDatabase
 
@@ -292,7 +293,8 @@ def test_undefined_flag_bits_are_refused():
     encode_command({**_READ_27C512, "flags": FLAG_SKIP_SDP_UNLOCK})
     encode_command({**_READ_27C512, "flags": FLAG_SKIP_FINAL_VERIFY})
     encode_command({**_READ_27C512, "flags": FLAG_OP_VOLTAGE})
-    for bit in (0x08, 0x800, 0x8000):
+    encode_command({**_READ_27C512, "flags": FLAG_UNLOCK_555})
+    for bit in (0x08, 0x1000, 0x8000):
         with pytest.raises(CommandEncodeError, match="outside"):
             encode_command({**_READ_27C512, "flags": bit})
 

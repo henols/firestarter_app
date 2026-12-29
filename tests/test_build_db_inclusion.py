@@ -152,10 +152,34 @@ class TestIntel28fVppOnAddressPin:
             for mfg, chip in _all_chips(_load_db())
             if chip["programming"]["algorithm"] == 0x10
             and not _aliases(chip) & self._SST28
+            and (mfg, chip["part_number"]) not in self._DATASHEET_VPP
         ]
         assert others
         for mfg, chip in others:
             assert chip["electrical"]["vpp_mv"] == 12000, f"{mfg}/{chip['part_number']}"
+
+    # Rows whose VPP a datasheet override sets (tools/datasheet_overrides.json).
+    # Intel M28F256 (271086-003) p.13: VPPH is 12.50-13.00 V; p.1: 12.75V VPP.
+    _DATASHEET_VPP = {("INTEL", "M28F256"): 12750}
+
+    def test_the_datasheet_vpp_rows_have_the_datasheet_vpp(self):
+        found = {
+            (mfg, chip["part_number"]): chip["electrical"]["vpp_mv"]
+            for mfg, chip in _all_chips(_load_db())
+            if chip["programming"]["algorithm"] == 0x10
+            and (mfg, chip["part_number"]) in self._DATASHEET_VPP
+        }
+        assert found == self._DATASHEET_VPP
+
+    def test_the_other_m28f256_parts_keep_12v_vpp(self):
+        """The ST, SGS-THOMSON and AMD 28F256 parts have VPPH 11.4-12.6 V."""
+        rows = {
+            (mfg, chip["programming"]["chip_id_value"]): chip["electrical"]["vpp_mv"]
+            for mfg, chip in _all_chips(_load_db())
+            if _aliases(chip) & {"M28F256", "AM28F256"} and mfg != "INTEL"
+        }
+        assert {mfg for mfg, _ in rows} >= {"ST", "SGS-THOMSON", "AMD"}
+        assert set(rows.values()) == {12000}, rows
 
     def test_every_other_intel_28f_row_has_we_on_pin_31(self):
         """DIP32_STD has no WE, so it would hold pin 31 low through every read.
