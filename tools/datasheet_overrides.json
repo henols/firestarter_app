@@ -1,9 +1,37 @@
 {
+  "AMIC/A27020": {
+    "datasheet": "datasheets/Memory_Datasheets/47/A27020.pdf",
+    "note": "AMIC A27020 datasheet, revision 1.1 dated June 16, 2005 (page 1). Page 8, Programming Mode DC Characteristics: VCC = 5.25V +/- 0.25V, VPP = 12.25V +/- 0.25V. The mode table on page 3 gives VPP 12.25V and VCC 5.25V for Program, Program Verify and Program Inhibit. The row VPP changes from the decoded 12000 mV to the 12250 mV nominal. The decoded 5000 mV program VCC is the inclusive lower limit of 5.25V +/- 0.25V.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12250 }
+    }
+  },
+  "ATMEL/AT29LV256": {
+    "datasheet": "datasheets/Memory_Datasheets/08/AT29LV256.pdf",
+    "note": "Page 4, Operating Modes, note 4, gives Manufacturer Code 1F and Device Code BC for the AT29LV256. Page 9, Software Product Identification, uses the same codes. The INFOIC2PLUS record AT29LV256@DIP28 (protocol 0x05, variant 0x7701), which the generator reads, gives chip_id 0x1fdc. That is the device code of the AT29C256 (AT29C256.pdf page 4, note 4: Device Code DC). The INFOIC section record AT29LV256@DIP28 (protocol 0x30, variant 0x01) of the same catalog gives chip_id 0x1fbc. Deliver the datasheet value.",
+    "fields": {
+      "programming.chip_id_value": { "was": "0x00001fdc", "is": "0x00001fbc" }
+    }
+  },
   "CATALYST(CSI)/CAT28C64B": {
     "datasheet": "datasheets/CAT28C64B.pdf",
     "note": "The first page lists the CAT28C64B as a 32 BYTE PAGE automatic page-write device. Infoic carries the same 32 as a raw page size, but this row is promoted to protocol 0x0D from upstream protocol 0x31, so the generator does not deliver it and the firmware writes with its 64-byte floor. A 64-byte page on a 32-byte part wraps inside the page and corrupts data. Deliver the datasheet value.",
     "fields": {
       "programming.page_size": { "was": 0, "is": 32 }
+    }
+  },
+  "CYPRESS/CY27H010": {
+    "datasheet": "datasheets/Memory_Datasheets/47/CY27H010.pdf",
+    "note": "Cypress CY27H010 datasheet, page 5, Table 1 Programming Electrical Characteristics: VPP Programming Power Supply 12.5 V min, 13 V max; VCCP Programming VCC 6.0 V min, 6.5 V max. The row also carries the name CY27C010, which has no datasheet in the library, so the row cannot be split and takes the lowest datasheet VPP, 12.5 V. The decoded 12000 mV VPP is below this range. The row keeps the decoded program VCC: the shield supplies a fixed 5 V VCC.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12500 }
+    }
+  },
+  "EON/EN27C010": {
+    "datasheet": "datasheets/Memory_Datasheets/47/EN27C010.pdf",
+    "note": "Eon EN27C010 datasheet, page 3: the programming mode is entered with 12.75 +/- 0.25V on VPP, and programming is done at VCC = 6.25V. Page 4: VPP = 12.75 +/- 0.25V programs the part. The programming flow chart on page 7 gives VCC = 6.25V and VPP = 12.75V. The decoded 12000 mV VPP is below this value. The row keeps the decoded program VCC: the shield supplies a fixed 5 V VCC.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12750 }
     }
   },
   "EXEL/XL2804A": {
@@ -107,6 +135,27 @@
       "electrical.vdd_mv": { "was": 5500, "is": 6250 }
     }
   },
+  "HOLTEK/HT27C010": {
+    "datasheet": "datasheets/Memory_Datasheets/47/HT27C010.pdf",
+    "note": "Holtek HT27C010 datasheet, page 1 features: VPP=12.5V +/- 0.2V and VCC=6.0V +/- 0.2V for programming. The programming section on page 5 enters the programming mode with 12.5 V +/- 0.2 V on VPP and runs the programming algorithm at VCC=6.0V. The decoded 12000 mV VPP is outside this range. The row keeps the decoded program VCC: the shield supplies a fixed 5 V VCC.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12500 }
+    }
+  },
+  "HOLTEK/HT27C020": {
+    "datasheet": "datasheets/Memory_Datasheets/47/HT27C020.pdf",
+    "note": "Holtek HT27C020 datasheet, page 1 features: VPP=12.5V +/- 0.2V and VCC=6.0V +/- 0.2V for programming. The programming section on page 5 enters the programming mode with 12.5 V +/- 0.2 V on VPP and runs the programming algorithm at VCC=6.0V. The decoded 12000 mV VPP is outside this range. The row keeps the decoded program VCC: the shield supplies a fixed 5 V VCC.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12500 }
+    }
+  },
+  "HOLTEK/HT27C040": {
+    "datasheet": "datasheets/Memory_Datasheets/47/HT27C040.pdf",
+    "note": "Holtek HT27C040 datasheet, page 1 features: VPP=12.5V +/- 0.2V and VCC=6.0V +/- 0.2V for programming. The programming section on page 4 enters the programming mode with 12.5 V +/- 0.2 V on VPP and runs the programming algorithm at VCC=6.0V. The decoded 12000 mV VPP is outside this range. The row keeps the decoded program VCC: the shield supplies a fixed 5 V VCC.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 12500 }
+    }
+  },
   "INTEL/M2716": {
     "datasheet": "UNSOURCED",
     "note": "Value 25000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, whose own comment cited an Intel datasheet for 25V VPP on the Intel NMOS 2716. No Intel datasheet for the 2716 is vendored in this repository, so that citation cannot be verified here. Closed by: Intel's own 2716 datasheet, vendored and git-tracked under datasheets/.",
@@ -165,6 +214,20 @@
     "note": "PDF page 4 gives the programming AC characteristics at VCC = +6.5V +/- 0.25V and VPP = +12.5V +/- 0.3V, with tPW 0.095/0.1/0.105 ms (min/typ/max). The row already has the datasheet program VCC (6500 mV) and pulse width (100 us). The decoded VPP of 12000 mV is below the 12.2V minimum. The shield holds VCC at 5V.",
     "fields": {
       "electrical.vpp_mv": { "was": 12000, "is": 12500 }
+    }
+  },
+  "OKI/MSM27C201": {
+    "datasheet": "datasheets/Memory_Datasheets/47/MSM27C201.pdf",
+    "note": "OKI MSM27C201 datasheet, page 7, programming electrical characteristics: Vcc = 6.25V +/- 0.25V, Vpp = 11.5V +/- 0.25V. The high-speed programming flow chart on page 9 gives VCC = 6.25V and VPP = 11.5V. The decoded 12000 mV VPP is above the 11.75 V maximum. The decoded 6500 mV program VCC is the upper limit of the Vcc range.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 11500 }
+    }
+  },
+  "OKI/MSM27C401": {
+    "datasheet": "datasheets/Memory_Datasheets/47/MSM27C401.pdf",
+    "note": "OKI MSM27C401 datasheet, page 9, programming electrical characteristics: Vcc = 6.25V +/- 0.25V, Vpp = 11.5V +/- 0.25V. The high-speed programming flow chart on page 11 gives VCC = 6.25V and VPP = 11.5V. The decoded 12000 mV VPP is above the 11.75 V maximum. The decoded 6500 mV program VCC is the upper limit of the Vcc range.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 11500 }
     }
   },
   "PTC/PT28C020": {
@@ -254,6 +317,14 @@
     "note": "Winbond W27E257 datasheet, Revision A3, January 1997, page 7, DC PROGRAMMING CHARACTERISTICS: VPP Program Voltage 11.75/12.0/12.25 V and VCC Supply Voltage (Program) 4.5/5.0/5.5 V. The TABLE OF OPERATING MODES on page 3 gives VPP = 12V for Program and Program Verify, and VPE = 14V only for Erase and Erase Verify. The features list on page 1 reads '+14V erase/+12V programming voltage'. The decoded 13500 mV (voltages index 0x80) is above the 12.25 V program maximum. Absolute maximum VPP is 14.5 V (page 4). Reported in henols/firestarter#23.",
     "fields": {
       "electrical.vpp_mv": { "was": 13500, "is": 12000 }
+    }
+  },
+  "WSI/WS27C010L": {
+    "datasheet": "datasheets/Memory_Datasheets/47/WS27C010L.pdf",
+    "note": "WSI WS27C010L datasheet, page 4, DC and AC programming characteristics: VCC = 6.25 +/- 0.25 V, VPP = 12.75 +/- 0.25 V. VPP must not exceed 14 V, overshoot included. The decoded 13000 mV VPP is the top of the range, not the nominal value, and the firmware acceptance window around it reaches 13.5 V. The decoded 5500 mV VCC is below the programming range.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 13000, "is": 12750 },
+      "electrical.vdd_mv": { "was": 5500, "is": 6250 }
     }
   },
   "XICOR/X2864AP": {
