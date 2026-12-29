@@ -244,19 +244,16 @@ _NOT_IMPLEMENTED_KEYS: frozenset[str] = frozenset(
         "MACRONIX(MXIC)/MX28F1000P",
         "MACRONIX(MXIC)/MX28F2000P",
         "MACRONIX(MXIC)/MX28F2000T",
-        "MITSUBISHI/M5M28F101,M5M28F101A",
+        "MITSUBISHI/M5M28F101",
         "SGS-THOMSON/M28F101",
-        "SGS-THOMSON/M28F201",
         "SGS-THOMSON/M28F256",
         "SGS-THOMSON/M28F512,M28F512B,M28F010",
         "SST/SST28LF040,SST28LF040A,SST28VF040,SST28VF040A",
         "SST/SST28SF040,SST28SF040A",
         "ST/M28F101",
-        "ST/M28F201",
         "ST/M28F256",
         "ST/M28F512,M28F512B,M28F010",
-        "TI/TMS28F010,TMS28F010A,TMS28F010B",
-        "TI/TMS28F020",
+        "TI/TMS28F010,TMS28F010A",
     }
 )
 
@@ -519,7 +516,7 @@ def test_every_row_resolves() -> None:
     rows = [
         (vendor, chip["part_number"]) for vendor, chips in db.items() for chip in chips
     ]
-    assert len(rows) == 748
+    assert len(rows) == 745
     resolutions = _resolve_database_or_raise(db)
     resolved_keys = {_key(r.vendor, r.part_number) for r in resolutions}
     for vendor, part_number in rows:

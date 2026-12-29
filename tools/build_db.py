@@ -32,6 +32,9 @@ EXTRA_CHIPS_FILE = os.path.join(os.path.dirname(__file__), "extra_chips.json")
 DATASHEET_OVERRIDES_FILE = os.path.join(
     os.path.dirname(__file__), "datasheet_overrides.json"
 )
+# Names that infoic.xml files as the DIP package, but whose own datasheet
+# lists its packages and none of them is DIP (see DECODE-NOTES.md §15).
+NO_DIP_NAMES_FILE = os.path.join(os.path.dirname(__file__), "no_dip_names.json")
 # Datasheet command-cycle addresses of 0x06 rows that do not decode
 # 5555h/2AAAh (see apply_command_cycles).
 COMMAND_CYCLES_FILE = os.path.join(os.path.dirname(__file__), "command_cycles.json")
@@ -335,16 +338,27 @@ def sram28_key(mem_size, variant_lo=None):
     return "DIP28_NVRAM_8K" if variant_lo == 0x26 else "DIP28_6264"
 
 
-def sram32_key(mem_size):
+def sram32_key(mem_size, proto_id=None):
     """Pin map of a 32-pin JEDEC SRAM/NVRAM, chosen by its address width.
 
     A 32-pin SRAM has WE on pin 29, A14 on pin 3 and A15 on pin 31, not the
-    flash pins of DIP32_SST39SF040. Pin 30 is A17 on an 18- or 19-bit part,
-    and CS2 (628128, W24010) or NC (DS1245, BQ4013, M48T128) on a part of
-    17 bits or fewer, where it is held high.
-    [VERIFIED: HM628128D.pdf p.3, p.5; DS1245Y-AB.pdf p.1; M48T128Y.pdf Fig. 1]
+    flash pins of DIP32_SST39SF040. Pin 30 is A17 on an 18- or 19-bit part.
+
+    On a part of 17 bits or fewer, a protocol 0x0E row gets DIP32_NVRAM_128K,
+    which does not hold pin 30 high: DS1245(RW), BQ4013YMA(RW) and the
+    M48T128/M48T129/M48Z128/M48Z129 TIMEKEEPER and ZEROPOWER rows. Pin 30 is
+    NC on the DS1245, BQ4013, M48T128Y and M48Z128, the open-drain IRQ/FT
+    output on the M48T129Y and the open-drain BL output on the M48Z129Y.
+    The other rows (628128, W24010, 61512, W24512 and the (TEST) rows) keep
+    DIP32_SRAM_CS2, where pin 30 is CS2 or NC and is held high.
+    [VERIFIED: infoic.xml @ a8efaedc — the 17-bit 32-pin pin-map-0 protocol
+     0x0E rows are the ones named above; HM628128D.pdf p.3, p.5;
+     DS1245Y-AB.pdf p.1; BQ4013.pdf p.1; M48T128Y.pdf Fig. 1; M48Z128.pdf
+     p.6; M48T129Y.pdf p.5, p.6; M48Z129Y.pdf p.4]
     """
-    return "DIP32_SRAM_CS2" if address_width(mem_size) <= 17 else "DIP32_SRAM"
+    if address_width(mem_size) > 17:
+        return "DIP32_SRAM"
+    return "DIP32_NVRAM_128K" if proto_id == 0x0E else "DIP32_SRAM_CS2"
 
 
 # The keys infoic pin maps 21 and 22 (variant_lo 0x13) resolve to.
@@ -446,7 +460,7 @@ def resolve_pinout_key(
             # SRAM/NVRAM (type=4; proto 0x0E/0x29): JEDEC 32-pin SRAM layout,
             # WE on pin 29 (sram32_key).
             if type_int == 4 or proto_id in {0x0E, 0x27, 0x28, 0x29}:
-                key = sram32_key(mem_size)
+                key = sram32_key(mem_size, proto_id)
             else:
                 key = "DIP32_SST39SF040"
         elif pm_idx in {5, 7, 9, 10, 11, 12, 13}:
@@ -624,6 +638,7 @@ def interpret_timing(raw_hex, protocol_id):
 
 
 _OVERRIDABLE_DECODED_FIELDS = (
+    "electrical.type",
     "electrical.size_bytes",
     "electrical.pin_count",
     "electrical.vpp_mv",
@@ -632,6 +647,11 @@ _OVERRIDABLE_DECODED_FIELDS = (
     "programming.pulse_duration_us",
     "programming.page_size",
 )
+
+# classify() chooses between these two types of an EPROM-family row by the
+# erasable flag (0x10) alone. A type override may only swap them: SRAM and
+# Flash/EEPROM select other build paths and other firmware handlers.
+_OVERRIDABLE_TYPES = ("EEPROM", "UV-EPROM")
 
 
 def _validate_datasheet_overrides_shape(path, data):
@@ -718,6 +738,71 @@ def check_all_override_keys_consumed(overrides, consumed_keys):
         )
 
 
+def _validate_no_dip_names_shape(path, data):
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"{path}: top-level JSON value is {type(data).__name__}, not an "
+            f"object — refusing to load a malformed no-DIP name file"
+        )
+    keys = list(data)
+    if keys != sorted(keys):
+        raise ValueError(
+            f"{path}: top-level keys {keys!r} are not in ascending order — "
+            f"refusing to load an unsorted no-DIP name file"
+        )
+    app_root = os.path.dirname(os.path.dirname(os.path.abspath(path)))
+    for entry_key, entry in data.items():
+        if entry_key.count("/") != 1 or not all(entry_key.split("/")):
+            raise ValueError(
+                f"{entry_key!r}: key is not MANUFACTURER/NAME — refusing to "
+                f"load a no-DIP entry that matches no row"
+            )
+        if not isinstance(entry, dict) or set(entry) != {"datasheet", "note"}:
+            raise ValueError(
+                f"{entry_key}: entry {entry!r} does not have exactly the keys "
+                f"'datasheet' and 'note' — refusing to load a malformed "
+                f"no-DIP entry"
+            )
+        datasheet = entry["datasheet"]
+        if not (
+            isinstance(datasheet, str)
+            and datasheet
+            and not os.path.isabs(datasheet)
+            and os.path.isfile(os.path.join(app_root, datasheet))
+        ):
+            raise ValueError(
+                f"{entry_key}: datasheet {datasheet!r} is not a "
+                f"repository-relative path to a file — a name is dropped only "
+                f"on a datasheet in the library"
+            )
+        note = entry["note"]
+        if not isinstance(note, str) or not note.strip():
+            raise ValueError(
+                f"{entry_key}: note {note!r} is empty — refusing to load a "
+                f"no-DIP entry that does not give the packages of the sheet"
+            )
+
+
+def load_no_dip_names(path):
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        data = json.load(f)
+    _validate_no_dip_names_shape(path, data)
+    return data
+
+
+def drop_no_dip_names(entries, mfg_name, names, consumed_keys):
+    kept = []
+    for alias in names:
+        entry_key = f"{mfg_name}/{alias}"
+        if entry_key in entries:
+            consumed_keys.add(entry_key)
+        else:
+            kept.append(alias)
+    return kept
+
+
 def apply_datasheet_override(
     overrides, mfg_name, alias_set, decoded, consumed_keys=None
 ):
@@ -772,6 +857,14 @@ def apply_datasheet_override(
                     f"{entry_key}: {field_path!r} override value {is_!r} "
                     f"equals the recorded prior {was!r} — refusing a no-op "
                     f"override"
+                )
+            if field_path == "electrical.type" and not (
+                was in _OVERRIDABLE_TYPES and is_ in _OVERRIDABLE_TYPES
+            ):
+                raise ValueError(
+                    f"{entry_key}: 'electrical.type' override {was!r} -> "
+                    f"{is_!r} is not between {list(_OVERRIDABLE_TYPES)!r} — "
+                    f"refusing to move a row to another build path"
                 )
             decoded[field_path] = is_
             written_by[field_path] = entry_key
@@ -902,6 +995,8 @@ def main():
     _decode_failures = []
     _datasheet_overrides = load_datasheet_overrides(DATASHEET_OVERRIDES_FILE)
     _consumed_override_keys = set()
+    _no_dip_names = load_no_dip_names(NO_DIP_NAMES_FILE)
+    _consumed_no_dip_keys = set()
     _command_cycles = load_command_cycles(COMMAND_CYCLES_FILE)
     _consumed_command_cycle_keys = set()
 
@@ -974,9 +1069,31 @@ def main():
                     )
                     continue
 
-                _chip_aliases = {
-                    a.split("@")[0].strip() for a in name.split(",") if a.strip()
-                }
+                # Upstream `name` is a comma-separated alias list where each
+                # alias may carry an @PACKAGE suffix (e.g.,
+                # "AT28C256,AT28C256@SOIC28,AT28C256E,AT28HC256,...").
+                # Split on comma first, strip the @-suffix from each piece and
+                # dedupe, so that every alias is kept. With database.py's
+                # alias-aware get_eprom_config lookup, `firestarter info
+                # <alias>` works for every alias.
+                _part_names = list(
+                    dict.fromkeys(
+                        a.split("@")[0].strip()
+                        for a in name.split(",")
+                        if a.split("@")[0].strip()
+                    )
+                )
+                _part_names = drop_no_dip_names(
+                    _no_dip_names, mfg_name, _part_names, _consumed_no_dip_keys
+                )
+                if not _part_names:
+                    print(
+                        f"INFO: skipping {mfg_name}/{name} — its datasheet gives "
+                        f"no DIP package ({os.path.basename(NO_DIP_NAMES_FILE)})",
+                        file=sys.stderr,
+                    )
+                    continue
+                _chip_aliases = set(_part_names)
 
                 # --- SYNTHESIZE "COMPLETE" DATA ---
 
@@ -1051,6 +1168,7 @@ def main():
                 )
 
                 _decoded_view = {
+                    "electrical.type": _etype,
                     "electrical.size_bytes": mem_size,
                     "electrical.pin_count": pin_count,
                     "electrical.vpp_mv": _d_vpp_mv,
@@ -1066,6 +1184,7 @@ def main():
                     _decoded_view,
                     consumed_keys=_consumed_override_keys,
                 )
+                _etype = _decoded_view["electrical.type"]
                 mem_size = _decoded_view["electrical.size_bytes"]
                 pin_count = _decoded_view["electrical.pin_count"]
                 if _bonded is not None:
@@ -1083,20 +1202,7 @@ def main():
                 _width = address_width(mem_size)
 
                 chip_entry = {
-                    # Upstream `name` is a comma-separated alias list where each
-                    # alias may carry an @PACKAGE suffix (e.g.,
-                    # "AT28C256,AT28C256@SOIC28,AT28C256E,AT28HC256,...").
-                    # Split on comma first, strip the @-suffix from each piece,
-                    # dedupe and rejoin, so that every alias is kept. With
-                    # database.py's alias-aware get_eprom_config lookup,
-                    # `firestarter info <alias>` works for every alias.
-                    "part_number": ",".join(
-                        dict.fromkeys(
-                            a.split("@")[0].strip()
-                            for a in name.split(",")
-                            if a.split("@")[0].strip()
-                        )
-                    ),
+                    "part_number": ",".join(_part_names),
                     "electrical": {
                         "type": _etype,
                         "size_bytes": mem_size,
@@ -1207,6 +1313,7 @@ def main():
                 complete_db[mfg_name] = chips
 
     check_all_override_keys_consumed(_datasheet_overrides, _consumed_override_keys)
+    check_all_override_keys_consumed(_no_dip_names, _consumed_no_dip_keys)
     check_all_command_cycle_keys_consumed(
         _command_cycles, _consumed_command_cycle_keys
     )

@@ -236,7 +236,7 @@ Key fields per chip entry:
   `tools/DECODE-NOTES.md` §11.
 - `unlock_addresses` — protocol `0x06` rows only (`programming`). `[1365, 682]` (555h/2AAh) when
   the datasheet gives the command cycles at that pair. `convert_to_programmer` then sets
-  `FLAG_UNLOCK_555` (`0x800`). A row without it uses 5555h/2AAAh. See `tools/DECODE-NOTES.md` §15.
+  `FLAG_UNLOCK_555` (`0x800`). A row without it uses 5555h/2AAAh. See `tools/DECODE-NOTES.md` §16.
 
 `part_number` can hold more than one name in one comma-separated string, for example
 `W27C512,W27E512`. An exact-string match on one part number therefore misses rows. Split the field

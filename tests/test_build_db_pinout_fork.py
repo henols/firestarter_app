@@ -227,7 +227,8 @@ class TestAt29c256HasWeOnPin1:
 
 class TestThirtyTwoPinSram:
     """A 32-pin SRAM has WE on pin 29, A14 on
-    pin 3 and A15 on pin 31. Pin 30 is held high at 17 address bits or fewer."""
+    pin 3 and A15 on pin 31. Pin 30 is held high at 17 address bits or fewer,
+    except on a protocol 0x0E row, where it can be an open-drain output."""
 
     @pytest.mark.parametrize(
         ("mem_size", "key"),
@@ -244,13 +245,33 @@ class TestThirtyTwoPinSram:
         )
         assert resolved == key
 
+    @pytest.mark.parametrize(
+        ("mem_size", "key"),
+        [
+            (131072, "DIP32_NVRAM_128K"),
+            (524288, "DIP32_SRAM"),
+        ],
+    )
+    def test_protocol_0x0e_does_not_hold_pin_30_high(self, mem_size, key):
+        """M48T129Y.pdf p.5: pin 30 is the open-drain IRQ/FT output;
+        M48Z129Y.pdf p.4: pin 30 is the open-drain BL output."""
+        resolved = build_db.resolve_pinout_key(
+            32, 0x5000, 0, pm_idx=0, proto_id=0x0E, type_int=4, mem_size=mem_size
+        )
+        assert resolved == key
+
     def test_the_maps_have_the_jedec_sram_pins(self):
-        for key in ("DIP32_SRAM", "DIP32_SRAM_CS2"):
+        for key in ("DIP32_SRAM", "DIP32_SRAM_CS2", "DIP32_NVRAM_128K"):
             pins = build_db._PINOUTS[key]["pins"]
             assert pins["rw-pin"] == [29], key
             assert pins["address-bus-pins"][14] == 3, key
             assert pins["address-bus-pins"][15] == 31, key
         assert build_db._PINOUTS["DIP32_SRAM_CS2"]["pins"]["static-high-pins"] == [30]
+        nvram = build_db._PINOUTS["DIP32_NVRAM_128K"]["pins"]
+        assert "static-high-pins" not in nvram
+        cs2 = dict(build_db._PINOUTS["DIP32_SRAM_CS2"]["pins"])
+        del cs2["static-high-pins"]
+        assert nvram == cs2
 
 
 class TestResetOnPin1:

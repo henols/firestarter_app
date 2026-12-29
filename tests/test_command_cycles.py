@@ -28,10 +28,6 @@ _UNLOCK_555_ROWS = {
     ("SST", "SST29SF020"),
     ("SST", "SST29SF040"),
     ("SST", "SST29SF512"),
-    ("SST", "SST29VF010"),
-    ("SST", "SST29VF020"),
-    ("SST", "SST29VF040"),
-    ("SST", "SST29VF512"),
 }
 
 _GOOD_ENTRY = {
@@ -83,7 +79,12 @@ def test_cited_rows_send_flag_unlock_555(mfg, name):
 
 @pytest.mark.parametrize(
     "mfg,name",
-    [("SST", "SST39SF040"), ("ALLIANCE", "AS29F002T"), ("AMIC", "A29040")],
+    [
+        ("SST", "SST39SF040"),
+        ("SST", "SST29VF010"),
+        ("ALLIANCE", "AS29F002T"),
+        ("AMIC", "A29040"),
+    ],
 )
 def test_other_0x06_rows_keep_the_default_cycles(mfg, name):
     row = next(c for c in REAL_DB.proms[mfg] if name in c["part_number"])

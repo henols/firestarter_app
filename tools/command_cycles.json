@@ -78,37 +78,5 @@
       1365,
       682
     ]
-  },
-  "SST/SST29VF010": {
-    "datasheet": "datasheets/Memory_Datasheets/14/SST29SF512-010-020-040.pdf",
-    "page": 7,
-    "unlock_addresses": [
-      1365,
-      682
-    ]
-  },
-  "SST/SST29VF020": {
-    "datasheet": "datasheets/Memory_Datasheets/14/SST29SF512-010-020-040.pdf",
-    "page": 7,
-    "unlock_addresses": [
-      1365,
-      682
-    ]
-  },
-  "SST/SST29VF040": {
-    "datasheet": "datasheets/Memory_Datasheets/14/SST29SF512-010-020-040.pdf",
-    "page": 7,
-    "unlock_addresses": [
-      1365,
-      682
-    ]
-  },
-  "SST/SST29VF512": {
-    "datasheet": "datasheets/Memory_Datasheets/14/SST29SF512-010-020-040.pdf",
-    "page": 7,
-    "unlock_addresses": [
-      1365,
-      682
-    ]
   }
 }
