@@ -6,6 +6,13 @@
       "electrical.vpp_mv": { "was": 12000, "is": 12250 }
     }
   },
+  "ATMEL/AT29LV256": {
+    "datasheet": "datasheets/Memory_Datasheets/08/AT29LV256.pdf",
+    "note": "Page 4, Operating Modes, note 4, gives Manufacturer Code 1F and Device Code BC for the AT29LV256. Page 9, Software Product Identification, uses the same codes. The INFOIC2PLUS record AT29LV256@DIP28 (protocol 0x05, variant 0x7701), which the generator reads, gives chip_id 0x1fdc. That is the device code of the AT29C256 (AT29C256.pdf page 4, note 4: Device Code DC). The INFOIC section record AT29LV256@DIP28 (protocol 0x30, variant 0x01) of the same catalog gives chip_id 0x1fbc. Deliver the datasheet value.",
+    "fields": {
+      "programming.chip_id_value": { "was": "0x00001fdc", "is": "0x00001fbc" }
+    }
+  },
   "CATALYST(CSI)/CAT28C64B": {
     "datasheet": "datasheets/CAT28C64B.pdf",
     "note": "The first page lists the CAT28C64B as a 32 BYTE PAGE automatic page-write device. Infoic carries the same 32 as a raw page size, but this row is promoted to protocol 0x0D from upstream protocol 0x31, so the generator does not deliver it and the firmware writes with its 64-byte floor. A 64-byte page on a 32-byte part wraps inside the page and corrupts data. Deliver the datasheet value.",

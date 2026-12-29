@@ -954,6 +954,9 @@ an override for one only when its datasheet is vendored (henols/firestarter#157)
   a different erased value, verify the required behavior before enabling blank check.
 - `chip_info` is not used by the generator to select a programming algorithm.
 - A high bit of `0x80000000` in `protocol_id` does not identify a supported Firestarter algorithm.
+- `chip_id` becomes `programming.chip_id_value`, from the INFOIC2PLUS record. A datasheet
+  override can correct it. The AT29LV256 has one: its record gives the AT29C256 code 1F/DC, and
+  its datasheet gives 1F/BC (`Memory_Datasheets/08/AT29LV256.pdf` p.4).
 
 ---
 
