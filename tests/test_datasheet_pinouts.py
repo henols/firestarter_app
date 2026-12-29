@@ -39,6 +39,7 @@ SOCKET, PINOUTS = pinout_check.load_golden()
 
 KNOWN_FINDINGS: dict[str, str] = {
     "FM1208": "the DIP24_6116 row puts A9 on the D/NV pin 22 and A10 on the NC pin 19",
+    "M48Z59": "the DIP28_NVRAM_8K rows do not hold the E2 pin 26 high",
 }
 
 

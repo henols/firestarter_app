@@ -23,38 +23,40 @@
     "low_vcc_update": "top-level unsupported_reason 12 -> 131, re-derived by the same independent traversal: build_db.py decodes the VCC index in the low nibble of the VPP byte and marks a row protocol-not-implemented, with a reason, when its operating VCC is below 4.5V, because the shield supplies 5V. 119 supported rows trip it: the 3V LV/BV/VF/LE/VE parts and the (RW3.3V) SRAM rows. SST28LF040 already had a reason. Every other number is unchanged.",
     "page_size_override_update": "programming.page_size 64 -> 66, re-derived by the same independent traversal: programming.page_size is now an overridable decoded field, and tools/datasheet_overrides.json delivers the vendored-datasheet values for CATALYST(CSI)/CAT28C64B (32 bytes) and XICOR/X2864AP (16 bytes), two promoted DIP28_28C64 rows that previously fell back to the firmware 64-byte floor (henols/firestarter#157). Every other number is unchanged.",
     "fm16w08_vcc_update": "top-level unsupported_reason 131 -> 130, re-derived by the same independent traversal: the RAMTRON FM16W08 row now has a datasheet-cited electrical.vcc_mv override (3300 -> 5000, datasheet range 2.7-5.5 V), so the 4.5 V gate no longer refuses it (henols/firestarter#171). Every other number is unchanged.",
-    "pin_map_from_catalog_update": "top-level nc_pins 221 -> 217, re-derived by the same independent traversal: build_db.py gives the four 28F001BX-class rows (P28F001BX-T/-B, CAT28F001P-T/-B) the new DIP32_28F001BX pin map, which holds RP# (pin 30) high and has no address line on pin 30, so the rows no longer carry nc_pins [30] (henols/firestarter#267). Every other number is unchanged."
+    "pin_map_from_catalog_update": "top-level nc_pins 221 -> 217, re-derived by the same independent traversal: build_db.py gives the four 28F001BX-class rows (P28F001BX-T/-B, CAT28F001P-T/-B) the new DIP32_28F001BX pin map, which holds RP# (pin 30) high and has no address line on pin 30, so the rows no longer carry nc_pins [30] (henols/firestarter#267). Every other number is unchanged.",
+    "unlock_addresses_update": "programming.unlock_addresses 0 -> 10, re-derived by the same independent traversal: tools/command_cycles.json gives the datasheet-cited 555h/2AAh command-cycle addresses for the SST29SF512/010/020/040, AMIC A29002T/U, A290021T/U, A29010 and A29512 rows of algorithm 0x06. Every other number is unchanged."
   },
   "totals": {
     "manufacturers": 59,
-    "chips": 748
+    "chips": 745
   },
   "levels": {
     "top": {
-      "electrical": 748,
+      "electrical": 745,
       "nc_pins": 217,
-      "part_number": 748,
-      "pinout": 748,
-      "programming": 748
+      "part_number": 745,
+      "pinout": 745,
+      "programming": 745
     },
     "programming": {
-      "algorithm": 748,
-      "chip_id_check": 748,
-      "chip_id_value": 748,
-      "pulse_duration_us": 748,
-      "infoic_page_size_raw": 746,
-      "protect_off_before": 746,
-      "protect_on_after": 746,
-      "page_size": 66
+      "algorithm": 745,
+      "chip_id_check": 745,
+      "chip_id_value": 745,
+      "pulse_duration_us": 745,
+      "infoic_page_size_raw": 743,
+      "protect_off_before": 743,
+      "protect_on_after": 743,
+      "page_size": 66,
+      "unlock_addresses": 10
     },
     "electrical": {
       "non_volatile": 76,
-      "pin_count": 748,
-      "size_bytes": 748,
-      "type": 748,
-      "vcc_mv": 748,
-      "vdd_mv": 748,
-      "vpp_mv": 371
+      "pin_count": 745,
+      "size_bytes": 745,
+      "type": 745,
+      "vcc_mv": 745,
+      "vdd_mv": 745,
+      "vpp_mv": 368
     }
   },
   "protocol_chip_counts": {

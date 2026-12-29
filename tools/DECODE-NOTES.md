@@ -332,6 +332,11 @@ record when a datasheet gives two:
 - For `NEC/UPD27128` and `NEC/UPD27256`, that is the high-speed value of 1000 µs
   (`tPW = 1 ms ± 5%`, data book pages 9-6 and 9-10). For the µPD27128 it is not the conventional
   50 ms pulse in the same table.
+- For the `HITACHI/HN27C101G` row, that is the High Performance Programming value of 200 µs
+  (`tPW = 0.2 ms ± 5%`, data book pages 587 and 590). For `HITACHI/HN27C4001G` it is 50 µs
+  (`tPW` typ 50.0 µs, PDF page 7). For `PTC/PT28C020` it is the typical pulse of 10 µs (PDF page 1).
+  The three NEC rows `UPD27C1001A`, `UPD27C2001` and `UPD27C4001` decode to 100 µs, which is the
+  datasheet `tPW` typ of 0.1 ms.
 - A correct value still gives an incomplete fast algorithm. The firmware does not implement the
   `tOPW` over-program pulse of the datasheet, whatever value `pulse_duration_us` has.
 
@@ -346,7 +351,8 @@ No shipped row reaches this branch against the pinned `infoic.xml`. The only tes
 `tests/test_build_db_interpret_timing.py`, with synthetic input.
 
 Related entries in `tools/datasheet_overrides.json`: `FUJITSU/MBM27128`, `FUJITSU/MBM27C1000`,
-`FUJITSU/MBM27C1001`, `NEC/UPD27128`, `NEC/UPD27256`.
+`FUJITSU/MBM27C1001`, `HITACHI/HN27C101G`, `HITACHI/HN27C4001G`, `NEC/UPD27128`, `NEC/UPD27256`,
+`PTC/PT28C020`.
 
 ---
 
@@ -414,6 +420,37 @@ table.
 11.75-12.25 V, and 14 V (VPE) only for erase. The `WINBOND/W27E257` entry in
 `tools/datasheet_overrides.json` holds the row at 12000 mV (henols/firestarter#23).
 
+Six `0x08` rows have the same kind of VPP value. Their datasheets are in
+`datasheets/Memory_Datasheets/47/`:
+
+- `NEC/UPD27C1001A`, `NEC/UPD27C2001` and `NEC/UPD27C4001` decode to 12000 mV. The datasheets give
+  VPP = 12.5 V ± 0.3 V, so the decoded value is below the minimum. The entries hold 12500 mV.
+- The `HITACHI/HN27C101G` row and `HITACHI/HN27C4001G` decode to 13000 mV. The datasheets give
+  VPP = 12.5 V ± 0.3 V, and the HN27C101G datasheet says that VPP must not exceed 13 V including
+  overshoot. The entries hold 12500 mV.
+- `PTC/PT28C020` decodes to 12000 mV. The datasheet gives a 12.75 V programming voltage. The entry
+  holds 12750 mV.
+
+**Nine 32-pin `0x08` rows.** The datasheets in `datasheets/Memory_Datasheets/47/` give a program
+VPP that the decoded rail index does not hold. One entry for each row in
+`tools/datasheet_overrides.json` holds the datasheet VPP (mV). The datasheet program VCC is given
+for reference; only `WSI/WS27C010L` overrides it:
+
+| Row | VPP decoded → datasheet | Program VCC decoded, datasheet |
+|---|---|---|
+| `AMIC/A27020` | 12000 → 12250 | 5000, 5.25 V ± 0.25 V |
+| `CYPRESS/CY27C010,CY27H010` | 12000 → 12500 | 5500, 6.0-6.5 V |
+| `EON/EN27C010` | 12000 → 12750 | 5500, 6.25 V |
+| `HOLTEK/HT27C010`, `HT27C020`, `HT27C040` | 12000 → 12500 | 5500, 6.0 V ± 0.2 V |
+| `OKI/MSM27C201`, `MSM27C401` | 12000 → 11500 | 6500, 6.25 V ± 0.25 V |
+| `WSI/WS27C010L` | 13000 → 12750 | 5500 → 6250, 6.25 V ± 0.25 V |
+
+The shield supplies a fixed 5 V VCC, so the program VCC of a row changes only the elevated-VCC
+warning, not the programming voltage.
+
+The library has no CY27C010 sheet. That name shares the row with CY27H010, so the row cannot be
+split, and it takes the lowest CY27H010 VPP (12.5-13 V gives 12500 mV).
+
 ### 9.4 The evidence
 
 **The positive match.** Five datasheets give a program VCC of 6.0 V ± 0.25 V. Three are Fujitsu:
@@ -422,6 +459,9 @@ and `UPD27256`.
 
 - All five rows decode to vdd index `0x04`. `VCC_VOLTAGES` maps that index to 5500 mV.
 - `tools/datasheet_overrides.json` now holds each row at the datasheet value, 6000 mV.
+- Two Hitachi rows also decode to index `0x04`. The `HN27C101G` datasheet gives 6.0 V ± 0.25 V
+  (6000 mV), and the `HN27C4001` datasheet gives 6.25 V ± 0.25 V (6250 mV). Their entries hold
+  those values.
 - The model rail at index `0x05` (6500 mV) is nearer to the datasheet band than index `0x04`.
   This shows again that the index selects a model slot and does not follow the datasheet value.
 
@@ -481,10 +521,12 @@ more row out, so the shipped database has 23 rows with `vdd_mv < vcc_mv`, all at
 - **The datasheet evidence is n = 5, from two manufacturers: three Fujitsu and two NEC parts.**
   This document makes no claim that the 6.0 V ± 0.25 V value applies to other manufacturers at the
   same index.
-- **This document makes no claim about the 165 other rows at vdd index `0x04`.**
-  `VCC_VOLTAGES[0x04]` = 5500 is the index of the five datasheet-cited rows before their override.
-  165 more rows decode to that index.
-  Nobody has examined them yet. Each needs its own datasheet.
+- **This document makes no claim about the 163 other rows at vdd index `0x04`.**
+  `VCC_VOLTAGES[0x04]` = 5500 is the index of the seven datasheet-cited rows (the five above and
+  the two Hitachi rows) before their override. 163 more rows decode to that index. Six of them
+  are in the nine-row table of §9.3. `WSI/WS27C010L` holds its datasheet value. The datasheets of
+  the other five give a higher program VCC, and their rows keep the decoded value. Nobody has
+  examined the other 157 yet. Each needs its own datasheet.
 - **The result does not say that the value of a row is correct.** It says what the field is: a
   programmer rail index. It does not say that a decoded or overridden voltage is right for a part.
 - **The low nibble of the VPP byte is not a flag field.** An earlier version of this section read
@@ -496,7 +538,8 @@ more row out, so the shipped database has 23 rows with `vdd_mv < vcc_mv`, all at
   different part families. This is a second example of the result of this section.
 
 Sources: `tools/datasheet_overrides.json` entries `FUJITSU/MBM27128`, `FUJITSU/MBM27C1001`,
-`FUJITSU/MBM27C4001`, `NEC/UPD27128`, `NEC/UPD27256` and the twelve `0x06` entries.
+`FUJITSU/MBM27C4001`, `HITACHI/HN27C101G`, `HITACHI/HN27C4001G`, `NEC/UPD27128`, `NEC/UPD27256`
+and the twelve `0x06` entries.
 `database.c#L125-L126`, `database.c#L161-L170`, `database.c#L182-L190` and `upstream constants header#L84-L85`,
 all @ a8efaedc.
 
@@ -882,6 +925,14 @@ from `INFOIC2PLUS`. A matching catalog row is not necessarily supported by Fires
 Do not use unverified bit correlations as programming rules. Check the manufacturer's datasheet
 for the specific part before changing its behavior.
 
+An entry in `tools/datasheet_overrides.json` can set `electrical.type` when the datasheet
+contradicts the `0x10` result. The entry can only change `EEPROM` to `UV-EPROM` or the reverse:
+`SRAM` and `Flash/EEPROM` select other build paths and other firmware handlers, and
+`build_db.py` refuses them. The algorithm does not change. One row has such an entry:
+`PTC/PT28C020` has `0x10` set, but its datasheet (`datasheets/Memory_Datasheets/47/PT28C020.pdf`)
+names it an OTP part. The database has no OTP type, so the row is `UV-EPROM`, the EPROM-family type
+without electrical erase.
+
 ### 13.2 Size fields
 
 `page_size` describes the device write page in bytes. Transfer-block sizes in
@@ -903,6 +954,9 @@ an override for one only when its datasheet is vendored (henols/firestarter#157)
   a different erased value, verify the required behavior before enabling blank check.
 - `chip_info` is not used by the generator to select a programming algorithm.
 - A high bit of `0x80000000` in `protocol_id` does not identify a supported Firestarter algorithm.
+- `chip_id` becomes `programming.chip_id_value`, from the INFOIC2PLUS record. A datasheet
+  override can correct it. The AT29LV256 has one: its record gives the AT29C256 code 1F/DC, and
+  its datasheet gives 1F/BC (`Memory_Datasheets/08/AT29LV256.pdf` p.4).
 
 ---
 
@@ -938,3 +992,49 @@ host sends `vpp_mv` 0 for a chip with a 0 or no `vpp_mv`, and the frame accepts 
 `vpp_mv` of 0 (`mem_util_refuse_missing_vpp`). The `0x0D` chip-ID step measures its rail against
 the datasheet A9 identification voltage, 12 V, a firmware constant.
 
+## 15. Names whose datasheet gives no DIP package
+
+`infoic.xml` files a part name without an `@PACKAGE` suffix as the DIP package, beside the
+`@PLCC32` and `@TSOP32` entries of the same part. The `package_details` field of that entry has no
+SMD bit, so the DIP filter of `build_db.py` keeps it. For some names the datasheet in the library
+lists the packages of the part, and none of them is DIP. The ZIF socket of the shield takes DIP
+parts only, so a row must not give such a name a DIP pinout.
+
+`tools/no_dip_names.json` lists these names. Each key is `MANUFACTURER/NAME`; each value has the
+`datasheet` (a path in `datasheets/`) and a `note` with the page and the packages that the sheet
+lists. The keys are sorted. `build_db.py` removes each listed name from the alias list of the row
+before it resolves the pinout. A row with no name left is not written, and the generator writes an
+`INFO:` line for it. A key that matches no row stops the build.
+
+The evidence rule: a name goes into the file only when its own datasheet is in the library and
+lists the packages of the part. A name with no datasheet in the library (`Missing.txt`) keeps the
+package that `infoic.xml` gives. A name that is dropped is not a fact of a row, so the row holds no
+package field and no status (§14).
+
+## 16. Command-cycle addresses: `programming.unlock_addresses`
+
+Protocol `0x06` sends its unlock and command cycles at 5555h/2AAAh. A part that compares only
+A10–A0 in a command cycle (Am29F040B, A29040) reads both 5555h and 555h as 555h, and both 2AAAh and
+2AAh as 2AAh. A part that compares more address bits ignores a cycle at the wrong pair:
+
+| Parts | Datasheet | Bits compared | Pair |
+|---|---|---|---|
+| SST39SF040, AS29F002, AT49F002, W39F010 | — | A14–A0 | 5555h/2AAAh |
+| SST29SF512, 010, 020, 040 | `Memory_Datasheets/14/SST29SF512-010-020-040.pdf` p.7 Table 4 | A14–A0 | 555h/2AAh |
+| AMIC A29002T/U, A290021T/U | `16/A29002.pdf`, `16/A290021.pdf` p.11 | A11–A0 | 555h/2AAh |
+| AMIC A29010 | `17/A29010.pdf` p.11 | A11–A0 | 555h/2AAh |
+| AMIC A29512 | `17/A29512.pdf` p.12 | A11–A0 | 555h/2AAh |
+
+`infoic.xml` has no field that tells the two groups apart: A29002T and AS29F002T have the same
+protocol, variant (`0x7180`), flags and pin map. `tools/command_cycles.json` therefore gives the
+pair for each `MANUFACTURER/ALIAS`, with the datasheet and the page. The generator writes
+`programming.unlock_addresses` `[1365, 682]` (555h, 2AAh) on the row. A row without the field uses
+5555h/2AAAh. The file accepts only that pair, and only on an algorithm `0x06` row. An entry that
+matches no row stops the generator.
+
+`convert_to_programmer` sets `FLAG_UNLOCK_555` (`0x800`) for a row with the field. The firmware
+then sends the 5555h and 2AAAh cycles of the `0x06` sequences at 555h and 2AAh. The program data
+cycle and the sector address of a sector erase do not change. `0x05` ignores the flag.
+
+A row whose part has no datasheet in `datasheets/` (A29512A, A29001T/U, A290011T/U, A29L040) has
+no entry. The 3 V SST29VF rows have no entry: no datasheet suite tests them.
