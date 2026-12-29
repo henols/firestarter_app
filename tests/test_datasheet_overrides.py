@@ -190,6 +190,50 @@ def test_stale_type_override_raises():
         build_db.apply_datasheet_override(overrides, "FUJITSU", _ALIAS_SET, decoded)
 
 
+def test_chip_id_value_is_an_overridable_field():
+    assert "programming.chip_id_value" in build_db._OVERRIDABLE_DECODED_FIELDS
+
+
+def test_chip_id_value_is_overridable():
+    overrides = {
+        _ROW_KEY: {
+            "fields": {
+                "programming.chip_id_value": {"was": "0x00001fdc", "is": "0x00001fbc"}
+            }
+        }
+    }
+    decoded = {**_decoded(), "programming.chip_id_value": "0x00001fdc"}
+    build_db.apply_datasheet_override(overrides, "FUJITSU", _ALIAS_SET, decoded)
+    assert decoded == {**_DECODED_TEMPLATE, "programming.chip_id_value": "0x00001fbc"}
+
+
+def test_chip_id_value_stale_was_raises():
+    overrides = {
+        _ROW_KEY: {
+            "fields": {
+                "programming.chip_id_value": {"was": "0x00001fdd", "is": "0x00001fbc"}
+            }
+        }
+    }
+    decoded = {**_decoded(), "programming.chip_id_value": "0x00001fdc"}
+    with pytest.raises(ValueError) as exc:
+        build_db.apply_datasheet_override(overrides, "FUJITSU", _ALIAS_SET, decoded)
+    message = str(exc.value)
+    assert "0x00001fdd" in message, message
+    assert "0x00001fdc" in message, message
+
+
+def test_chip_id_value_integer_was_does_not_match_the_string_decode():
+    overrides = {
+        _ROW_KEY: {
+            "fields": {"programming.chip_id_value": {"was": 0x1FDC, "is": 0x1FBC}}
+        }
+    }
+    decoded = {**_decoded(), "programming.chip_id_value": "0x00001fdc"}
+    with pytest.raises(ValueError):
+        build_db.apply_datasheet_override(overrides, "FUJITSU", _ALIAS_SET, decoded)
+
+
 def test_stale_recorded_prior_raises():
     overrides = {
         _ROW_KEY: {"fields": {"programming.pulse_duration_us": {"was": 999, "is": 500}}}
@@ -403,7 +447,7 @@ _DATASHEET_OVERRIDES_FILE = Path(
 
 _UNSOURCED = "UNSOURCED"
 _EXPECTED_UNSOURCED_COUNT = 17
-_EXPECTED_ENTRY_COUNT = 43
+_EXPECTED_ENTRY_COUNT = 44
 _SOURCED_0x06_ENTRIES = ["EXEL/XL2804A"]
 
 _MBM27C4001_ALIAS_SET = {"MBM27C4001"}
@@ -477,6 +521,31 @@ class TestShippedOverrideFileContract:
         assert all("Closed by:" in v["note"] for v in unsourced.values()), sorted(
             k for k, v in unsourced.items() if "Closed by:" not in v["note"]
         )
+
+
+def _shipped_atmel_chip_id(part):
+    with open(
+        _APP_ROOT / "firestarter" / "data" / "chip_database.json", encoding="utf-8"
+    ) as f:
+        data = json.load(f)
+    ids = [
+        row["programming"]["chip_id_value"]
+        for row in data["ATMEL"]
+        if part in row["part_number"].split(",")
+    ]
+    assert len(ids) == 1, (part, ids)
+    return int(ids[0], 16)
+
+
+class TestShippedAt29ChipIds:
+    """AT29LV256.pdf p.4 note 4 and p.9 note 5: 1F/BC. AT29C256.pdf p.4
+    note 4: 1F/DC."""
+
+    def test_at29lv256_carries_its_datasheet_chip_id(self):
+        assert _shipped_atmel_chip_id("AT29LV256") == 0x1FBC
+
+    def test_at29c256_keeps_its_own_chip_id(self):
+        assert _shipped_atmel_chip_id("AT29C256") == 0x1FDC
 
 
 _HELD_ROW_KEY = "EXEL/XL2804A"
