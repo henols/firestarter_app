@@ -1137,7 +1137,8 @@
   | UPD27128            | NEC              |   28 |            | UV-EPROM    | 21.0v|
   | UPD27256            | NEC              |   28 |            | UV-EPROM    | 21.0v|
   | UPD27512            | NEC              |   28 |            | UV-EPROM    | 12.0v|
-  | UPD2764,UPD2764C,UP…| NEC              |   28 |            | UV-EPROM    | 21.0v|
+  | UPD2764C,UPD2764D   | NEC              |   28 |            | UV-EPROM    | 18.0v|
+  | UPD2764             | NEC              |   28 |            | UV-EPROM    | 21.0v|
   | UPD27C1001A         | NEC              |   32 |            | UV-EPROM    | 12.5v|
   | UPD27C128           | NEC              |   28 |            | UV-EPROM    | 12.0v|
   | UPD27C2001          | NEC              |   32 |            | UV-EPROM    | 12.5v|
@@ -1366,7 +1367,7 @@
   | SMJ27C512,TMS27C512…| TI               |   28 | 0x9785     | UV-EPROM    | 13.0v|
   | TMS2716             | TI               |   24 |            | UV-EPROM    | 18.0v|
   | TMS2732A            | TI               |   24 |            | UV-EPROM    | 18.0v|
-  | TMS2764             | TI               |   28 |            | UV-EPROM    | 18.0v|
+  | TMS2764             | TI               |   28 |            | UV-EPROM    | 21.0v|
   | TMS27C010           | TI               |   32 | 0x9746     | UV-EPROM    | 12.0v|
   | TMS27C010A,TMS27PC0…| TI               |   32 | 0x97D6     | UV-EPROM    | 13.0v|
   | TMS27C020,TMS27PC020| TI               |   32 | 0x9732     | UV-EPROM    | 13.0v|

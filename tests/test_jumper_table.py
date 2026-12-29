@@ -34,7 +34,7 @@ from firestarter.jumper_table import (
 
 from .plan_corpus import REAL_DB
 
-ROW_COUNT = 745
+ROW_COUNT = 746
 PIN_MAP_COUNT = 27
 
 

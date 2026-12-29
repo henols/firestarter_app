@@ -28,39 +28,39 @@
   },
   "totals": {
     "manufacturers": 59,
-    "chips": 745
+    "chips": 746
   },
   "levels": {
     "top": {
-      "electrical": 745,
+      "electrical": 746,
       "nc_pins": 217,
-      "part_number": 745,
-      "pinout": 745,
-      "programming": 745
+      "part_number": 746,
+      "pinout": 746,
+      "programming": 746
     },
     "programming": {
-      "algorithm": 745,
-      "chip_id_check": 745,
-      "chip_id_value": 745,
-      "pulse_duration_us": 745,
-      "infoic_page_size_raw": 743,
-      "protect_off_before": 743,
-      "protect_on_after": 743,
+      "algorithm": 746,
+      "chip_id_check": 746,
+      "chip_id_value": 746,
+      "pulse_duration_us": 746,
+      "infoic_page_size_raw": 744,
+      "protect_off_before": 744,
+      "protect_on_after": 744,
       "page_size": 66,
       "unlock_addresses": 10
     },
     "electrical": {
       "non_volatile": 76,
-      "pin_count": 745,
-      "size_bytes": 745,
-      "type": 745,
-      "vcc_mv": 745,
-      "vdd_mv": 745,
-      "vpp_mv": 368
+      "pin_count": 746,
+      "size_bytes": 746,
+      "type": 746,
+      "vcc_mv": 746,
+      "vdd_mv": 746,
+      "vpp_mv": 369
     }
   },
   "protocol_chip_counts": {
-    "7": 173,
+    "7": 174,
     "8": 127,
     "11": 32
   }

@@ -9770,9 +9770,30 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
+        "vpp_mv": 18000
+      },
+      "part_number": "UPD2764C,UPD2764D",
+      "pinout": "DIP28_2764",
+      "programming": {
+        "algorithm": 7,
+        "chip_id_check": false,
+        "chip_id_value": "0x00000000",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 1000
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 28,
+        "size_bytes": 8192,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 5500,
         "vpp_mv": 21000
       },
-      "part_number": "UPD2764,UPD2764C,UPD2764D",
+      "part_number": "UPD2764",
       "pinout": "DIP28_2764",
       "programming": {
         "algorithm": 7,
@@ -14789,7 +14810,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 18000
+        "vpp_mv": 21000
       },
       "part_number": "TMS2764",
       "pinout": "DIP28_2764",

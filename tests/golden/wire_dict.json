@@ -13742,7 +13742,35 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "NEC|UPD2764,UPD2764C,UPD2764D|3": {
+    "NEC|UPD2764C,UPD2764D|3": {
+      "algorithm": 7,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "rw-pin": 14,
+        "vpp-pin": 15
+      },
+      "chip-id": 0,
+      "flags": 0,
+      "memory-size": 8192,
+      "pin-count": 28,
+      "pulse-delay": 1000,
+      "vpp_mv": 18000
+    },
+    "NEC|UPD2764|4": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -13770,7 +13798,7 @@
       "pulse-delay": 1000,
       "vpp_mv": 21000
     },
-    "NEC|UPD27C1001A|4": {
+    "NEC|UPD27C1001A|5": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -13802,7 +13830,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12500
     },
-    "NEC|UPD27C128|5": {
+    "NEC|UPD27C128|6": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -13831,7 +13859,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "NEC|UPD27C2001|6": {
+    "NEC|UPD27C2001|7": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -13864,7 +13892,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12500
     },
-    "NEC|UPD27C256A|7": {
+    "NEC|UPD27C256A|8": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -13893,7 +13921,7 @@
       "pulse-delay": 1000,
       "vpp_mv": 12000
     },
-    "NEC|UPD27C4001|8": {
+    "NEC|UPD27C4001|9": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -13926,7 +13954,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12500
     },
-    "NEC|UPD27C512|9": {
+    "NEC|UPD27C512|10": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -13955,7 +13983,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "NEC|UPD27C8001|10": {
+    "NEC|UPD27C8001|11": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -13988,7 +14016,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "NEC|UPD28C04|11": {
+    "NEC|UPD28C04|12": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -14015,7 +14043,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "NEC|UPD28C256|12": {
+    "NEC|UPD28C256|13": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -14044,7 +14072,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "NEC|UPD28C64|13": {
+    "NEC|UPD28C64|14": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -21353,7 +21381,7 @@
       "memory-size": 8192,
       "pin-count": 28,
       "pulse-delay": 1000,
-      "vpp_mv": 18000
+      "vpp_mv": 21000
     },
     "TI|TMS27C010A,TMS27PC010A|7": {
       "algorithm": 8,

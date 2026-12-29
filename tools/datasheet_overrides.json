@@ -218,7 +218,8 @@
   },
   "NEC/UPD2764": {
     "datasheet": "datasheets/Memory_Datasheets/21/UPD2764.pdf",
-    "note": "NEC uPD2764 datasheet, page 9-3 (page 3 of the file), High-speed Programming Mode: Vcc is raised to 6V +/- 0.25V, then Vpp is raised to 21V +/- 0.5V, and each address gets 1 ms +/- 5% PGM pulses. Program verify is at Vcc = 5V.",
+    "note": "NEC uPD2764 datasheet, page 9-3 (page 3 of the file), High-speed Programming Mode: Vcc is raised to 6V +/- 0.25V, then Vpp is raised to 21V +/- 0.5V, and each address gets 1 ms +/- 5% PGM pulses. Program verify is at Vcc = 5V. Page 9-1 names the uPD2764, uPD2764-2, uPD2764-3 and uPD2764-4 only. No datasheet in the library names the UPD2764C or UPD2764D, so they keep the upstream decode and the UPD2764 is a row of its own.",
+    "split": ["UPD2764"],
     "fields": {
       "electrical.vpp_mv": { "was": 18000, "is": 21000 }
     }
@@ -352,6 +353,13 @@
     "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. This part is a low-voltage (LV) EEPROM, so this entry makes no claim that 5 V is right for it -- only that 1.8 V is not credible for a low-voltage part either, and that the 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No ST datasheet for the M28LV64 is vendored in this repository. Closed by: ST's own datasheet for the M28LV64, vendored and git-tracked under datasheets/.",
     "fields": {
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
+    }
+  },
+  "TI/TMS2764": {
+    "datasheet": "datasheets/TMS2764.pdf",
+    "note": "TI TMS2764 datasheet, page 6 of the file (data book page 6-16), recommended conditions for the fast programming routine: Vpp 20.5 min, 21 nom, 21.5 max V, with Vcc 5.75/6/6.25 V and an initial PGM pulse of 0.95/1/1.05 ms. Note 4 requires a 0.1 uF capacitor between Vpp and GND. Page 4 (data book page 6-14) gives the absolute maximum Vpp as -0.6 V to 22 V.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 }
     }
   },
   "WINBOND/W27E257": {
