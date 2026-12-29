@@ -1269,7 +1269,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12250
     },
     "AMIC|A276308A|2": {
       "algorithm": 7,
@@ -1543,7 +1543,7 @@
         "rw-pin": 22
       },
       "chip-id": 14220,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -1575,7 +1575,7 @@
         "rw-pin": 22
       },
       "chip-id": 14093,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -1610,7 +1610,7 @@
         ]
       },
       "chip-id": 14220,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -1645,7 +1645,7 @@
         ]
       },
       "chip-id": 14093,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -1676,7 +1676,7 @@
         "rw-pin": 22
       },
       "chip-id": 14244,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -1769,7 +1769,7 @@
         "rw-pin": 22
       },
       "chip-id": 14244,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -3689,7 +3689,7 @@
         ],
         "rw-pin": 15
       },
-      "chip-id": 8156,
+      "chip-id": 8124,
       "flags": 0,
       "memory-size": 32768,
       "page-size": 64,
@@ -5815,7 +5815,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12500
     },
     "CYPRESS|CY27C020|1": {
       "algorithm": 8,
@@ -6828,7 +6828,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12750
     },
     "EON|EN27C512|1": {
       "algorithm": 7,
@@ -8874,7 +8874,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12500
     },
     "HOLTEK|HT27C020|1": {
       "algorithm": 8,
@@ -8907,7 +8907,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12500
     },
     "HOLTEK|HT27C040|2": {
       "algorithm": 8,
@@ -8940,7 +8940,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 12500
     },
     "HOLTEK|HT27C512|3": {
       "algorithm": 7,
@@ -10292,7 +10292,7 @@
       "memory-size": 32768,
       "pin-count": 32,
       "pulse-delay": 0,
-      "vpp_mv": 12000
+      "vpp_mv": 12750
     },
     "INTEL|P27256|9": {
       "algorithm": 7,
@@ -14804,7 +14804,7 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 50,
-      "vpp_mv": 12000
+      "vpp_mv": 11500
     },
     "OKI|MSM27C401|1": {
       "algorithm": 8,
@@ -14837,7 +14837,7 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 50,
-      "vpp_mv": 12000
+      "vpp_mv": 11500
     },
     "OKI|MSM27C512|2": {
       "algorithm": 7,
@@ -17791,7 +17791,7 @@
         "rw-pin": 22
       },
       "chip-id": 48930,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -17823,7 +17823,7 @@
         "rw-pin": 22
       },
       "chip-id": 48932,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -17856,7 +17856,7 @@
         "rw-pin": 22
       },
       "chip-id": 48915,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -17886,7 +17886,7 @@
         "rw-pin": 22
       },
       "chip-id": 48928,
-      "flags": 2,
+      "flags": 2050,
       "memory-size": 65536,
       "pin-count": 32,
       "pulse-delay": 0,
@@ -22552,7 +22552,7 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 13000
+      "vpp_mv": 12750
     },
     "WSI|WS27C128F|2": {
       "algorithm": 7,

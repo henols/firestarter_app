@@ -43,6 +43,8 @@ python tools/build_db.py
 `tools/build_db.py` downloads the latest chip catalog (`infoic.xml`, upstream master) and writes the
 database. To add a chip that `infoic.xml` does not have, edit `tools/extra_chips.json`. To correct
 a generated value, add an entry with a datasheet citation to `tools/datasheet_overrides.json`.
+For a protocol `0x06` chip whose datasheet gives the command cycles at 555h/2AAh, add an entry to
+`tools/command_cycles.json`.
 Commit the regenerated database together with the change.
 
 [tools/DECODE-NOTES.md](tools/DECODE-NOTES.md) tells you how the generator decodes each field.
