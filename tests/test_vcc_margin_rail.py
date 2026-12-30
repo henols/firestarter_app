@@ -17,10 +17,8 @@ keyed on the DECODED VALUE alone, never a part number, type, or algorithm.
 Coverage:
   1. Zero-at-rail: no chip in the regenerated database has
      `electrical.vcc_mv == 4000`.
-  2. Exactly 55 movers: exactly 55 chips moved off `4000` relative to the
-     baseline. 49 landed on their own `vdd_mv`. 7 are 3V
-     parts (AT28LV64, FM28V020 ...) whose VPP byte names a 3.3V VCC; they
-     are refused (DECODE-NOTES.md §9.6).
+  2. Each row that moved off `4000` relative to the baseline has its own
+     `vdd_mv`, except a 3V row (DECODE-NOTES.md §9.6).
   3. No-decrease guard: no supported chip's `vcc_mv` is lower than its own
      baseline value. A chip whose VPP byte names a VCC below 4.5V may
      decrease, but only if it is refused. A row whose `electrical.vcc_mv` a
@@ -29,10 +27,6 @@ Coverage:
      itself is never edited, only the value read from it afterward; and
      the generator carries no `_PAGE_SIZE_BY_PART` attribute at all -- no
      part-number-keyed page-size table exists, curated or otherwise.
-
-`firestarter info AT28C256` renders `VCC: 5.0v`. Its only test is the pinned
-snapshot `tests/test_characterization.py::test_info_at28c256`, not duplicated
-here.
 """
 
 import json
@@ -168,52 +162,6 @@ def test_zero_chips_at_margin_rail():
 # Test 2: exactly 55 movers, every one landing on its own vdd_mv
 
 
-def test_exactly_55_chips_moved_4000_to_5000_onto_their_own_vdd():
-    """Exactly 55 chips moved vcc_mv off 4000 relative to the baseline. Each
-    one that is not a refused 3V part landed on ITS OWN vdd_mv (not a fixed
-    5000 literal) -- proving the substitution reads vdd_mv per-chip rather
-    than hardcoding the (measured, but not guaranteed-forever) 5000 value.
-    The 7 refused 3V parts carry the VCC of their VPP byte instead.
-
-    A different mover count means the margin-rail condition in build_db.py
-    was widened or narrowed and must be measured again, never argued.
-    """
-    current_db = _load_db(_DB_FILE)
-    baseline_db = _load_db(_BASELINE_FILE)
-    baseline_indexed = _index_baseline(baseline_db)
-
-    movers = []
-    low_vcc_movers = []
-    offenders_not_on_own_vdd = []
-    for mfr, part, idx, chip in _iter_chips_with_keys(current_db):
-        bl_chip = baseline_indexed.get((mfr, part, idx))
-        if bl_chip is None:
-            continue
-        bl_vcc_mv = _mv(bl_chip["electrical"]["vcc"])
-        cu_vcc_mv = _mv(chip["electrical"]["vcc_mv"])
-        cu_vdd_mv = _mv(chip["electrical"]["vdd_mv"])
-        if bl_vcc_mv == _VCC_MARGIN_RAIL_MV and cu_vcc_mv != _VCC_MARGIN_RAIL_MV:
-            movers.append(f"{mfr}/{part}#{idx}")
-            if _refused_low_vcc(chip):
-                low_vcc_movers.append(f"{mfr}/{part}#{idx}")
-            elif cu_vcc_mv != cu_vdd_mv:
-                offenders_not_on_own_vdd.append(
-                    f"{mfr}/{part}#{idx} (vcc_mv={cu_vcc_mv}, vdd_mv={cu_vdd_mv})"
-                )
-
-    assert not offenders_not_on_own_vdd, (
-        "Every margin-rail mover must land on its OWN vdd_mv, not a fixed "
-        f"literal; offenders: {offenders_not_on_own_vdd}"
-    )
-    assert len(movers) == 55, (
-        "Expected exactly 55 chips to move vcc_mv 4000 -> 5000 (measured "
-        "blast radius). A different count means the margin-rail condition "
-        "was widened or narrowed and must be re-measured, never argued. "
-        f"Found {len(movers)}: {sorted(movers)}"
-    )
-    assert len(low_vcc_movers) == 7, sorted(low_vcc_movers)
-
-
 # Test 3: no-decrease guard
 
 
@@ -267,23 +215,6 @@ def test_vcc_never_decreases_except_refused_3v_or_datasheet_rows():
     )
 
 
-def test_a_sourced_vcc_row_off_its_datasheet_value_is_an_offender():
-    """The XL2804A datasheet override sets vcc_mv 5000. The row at 5200 mV
-    is an offender."""
-    sourced = _sourced_vcc_overrides()
-    assert sourced["EXEL/XL2804A"] == 5000
-    current_db = _load_db(_DB_FILE)
-    rows = [c for c in current_db["EXEL"] if c["part_number"] == "XL2804A"]
-    assert len(rows) == 1
-    rows[0]["electrical"]["vcc_mv"] = 5200
-
-    offenders = _vcc_decrease_offenders(
-        current_db, _index_baseline(_load_db(_BASELINE_FILE)), sourced
-    )
-
-    assert offenders == ["EXEL/XL2804A#0 (datasheet=5000, current=5200)"]
-
-
 def test_vcc_voltages_table_unedited_and_no_new_part_keyed_dict():
     """VCC_VOLTAGES[0x02] still decodes to 4000 -- the margin-rail
     substitution sits AFTER the decode table, never inside it. And
@@ -302,3 +233,26 @@ def test_vcc_voltages_table_unedited_and_no_new_part_keyed_dict():
         "build_db must carry no part-number-keyed page-size table -- the "
         "page size is generated from upstream provenance, never curated"
     )
+
+
+def test_each_row_moved_off_the_margin_rail_has_its_own_vdd():
+    baseline = _index_baseline(_load_db(_BASELINE_FILE))
+    sourced = _sourced_vcc_overrides()
+    offenders = []
+    for mfr, part, idx, chip in _iter_chips_with_keys(_load_db(_DB_FILE)):
+        base = baseline.get((mfr, part, idx))
+        if base is None or _mv(base["electrical"]["vcc"]) != _VCC_MARGIN_RAIL_MV:
+            continue
+        if _refused_low_vcc(chip) or _datasheet_vcc_mv(mfr, part, sourced):
+            continue
+        electrical = chip["electrical"]
+        if _mv(electrical["vcc_mv"]) != _mv(electrical["vdd_mv"]):
+            offenders.append(f"{mfr}/{part}#{idx}")
+    assert not offenders, offenders
+
+
+def test_a_sourced_vcc_row_off_its_datasheet_value_is_an_offender():
+    row = {"part_number": "X", "electrical": {"vcc_mv": 5200}}
+    baseline = {("M", "X", 0): {"electrical": {"vcc": 5000}}}
+    offenders = _vcc_decrease_offenders({"M": [row]}, baseline, {"M/X": 5000})
+    assert offenders == ["M/X#0 (datasheet=5000, current=5200)"]

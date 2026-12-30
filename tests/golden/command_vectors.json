@@ -244,6 +244,40 @@
       "name": "write_address_at_region_end"
     },
     {
+      "cmd": 2,
+      "fields": {
+        "algorithm": 6,
+        "bus-config": {
+          "bus": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ],
+          "rw-pin": 22
+        },
+        "chip-id": 48930,
+        "memory-size": 131072,
+        "pin-count": 32
+      },
+      "flags": 2050,
+      "frame": "f501020802003a0002000000000000000000000620000000000000bf2200000000000000000000000102030405060708090a0b0c0d0e0f10ffffff16ff00000000",
+      "name": "write_sst29sf010_unlock_555"
+    },
+    {
       "cmd": 14,
       "fields": {},
       "flags": 0,
@@ -361,7 +395,7 @@
       "refusal": 2
     },
     {
-      "frame": "f5010d08000000",
+      "frame": "f5010d10000000",
       "name": "flag_above_defined",
       "refusal": 2
     },

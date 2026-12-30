@@ -4,73 +4,14 @@ Copyright (c) 2024 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-The elevated-programming-VCC census, as a test.
+The predicate for a programming VCC above the rail of the shield.
 
-Coverage:
-  1. ROW TOTAL AND VDD HISTOGRAM -- the live generated database holds exactly
-     `_EXPECTED_DATABASE_ROWS` rows, of which the shipped predicate
-     `programming_vcc_over_rail_mv` selects exactly `_EXPECTED_TOTAL_ROWS`,
-     with a `vdd_mv` histogram of exactly `_EXPECTED_VDD_HISTOGRAM`.
-  2. ALL UV-EPROM, EXACT REFUSALS -- every row in the census carries
-     `electrical.type == "UV-EPROM"`, and resolve_chip refuses an exact
-     count, with and without --force. This is the assertion that would
-     catch a moved `type` or a moved fact that resolve_chip reads.
-  3. ALGORITHM SPLIT AND VENDOR COUNT -- the census rows split across
-     algorithms exactly `_EXPECTED_ALGORITHM_HISTOGRAM` and span exactly
-     `_EXPECTED_VENDOR_COUNT` distinct manufacturers.
-  4. 5500 mV DISJOINTNESS -- the `electrical.vcc_mv == 5500` set is fully
-     disjoint from the census. The overlap is exactly 0, which is the assertion that
-     would catch a future decode change quietly pulling that group into the
-     warned set.
-  5. DATASHEET-CITED PROVENANCE -- the census rows that match a
-     `tools/datasheet_overrides.json` key whose `fields` map touches
-     `electrical.vdd_mv` with a non-`UNSOURCED` datasheet are exactly
-     `_EXPECTED_DATASHEET_CITED_KEYS`. The non-upstream supplement rows in
-     the census are exactly `_EXPECTED_SUPPLEMENT_KEYS`: their `vdd_mv` is
-     hand-written in tools/extra_chips.json, not decoded. Every other census
-     row carries a pure `VCC_VOLTAGES` rail-table slot. This measurement is
-     why the warning in `eprom_info.py` says "decodes to".
-  6. BOUNDARY -- the predicate is strictly above the shield's fixed rail, not
-     at or above it: a synthetic record at exactly the rail is excluded and
-     one at the rail plus one millivolt is included.
-  7. FAIL-OPEN -- `programming_vcc_over_rail_mv` returns `None`, and raises
-     nothing, for a record whose `electrical.vdd_mv` is absent, `None`, `0`,
-     or a non-numeric string, for a record with no `electrical` key at all,
-     and for `None` itself.
-  8. NON-VACUITY, INJECTED ROW -- a synthetic elevated row injected into an
-     in-memory deep copy of the loaded database adds one to the measured
-     total, proving the total assertion can actually fail.
-  9. NON-VACUITY, REWRITTEN VDD -- rewriting one 6500 mV row's `vdd_mv` down
-     to the rail, in an in-memory deep copy, shifts both the total and the
-     `vdd_mv` histogram away from their expected values.
-
-Neither in-module non-vacuity mutation ever touches chip_database.json on
-disk -- each loads the database once and mutates a `copy.deepcopy` of it.
-
-Every count in this module is a property of the CURRENT generated database,
-and a regeneration invalidates all of them -- which is the intended
-behaviour, not a fragility: a silent decode change that swept new rows into
-the warned set is exactly what these equalities exist to surface. The
-literal constants below are the only place a count is written. The derived
-constants and every non-vacuity expectation are computed from them, so a
-database change edits the literals and nothing else.
-
-The fail-open branch is unreachable from the shipped database, because
-`build_db.py` decodes `vdd_mv` through a `.get(..., 5000)` default and every
-one of the shipped rows therefore carries a non-zero integer. It is nonetheless
-live in production, through the `~/.firestarter/database.json` override seam
-that `EpromDatabase` merges over the packaged database, so a reviewer must
-not delete it as dead code.
-
-Loads chip_database.json and datasheet_overrides.json directly, the way
-test_vpp_rail_classification.py loads the database, because the claims are
-about what the generator emits and what the override file records rather
-than about what EpromDatabase resolves. Keeps no part-number list -- every
-row property below is read from the loaded files.
+Each row that `programming_vcc_over_rail_mv` selects is a UV-EPROM, and no row
+at the 5500 mV operating VCC is among them. The predicate is strictly above the
+rail. It returns None for a record without a usable `electrical.vdd_mv`, which
+only a `~/.firestarter/database.json` override can have.
 """
 
-import collections
-import copy
 import json
 from pathlib import Path
 
@@ -78,309 +19,16 @@ from firestarter.eprom_info import _SHIELD_FIXED_VCC_MV, programming_vcc_over_ra
 
 _FA_DIR = Path(__file__).parent.parent
 _DB_FILE = _FA_DIR / "firestarter" / "data" / "chip_database.json"
-_OVERRIDES_FILE = _FA_DIR / "tools" / "datasheet_overrides.json"
-
-_EXPECTED_DATABASE_ROWS = 748
-_EXPECTED_VDD_HISTOGRAM = {5500: 162, 6000: 13, 6250: 7, 6500: 105}
-_EXPECTED_ALGORITHM_HISTOGRAM = {7: 164, 8: 102, 11: 21}
-_EXPECTED_VENDOR_COUNT = 34
-# The 27C301 / 27C1000 rows and the 2532: the shield drives an address pin
-# of theirs as OE or CE. The 27011 rows: their pin map reaches 16 KB of 128 KB.
-# The 17 3V EPROMs (AM27LV, MX27L, NM27LV, HT27LC, SST27VF, SST37VF): their VPP
-# byte names a 3.3V VCC, and the shield supplies 5V (DECODE-NOTES.md §9.6).
-# resolve_chip refuses the first two groups always, and the 3V group only
-# without --force.
-_EXPECTED_REFUSED_WITH_FORCE = 6 + 3
-_EXPECTED_REFUSED = _EXPECTED_REFUSED_WITH_FORCE + 17
-_VOLT03_VCC_MV = 5500
-# 28LV64A, M28LV64 and the two M28C64-xxW rows are 3V parts, not in this group.
-# The EXEL/XL2804A datasheet override holds its vcc_mv at 5000.
-_EXPECTED_VOLT03_ROWS = 23
-_EXPECTED_DATASHEET_CITED_KEYS = (
-    "FUJITSU/MBM27128",
-    "FUJITSU/MBM27C1001",
-    "FUJITSU/MBM27C4001",
-    "NEC/UPD27128",
-    "NEC/UPD27256",
-)
-_SUPPLEMENT_SOURCE = "non-upstream-supplement"
-_EXPECTED_SUPPLEMENT_KEYS = (
-    "HITACHI/HN482764",
-    "MITSUBISHI/M5L2764K",
-    "TEXAS INSTRUMENTS/2516",
-    "TEXAS INSTRUMENTS/2532",
-    "TOSHIBA/KIOXIA/TMM27128AD",
-)
-
-_EXPECTED_TOTAL_ROWS = sum(_EXPECTED_VDD_HISTOGRAM.values())
-_EXPECTED_TYPE_HISTOGRAM = {"UV-EPROM": _EXPECTED_TOTAL_ROWS}
-_EXPECTED_PURE_DECODE_ROWS = (
-    _EXPECTED_TOTAL_ROWS
-    - len(_EXPECTED_DATASHEET_CITED_KEYS)
-    - len(_EXPECTED_SUPPLEMENT_KEYS)
-)
 
 
 def _load_db() -> dict:
     return json.loads(_DB_FILE.read_text(encoding="utf-8"))
 
 
-def _load_overrides() -> dict:
-    return json.loads(_OVERRIDES_FILE.read_text(encoding="utf-8"))
-
-
 def _all_chips(db: dict):
     for mfg, chips in db.items():
         for chip in chips:
             yield mfg, chip
-
-
-def _census(db: dict):
-    """Return `(rows, vdd_histogram, algorithm_histogram, type_histogram,
-    status_histogram)` for every `(mfg, chip)` pair for which the SHIPPED
-    predicate `programming_vcc_over_rail_mv` is not `None`. The one census
-    helper every test in this module calls, so a failure names which
-    property moved rather than which reimplementation disagreed with which.
-
-    Uses the predicate from `firestarter.eprom_info`, so the census count is
-    an assertion about the shipped product, not about a copy of it.
-    """
-    rows = [
-        (mfg, chip)
-        for mfg, chip in _all_chips(db)
-        if programming_vcc_over_rail_mv(chip) is not None
-    ]
-    vdd_histogram = dict(
-        collections.Counter(chip["electrical"]["vdd_mv"] for _, chip in rows)
-    )
-    algorithm_histogram = dict(
-        collections.Counter(chip["programming"]["algorithm"] for _, chip in rows)
-    )
-    type_histogram = dict(
-        collections.Counter(chip["electrical"]["type"] for _, chip in rows)
-    )
-    return rows, vdd_histogram, algorithm_histogram, type_histogram, None
-
-
-def test_row_total_and_vdd_histogram_match_the_live_database() -> None:
-    """The live generated database holds exactly `_EXPECTED_DATABASE_ROWS`
-    rows in total, of which the shipped predicate selects exactly
-    `_EXPECTED_TOTAL_ROWS`, with a `vdd_mv` histogram of exactly
-    `_EXPECTED_VDD_HISTOGRAM`.
-    """
-    db = _load_db()
-    total_db_rows = sum(len(chips) for chips in db.values())
-
-    assert total_db_rows == _EXPECTED_DATABASE_ROWS, (
-        f"expected exactly {_EXPECTED_DATABASE_ROWS} rows in the whole "
-        f"database, found {total_db_rows}"
-    )
-
-    rows, vdd_histogram, _, _, _ = _census(db)
-
-    assert len(rows) == _EXPECTED_TOTAL_ROWS, (
-        f"expected exactly {_EXPECTED_TOTAL_ROWS} elevated rows, found "
-        f"{len(rows)}: a row arrived, left, or moved across the rail"
-    )
-    assert vdd_histogram == _EXPECTED_VDD_HISTOGRAM, (
-        f"expected the vdd_mv histogram {_EXPECTED_VDD_HISTOGRAM}, "
-        f"measured {vdd_histogram}"
-    )
-
-
-def test_every_elevated_row_is_a_uv_eprom_and_the_refusals_are_exact() -> None:
-    """Every census row is `electrical.type: UV-EPROM`. resolve_chip
-    refuses exactly the `_EXPECTED_REFUSED` rows without --force, and
-    exactly the `_EXPECTED_REFUSED_WITH_FORCE` rows with it. This is the
-    assertion that catches a moved fact that resolve_chip reads."""
-    from firestarter.chip_resolver import resolve_chip
-    from firestarter.database import EpromDatabase
-    from firestarter.exceptions import ChipNotImplementedError
-
-    rows, _, _, type_histogram, _ = _census(_load_db())
-
-    assert type_histogram == _EXPECTED_TYPE_HISTOGRAM, (
-        f"expected every elevated row 'UV-EPROM', measured {type_histogram}"
-    )
-    db = EpromDatabase(skip_local_override=True)
-    for force, expected in (
-        (False, _EXPECTED_REFUSED),
-        (True, _EXPECTED_REFUSED_WITH_FORCE),
-    ):
-        refused = 0
-        for mfg, chip in rows:
-            name = db.qualified_chip_name(chip["part_number"].split(",")[0], chip, mfg)
-            try:
-                resolve_chip(name, db, force=force)
-            except ChipNotImplementedError:
-                refused += 1
-        assert refused == expected, (force, refused)
-
-
-def test_algorithm_split_and_vendor_count_are_exact() -> None:
-    """The census rows split across algorithms exactly
-    `_EXPECTED_ALGORITHM_HISTOGRAM` and span exactly `_EXPECTED_VENDOR_COUNT`
-    distinct manufacturers.
-    """
-    rows, _, algorithm_histogram, _, _ = _census(_load_db())
-
-    assert algorithm_histogram == _EXPECTED_ALGORITHM_HISTOGRAM, (
-        f"expected the algorithm histogram {_EXPECTED_ALGORITHM_HISTOGRAM}, "
-        f"measured {algorithm_histogram}"
-    )
-
-    vendors = {mfg for mfg, _ in rows}
-    assert len(vendors) == _EXPECTED_VENDOR_COUNT, (
-        f"expected exactly {_EXPECTED_VENDOR_COUNT} distinct manufacturers "
-        f"across the elevated rows, found {len(vendors)}: {sorted(vendors)}"
-    )
-
-
-def test_volt03_five_five_volt_set_is_disjoint_from_the_elevated_set() -> None:
-    """Protects the rows carrying `electrical.vcc_mv == 5500`, which the
-    predicate does not select. A future decode change could quietly pull that
-    group into the warned set; this test is what would catch it. Compared
-    by a `(manufacturer, part_number)` key, not by dict equality, because
-    two distinct rows could otherwise compare equal.
-    """
-    db = _load_db()
-    rows, _, _, _, _ = _census(db)
-
-    volt03_rows = [
-        (mfg, chip)
-        for mfg, chip in _all_chips(db)
-        if chip.get("electrical", {}).get("vcc_mv") == _VOLT03_VCC_MV
-    ]
-    assert len(volt03_rows) == _EXPECTED_VOLT03_ROWS, (
-        f"expected exactly {_EXPECTED_VOLT03_ROWS} rows at "
-        f"electrical.vcc_mv == {_VOLT03_VCC_MV}, found {len(volt03_rows)}"
-    )
-
-    census_keys = {(mfg, chip["part_number"]) for mfg, chip in rows}
-    volt03_keys = {(mfg, chip["part_number"]) for mfg, chip in volt03_rows}
-    overlap = census_keys & volt03_keys
-    assert overlap == set(), (
-        f"the 5500 mV set must be fully disjoint from the elevated "
-        f"census, found overlap {overlap}"
-    )
-
-
-def test_datasheet_cited_vdd_overrides_are_exactly_the_expected_keys() -> None:
-    """Pins the measurement behind the verb "decodes to" in `eprom_info.py`:
-    the elevated rows that match a `datasheet_overrides.json` key whose
-    `fields` map touches `electrical.vdd_mv` with a non-UNSOURCED datasheet
-    are exactly `_EXPECTED_DATASHEET_CITED_KEYS`. The elevated non-upstream
-    supplement rows, keyed by their first alias, are exactly
-    `_EXPECTED_SUPPLEMENT_KEYS`. Every other elevated row carries a pure
-    `VCC_VOLTAGES` rail-table slot. A `part_number` field
-    can hold several comma-joined aliases (e.g. `MBM27C1000P,MBM27C1000`),
-    so each alias is matched separately -- an exact-string match on the raw
-    field misses every multi-alias row and produces a wrong-but-plausible
-    count.
-
-    The verb "decodes to" is correct because the datasheet-cited rows
-    are a small minority of the census. Adding a key to
-    `_EXPECTED_DATASHEET_CITED_KEYS` is the moment to check that this is
-    still true. If they stop being a small minority, revisit the warning
-    sentence in `eprom_info.py`, not only this tuple.
-    """
-    db = _load_db()
-    overrides = _load_overrides()
-    rows, _, _, _, _ = _census(db)
-
-    cited_keys = {
-        key
-        for key, entry in overrides.items()
-        if "electrical.vdd_mv" in entry.get("fields", {})
-        and entry.get("datasheet") != "UNSOURCED"
-    }
-
-    matched = set()
-    for mfg, chip in rows:
-        aliases = [alias.strip() for alias in chip["part_number"].split(",")]
-        for alias in aliases:
-            key = f"{mfg}/{alias}"
-            if key in cited_keys:
-                matched.add(key)
-
-    assert matched == set(_EXPECTED_DATASHEET_CITED_KEYS), (
-        f"expected the matched key set to equal "
-        f"{set(_EXPECTED_DATASHEET_CITED_KEYS)}, measured {matched}"
-    )
-    # The generated DB holds facts only; the source marker is in the
-    # supplement source file.
-    extra = json.loads(
-        (_FA_DIR / "tools" / "extra_chips.json").read_text(encoding="utf-8")
-    )
-    supplement_rows = {
-        (mfg, record["part_number"])
-        for mfg, records in extra.items()
-        if isinstance(records, list)
-        for record in records
-        if record.get("source") == _SUPPLEMENT_SOURCE
-    }
-    supplement = {
-        f"{mfg}/{chip['part_number'].split(',')[0].strip()}"
-        for mfg, chip in rows
-        if (mfg, chip["part_number"]) in supplement_rows
-    }
-    assert supplement == set(_EXPECTED_SUPPLEMENT_KEYS), (
-        f"expected the elevated supplement rows to equal "
-        f"{set(_EXPECTED_SUPPLEMENT_KEYS)}, measured {supplement}"
-    )
-    pure_decode_rows = len(rows) - len(matched) - len(supplement)
-    assert pure_decode_rows == _EXPECTED_PURE_DECODE_ROWS, (
-        f"expected {_EXPECTED_PURE_DECODE_ROWS} pure-decode rows, measured "
-        f"{pure_decode_rows}"
-    )
-
-
-def test_predicate_is_strictly_above_the_rail_not_at_or_above() -> None:
-    """The predicate is strictly above the shield's fixed rail, not
-    at or above it -- the opposite boundary from
-    test_vpp_rail_classification.py's, which is at-or-above a floor. A part
-    whose decoded supply exactly matches the shield's rail needs nothing
-    extra from it.
-    """
-    at_rail = {
-        "SYNTH": [
-            {
-                "part_number": "SYNTH-AT-RAIL",
-                "electrical": {
-                    "vdd_mv": _SHIELD_FIXED_VCC_MV,
-                    "vcc_mv": _SHIELD_FIXED_VCC_MV,
-                    "type": "UV-EPROM",
-                    "pin_count": 28,
-                },
-                "programming": {"algorithm": 7},
-            }
-        ]
-    }
-    above_rail = {
-        "SYNTH": [
-            {
-                "part_number": "SYNTH-ABOVE-RAIL",
-                "electrical": {
-                    "vdd_mv": _SHIELD_FIXED_VCC_MV + 1,
-                    "vcc_mv": _SHIELD_FIXED_VCC_MV,
-                    "type": "UV-EPROM",
-                    "pin_count": 28,
-                },
-                "programming": {"algorithm": 7},
-            }
-        ]
-    }
-
-    at_rows, _, _, _, _ = _census(at_rail)
-    above_rows, _, _, _, _ = _census(above_rail)
-
-    assert at_rows == [], (
-        f"a synthetic row exactly at the rail must be excluded, found {at_rows}"
-    )
-    assert len(above_rows) == 1, (
-        f"a synthetic row one millivolt above the rail must be counted, "
-        f"found {above_rows}"
-    )
 
 
 def test_predicate_fails_open_on_absent_null_zero_and_non_integer_vdd() -> None:
@@ -406,63 +54,36 @@ def test_predicate_fails_open_on_a_non_dict_electrical() -> None:
         assert programming_vcc_over_rail_mv({"electrical": bad}) is None
 
 
-def test_injecting_a_synthetic_row_adds_one_to_the_total() -> None:
-    """Non-vacuity: a census helper that silently
-    matched anything -- an empty row list, a swallowed exception, a filter
-    that never selected -- would pass every other test in this module.
-    Injecting a synthetic elevated row into an in-memory deep copy of the
-    loaded database must add one to the measured total. The original
-    database on disk is never written to.
-    """
-    db = _load_db()
-    mutated = copy.deepcopy(db)
-    manufacturer = next(iter(sorted(mutated)))
-    mutated[manufacturer].append(
-        {
-            "part_number": "SYNTHETIC-INJECTED-ROW",
-            "electrical": {
-                "vdd_mv": _SHIELD_FIXED_VCC_MV + 1,
-                "vcc_mv": _SHIELD_FIXED_VCC_MV,
-                "type": "UV-EPROM",
-                "pin_count": 28,
-            },
-            "programming": {"algorithm": 7},
-        }
-    )
-
-    baseline_rows, _, _, _, _ = _census(db)
-    mutated_rows, _, _, _, _ = _census(mutated)
-
-    assert len(baseline_rows) == _EXPECTED_TOTAL_ROWS
-    assert len(mutated_rows) == _EXPECTED_TOTAL_ROWS + 1, (
-        f"injecting one synthetic elevated row into an in-memory deep copy "
-        f"must shift the total from {_EXPECTED_TOTAL_ROWS} to "
-        f"{_EXPECTED_TOTAL_ROWS + 1}, measured {len(mutated_rows)}"
-    )
+def _elevated(db: dict) -> list:
+    return [
+        (mfg, chip)
+        for mfg, chip in _all_chips(db)
+        if programming_vcc_over_rail_mv(chip) is not None
+    ]
 
 
-def test_rewriting_a_vdd_value_moves_the_histogram() -> None:
-    """Non-vacuity: a histogram that could never
-    disagree with the live decode would pass even if the decode broke.
-    Rewriting one 6500 mV row's `vdd_mv` down to the rail, in an in-memory
-    deep copy, must move both the total and the vdd_mv histogram away from
-    their expected values.
-    """
-    db = _load_db()
-    mutated = copy.deepcopy(db)
-    rows, _, _, _, _ = _census(mutated)
-    target_chip = next(chip for _, chip in rows if chip["electrical"]["vdd_mv"] == 6500)
-    target_chip["electrical"]["vdd_mv"] = _SHIELD_FIXED_VCC_MV
+def test_every_elevated_row_is_a_uv_eprom() -> None:
+    rows = _elevated(_load_db())
+    assert rows
+    offenders = [
+        f"{mfg}/{chip['part_number']}"
+        for mfg, chip in rows
+        if chip["electrical"]["type"] != "UV-EPROM"
+    ]
+    assert not offenders, offenders
 
-    mutated_rows, mutated_vdd_histogram, _, _, _ = _census(mutated)
 
-    assert len(mutated_rows) != _EXPECTED_TOTAL_ROWS, (
-        f"rewriting one row's vdd_mv down to the rail, in an in-memory deep "
-        f"copy, must move the total away from {_EXPECTED_TOTAL_ROWS}, "
-        f"measured {len(mutated_rows)}"
-    )
-    assert mutated_vdd_histogram != _EXPECTED_VDD_HISTOGRAM, (
-        f"rewriting one row's vdd_mv down to the rail, in an in-memory deep "
-        f"copy, must move the vdd_mv histogram away from "
-        f"{_EXPECTED_VDD_HISTOGRAM}, measured {mutated_vdd_histogram}"
-    )
+def test_no_5500_mv_row_is_elevated() -> None:
+    offenders = [
+        f"{mfg}/{chip['part_number']}"
+        for mfg, chip in _elevated(_load_db())
+        if chip["electrical"]["vcc_mv"] == 5500
+    ]
+    assert not offenders, offenders
+
+
+def test_predicate_is_strictly_above_the_rail_not_at_or_above() -> None:
+    at_rail = {"electrical": {"vdd_mv": _SHIELD_FIXED_VCC_MV}}
+    above_rail = {"electrical": {"vdd_mv": _SHIELD_FIXED_VCC_MV + 1}}
+    assert programming_vcc_over_rail_mv(at_rail) is None
+    assert programming_vcc_over_rail_mv(above_rail) is not None

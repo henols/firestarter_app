@@ -230,3 +230,29 @@ def test_operation_voltages_follow_datasheet_fields(db: EpromDatabase) -> None:
     full["operation-voltages"] = {"erase": 11500}
     out = db.convert_to_programmer(full)
     assert out["operation-voltages"] == {"erase": 11500}
+
+
+_WIRE_KEYS = {
+    "algorithm",
+    "bus-config",
+    "chip-id",
+    "flags",
+    "memory-size",
+    "page-size",
+    "pin-count",
+    "pulse-delay",
+    "vpp_mv",
+}
+
+
+def test_every_row_sends_only_the_known_wire_keys() -> None:
+    """No VCC and no VPP in volts goes to the firmware: only vpp_mv does."""
+    seen: set[str] = set()
+    for manufacturer, chips in REAL_DB.proms.items():
+        for chip in chips:
+            wire = REAL_DB.convert_to_programmer(
+                REAL_DB.map_chip_record(chip, manufacturer)
+            )
+            assert set(wire) <= _WIRE_KEYS, (chip["part_number"], sorted(wire))
+            seen |= set(wire)
+    assert seen == _WIRE_KEYS

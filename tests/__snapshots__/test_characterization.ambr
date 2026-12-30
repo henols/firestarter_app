@@ -732,7 +732,7 @@
   | AM29F002NBT,AM29F00…| AMD              |   32 | 0x01B0     | Flash/EEPROM| -    |
   | AM29F010,AM29F010B  | AMD              |   32 | 0x0120     | Flash/EEPROM| -    |
   | AM29F040,AM29F040B  | AMD              |   32 | 0x01A4     | Flash/EEPROM| -    |
-  | A27020              | AMIC             |   32 | 0x3764     | UV-EPROM    | 12.0v|
+  | A27020              | AMIC             |   32 | 0x3764     | UV-EPROM    | 12.2v|
   | A276308             | AMIC             |   28 | 0x373D     | UV-EPROM    | 13.0v|
   | A276308A            | AMIC             |   28 | 0x372C     | UV-EPROM    | 13.0v|
   | A278308             | AMIC             |   28 | 0x3761     | UV-EPROM    | 13.0v|
@@ -811,7 +811,7 @@
   | AT29C020            | ATMEL            |   32 | 0x1FDA     | Flash/EEPROM| -    |
   | AT29C040            | ATMEL            |   32 | 0x1F5B     | Flash/EEPROM| -    |
   | AT29C040A           | ATMEL            |   32 | 0x1FA4     | Flash/EEPROM| -    |
-  | AT29LV256           | ATMEL            |   28 | 0x1FDC     | Flash/EEPROM| -    |
+  | AT29LV256           | ATMEL            |   28 | 0x1FBC     | Flash/EEPROM| -    |
   | AT29LV512           | ATMEL            |   32 | 0x1F3D     | Flash/EEPROM| -    |
   | AT49BV001,AT49BV001…| ATMEL            |   32 | 0x1F05     | Flash/EEPROM| -    |
   | AT49BV001AN,AT49BV0…| ATMEL            |   32 | 0x1F05     | Flash/EEPROM| -    |
@@ -878,7 +878,7 @@
   | PM39F010            | CHINGIS          |   32 | 0x9D1C     | Flash/EEPROM| -    |
   | PM39F020            | CHINGIS          |   32 | 0x9D4D     | Flash/EEPROM| -    |
   | PM39F040            | CHINGIS          |   32 | 0x9D4E     | Flash/EEPROM| -    |
-  | CY27C010,CY27H010   | CYPRESS          |   32 | 0x341D     | UV-EPROM    | 12.0v|
+  | CY27C010,CY27H010   | CYPRESS          |   32 | 0x341D     | UV-EPROM    | 12.5v|
   | CY27C020            | CYPRESS          |   32 |            | UV-EPROM    | 12.0v|
   | CY27C040            | CYPRESS          |   32 |            | UV-EPROM    | 12.0v|
   | CY27C128            | CYPRESS          |   28 |            | UV-EPROM    | 13.0v|
@@ -911,7 +911,7 @@
   | DPV27C256           | DENSE-PAC        |   28 |            | UV-EPROM    | 12.0v|
   | DPV27C512           | DENSE-PAC        |   28 |            | UV-EPROM    | 12.0v|
   | F49B002UA           | EFST             |   32 | 0x8C00     | Flash/EEPROM| -    |
-  | EN27C010            | EON              |   32 | 0x1C01     | UV-EPROM    | 12.0v|
+  | EN27C010            | EON              |   32 | 0x1C01     | UV-EPROM    | 12.8v|
   | EN27C512            | EON              |   28 | 0x1C83     | UV-EPROM    | 12.0v|
   | EN29F002AB,EN29F00…*| EON              |   32 |            | Flash/EEPROM| -    |
   | EN29F002ANT,EN29F0…*| EON              |   32 |            | Flash/EEPROM| -    |
@@ -926,8 +926,8 @@
   | XLE28C64A,XLS28C64A | EXEL             |   28 |            | EEPROM      | -    |
   | XLE28C64B,XLS28C64B | EXEL             |   28 |            | EEPROM      | -    |
   | XLE28C256,XLS28C256 | EXEL             |   28 |            | EEPROM      | -    |
-  | FM27C010            | FAIRCHILD        |   32 | 0x8F86     | UV-EPROM    | 12.0v|
-  | FM27C040            | FAIRCHILD        |   32 | 0x8F08     | UV-EPROM    | 12.0v|
+  | FM27C010            | FAIRCHILD        |   32 | 0x8F86     | UV-EPROM    | 12.8v|
+  | FM27C040            | FAIRCHILD        |   32 | 0x8F08     | UV-EPROM    | 12.8v|
   | FM27C256,NM27C256,N…| FAIRCHILD        |   28 | 0x8F04     | UV-EPROM    | 13.0v|
   | FM27C512,NM27C512,N…| FAIRCHILD        |   28 | 0x8F85     | UV-EPROM    | 13.0v|
   | NM27C010,NM27LC010,…| FAIRCHILD        |   32 | 0x8F86     | UV-EPROM    | 13.0v|
@@ -967,21 +967,21 @@
   | HN27128AG,HN27128AP | HITACHI          |   28 | 0x070D     | UV-EPROM    | 13.0v|
   | HN27256G,HN27256P   | HITACHI          |   28 | 0x0710     | UV-EPROM    | 13.0v|
   | HN27512G,HN27512P   | HITACHI          |   28 | 0x0794     | UV-EPROM    | 13.0v|
-  | HN27C101AG,HN27C101…| HITACHI          |   32 | 0x0738     | UV-EPROM    | 13.0v|
+  | HN27C101AG,HN27C101…| HITACHI          |   32 | 0x0738     | UV-EPROM    | 12.5v|
   | HN27C301AG,HN27C301…| HITACHI          |   32 | 0x07B9     | UV-EPROM    | 12.5v|
   | HN27C301G           | HITACHI          |   32 |            | UV-EPROM    | 12.5v|
   | HN27C256AG,HN27C256…| HITACHI          |   28 | 0x0731     | UV-EPROM    | 13.0v|
   | HN27C256G           | HITACHI          |   28 | 0x07B0     | UV-EPROM    | 13.0v|
-  | HN27C4001G          | HITACHI          |   32 | 0x0720     | UV-EPROM    | 13.0v|
+  | HN27C4001G          | HITACHI          |   32 | 0x0720     | UV-EPROM    | 12.5v|
   | HN27C512G           | HITACHI          |   28 | 0x9785     | UV-EPROM    | 13.0v|
   | HN27C64G            | HITACHI          |   28 |            | UV-EPROM    | 18.0v|
   | HN27C64FP           | HITACHI          |   28 | 0x0115     | UV-EPROM    | 18.0v|
   | HN28F101P,HN28F101FP| HITACHI          |   32 | 0x0719     | Flash/EEPROM| 12.0v|
   | HN58C256AP          | HITACHI          |   28 |            | EEPROM      | -    |
   | HN482764,HN482764-3…| HITACHI          |   28 |            | UV-EPROM    | 21.0v|
-  | HT27C010            | HOLTEK           |   32 |            | UV-EPROM    | 12.0v|
-  | HT27C020            | HOLTEK           |   32 |            | UV-EPROM    | 12.0v|
-  | HT27C040            | HOLTEK           |   32 |            | UV-EPROM    | 12.0v|
+  | HT27C010            | HOLTEK           |   32 |            | UV-EPROM    | 12.5v|
+  | HT27C020            | HOLTEK           |   32 |            | UV-EPROM    | 12.5v|
+  | HT27C040            | HOLTEK           |   32 |            | UV-EPROM    | 12.5v|
   | HT27C512            | HOLTEK           |   28 |            | UV-EPROM    | 12.0v|
   | HT27LC010           | HOLTEK           |   32 |            | UV-EPROM    | 12.0v|
   | HT27LC020           | HOLTEK           |   32 |            | UV-EPROM    | 12.0v|
@@ -1020,20 +1020,20 @@
   | P27256              | INTEL            |   28 | 0x8804     | UV-EPROM    | 12.0v|
   | 27512               | INTEL            |   28 | 0x890D     | UV-EPROM    | 12.0v|
   | 27C010,27C010A*     | INTEL            |   32 | 0x8935     | UV-EPROM    | 12.0v|
-  | 27C020              | INTEL            |   32 | 0x8934     | UV-EPROM    | 12.0v|
-  | 27C040*             | INTEL            |   32 | 0x893D     | UV-EPROM    | 12.0v|
+  | 27C020              | INTEL            |   32 | 0x8934     | UV-EPROM    | 12.8v|
+  | 27C040*             | INTEL            |   32 | 0x893D     | UV-EPROM    | 12.8v|
   | 27C128*             | INTEL            |   28 | 0x8983     | UV-EPROM    | 12.0v|
   | 27C256*             | INTEL            |   28 | 0x898C     | UV-EPROM    | 12.0v|
   | 27C512*             | INTEL            |   28 | 0x89FD     | UV-EPROM    | 12.0v|
   | 87C257              | INTEL            |   28 | 0x8924     | UV-EPROM    | 13.0v|
-  | M28F256*            | INTEL            |   32 | 0x89B2     | Flash/EEPROM| 12.0v|
+  | M28F256*            | INTEL            |   32 | 0x89B2     | Flash/EEPROM| 12.8v|
   | P28F001BX-T         | INTEL            |   32 | 0x8994     | Flash/EEPROM| 12.0v|
   | P28F001BX-B         | INTEL            |   32 | 0x8995     | Flash/EEPROM| 12.0v|
   | P28F256A            | INTEL            |   32 | 0x89B9     | Flash/EEPROM| 12.0v|
   | P28F512             | INTEL            |   32 | 0x89B8     | Flash/EEPROM| 12.0v|
   | P28F010             | INTEL            |   32 | 0x89B4     | Flash/EEPROM| 12.0v|
   | P28F020             | INTEL            |   32 | 0x89BD     | Flash/EEPROM| 12.0v|
-  | IS27C010,IS27HC010  | ISSI             |   32 | 0xD50E     | UV-EPROM    | 12.0v|
+  | IS27C010,IS27HC010  | ISSI             |   32 | 0xD50E     | UV-EPROM    | 12.8v|
   | IS27C020,IS27HC020  | ISSI             |   32 | 0xD597     | UV-EPROM    | 12.0v|
   | IS27C256,IS27HC256  | ISSI             |   28 | 0xD510     | UV-EPROM    | 12.0v|
   | IS27C512,IS27HC512  | ISSI             |   28 | 0xD591     | UV-EPROM    | 12.0v|
@@ -1049,7 +1049,7 @@
   | LST28001            | LINKSMART        |   32 | 0x4001     | Flash/EEPROM| -    |
   | LST28002            | LINKSMART        |   32 | 0x4002     | Flash/EEPROM| -    |
   | LST28004            | LINKSMART        |   32 | 0x4003     | Flash/EEPROM| -    |
-  | MX26C1000           | MACRONIX(MXIC)   |   32 | 0xC2D2     | EEPROM      | 12.0v|
+  | MX26C1000           | MACRONIX(MXIC)   |   32 | 0xC2D2     | EEPROM      | 12.8v|
   | MX26C2000           | MACRONIX(MXIC)   |   32 | 0xC2C3     | EEPROM      | 12.0v|
   | MX26C4000           | MACRONIX(MXIC)   |   32 | 0xC2C0     | EEPROM      | 12.0v|
   | MX26LV004B          | MACRONIX(MXIC)   |   32 | 0xC2B6     | Flash/EEPROM| -    |
@@ -1117,7 +1117,7 @@
   | M5M27C101K          | MITSUBISHI       |   32 | 0x1C83     | UV-EPROM    | 12.5v|
   | M5M27C128           | MITSUBISHI       |   28 |            | UV-EPROM    | 18.0v|
   | M5M27C256K          | MITSUBISHI       |   28 |            | UV-EPROM    | 12.0v|
-  | M5M28F101,M5M28F101A| MITSUBISHI       |   32 | 0x1CD0     | Flash/EEPROM| 12.0v|
+  | M5M28F101           | MITSUBISHI       |   32 | 0x1CD0     | Flash/EEPROM| 12.0v|
   | M5L2764K,M5L2764K-2 | MITSUBISHI       |   28 |            | UV-EPROM    | 21.0v|
   | V29C31001B          | MOSEL VITELIC    |   32 |            | Flash/EEPROM| -    |
   | V29C31001T          | MOSEL VITELIC    |   32 |            | Flash/EEPROM| -    |
@@ -1138,11 +1138,11 @@
   | UPD27256            | NEC              |   28 |            | UV-EPROM    | 21.0v|
   | UPD27512            | NEC              |   28 |            | UV-EPROM    | 12.0v|
   | UPD2764,UPD2764C,UP…| NEC              |   28 |            | UV-EPROM    | 18.0v|
-  | UPD27C1001A         | NEC              |   32 |            | UV-EPROM    | 12.0v|
+  | UPD27C1001A         | NEC              |   32 |            | UV-EPROM    | 12.5v|
   | UPD27C128           | NEC              |   28 |            | UV-EPROM    | 12.0v|
-  | UPD27C2001          | NEC              |   32 |            | UV-EPROM    | 12.0v|
+  | UPD27C2001          | NEC              |   32 |            | UV-EPROM    | 12.5v|
   | UPD27C256A          | NEC              |   28 |            | UV-EPROM    | 12.0v|
-  | UPD27C4001          | NEC              |   32 |            | UV-EPROM    | 12.0v|
+  | UPD27C4001          | NEC              |   32 |            | UV-EPROM    | 12.5v|
   | UPD27C512           | NEC              |   28 |            | UV-EPROM    | 12.0v|
   | UPD27C8001          | NEC              |   32 |            | UV-EPROM    | 12.0v|
   | UPD28C04            | NEC              |   24 |            | EEPROM      | -    |
@@ -1169,8 +1169,8 @@
   | NMC27C16B           | NSC              |   24 |            | UV-EPROM    | 13.0v|
   | NMC27C16Q           | NSC              |   24 |            | UV-EPROM    | 18.0v|
   | NMC27C32B*          | NSC              |   24 |            | UV-EPROM    | 12.0v|
-  | MSM27C201           | OKI              |   32 |            | UV-EPROM    | 12.0v|
-  | MSM27C401           | OKI              |   32 |            | UV-EPROM    | 12.0v|
+  | MSM27C201           | OKI              |   32 |            | UV-EPROM    | 11.5v|
+  | MSM27C401           | OKI              |   32 |            | UV-EPROM    | 11.5v|
   | MSM27C512           | OKI              |   28 |            | UV-EPROM    | 12.0v|
   | MSM27C1000          | OKI              |   32 |            | UV-EPROM    | 12.5v|
   | MSM27C2000          | OKI              |   32 | 0xAE89     | UV-EPROM    | 12.5v|
@@ -1186,7 +1186,7 @@
   | PM39F020            | PMC              |   32 | 0x9D4D     | Flash/EEPROM| -    |
   | PM39F040            | PMC              |   32 | 0x9D4E     | Flash/EEPROM| -    |
   | PT28C010            | PTC              |   32 |            | EEPROM      | 12.0v|
-  | PT28C020            | PTC              |   32 |            | EEPROM      | 12.0v|
+  | PT28C020            | PTC              |   32 |            | UV-EPROM    | 12.8v|
   | PT28C040            | PTC              |   32 |            | EEPROM      | 12.0v|
   | FM1208              | RAMTRON          |   24 |            | SRAM        | -    |
   | FM1608              | RAMTRON          |   28 |            | SRAM        | -    |
@@ -1217,7 +1217,6 @@
   | M28C64,M28C64A      | SGS-THOMSON      |   28 |            | EEPROM      | -    |
   | M28C64-xxW          | SGS-THOMSON      |   28 |            | EEPROM      | -    |
   | M28F101             | SGS-THOMSON      |   32 | 0x2007     | Flash/EEPROM| 12.0v|
-  | M28F201             | SGS-THOMSON      |   32 | 0x20F4     | Flash/EEPROM| 12.0v|
   | M28F256*            | SGS-THOMSON      |   32 | 0x20A8     | Flash/EEPROM| 12.0v|
   | M28F512,M28F512B,M2…| SGS-THOMSON      |   32 | 0x2002     | Flash/EEPROM| 12.0v|
   | M29F002B,M29F002BB  | SGS-THOMSON      |   32 | 0x2034     | Flash/EEPROM| -    |
@@ -1310,7 +1309,6 @@
   | M28C64,M28C64A      | ST               |   28 |            | EEPROM      | -    |
   | M28C64-xxW          | ST               |   28 |            | EEPROM      | -    |
   | M28F101             | ST               |   32 | 0x2007     | Flash/EEPROM| 12.0v|
-  | M28F201             | ST               |   32 | 0x20F4     | Flash/EEPROM| 12.0v|
   | M28F256*            | ST               |   32 | 0x20A8     | Flash/EEPROM| 12.0v|
   | M28F512,M28F512B,M2…| ST               |   32 | 0x2002     | Flash/EEPROM| 12.0v|
   | M28LV64             | ST               |   28 |            | EEPROM      | -    |
@@ -1369,13 +1367,12 @@
   | TMS2716             | TI               |   24 |            | UV-EPROM    | 18.0v|
   | TMS2732A            | TI               |   24 |            | UV-EPROM    | 18.0v|
   | TMS2764             | TI               |   28 |            | UV-EPROM    | 18.0v|
-  | TMS27C010           | TI               |   32 | 0x9746     | UV-EPROM    | 12.0v|
+  | TMS27C010           | TI               |   32 | 0x9746     | UV-EPROM    | 12.5v|
   | TMS27C010A,TMS27PC0…| TI               |   32 | 0x97D6     | UV-EPROM    | 13.0v|
   | TMS27C020,TMS27PC020| TI               |   32 | 0x9732     | UV-EPROM    | 13.0v|
   | TMS27C040,TMS27PC040| TI               |   32 | 0x9750     | UV-EPROM    | 13.0v|
   | TMS27C64,TMS27PC64  | TI               |   28 | 0x9707     | UV-EPROM    | 13.0v|
-  | TMS28F010,TMS28F010…| TI               |   32 | 0x89B4     | Flash/EEPROM| 12.0v|
-  | TMS28F020           | TI               |   32 | 0x89BD     | Flash/EEPROM| 12.0v|
+  | TMS28F010,TMS28F010A| TI               |   32 | 0x89B4     | Flash/EEPROM| 12.0v|
   | TMS87C257           | TI               |   28 | 0x97C2     | UV-EPROM    | 13.0v|
   | BQ4010YMA(RW)       | TI               |   28 |            | SRAM        | -    |
   | BQ4010YMA(TEST)     | TI               |   28 |            | SRAM        | -    |
@@ -1425,7 +1422,7 @@
   | W24512              | WINBOND          |   32 |            | SRAM        | -    |
   | W2464,W2465         | WINBOND          |   28 |            | SRAM        | -    |
   | WS27C010F           | WSI              |   32 |            | UV-EPROM    | 13.0v|
-  | WS27C010L           | WSI              |   32 | 0x23C1     | UV-EPROM    | 13.0v|
+  | WS27C010L           | WSI              |   32 | 0x23C1     | UV-EPROM    | 12.8v|
   | WS27C128F           | WSI              |   28 | 0x23A8     | UV-EPROM    | 13.0v|
   | WS27C256L           | WSI              |   28 | 0x23C0     | UV-EPROM    | 12.0v|
   | WS27C512F,WS27C512L | WSI              |   28 |            | UV-EPROM    | 12.0v|

@@ -35,6 +35,7 @@ from unittest.mock import Mock, patch
 import pytest
 from click.testing import CliRunner
 
+from firestarter.chip_resolver import resolve_chip
 from firestarter.chip_test import (
     OP_WRITE,
     SDP_HOLD_HELD,
@@ -50,6 +51,7 @@ from firestarter.cli_handlers import (
 )
 from firestarter.config import get_config_dir
 from firestarter.constants import FLAG_SKIP_SDP_UNLOCK
+from firestarter.database import EpromDatabase
 from firestarter.diagnostic_report import NOT_REPORTED
 from firestarter.eprom_operations import EpromOperator
 from firestarter.exceptions import (
@@ -615,7 +617,8 @@ def test_a_clean_run_saves_a_populated_chip_id_actual_equal_to_expected(
     table."""
     chip = "w27c020"
     operator = make_clean_operator()
-    operator.check_eprom_id.return_value = (True, 55941)
+    chip_id = resolve_chip(chip, db=EpromDatabase(skip_local_override=True))["chip-id"]
+    operator.check_eprom_id.return_value = (True, chip_id)
     app = make_app_context(
         eprom_operator=operator, hardware_manager=make_hardware_manager()
     )
