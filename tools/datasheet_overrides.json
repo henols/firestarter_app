@@ -272,6 +272,13 @@
       }
     }
   },
+  "SGS-THOMSON/ETC2732": {
+    "datasheet": "datasheets/Memory_Datasheets/30/ETC2732.pdf",
+    "note": "Page 8's AC programming characteristics give tPW CE Pulse Width during Programming 45 min, 50 typ, 55 max ms. Page 5's Programming text programs each address with one 50 ms active-low TTL program pulse on CE, and gives the maximum program pulse width as 55 ms.",
+    "fields": {
+      "programming.pulse_duration_us": { "was": 1000, "is": 50000 }
+    }
+  },
   "SGS-THOMSON/M2716": {
     "datasheet": "UNSOURCED",
     "note": "Value 25000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, which sourced this figure from an Intel datasheet for the Intel NMOS 2716 and applied it to this SGS-THOMSON row with no SGS-THOMSON-specific datasheet backing it. No SGS-THOMSON datasheet for this part is vendored in this repository. Closed by: SGS-THOMSON's own datasheet for ETC2716/M2716, vendored and git-tracked under datasheets/.",
@@ -298,6 +305,13 @@
     "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the M28C64-xxW, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No SGS-THOMSON datasheet for the M28C64-xxW is vendored in this repository. Closed by: SGS-THOMSON's own datasheet for the M28C64-xxW, vendored and git-tracked under datasheets/.",
     "fields": {
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
+    }
+  },
+  "ST/ETC2732": {
+    "datasheet": "datasheets/Memory_Datasheets/30/ETC2732.pdf",
+    "note": "Page 8's AC programming characteristics give tPW CE Pulse Width during Programming 45 min, 50 typ, 55 max ms. Page 5's Programming text programs each address with one 50 ms active-low TTL program pulse on CE, and gives the maximum program pulse width as 55 ms.",
+    "fields": {
+      "programming.pulse_duration_us": { "was": 1000, "is": 50000 }
     }
   },
   "ST/M2716": {
@@ -333,6 +347,14 @@
     "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. This part is a low-voltage (LV) EEPROM, so this entry makes no claim that 5 V is right for it -- only that 1.8 V is not credible for a low-voltage part either, and that the 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No ST datasheet for the M28LV64 is vendored in this repository. Closed by: ST's own datasheet for the M28LV64, vendored and git-tracked under datasheets/.",
     "fields": {
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
+    }
+  },
+  "TI/TMS2732A": {
+    "datasheet": "datasheets/Memory_Datasheets/30/TMS2732A.pdf",
+    "note": "Page 5's switching characteristics for programming give tw(E) E pulse duration 9 min, 10 nom, 11 max ms, and page 2's programming text applies one 10 ms pulse on E for each location. Page 4's recommended operating conditions give Vpp 21 V for programming, and its note 2 says that during programming Vpp must be maintained at 21 V (+/-0.5 V). Page 2 says that a voltage above 22 V on G/Vpp can damage the part.",
+    "fields": {
+      "programming.pulse_duration_us": { "was": 1000, "is": 10000 },
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 }
     }
   },
   "WINBOND/W27E257": {

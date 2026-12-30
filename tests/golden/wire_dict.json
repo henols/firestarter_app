@@ -15562,7 +15562,7 @@
       "flags": 0,
       "memory-size": 4096,
       "pin-count": 24,
-      "pulse-delay": 1000,
+      "pulse-delay": 50000,
       "vpp_mv": 18000
     },
     "SGS-THOMSON|M23C1001|2": {
@@ -18485,7 +18485,7 @@
       "flags": 0,
       "memory-size": 4096,
       "pin-count": 24,
-      "pulse-delay": 1000,
+      "pulse-delay": 50000,
       "vpp_mv": 18000
     },
     "ST|M27128A|2": {
@@ -21324,8 +21324,8 @@
       "flags": 0,
       "memory-size": 4096,
       "pin-count": 24,
-      "pulse-delay": 1000,
-      "vpp_mv": 18000
+      "pulse-delay": 10000,
+      "vpp_mv": 21000
     },
     "TI|TMS2764|5": {
       "algorithm": 7,

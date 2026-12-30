@@ -1365,7 +1365,7 @@
   | SMJ27C256,TMS27C256…| TI               |   28 | 0x9704     | UV-EPROM    | 13.0v|
   | SMJ27C512,TMS27C512…| TI               |   28 | 0x9785     | UV-EPROM    | 13.0v|
   | TMS2716             | TI               |   24 |            | UV-EPROM    | 18.0v|
-  | TMS2732A            | TI               |   24 |            | UV-EPROM    | 18.0v|
+  | TMS2732A            | TI               |   24 |            | UV-EPROM    | 21.0v|
   | TMS2764             | TI               |   28 |            | UV-EPROM    | 18.0v|
   | TMS27C010           | TI               |   32 | 0x9746     | UV-EPROM    | 12.0v|
   | TMS27C010A,TMS27PC0…| TI               |   32 | 0x97D6     | UV-EPROM    | 13.0v|
