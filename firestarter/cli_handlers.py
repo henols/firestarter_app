@@ -74,6 +74,7 @@ from firestarter.constants import (
     FIXED_VREFINT_MV,
     FLAG_CHIP_ENABLE,
     FLAG_OUTPUT_ENABLE,
+    SUPPLY_OVERRIDE_KEY,
 )
 from firestarter.database import EpromDatabase, strip_mode
 from firestarter.diagnostic_report import (
@@ -208,6 +209,14 @@ _BOARD_CHOICES: list[str] = available_boards(_ALL_BOARDS)
 _PRE_CHANNEL_ENABLED: bool = is_prerelease_build()
 
 
+def _force_hint() -> str:
+    """The --force hint for the running command, or "" when it has no --force."""
+    ctx = click.get_current_context(silent=True)
+    if ctx is None or not any(p.name == "force" for p in ctx.command.params):
+        return ""
+    return " Use --force to run it anyway."
+
+
 def map_typed_errors(f: Callable[..., Any] | None = None, *, exit_code: int = 1) -> Any:
     """Map service-layer typed exceptions to ClickException + stable exit codes.
 
@@ -237,7 +246,6 @@ def map_typed_errors(f: Callable[..., Any] | None = None, *, exit_code: int = 1)
             PageSizeUnavailableError,
             PageAlignmentError,
             NegativeStartAddressError,
-            SupplyVoltageRefusedError,
         ) as e:
             # These messages are already the operator-facing text: the chip
             # status reason, the USB loader instructions, or a host-voiced refusal.
@@ -245,6 +253,8 @@ def map_typed_errors(f: Callable[..., Any] | None = None, *, exit_code: int = 1)
             # prefix them ("Programmer error: " would read as a hardware
             # fault).
             raise fail(str(e)) from e
+        except SupplyVoltageRefusedError as e:
+            raise fail(f"{e}{_force_hint()}") from e
         except FirmwareFrameVersionError as e:
             raise fail(f"Command frame version mismatch: {e}") from e
         except FirmwareOutdatedError as e:
@@ -2027,10 +2037,10 @@ if _DEV_TOOLS_ENABLED:
         "--force",
         is_flag=True,
         help=(
-            "Proceed past a table refusal anyway. The result is an "
-            "unadjudicated probe, never a state claim -- and this never sets "
-            "a wire-visible flag: the table refusal it bypasses is a "
-            "host-side decision only."
+            "Proceed past a table refusal or a supply mismatch anyway. The "
+            "result is an unadjudicated probe, never a state claim -- and "
+            "this never sets a wire-visible flag: both refusals it bypasses "
+            "are host-side decisions only."
         ),
     )
     @click.pass_obj
@@ -2068,6 +2078,8 @@ if _DEV_TOOLS_ENABLED:
         # fed the predicate above; resolve_chip() is what the firmware
         # operation itself needs.
         eprom_data = resolve_chip(eprom, db=app.db)
+        if force:
+            eprom_data[SUPPLY_OVERRIDE_KEY] = True
         try:
             _accepted, payload = app.eprom_operator.read_protection_status(
                 eprom, eprom_data, operation_flags=_build_op_flags()

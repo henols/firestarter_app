@@ -38,6 +38,7 @@ from firestarter.constants import (
     REVISION_0,
     REVISION_1,
     REVISION_2_1,
+    SUPPLY_OVERRIDE_KEY,
 )
 from firestarter.exceptions import (
     FirmwareFrameVersionError,
@@ -826,8 +827,10 @@ class SerialCommunicator:
 
         Compares the chip's operating VCC (`CHIP_VCC_KEY`) with the supply the
         firmware measured. A command without a chip VCC is not checked. With
-        no reading in the ack a 5 V supply is assumed. `FLAG_FORCE` turns a
-        refusal into a warning.
+        no reading in the ack a 5 V supply is assumed. `FLAG_FORCE` or a true
+        `SUPPLY_OVERRIDE_KEY` turns a refusal into a warning. The refusal text
+        names no override: each caller has its own (the CLI adds the hint for
+        a command that has --force).
         """
         chip_mv = command_to_send.get(CHIP_VCC_KEY)
         if not chip_mv:
@@ -854,14 +857,16 @@ class SerialCommunicator:
             )
 
         problem = f"The chip's operating VCC is {chip_mv / 1000:g}V, but {supply_text}."
-        if command_to_send.get("flags", 0) & FLAG_FORCE:
+        if command_to_send.get("flags", 0) & FLAG_FORCE or command_to_send.get(
+            SUPPLY_OVERRIDE_KEY
+        ):
             logger.warning(
                 f"{problem} Running it anyway (--force). The wrong supply can "
                 f"damage the chip."
             )
             return
         raise SupplyVoltageRefusedError(
-            f"{problem} Use --force to run it anyway.",
+            problem,
             chip_mv=chip_mv,
             supply_mv=supply_mv,
         )

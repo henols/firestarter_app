@@ -2341,6 +2341,10 @@ class EpromOperator:
             logger.debug(f"Using {eprom_name.upper()}'s pin map")
             is_ok, _ = self.comm.expect_ack()
             return is_ok  # True if RURP acknowledged end, False otherwise
+        except SupplyVoltageRefusedError:
+            # A refusal for the operator, not a transport failure: the caller
+            # shows its text.
+            raise
         except (SerialError, SerialTimeoutError) as e:
             logger.error(f"Error during dev_set_address_mode: {e}")
             return False

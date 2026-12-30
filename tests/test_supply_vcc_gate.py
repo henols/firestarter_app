@@ -22,11 +22,17 @@ from click.testing import CliRunner
 
 from firestarter.chip_resolver import resolve_chip
 from firestarter.cli_handlers import cli
+from firestarter.command_codec import encode_command
 from firestarter.config import ConfigManager
-from firestarter.constants import CHIP_VCC_KEY, FLAG_FORCE
+from firestarter.constants import (
+    CHIP_VCC_KEY,
+    FLAG_FORCE,
+    HOST_ONLY_KEYS,
+    SUPPLY_OVERRIDE_KEY,
+)
 from firestarter.database import EpromDatabase
 from firestarter.eprom_operations import EpromOperator
-from firestarter.exceptions import SupplyVoltageRefusedError
+from firestarter.exceptions import ProgrammerNotFoundError, SupplyVoltageRefusedError
 from firestarter.serial_comm import SerialCommunicator
 
 from .conftest import AnsweringSerial, make_app_context, port_opens
@@ -85,7 +91,8 @@ def test_a_mismatched_supply_is_refused(chip_mv, supply_mv, text):
     message = str(exc_info.value)
     assert f"operating VCC is {chip_mv / 1000:g}V" in message
     assert text in message
-    assert "--force" in message
+    # The override is the caller's: the CLI adds the hint per command.
+    assert "--force" not in message
     assert exc_info.value.chip_mv == chip_mv
     assert exc_info.value.supply_mv == supply_mv
 
@@ -96,6 +103,20 @@ def test_force_turns_the_refusal_into_a_warning(chip_mv, supply_mv, caplog):
         _validate(_cmd(chip_mv, flags=FLAG_FORCE), supply_mv)
     assert "--force" in caplog.text
     assert "can damage the chip" in caplog.text
+
+
+def test_the_override_key_turns_the_refusal_into_a_warning(caplog):
+    command = {**_cmd(5000), SUPPLY_OVERRIDE_KEY: True}
+    with caplog.at_level(logging.WARNING):
+        _validate(command, 3301)
+    assert "can damage the chip" in caplog.text
+
+
+def test_the_encoder_drops_the_host_only_supply_keys(db):
+    command = resolve_chip("W27C512", db=db)
+    command.update({"cmd": 1, "flags": 0, SUPPLY_OVERRIDE_KEY: True})
+    plain = {k: v for k, v in command.items() if k not in HOST_ONLY_KEYS}
+    assert encode_command(command) == encode_command(plain)
 
 
 @pytest.mark.parametrize("command", [_cmd(None), _cmd(0), {"state": 13}])
@@ -192,3 +213,52 @@ def test_cli_read_shows_the_refusal(tmp_path):
     assert "--force" in result.output
     assert "Communication error" not in result.output
     assert "Traceback (most recent call last)" not in result.output
+
+
+def _connect_on(supply_mv: int, seen: list):
+    """A find_and_connect that runs the real supply gate on `supply_mv`, then
+    finds no programmer."""
+
+    def _connect(command_dict, config, **_kwargs):
+        seen.append(dict(command_dict))
+        SerialCommunicator._validate_supply_vcc(command_dict, supply_mv)
+        raise ProgrammerNotFoundError("no programmer")
+
+    return _connect
+
+
+def _invoke(args: list[str], supply_mv: int, seen: list):
+    app = make_app_context(eprom_operator=EpromOperator(ConfigManager()))
+    with patch(
+        "firestarter.serial_comm.SerialCommunicator.find_and_connect",
+        side_effect=_connect_on(supply_mv, seen),
+    ):
+        return CliRunner().invoke(cli, args, obj=app)
+
+
+def test_cli_dev_addr_shows_the_refusal_without_a_force_hint():
+    result = _invoke(["dev", "addr", "W27C512", "0x100"], 3301, [])
+    assert result.exit_code == 1, result.output
+    assert "operating VCC is 5V" in result.output
+    assert "the programmer supplies 3.30V" in result.output
+    assert "--force" not in result.output
+    assert "Traceback (most recent call last)" not in result.output
+
+
+def test_cli_lock_status_shows_the_refusal_with_a_force_hint():
+    result = _invoke(["dev", "lock-status", "AM29F010"], 3301, [])
+    assert result.exit_code == 1, result.output
+    assert "the programmer supplies 3.30V" in result.output
+    assert "Use --force to run it anyway." in result.output
+
+
+def test_cli_lock_status_force_clears_the_supply_gate_off_the_wire(caplog):
+    seen: list = []
+    with caplog.at_level(logging.WARNING):
+        result = _invoke(["dev", "lock-status", "AM29F010", "--force"], 3301, seen)
+    assert "SupplyVoltageRefusedError" not in repr(result.exception)
+    assert "the programmer supplies 3.30V" not in result.output
+    assert "can damage the chip" in caplog.text
+    (command,) = seen
+    assert command[SUPPLY_OVERRIDE_KEY] is True
+    assert not command["flags"] & FLAG_FORCE
