@@ -22,6 +22,7 @@ from click.testing import CliRunner
 
 from firestarter.chip_resolver import resolve_chip
 from firestarter.cli_handlers import _canonical_part_number, _complete_eprom, cli
+from firestarter.command_frame import KEY_PULSE_DELAY
 from firestarter.eprom_info import print_eprom_list_table
 from firestarter.eprom_operations import EpromOperator
 from firestarter.exceptions import AmbiguousChipNameError
@@ -129,6 +130,15 @@ def test_an_ambiguous_name_is_refused_and_each_choice_named(name):
 @pytest.mark.parametrize("name", ["W27C512", "M2732A@ST", "DS1220(TEST)"])
 def test_a_name_that_selects_one_programming_is_accepted(name):
     assert resolve_chip(name, db=REAL_DB)
+
+
+@pytest.mark.parametrize(
+    ("name", "pulse_us"), [("NM27C020", 50), ("NM27LV020", 100), ("NM27P020", 100)]
+)
+def test_a_split_row_leaves_each_bare_name_one_programming(name, pulse_us):
+    """The NM27C020 leaves the FAIRCHILD row it shared with the NM27LV020 and
+    the NM27P020, so each bare name selects one programming and is accepted."""
+    assert resolve_chip(name, db=REAL_DB)[KEY_PULSE_DELAY] == pulse_us
 
 
 def _invoke(args):
