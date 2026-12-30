@@ -7201,8 +7201,8 @@
         "size_bytes": 262144,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vdd_mv": 6250,
+        "vpp_mv": 12750
       },
       "part_number": "27C020",
       "pinout": "DIP32_27C020",
@@ -7222,8 +7222,8 @@
         "size_bytes": 524288,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vdd_mv": 6250,
+        "vpp_mv": 12750
       },
       "part_number": "27C040",
       "pinout": "DIP32_STD",
@@ -7493,8 +7493,8 @@
         "size_bytes": 131072,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vdd_mv": 6250,
+        "vpp_mv": 12750
       },
       "nc_pins": [
         30
@@ -10332,7 +10332,7 @@
         "size_bytes": 524288,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
+        "vdd_mv": 6250,
         "vpp_mv": 13000
       },
       "part_number": "NM27P040",
@@ -14810,7 +14810,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6500,
-        "vpp_mv": 12000
+        "vpp_mv": 12500
       },
       "nc_pins": [
         30
@@ -14824,7 +14824,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 200
+        "pulse_duration_us": 500
       }
     },
     {
