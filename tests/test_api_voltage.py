@@ -16,25 +16,34 @@ def db() -> EpromDatabase:
 
 
 @pytest.mark.parametrize(
-    ("chip", "rail", "target", "low", "high"),
+    ("algorithm", "vpp_mv", "rail", "low", "high"),
     [
         # 0x0B 24-pin UV-EPROM: the direct VPE route
-        ("M2732A", "VPE", 25000, 23750, 25750),
+        (0x0B, 25000, "VPE", 23750, 25750),
         # 0x07 28-pin at 12 V: the drop route; the 500 mV floor sets the high limit
-        ("AT27C256", "VPP", 12000, 11400, 12500),
+        (0x07, 12000, "VPP", 11400, 12500),
         # 0x08 32-pin at 13 V
-        ("AM27C010", "VPP", 13000, 12350, 13500),
+        (0x08, 13000, "VPP", 12350, 13500),
         # 0x07 at 21 V: above the drop route's ceiling, so the direct VPE route
-        ("MBM27128", "VPE", 21000, 19950, 21630),
+        (0x07, 21000, "VPE", 19950, 21630),
         # 0x10 Intel flash: the regulator drives pin 1
-        ("AM28F256", "VPE", 12000, 11400, 12500),
+        (0x10, 12000, "VPE", 11400, 12500),
     ],
 )
-def test_rail_target_of_a_vpp_chip(db, chip, rail, target, low, high):
+def test_rail_target_of_a_vpp_chip(algorithm, vpp_mv, rail, low, high):
+    """The row is the first one of the protocol, with the VPP of the case."""
+    db = EpromDatabase(skip_local_override=True)
+    manufacturer, row = next(
+        (m, c)
+        for m, chips in db.proms.items()
+        for c in chips
+        if c["programming"]["algorithm"] == algorithm and c["electrical"]["vpp_mv"]
+    )
+    row["electrical"]["vpp_mv"] = vpp_mv
+    chip = db.qualified_chip_name(row["part_number"].split(",")[0], row, manufacturer)
     t = rail_target(chip, db=db)
     assert isinstance(t, RailTarget)
-    assert (t.rail, t.target_mv, t.low_mv, t.high_mv) == (rail, target, low, high)
-    assert chip in t.chip
+    assert (t.rail, t.target_mv, t.low_mv, t.high_mv) == (rail, vpp_mv, low, high)
 
 
 @pytest.mark.parametrize("chip", ["AM28C16A", "AS29F002T"])

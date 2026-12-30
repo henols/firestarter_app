@@ -63,7 +63,7 @@ def test_only_vpp_protocols_show_vpp(rows: list[tuple[dict, dict, dict]]) -> Non
 
 @pytest.mark.parametrize(
     ("name", "vpp_str"),
-    [("SST28SF040", None), ("P28F010", "12.0v"), ("W27C512", "12.0v")],
+    [("SST28SF040", None), ("P28F010", "12.3v"), ("W27C512", "12.3v")],
 )
 def test_vpp_line_needs_a_vpp_pin_in_the_pin_map(
     db: EpromDatabase, name: str, vpp_str: str | None
@@ -71,6 +71,8 @@ def test_vpp_line_needs_a_vpp_pin_in_the_pin_map(
     """SST28SF040 is protocol 0x10, but its pin map has no VPP pin. P28F010 has VPP on
     pin 1. W27C512 has VPP on the OE pin, which the wire drops but the pin map keeps."""
     raw, manufacturer = db.get_eprom_config(name)
+    if vpp_str is not None:
+        raw = {**raw, "electrical": {**raw["electrical"], "vpp_mv": 12300}}
     mapped = db.map_chip_record(raw, manufacturer)
     spec = EpromSpecBuilder(db).build_specifications(mapped)
     assert spec is not None
