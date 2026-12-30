@@ -1055,7 +1055,7 @@
   | LST28002            | LINKSMART        |   32 | 0x4002     | Flash/EEPROM| -    |
   | LST28004            | LINKSMART        |   32 | 0x4003     | Flash/EEPROM| -    |
   | MX26C1000           | MACRONIX(MXIC)   |   32 | 0xC2D2     | EEPROM      | 12.8v|
-  | MX26C2000           | MACRONIX(MXIC)   |   32 | 0xC2C3     | EEPROM      | 12.0v|
+  | MX26C2000           | MACRONIX(MXIC)   |   32 | 0xC2C3     | Flash/EEPROM| 12.8v|
   | MX26C4000           | MACRONIX(MXIC)   |   32 | 0xC2C0     | EEPROM      | 12.0v|
   | MX26LV004B          | MACRONIX(MXIC)   |   32 | 0xC2B6     | Flash/EEPROM| -    |
   | MX26LV004T          | MACRONIX(MXIC)   |   32 | 0xC2B5     | Flash/EEPROM| -    |

@@ -39,6 +39,11 @@ NO_DIP_NAMES_FILE = os.path.join(os.path.dirname(__file__), "no_dip_names.json")
 # Datasheet command-cycle addresses of 0x06 rows that do not decode
 # 5555h/2AAAh (see apply_command_cycles).
 COMMAND_CYCLES_FILE = os.path.join(os.path.dirname(__file__), "command_cycles.json")
+# Records that infoic.xml files under another protocol than the command set
+# of the part's datasheet (see apply_protocol_refile).
+PROTOCOL_REFILES_FILE = os.path.join(
+    os.path.dirname(__file__), "protocol_refiles.json"
+)
 
 # 2. PINOUT LIBRARY (The Missing Physical Layer)
 
@@ -1022,6 +1027,122 @@ def check_all_command_cycle_keys_consumed(cycles, consumed_keys):
         )
 
 
+def _validate_protocol_refiles_shape(path, data):
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"{path}: top-level JSON value is {type(data).__name__}, not "
+            f"an object — refusing to load a malformed protocol re-file file"
+        )
+    keys = list(data)
+    for i, (found, expected) in enumerate(zip(keys, sorted(keys))):
+        if found != expected:
+            raise ValueError(
+                f"{path}: top-level key {found!r} at position {i} breaks "
+                f"ascending order — expected {expected!r} there — refusing "
+                f"to load an unsorted protocol re-file file"
+            )
+    for entry_key, entry in data.items():
+        if entry_key.count("/") != 1 or not all(entry_key.split("/")):
+            raise ValueError(
+                f"{entry_key!r}: key is not MANUFACTURER/NAME — refusing to "
+                f"load a re-file entry that matches no row"
+            )
+        if not isinstance(entry, dict) or set(entry) != {
+            "datasheet",
+            "note",
+            "page",
+            "protocol_id",
+        }:
+            raise ValueError(
+                f"{entry_key}: entry {entry!r} does not have exactly the keys "
+                f"'datasheet', 'note', 'page' and 'protocol_id' — refusing to "
+                f"load a malformed re-file entry"
+            )
+        if not _is_datasheet_citation(entry["datasheet"]):
+            raise ValueError(
+                f"{entry_key}: datasheet {entry['datasheet']!r} is not a "
+                f"datasheets/<file>.pdf path — a row changes protocol only on "
+                f"a datasheet citation"
+            )
+        page = entry["page"]
+        if type(page) is not int or page < 1:
+            raise ValueError(
+                f"{entry_key}: page {page!r} is not a positive integer — "
+                f"refusing to load an entry without a datasheet page"
+            )
+        note = entry["note"]
+        if not isinstance(note, str) or not note.strip():
+            raise ValueError(
+                f"{entry_key}: note {note!r} is empty — refusing to load a "
+                f"re-file entry that does not give the datasheet command set"
+            )
+        pair = entry["protocol_id"]
+        if (
+            not isinstance(pair, dict)
+            or set(pair) != {"was", "is"}
+            or any(type(v) is not int for v in pair.values())
+        ):
+            raise ValueError(
+                f"{entry_key}: protocol_id {pair!r} is not a {{'was', 'is'}} "
+                f"pair of integers — refusing to load a malformed re-file entry"
+            )
+        if pair["is"] not in KNOWN_PROTOCOLS:
+            raise ValueError(
+                f"{entry_key}: protocol_id 'is' {pair['is']:#04x} is not a "
+                f"known protocol — refusing to file a row under it"
+            )
+        if pair["was"] == pair["is"]:
+            raise ValueError(
+                f"{entry_key}: protocol_id 'is' equals 'was' "
+                f"({pair['was']:#04x}) — refusing a no-op re-file entry"
+            )
+
+
+def load_protocol_refiles(path):
+    with open(path) as f:
+        data = json.load(f)
+    _validate_protocol_refiles_shape(path, data)
+    return data
+
+
+def apply_protocol_refile(refiles, mfg_name, aliases, proto_id, consumed_keys):
+    """Give the protocol of one upstream record after its re-file entry.
+
+    The entry replaces the upstream protocol_id before resolve_pinout_key and
+    classify(), so the row gets the pin map, type, pulse width and VPP rule of
+    the protocol of the datasheet command set. A record that no entry names
+    keeps its upstream protocol_id.
+    """
+    hits = [f"{mfg_name}/{a}" for a in aliases if f"{mfg_name}/{a}" in refiles]
+    if not hits:
+        return proto_id
+    if len(hits) > 1:
+        raise ValueError(
+            f"{hits!r} name the same upstream record — refusing to apply two "
+            f"re-file entries to one row"
+        )
+    entry_key = hits[0]
+    pair = refiles[entry_key]["protocol_id"]
+    if pair["was"] != proto_id:
+        raise ValueError(
+            f"{entry_key}: recorded upstream protocol_id {pair['was']:#04x} "
+            f"does not match the live decode {proto_id:#04x} — refusing to "
+            f"apply a stale re-file entry"
+        )
+    consumed_keys.add(entry_key)
+    return pair["is"]
+
+
+def check_all_protocol_refile_keys_consumed(refiles, consumed_keys):
+    unmatched = sorted(set(refiles) - set(consumed_keys))
+    if unmatched:
+        raise ValueError(
+            f"{unmatched!r} matched no row's MANUFACTURER/ALIAS in the "
+            f"decoded database — refusing to write {OUTPUT_FILE} with a "
+            f"dead re-file entry"
+        )
+
+
 def main():
     print("Downloading latest chip catalog (infoic.xml)...")
     try:
@@ -1053,6 +1174,8 @@ def main():
     _consumed_no_dip_keys = set()
     _command_cycles = load_command_cycles(COMMAND_CYCLES_FILE)
     _consumed_command_cycle_keys = set()
+    _protocol_refiles = load_protocol_refiles(PROTOCOL_REFILES_FILE)
+    _consumed_refile_keys = set()
 
     print("Processing and enriching data...")
 
@@ -1148,6 +1271,13 @@ def main():
                     )
                     continue
                 _row_names = _part_names
+                proto_id = apply_protocol_refile(
+                    _protocol_refiles,
+                    mfg_name,
+                    _row_names,
+                    proto_id,
+                    _consumed_refile_keys,
+                )
 
                 # --- SYNTHESIZE "COMPLETE" DATA ---
 
@@ -1187,7 +1317,8 @@ def main():
                 # classify() REASSIGNS proto_id to its resolved algorithm and
                 # discards the original (a promoted 5V-EEPROM arrives as 0x07/0x0B
                 # and leaves as 0x0D). The page_size arm needs the chip's OWN
-                # upstream protocol_id, so capture it here, before that.
+                # protocol_id (upstream, or the re-file entry's), so capture it
+                # here, before that.
                 _upstream_proto_id = proto_id
                 _etype, proto_id, pinout_key = classify(
                     type_int,
@@ -1378,6 +1509,7 @@ def main():
     check_all_command_cycle_keys_consumed(
         _command_cycles, _consumed_command_cycle_keys
     )
+    check_all_protocol_refile_keys_consumed(_protocol_refiles, _consumed_refile_keys)
 
     # Merge tools/extra_chips.json after the decode loop, before the JSON write.
     # These are real parts that infoic.xml does not list (2516, 2532).

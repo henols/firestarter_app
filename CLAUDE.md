@@ -207,17 +207,22 @@ that value. If the ack has no size, the host uses 512.
 revision to `a8efaedc` so the build is reproducible. This repository has
 no copy of the XML. The script writes `firestarter/data/chip_database.json`.
 
-Three files add to the generated data. Do not change a generated row in any other place:
+Four files add to the generated data. Do not change a generated row in any other place:
 
 - `tools/extra_chips.json` — adds a real chip that `infoic.xml` does not list.
 - `tools/datasheet_overrides.json` — changes a generated field value. Each entry records the old
   value, the new value and a datasheet citation.
 - `tools/command_cycles.json` — adds `programming.unlock_addresses` to a protocol `0x06` row. Each
   entry has a datasheet citation and a page.
+- `tools/protocol_refiles.json` — files an upstream record under another protocol, before
+  `classify()`, when the part's datasheet gives the command set of that protocol. Each entry records
+  the old and the new `protocol_id`, a datasheet citation and a page. See `tools/DECODE-NOTES.md`
+  §17.
 
 Key fields per chip entry:
 
-- `algorithm` — the upstream `protocol_id` integer. The firmware dispatches on it.
+- `algorithm` — the upstream `protocol_id` integer, or the `protocol_refiles.json` value. The
+  firmware dispatches on it.
 - `vpp_mv` — the VPP voltage in millivolts, decoded from the `voltages` field. Only a row whose
   protocol drives a programming voltage (`0x07`, `0x08`, `0x0B`, `0x10`) has it. It is 0 when the
   pin map has no `vpp-pin`, and the generator warns. A chip without it sends `vpp_mv` 0. See

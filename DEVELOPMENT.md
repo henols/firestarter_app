@@ -44,7 +44,8 @@ python tools/build_db.py
 database. To add a chip that `infoic.xml` does not have, edit `tools/extra_chips.json`. To correct
 a generated value, add an entry with a datasheet citation to `tools/datasheet_overrides.json`.
 For a protocol `0x06` chip whose datasheet gives the command cycles at 555h/2AAh, add an entry to
-`tools/command_cycles.json`.
+`tools/command_cycles.json`. For a chip that `infoic.xml` files under a protocol other than the
+command set of its datasheet, add an entry to `tools/protocol_refiles.json`.
 Commit the regenerated database together with the change.
 
 [tools/DECODE-NOTES.md](tools/DECODE-NOTES.md) tells you how the generator decodes each field.
@@ -55,7 +56,7 @@ Do not edit these files. Change the source, run the generator, and commit the re
 
 | File | Source | Generator |
 |---|---|---|
-| `firestarter/data/chip_database.json` | `infoic.xml`, `tools/extra_chips.json`, `tools/datasheet_overrides.json`, `firestarter/data/pinouts.json` | `python tools/build_db.py` |
+| `firestarter/data/chip_database.json` | `infoic.xml`, `tools/extra_chips.json`, `tools/datasheet_overrides.json`, `tools/command_cycles.json`, `tools/protocol_refiles.json`, `firestarter/data/pinouts.json` | `python tools/build_db.py` |
 | `firestarter/messages.py` | `tools/catalog/messages.toml` in the meta repository | `tools/catalog/sync_to_subrepos.sh` in the meta repository |
 | `firestarter/command_frame.py`, `tests/golden/command_vectors.json` | `tools/protocol/command_frame.toml` in the meta repository | `tools/protocol/sync_to_subrepos.sh` in the meta repository |
 | `firestarter/eprom_rows.py` | `tools/protocol/eprom_rows.toml` in the meta repository | `tools/protocol/sync_to_subrepos.sh` in the meta repository |
