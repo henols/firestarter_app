@@ -1011,6 +1011,12 @@ lists the packages of the part. A name with no datasheet in the library (`Missin
 package that `infoic.xml` gives. A name that is dropped is not a fact of a row, so the row holds no
 package field and no status (§14).
 
+The file lists the names that the project drops. The project owner keeps six names whose sheets
+list no DIP package: AT27BV010, AT27BV020, AT27BV040, AT27LV010A, AT27LV020A and AT27LV040A
+(`Memory_Datasheets/47/`). They are not in the file. Each keeps the DIP pinout of its `infoic.xml`
+entry, and has a row of its own (§17). Their sheets have no DIP drawing, so the firmware datasheet
+suites test them on the bus of the row.
+
 ## 16. Command-cycle addresses: `programming.unlock_addresses`
 
 Protocol `0x06` sends its unlock and command cycles at 5555h/2AAAh. A part that compares only
@@ -1038,3 +1044,32 @@ cycle and the sector address of a sector erase do not change. `0x05` ignores the
 
 A row whose part has no datasheet in `datasheets/` (A29512A, A29001T/U, A290011T/U, A29L040) has
 no entry. The 3 V SST29VF rows have no entry: no datasheet suite tests them.
+
+## 17. Row splits: `tools/row_splits.json`
+
+An `infoic.xml` row can carry names of different parts. A datasheet override (`MFR/ALIAS` in
+`tools/datasheet_overrides.json`) changes the whole row, and the generator refuses two names of
+one row that change the same field. When the sheet of one name gives other facts than the other
+names of its row, that name needs a row of its own.
+
+`tools/row_splits.json` lists these names. Each key is `MANUFACTURER/NAME`; each value has the
+`datasheet` (a path in `datasheets/`) and a `note` with the page that gives the different facts.
+The keys are sorted. After it removes the no-DIP names (§15), `build_db.py` partitions the names
+of the row:
+
+1. The names with no entry stay together as the first row.
+2. Each name with an entry follows as a row of its own, in `infoic.xml` order.
+
+All rows of the partition start from the same decoded facts. The datasheet overrides and the
+command cycles (§16) then apply to each row with the names of that row only. The build stops for a
+key that matches no row, and for entries that would leave no name on the first row.
+
+| Infoic row | Rows written | Datasheet |
+|---|---|---|
+| `AT27BV010,AT27LV010,AT27LV010A` | `AT27LV010`; `AT27BV010`; `AT27LV010A` | `47/AT27BV010.pdf`, `47/AT27LV010A.pdf` p.7 |
+| `AT27BV020,AT27LV020,AT27LV020A` | `AT27LV020`; `AT27BV020`; `AT27LV020A` | `47/AT27BV020.pdf`, `47/AT27LV020A.pdf` p.7 |
+| `AT27BV040,AT27LV040,AT27LV040A` | `AT27LV040`; `AT27BV040`; `AT27LV040A` | `47/AT27BV040.pdf`, `47/AT27LV040A.pdf` p.7 |
+
+The six split names program at VPP 13.0 V and VCC 6.5 V, from the DC programming characteristics
+of their sheets (a datasheet override each). AT27LV010, AT27LV020 and AT27LV040 have no sheet in
+the library and keep the decoded 12000 mV VPP and 5500 mV program VCC.

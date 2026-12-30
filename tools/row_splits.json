@@ -1,0 +1,26 @@
+{
+  "ATMEL/AT27BV010": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AT27BV010.pdf",
+    "note": "p.7 DC Programming Characteristics: VPP = 13.0 +/- 0.25V, VCC = 6.5 +/- 0.25V. The other names of the infoic row have no datasheet in the library that gives these values, so they keep the decoded row. p.9 Ordering Information: 32J (PLCC) and 32T (TSOP) packages; no DIP package."
+  },
+  "ATMEL/AT27BV020": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AT27BV020.pdf",
+    "note": "p.7 DC Programming Characteristics: VPP = 13.0 +/- 0.25V, VCC = 6.5 +/- 0.25V. The other names of the infoic row have no datasheet in the library that gives these values, so they keep the decoded row. p.10 Ordering Information: 42C (CBGA), 32J (PLCC), 32T (TSOP) and 32V (VSOP) packages; no DIP package."
+  },
+  "ATMEL/AT27BV040": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AT27BV040.pdf",
+    "note": "p.7 DC Programming Characteristics: VPP = 13.0 +/- 0.25V, VCC = 6.5 +/- 0.25V. The other names of the infoic row have no datasheet in the library that gives these values, so they keep the decoded row. p.9 Ordering Information: 32J (PLCC) and 32T (TSOP) packages; no DIP package."
+  },
+  "ATMEL/AT27LV010A": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AT27LV010A.pdf",
+    "note": "p.7 DC Programming Characteristics: VPP = 13.0 +/- 0.25V, VCC = 6.5 +/- 0.25V. The other names of the infoic row have no datasheet in the library that gives these values, so they keep the decoded row. p.9 Ordering Information: 32J (PLCC) and 32T (TSOP) packages; no DIP package."
+  },
+  "ATMEL/AT27LV020A": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AT27LV020A.pdf",
+    "note": "p.7 DC Programming Characteristics: VPP = 13.0 +/- 0.25V, VCC = 6.5 +/- 0.25V. The other names of the infoic row have no datasheet in the library that gives these values, so they keep the decoded row. p.9 Ordering Information: 32J (PLCC), 32T (TSOP) and 32V (VSOP) packages; no DIP package."
+  },
+  "ATMEL/AT27LV040A": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AT27LV040A.pdf",
+    "note": "p.7 Table 5-6: VPP = 13.0 +/- 0.25V, VCC = 6.5 +/- 0.25V. The other names of the infoic row have no datasheet in the library that gives these values, so they keep the decoded row. p.9 Ordering Information: 32J (PLCC) package; no DIP package."
+  }
+}

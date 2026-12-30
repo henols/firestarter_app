@@ -1857,7 +1857,55 @@
       "nc_pins": [
         30
       ],
-      "part_number": "AT27BV010,AT27LV010,AT27LV010A",
+      "part_number": "AT27LV010",
+      "pinout": "DIP32_27C020",
+      "programming": {
+        "algorithm": 8,
+        "chip_id_check": true,
+        "chip_id_value": "0x00001e05",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 100
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 32,
+        "size_bytes": 131072,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 6500,
+        "vpp_mv": 13000
+      },
+      "nc_pins": [
+        30
+      ],
+      "part_number": "AT27BV010",
+      "pinout": "DIP32_27C020",
+      "programming": {
+        "algorithm": 8,
+        "chip_id_check": true,
+        "chip_id_value": "0x00001e05",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 100
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 32,
+        "size_bytes": 131072,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 6500,
+        "vpp_mv": 13000
+      },
+      "nc_pins": [
+        30
+      ],
+      "part_number": "AT27LV010A",
       "pinout": "DIP32_27C020",
       "programming": {
         "algorithm": 8,
@@ -1878,7 +1926,49 @@
         "vdd_mv": 5500,
         "vpp_mv": 12000
       },
-      "part_number": "AT27BV020,AT27LV020,AT27LV020A",
+      "part_number": "AT27LV020",
+      "pinout": "DIP32_27C020",
+      "programming": {
+        "algorithm": 8,
+        "chip_id_check": true,
+        "chip_id_value": "0x00001e86",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 100
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 32,
+        "size_bytes": 262144,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 6500,
+        "vpp_mv": 13000
+      },
+      "part_number": "AT27BV020",
+      "pinout": "DIP32_27C020",
+      "programming": {
+        "algorithm": 8,
+        "chip_id_check": true,
+        "chip_id_value": "0x00001e86",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 100
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 32,
+        "size_bytes": 262144,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 6500,
+        "vpp_mv": 13000
+      },
+      "part_number": "AT27LV020A",
       "pinout": "DIP32_27C020",
       "programming": {
         "algorithm": 8,
@@ -1899,7 +1989,49 @@
         "vdd_mv": 5500,
         "vpp_mv": 12000
       },
-      "part_number": "AT27BV040,AT27LV040,AT27LV040A",
+      "part_number": "AT27LV040",
+      "pinout": "DIP32_STD",
+      "programming": {
+        "algorithm": 8,
+        "chip_id_check": true,
+        "chip_id_value": "0x00001e0b",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 100
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 32,
+        "size_bytes": 524288,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 6500,
+        "vpp_mv": 13000
+      },
+      "part_number": "AT27BV040",
+      "pinout": "DIP32_STD",
+      "programming": {
+        "algorithm": 8,
+        "chip_id_check": true,
+        "chip_id_value": "0x00001e0b",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 100
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 32,
+        "size_bytes": 524288,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 6500,
+        "vpp_mv": 13000
+      },
+      "part_number": "AT27LV040A",
       "pinout": "DIP32_STD",
       "programming": {
         "algorithm": 8,

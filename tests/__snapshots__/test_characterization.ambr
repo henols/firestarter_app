@@ -775,9 +775,15 @@
   | AT27C512R           | ATMEL            |   28 | 0x1E0D     | UV-EPROM    | 13.0v|
   | AT27HC256,AT27HC256L| ATMEL            |   28 | 0x1F94     | UV-EPROM    | 12.0v|
   | AT27HC256R,AT27HC25…| ATMEL            |   28 | 0x1E94     | UV-EPROM    | 13.0v|
-  | AT27BV010,AT27LV010…| ATMEL            |   32 | 0x1E05     | UV-EPROM    | 12.0v|
-  | AT27BV020,AT27LV020…| ATMEL            |   32 | 0x1E86     | UV-EPROM    | 12.0v|
-  | AT27BV040,AT27LV040…| ATMEL            |   32 | 0x1E0B     | UV-EPROM    | 12.0v|
+  | AT27LV010           | ATMEL            |   32 | 0x1E05     | UV-EPROM    | 12.0v|
+  | AT27BV010           | ATMEL            |   32 | 0x1E05     | UV-EPROM    | 13.0v|
+  | AT27LV010A          | ATMEL            |   32 | 0x1E05     | UV-EPROM    | 13.0v|
+  | AT27LV020           | ATMEL            |   32 | 0x1E86     | UV-EPROM    | 12.0v|
+  | AT27BV020           | ATMEL            |   32 | 0x1E86     | UV-EPROM    | 13.0v|
+  | AT27LV020A          | ATMEL            |   32 | 0x1E86     | UV-EPROM    | 13.0v|
+  | AT27LV040           | ATMEL            |   32 | 0x1E0B     | UV-EPROM    | 12.0v|
+  | AT27BV040           | ATMEL            |   32 | 0x1E0B     | UV-EPROM    | 13.0v|
+  | AT27LV040A          | ATMEL            |   32 | 0x1E0B     | UV-EPROM    | 13.0v|
   | AT27BV256,AT27LV256…| ATMEL            |   28 | 0x1E8C     | UV-EPROM    | 12.0v|
   | AT27BV512,AT27LV512…| ATMEL            |   28 | 0x1E0D     | UV-EPROM    | 12.0v|
   | AT28BV64,AT28LV64   | ATMEL            |   28 |            | EEPROM      | -    |

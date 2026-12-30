@@ -251,7 +251,7 @@ def test_is_uv_eprom_exact_301_over_real_db():
     # Enumerate the real database, so a DB change that moves the count is
     # caught.
     eproms = REAL_DB.get_eproms()
-    assert sum(1 for e in eproms if is_uv_eprom(e)) == 305
+    assert sum(1 for e in eproms if is_uv_eprom(e)) == 311
 
 
 def test_is_uv_eprom_simple_true_false_missing():

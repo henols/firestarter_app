@@ -2212,7 +2212,7 @@
       "pulse-delay": 500,
       "vpp_mv": 12000
     },
-    "ATMEL|AT27BV010,AT27LV010,AT27LV010A|14": {
+    "ATMEL|AT27BV010|15": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -2242,9 +2242,9 @@
       "memory-size": 131072,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 13000
     },
-    "ATMEL|AT27BV020,AT27LV020,AT27LV020A|15": {
+    "ATMEL|AT27BV020|18": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -2275,9 +2275,9 @@
       "memory-size": 262144,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 13000
     },
-    "ATMEL|AT27BV040,AT27LV040,AT27LV040A|16": {
+    "ATMEL|AT27BV040|21": {
       "algorithm": 8,
       "bus-config": {
         "bus": [
@@ -2308,9 +2308,9 @@
       "memory-size": 524288,
       "pin-count": 32,
       "pulse-delay": 100,
-      "vpp_mv": 12000
+      "vpp_mv": 13000
     },
-    "ATMEL|AT27BV256,AT27LV256A,AT27LV256R|17": {
+    "ATMEL|AT27BV256,AT27LV256A,AT27LV256R|23": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -2339,7 +2339,7 @@
       "pulse-delay": 100,
       "vpp_mv": 12000
     },
-    "ATMEL|AT27BV512,AT27LV512A,AT27LV512R|18": {
+    "ATMEL|AT27BV512,AT27LV512A,AT27LV512R|24": {
       "algorithm": 7,
       "bus-config": {
         "bus": [
@@ -2731,7 +2731,203 @@
       "pulse-delay": 100,
       "vpp_mv": 13000
     },
-    "ATMEL|AT28BV256,AT28LV256|21": {
+    "ATMEL|AT27LV010A|16": {
+      "algorithm": 8,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "rw-pin": 22,
+        "vpp-pin": 21
+      },
+      "chip-id": 7685,
+      "flags": 0,
+      "memory-size": 131072,
+      "pin-count": 32,
+      "pulse-delay": 100,
+      "vpp_mv": 13000
+    },
+    "ATMEL|AT27LV010|14": {
+      "algorithm": 8,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "rw-pin": 22,
+        "vpp-pin": 21
+      },
+      "chip-id": 7685,
+      "flags": 0,
+      "memory-size": 131072,
+      "pin-count": 32,
+      "pulse-delay": 100,
+      "vpp_mv": 12000
+    },
+    "ATMEL|AT27LV020A|19": {
+      "algorithm": 8,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          20
+        ],
+        "rw-pin": 22,
+        "vpp-pin": 21
+      },
+      "chip-id": 7814,
+      "flags": 0,
+      "memory-size": 262144,
+      "pin-count": 32,
+      "pulse-delay": 100,
+      "vpp_mv": 13000
+    },
+    "ATMEL|AT27LV020|17": {
+      "algorithm": 8,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          20
+        ],
+        "rw-pin": 22,
+        "vpp-pin": 21
+      },
+      "chip-id": 7814,
+      "flags": 0,
+      "memory-size": 262144,
+      "pin-count": 32,
+      "pulse-delay": 100,
+      "vpp_mv": 12000
+    },
+    "ATMEL|AT27LV040A|22": {
+      "algorithm": 8,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          20,
+          22
+        ],
+        "vpp-pin": 21
+      },
+      "chip-id": 7691,
+      "flags": 0,
+      "memory-size": 524288,
+      "pin-count": 32,
+      "pulse-delay": 100,
+      "vpp_mv": 13000
+    },
+    "ATMEL|AT27LV040|20": {
+      "algorithm": 8,
+      "bus-config": {
+        "bus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          20,
+          22
+        ],
+        "vpp-pin": 21
+      },
+      "chip-id": 7691,
+      "flags": 0,
+      "memory-size": 524288,
+      "pin-count": 32,
+      "pulse-delay": 100,
+      "vpp_mv": 12000
+    },
+    "ATMEL|AT28BV256,AT28LV256|27": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -2760,7 +2956,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28BV64,AT28LV64|19": {
+    "ATMEL|AT28BV64,AT28LV64|25": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -2787,7 +2983,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28BV64B,AT28LV64B|20": {
+    "ATMEL|AT28BV64B,AT28LV64B|26": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -2814,7 +3010,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28C010,AT28C010E|22": {
+    "ATMEL|AT28C010,AT28C010E|28": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -2846,7 +3042,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28C04,AT28HC04|23": {
+    "ATMEL|AT28C04,AT28HC04|29": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -2873,7 +3069,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28C040,AT28C040E|25": {
+    "ATMEL|AT28C040,AT28C040E|31": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -2907,7 +3103,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28C04E,AT28C04F|24": {
+    "ATMEL|AT28C04E,AT28C04F|30": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -2934,7 +3130,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28C16,AT28HC16,AT28HC16L|26": {
+    "ATMEL|AT28C16,AT28HC16,AT28HC16L|32": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -2963,7 +3159,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28C16E,AT28C16F|27": {
+    "ATMEL|AT28C16E,AT28C16F|33": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -2992,7 +3188,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28C17E,AT28C17F|29": {
+    "ATMEL|AT28C17E,AT28C17F|35": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -3017,7 +3213,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28C17|28": {
+    "ATMEL|AT28C17|34": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -3042,7 +3238,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28C256,AT28C256E,AT28C256F,AT28HC256,AT28HC256E,AT28HC256F,AT28HC256L|30": {
+    "ATMEL|AT28C256,AT28C256E,AT28C256F,AT28HC256,AT28HC256E,AT28HC256F,AT28HC256L|36": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -3071,7 +3267,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28C64,AT28C64B(Non-Standard),AT28HC64,AT28HC64L|31": {
+    "ATMEL|AT28C64,AT28C64B(Non-Standard),AT28HC64,AT28HC64L|37": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -3098,7 +3294,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28C64B,AT28HC64B,AT28HC64BF|32": {
+    "ATMEL|AT28C64B,AT28HC64B,AT28HC64BF|38": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -3125,7 +3321,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28C64E,AT28C64F|33": {
+    "ATMEL|AT28C64E,AT28C64F|39": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -3152,7 +3348,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28LV010|34": {
+    "ATMEL|AT28LV010|40": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -3184,7 +3380,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28MC010|35": {
+    "ATMEL|AT28MC010|41": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -3216,7 +3412,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28MC020|36": {
+    "ATMEL|AT28MC020|42": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -3249,7 +3445,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28MC040|37": {
+    "ATMEL|AT28MC040|43": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -3283,7 +3479,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT28PC64,AT28PC64E|38": {
+    "ATMEL|AT28PC64,AT28PC64E|44": {
       "algorithm": 13,
       "bus-config": {
         "bus": [
@@ -3310,7 +3506,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT29BV010A,AT29LV010A|39": {
+    "ATMEL|AT29BV010A,AT29LV010A|45": {
       "algorithm": 5,
       "bus-config": {
         "bus": [
@@ -3342,7 +3538,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT29BV020,AT29LV020|40": {
+    "ATMEL|AT29BV020,AT29LV020|46": {
       "algorithm": 5,
       "bus-config": {
         "bus": [
@@ -3375,7 +3571,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT29BV040,AT29LV040|41": {
+    "ATMEL|AT29BV040,AT29LV040|47": {
       "algorithm": 5,
       "bus-config": {
         "bus": [
@@ -3409,7 +3605,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT29BV040A,AT29LV040A|42": {
+    "ATMEL|AT29BV040A,AT29LV040A|48": {
       "algorithm": 5,
       "bus-config": {
         "bus": [
@@ -3443,7 +3639,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT29C010A|46": {
+    "ATMEL|AT29C010A|52": {
       "algorithm": 5,
       "bus-config": {
         "bus": [
@@ -3475,7 +3671,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT29C020|47": {
+    "ATMEL|AT29C020|53": {
       "algorithm": 5,
       "bus-config": {
         "bus": [
@@ -3508,7 +3704,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT29C040A|49": {
+    "ATMEL|AT29C040A|55": {
       "algorithm": 5,
       "bus-config": {
         "bus": [
@@ -3542,7 +3738,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT29C040|48": {
+    "ATMEL|AT29C040|54": {
       "algorithm": 5,
       "bus-config": {
         "bus": [
@@ -3576,7 +3772,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT29C256|43": {
+    "ATMEL|AT29C256|49": {
       "algorithm": 5,
       "bus-config": {
         "bus": [
@@ -3606,7 +3802,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT29C257|44": {
+    "ATMEL|AT29C257|50": {
       "algorithm": 5,
       "bus-config": {
         "bus": [
@@ -3636,7 +3832,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT29C512|45": {
+    "ATMEL|AT29C512|51": {
       "algorithm": 5,
       "bus-config": {
         "bus": [
@@ -3667,7 +3863,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT29LV256|50": {
+    "ATMEL|AT29LV256|56": {
       "algorithm": 5,
       "bus-config": {
         "bus": [
@@ -3697,7 +3893,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT29LV512|51": {
+    "ATMEL|AT29LV512|57": {
       "algorithm": 5,
       "bus-config": {
         "bus": [
@@ -3728,7 +3924,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49BV001,AT49BV001A,AT49LV001|52": {
+    "ATMEL|AT49BV001,AT49BV001A,AT49LV001|58": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -3762,7 +3958,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49BV001AN,AT49BV001N,AT49LV001N|53": {
+    "ATMEL|AT49BV001AN,AT49BV001N,AT49LV001N|59": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -3793,7 +3989,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49BV001ANT,AT49BV001NT,AT49LV001NT|54": {
+    "ATMEL|AT49BV001ANT,AT49BV001NT,AT49LV001NT|60": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -3824,7 +4020,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49BV001AT,AT49BV001T,AT49LV001T|55": {
+    "ATMEL|AT49BV001AT,AT49BV001T,AT49LV001T|61": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -3858,7 +4054,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49BV002,AT49BV002A,AT49LV002|56": {
+    "ATMEL|AT49BV002,AT49BV002A,AT49LV002|62": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -3893,7 +4089,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49BV002AN,AT49BV002N,AT49LV002N|57": {
+    "ATMEL|AT49BV002AN,AT49BV002N,AT49LV002N|63": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -3925,7 +4121,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49BV002ANT,AT49BV002NT,AT49LV002NT|58": {
+    "ATMEL|AT49BV002ANT,AT49BV002NT,AT49LV002NT|64": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -3957,7 +4153,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49BV002AT,AT49BV002T,AT49LV002T|59": {
+    "ATMEL|AT49BV002AT,AT49BV002T,AT49LV002T|65": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -3992,7 +4188,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49BV010,AT49HBV010,AT49HLV010,AT49LV010|60": {
+    "ATMEL|AT49BV010,AT49HBV010,AT49HLV010,AT49LV010|66": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4023,7 +4219,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49BV020,AT49LV020|61": {
+    "ATMEL|AT49BV020,AT49LV020|67": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4055,7 +4251,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49BV040,AT49BV040A,AT49BV040B,AT49LV040|62": {
+    "ATMEL|AT49BV040,AT49BV040A,AT49BV040B,AT49LV040|68": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4088,7 +4284,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49BV040T,AT49LV040T|63": {
+    "ATMEL|AT49BV040T,AT49LV040T|69": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4121,7 +4317,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49BV512,AT49LV512|64": {
+    "ATMEL|AT49BV512,AT49LV512|70": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4151,7 +4347,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49F001,AT49F001A|65": {
+    "ATMEL|AT49F001,AT49F001A|71": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4185,7 +4381,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49F001AN,AT49F001N|66": {
+    "ATMEL|AT49F001AN,AT49F001N|72": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4216,7 +4412,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49F001ANT,AT49F001NT|67": {
+    "ATMEL|AT49F001ANT,AT49F001NT|73": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4247,7 +4443,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49F001AT,AT49F001T|68": {
+    "ATMEL|AT49F001AT,AT49F001T|74": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4281,7 +4477,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49F002,AT49F002A|69": {
+    "ATMEL|AT49F002,AT49F002A|75": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4316,7 +4512,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49F002AN,AT49F002N|70": {
+    "ATMEL|AT49F002AN,AT49F002N|76": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4348,7 +4544,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49F002ANT,AT49F002NT|71": {
+    "ATMEL|AT49F002ANT,AT49F002NT|77": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4380,7 +4576,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49F002AT,AT49F002T|72": {
+    "ATMEL|AT49F002AT,AT49F002T|78": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4415,7 +4611,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49F010,AT49HF010|73": {
+    "ATMEL|AT49F010,AT49HF010|79": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4446,7 +4642,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49F020|74": {
+    "ATMEL|AT49F020|80": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4478,7 +4674,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49F040,AT49F040A|75": {
+    "ATMEL|AT49F040,AT49F040A|81": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4511,7 +4707,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49F040T|76": {
+    "ATMEL|AT49F040T|82": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
@@ -4544,7 +4740,7 @@
       "pulse-delay": 0,
       "vpp_mv": 0
     },
-    "ATMEL|AT49F512|77": {
+    "ATMEL|AT49F512|83": {
       "algorithm": 6,
       "bus-config": {
         "bus": [
