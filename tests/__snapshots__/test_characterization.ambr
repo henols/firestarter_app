@@ -1209,10 +1209,13 @@
   | M27512              | SGS-THOMSON      |   28 | 0x200D     | UV-EPROM    | 13.0v|
   | M2764A              | SGS-THOMSON      |   28 | 0x2008     | UV-EPROM    | 12.0v|
   | M27C1000            | SGS-THOMSON      |   32 | 0x2086     | UV-EPROM    | 13.0v|
-  | M27C1001,M27V101    | SGS-THOMSON      |   32 | 0x2005     | UV-EPROM    | 13.0v|
-  | M27C2001,M27V201,M2…| SGS-THOMSON      |   32 | 0x2061     | UV-EPROM    | 13.0v|
+  | M27C1001            | SGS-THOMSON      |   32 | 0x2005     | UV-EPROM    | 13.0v|
+  | M27V101             | SGS-THOMSON      |   32 | 0x2005     | UV-EPROM    | 13.0v|
+  | M27C2001            | SGS-THOMSON      |   32 | 0x2061     | UV-EPROM    | 13.0v|
+  | M27V201,M27W201     | SGS-THOMSON      |   32 | 0x2061     | UV-EPROM    | 13.0v|
   | M27C256B            | SGS-THOMSON      |   28 | 0x208D     | UV-EPROM    | 13.0v|
-  | M27C4001,M27V401    | SGS-THOMSON      |   32 | 0x2041     | UV-EPROM    | 13.0v|
+  | M27C4001            | SGS-THOMSON      |   32 | 0x2041     | UV-EPROM    | 13.0v|
+  | M27V401             | SGS-THOMSON      |   32 | 0x2041     | UV-EPROM    | 13.0v|
   | M27C512,M27V512     | SGS-THOMSON      |   28 | 0x203D     | UV-EPROM    | 13.0v|
   | M27C64A             | SGS-THOMSON      |   28 | 0x9B08     | UV-EPROM    | 12.0v|
   | M27C801             | SGS-THOMSON      |   32 | 0x2042     | UV-EPROM    | 13.0v|
@@ -1299,11 +1302,14 @@
   | M2732A*             | ST               |   24 |            | UV-EPROM    | 21.0v|
   | M27512              | ST               |   28 | 0x200D     | UV-EPROM    | 13.0v|
   | M2764A              | ST               |   28 | 0x2008     | UV-EPROM    | 12.0v|
-  | M27C1001,M27V101,M2…| ST               |   32 | 0x2005     | UV-EPROM    | 13.0v|
-  | M27C2001,M27V201,M2…| ST               |   32 | 0x2061     | UV-EPROM    | 13.0v|
+  | M27C1001            | ST               |   32 | 0x2005     | UV-EPROM    | 13.0v|
+  | M27V101,M27W101     | ST               |   32 | 0x2005     | UV-EPROM    | 13.0v|
+  | M27C2001            | ST               |   32 | 0x2061     | UV-EPROM    | 13.0v|
+  | M27V201,M27W201     | ST               |   32 | 0x2061     | UV-EPROM    | 13.0v|
   | M27C256B            | ST               |   28 | 0x208D     | UV-EPROM    | 13.0v|
   | M27C256B(2)         | ST               |   28 | 0x158C     | UV-EPROM    | 13.0v|
-  | M27C4001,M27V401,M2…| ST               |   32 | 0x2041     | UV-EPROM    | 13.0v|
+  | M27C4001            | ST               |   32 | 0x2041     | UV-EPROM    | 13.0v|
+  | M27V401,M27W401     | ST               |   32 | 0x2041     | UV-EPROM    | 13.0v|
   | M27C512,M27V512,M27…| ST               |   28 | 0x203D     | UV-EPROM    | 13.0v|
   | M27C64A             | ST               |   28 | 0x9B08     | UV-EPROM    | 12.0v|
   | M27C801             | ST               |   32 | 0x2042     | UV-EPROM    | 13.0v|

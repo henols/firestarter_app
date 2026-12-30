@@ -222,6 +222,54 @@ def test_a_3v_part_resolves_with_force_and_warns(db, name, caplog):
     assert "above the chip's rating" in caplog.text
 
 
+_ST_LOW_VCC_NAMES = [
+    "M27V101",
+    "M27W101",
+    "M27V201",
+    "M27W201",
+    "M27V401",
+    "M27W401",
+    "M27V101@SGS-THOMSON",
+    "M27V201@SGS-THOMSON",
+    "M27W201@SGS-THOMSON",
+    "M27V401@SGS-THOMSON",
+]
+
+
+@pytest.mark.parametrize("name", _ST_LOW_VCC_NAMES)
+def test_the_st_low_voltage_eproms_are_refused_on_vcc(db, name):
+    """The M27V and M27W datasheets give a read VCC of 3.3V or 2.7V to 3.6V.
+    They have rows of their own, apart from the 5V M27C parts."""
+    with pytest.raises(ChipNotImplementedError) as exc:
+        resolve_chip(name, db)
+    assert "operating VCC is 3.3V, but the shield supplies 5V" in str(exc.value)
+    assert "--force" in str(exc.value)
+
+
+@pytest.mark.parametrize("name", _ST_LOW_VCC_NAMES)
+def test_the_st_low_voltage_eproms_program_as_their_5v_part(db, name, caplog):
+    """The datasheets give the PRESTO II algorithm and the signature of the
+    M27C part, so only the read VCC differs from the 5V row."""
+    part, _, mfg = name.partition("@")
+    parent = "M27C" + {"1": "1001", "2": "2001", "4": "4001"}[part[4]]
+    if mfg:
+        parent = f"{parent}@{mfg}"
+    with caplog.at_level(logging.WARNING, logger="Firestarter"):
+        low = resolve_chip(name, db, force=True)
+    assert "above the chip's rating" in caplog.text
+    high = resolve_chip(parent, db)
+    assert low == high
+
+
+@pytest.mark.parametrize("name", ["M27C1001", "M27C2001", "M27C4001"])
+@pytest.mark.parametrize("mfg", ["ST", "SGS-THOMSON"])
+def test_the_st_5v_eproms_resolve_without_force(db, name, mfg):
+    raw, _ = db.get_eprom_config(f"{name}@{mfg}")
+    assert raw["part_number"] == name
+    assert raw["electrical"]["vcc_mv"] == 5000
+    assert resolve_chip(f"{name}@{mfg}", db)["algorithm"] == 0x08
+
+
 def test_a_5v_part_does_not_warn_with_force(db, caplog):
     with caplog.at_level(logging.WARNING, logger="Firestarter"):
         resolve_chip("W27C512", db, force=True)
