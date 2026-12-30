@@ -4,7 +4,47 @@ Manufacturer: Intel. Data sheet "M28F256", marked PRELIMINARY. Each page has the
 CORP (UP/PRPHLS)" and the hand-written mark "T-46-13-27". The pin figure has the drawing number
 271086-2. The printed page number is "6-" followed by the PDF page number.
 
-Pages in this file: 2, 5, 6, 9, 10, 14, 17
+Pages in this file: 1, 2, 5, 6, 9, 10, 13, 14, 17
+
+## PDF page 1
+
+Printed page 6-1.
+
+M28F256 256K (32K x 8) CMOS FLASH MEMORY, Military. PRELIMINARY.
+
+- Flash Electrical Chip-Erase
+  - 1 Second Typical
+- Quick-Pulse Programming™
+  - 100 µs Typical Byte-Program
+  - 4 Second Chip-Program
+- 100 Erase/Program Cycles
+- 200 ns Access Time
+- 12.75V VPP
+- Command Register Architecture for Microprocessor/Microcontroller Compatible Write Interface
+- Low Power Consumption
+  - 100 µA Maximum Standby Current
+- ETOX™ Flash-Memory Technology
+  - EPROM-Compatible Process Base
+  - High-Volume Manufacturing Experience
+
+Intel's M28F256 is a 256 kbit-wide CMOS flash-memory. It offers the most cost-effective and
+reliable alternative for updatable non-volatile memory. The M28F256 adds electrical chip-erasure
+and reprogramming to EPROM technology. Memory contents of the M28F256 can be erased and
+reprogrammed: 1) in a socket; 2) in a PROM-programmer; 3) on-board during subassembly test; 4)
+in-system during final test; and 5) in-system after-sale.
+
+The M28F256 is targeted for alterable code-, data-storage applications where traditional EEPROM
+functionality (byte erasure) is either not required or is not cost-effective. The M28F256 can also
+be applied where EPROM ultraviolet erasure is impractical or too time consuming.
+
+Figure: Figure 1. M28F256 Block Diagram (271086-1). VPP goes to the ERASE VOLTAGE SWITCH (to the
+array source), the PGM VOLTAGE SWITCH and the STATE CONTROL / COMMAND REGISTER. /WE goes to the
+STATE CONTROL / COMMAND REGISTER. /CE and /OE go to the CHIP ENABLE OUTPUT ENABLE LOGIC; /CE also
+goes to the command register. A0-A14 go to the ADDRESS LATCH (STB), then the Y-DECODER and the
+X-DECODER. DQ0-DQ7 go through the INPUT/OUTPUT BUFFERS and the DATA LATCH (STB) to the Y-GATING
+and the 262,144 BIT CELL MATRIX. VCC and VSS are power inputs.
+
+December 1989. Order Number: 271086-003.
 
 ## PDF page 2
 
@@ -282,6 +322,38 @@ NOTES:
    ground, or less than VCC + 2.0V. Refer to Principles of Operation.
 2. Erase Verify is performed only after chip-erasure. A final read/compare may be performed
    (optional) after the register is written with the read command.
+
+## PDF page 13
+
+Printed page 6-13.
+
+D.C. CHARACTERISTICS — TTL/NMOS COMPATIBLE (Continued)
+
+| Symbol | Parameter | Min | Max | Unit | Comments |
+|---|---|---|---|---|---|
+| IPP1 | VPP Read Current | | 200 | µA | VPP = VPPH |
+| IPP2 | VPP Programming Current | | 30 | mA | VPP = VPPH, Programming in Progress |
+| IPP3 | VPP Erase Current | | 30 | mA | VPP = VPPH, Erasure in Progress |
+| VIL | Input Low Voltage | -0.5 | 0.8 | V | |
+| VIH | Input High Voltage | 2.0 | VCC + 0.5 | V | |
+| VOL | Output Low Voltage | | 0.45 | V | IOL = 2.1 mA, VCC = VCC Min |
+| VOH1 | Output High Voltage | 2.4 | | V | IOH = -2.5 mA, VCC = VCC Min |
+| VID | A9 inteligent Identifer Voltage | 11.50 | 13.00 | V | A9 = VID |
+| IID | A9 inteligent Identifier Current | | 500 | µA | A9 = VID |
+| VPPL | VPP during Read-Only Operations | 0.00 | VCC + 2.0V | V | NOTE: Erase/Program are Inhibited when VPP = VPPL |
+| VPPH | VPP during Read/Write Operations | 12.50 | 13.00 | V | |
+
+D.C. CHARACTERISTICS — CMOS COMPATIBLE (Over Specified Operating Conditions)
+
+| Symbol | Parameter | Min | Max | Unit | Comments |
+|---|---|---|---|---|---|
+| ILI | Input Leakage Current | | ±1.0 | µA | VCC = VCC Max, VIN = VCC or VSS |
+| ILO | Output Leakage Current | | ±1.0 | µA | VCC = VCC Max, VOUT = VCC or VSS |
+| ICCS | VCC Standby Current | | 100 | µA | VCC = VCC Max, /CE = VIH |
+| ICC1 | VCC Active Read Current | | 30 | mA | VCC = VCC Max, /CE = VIL, f = 6 MHz, IOUT = 0 mA |
+| ICC2 | VCC Programming Current | | 30 | mA | /CE = VIL, Programming in Progress |
+| ICC3 | VCC Erase Current | | 30 | mA | /CE = VIL, Erasure in Progress |
+| IPPS | VPP Leakage Current | | 1.0 | µA | VPP = VPPL |
 
 ## PDF page 14
 
