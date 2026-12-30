@@ -11334,7 +11334,31 @@
       "nc_pins": [
         30
       ],
-      "part_number": "M27C1001,M27V101",
+      "part_number": "M27C1001",
+      "pinout": "DIP32_27C020",
+      "programming": {
+        "algorithm": 8,
+        "chip_id_check": true,
+        "chip_id_value": "0x00002005",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 100
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 32,
+        "size_bytes": 131072,
+        "type": "UV-EPROM",
+        "vcc_mv": 3300,
+        "vdd_mv": 6500,
+        "vpp_mv": 13000
+      },
+      "nc_pins": [
+        30
+      ],
+      "part_number": "M27V101",
       "pinout": "DIP32_27C020",
       "programming": {
         "algorithm": 8,
@@ -11355,7 +11379,28 @@
         "vdd_mv": 6500,
         "vpp_mv": 13000
       },
-      "part_number": "M27C2001,M27V201,M27W201",
+      "part_number": "M27C2001",
+      "pinout": "DIP32_27C020",
+      "programming": {
+        "algorithm": 8,
+        "chip_id_check": true,
+        "chip_id_value": "0x00002061",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 100
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 32,
+        "size_bytes": 262144,
+        "type": "UV-EPROM",
+        "vcc_mv": 3300,
+        "vdd_mv": 6500,
+        "vpp_mv": 13000
+      },
+      "part_number": "M27V201,M27W201",
       "pinout": "DIP32_27C020",
       "programming": {
         "algorithm": 8,
@@ -11397,7 +11442,28 @@
         "vdd_mv": 6500,
         "vpp_mv": 13000
       },
-      "part_number": "M27C4001,M27V401",
+      "part_number": "M27C4001",
+      "pinout": "DIP32_STD",
+      "programming": {
+        "algorithm": 8,
+        "chip_id_check": true,
+        "chip_id_value": "0x00002041",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 100
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 32,
+        "size_bytes": 524288,
+        "type": "UV-EPROM",
+        "vcc_mv": 3300,
+        "vdd_mv": 6500,
+        "vpp_mv": 13000
+      },
+      "part_number": "M27V401",
       "pinout": "DIP32_STD",
       "programming": {
         "algorithm": 8,
@@ -13340,7 +13406,31 @@
       "nc_pins": [
         30
       ],
-      "part_number": "M27C1001,M27V101,M27W101",
+      "part_number": "M27C1001",
+      "pinout": "DIP32_27C020",
+      "programming": {
+        "algorithm": 8,
+        "chip_id_check": true,
+        "chip_id_value": "0x00002005",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 100
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 32,
+        "size_bytes": 131072,
+        "type": "UV-EPROM",
+        "vcc_mv": 3300,
+        "vdd_mv": 6500,
+        "vpp_mv": 13000
+      },
+      "nc_pins": [
+        30
+      ],
+      "part_number": "M27V101,M27W101",
       "pinout": "DIP32_27C020",
       "programming": {
         "algorithm": 8,
@@ -13361,7 +13451,28 @@
         "vdd_mv": 6500,
         "vpp_mv": 13000
       },
-      "part_number": "M27C2001,M27V201,M27W201",
+      "part_number": "M27C2001",
+      "pinout": "DIP32_27C020",
+      "programming": {
+        "algorithm": 8,
+        "chip_id_check": true,
+        "chip_id_value": "0x00002061",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 100
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 32,
+        "size_bytes": 262144,
+        "type": "UV-EPROM",
+        "vcc_mv": 3300,
+        "vdd_mv": 6500,
+        "vpp_mv": 13000
+      },
+      "part_number": "M27V201,M27W201",
       "pinout": "DIP32_27C020",
       "programming": {
         "algorithm": 8,
@@ -13424,7 +13535,28 @@
         "vdd_mv": 6500,
         "vpp_mv": 13000
       },
-      "part_number": "M27C4001,M27V401,M27W401",
+      "part_number": "M27C4001",
+      "pinout": "DIP32_STD",
+      "programming": {
+        "algorithm": 8,
+        "chip_id_check": true,
+        "chip_id_value": "0x00002041",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 100
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 32,
+        "size_bytes": 524288,
+        "type": "UV-EPROM",
+        "vcc_mv": 3300,
+        "vdd_mv": 6500,
+        "vpp_mv": 13000
+      },
+      "part_number": "M27V401,M27W401",
       "pinout": "DIP32_STD",
       "programming": {
         "algorithm": 8,

@@ -344,6 +344,30 @@
       "electrical.vpp_mv": { "was": 18000, "is": 21000 }
     }
   },
+  "SGS-THOMSON/M27V101": {
+    "datasheet": "datasheets/Memory_Datasheets/47/M27V101.pdf",
+    "note": "The M27V101 datasheet, page 5 (Read Mode DC Characteristics), gives a read supply of VCC = 3.3 V +/- 10 %. The datasheet gives the programming mode at VCC = 6.25 V +/- 0.25 V and VPP = 12.75 V +/- 0.25 V (page 7) and the PRESTO II algorithm and signature of the M27C1001, so the program values of the row stay. The M27V101 is a row of its own. The read VCC changes from the 5000 mV of the M27C1001 to the 3300 mV nominal, below the 5 V of the shield.",
+    "split": ["M27V101"],
+    "fields": {
+      "electrical.vcc_mv": { "was": 5000, "is": 3300 }
+    }
+  },
+  "SGS-THOMSON/M27V201": {
+    "datasheet": "datasheets/Memory_Datasheets/47/M27V201.pdf",
+    "note": "The M27V201 datasheet, page 5 (Read Mode DC Characteristics), gives a read supply of VCC = 3.3 V +/- 10 %. The M27W201 datasheet, page 5 (Read Mode DC Characteristics), gives a read supply of VCC = 2.7 V to 3.6 V. Both datasheets give the programming mode at VCC = 6.25 V +/- 0.25 V and VPP = 12.75 V +/- 0.25 V (M27V201 page 7, M27W201 page 7) and the PRESTO II algorithm and signature of the M27C2001, so the program values of the row stay. The M27V201 and M27W201 are a row of their own. The read VCC changes from the 5000 mV of the M27C2001 to the 3300 mV nominal, below the 5 V of the shield.",
+    "split": ["M27V201", "M27W201"],
+    "fields": {
+      "electrical.vcc_mv": { "was": 5000, "is": 3300 }
+    }
+  },
+  "SGS-THOMSON/M27V401": {
+    "datasheet": "datasheets/Memory_Datasheets/47/M27V401.pdf",
+    "note": "The M27V401 datasheet, page 5 (Read Mode DC Characteristics), gives a read supply of VCC = 3.3 V +/- 10 %. The datasheet gives the programming mode at VCC = 6.25 V +/- 0.25 V and VPP = 12.75 V +/- 0.25 V (page 7) and the PRESTO II algorithm and signature of the M27C4001, so the program values of the row stay. The M27V401 is a row of its own. The read VCC changes from the 5000 mV of the M27C4001 to the 3300 mV nominal, below the 5 V of the shield.",
+    "split": ["M27V401"],
+    "fields": {
+      "electrical.vcc_mv": { "was": 5000, "is": 3300 }
+    }
+  },
   "SGS-THOMSON/M28C64": {
     "datasheet": "datasheets/Memory_Datasheets/48/M28C64.pdf",
     "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. The ST M28C64 datasheet, page 1, gives a single supply voltage of 4.5 V to 5.5 V for the M28C64 and M28C64-A, and page 8 gives the DC characteristics of the 5 V range at VCC = 4.5 to 5.5 V. The part has no VPP pin and writes from VCC, so the program rail is 5000 mV. The decoded vcc_mv of 5500 is the maximum of that range and stays.",
@@ -370,6 +394,30 @@
     "note": "The SGS-THOMSON M2732A datasheet, page 3, puts the part in the programming mode when the GVPP input is at 21 V, and page 6 gives the programming characteristics at VCC = 5 V +/- 5 % and VPP = 21 V +/- 0.5 V.",
     "fields": {
       "electrical.vpp_mv": { "was": 18000, "is": 21000 }
+    }
+  },
+  "ST/M27V101": {
+    "datasheet": "datasheets/Memory_Datasheets/47/M27V101.pdf",
+    "note": "The M27V101 datasheet, page 5 (Read Mode DC Characteristics), gives a read supply of VCC = 3.3 V +/- 10 %. The M27W101 datasheet, page 13, Table 5 (Read Mode DC Characteristics), gives a read supply of VCC = 2.7 V to 3.6 V. Both datasheets give the programming mode at VCC = 6.25 V +/- 0.25 V and VPP = 12.75 V +/- 0.25 V (M27V101 page 7, M27W101 page 13, Table 6) and the PRESTO II algorithm and signature of the M27C1001, so the program values of the row stay. The M27V101 and M27W101 are a row of their own. The read VCC changes from the 5000 mV of the M27C1001 to the 3300 mV nominal, below the 5 V of the shield.",
+    "split": ["M27V101", "M27W101"],
+    "fields": {
+      "electrical.vcc_mv": { "was": 5000, "is": 3300 }
+    }
+  },
+  "ST/M27V201": {
+    "datasheet": "datasheets/Memory_Datasheets/47/M27V201.pdf",
+    "note": "The M27V201 datasheet, page 5 (Read Mode DC Characteristics), gives a read supply of VCC = 3.3 V +/- 10 %. The M27W201 datasheet, page 5 (Read Mode DC Characteristics), gives a read supply of VCC = 2.7 V to 3.6 V. Both datasheets give the programming mode at VCC = 6.25 V +/- 0.25 V and VPP = 12.75 V +/- 0.25 V (M27V201 page 7, M27W201 page 7) and the PRESTO II algorithm and signature of the M27C2001, so the program values of the row stay. The M27V201 and M27W201 are a row of their own. The read VCC changes from the 5000 mV of the M27C2001 to the 3300 mV nominal, below the 5 V of the shield.",
+    "split": ["M27V201", "M27W201"],
+    "fields": {
+      "electrical.vcc_mv": { "was": 5000, "is": 3300 }
+    }
+  },
+  "ST/M27V401": {
+    "datasheet": "datasheets/Memory_Datasheets/47/M27V401.pdf",
+    "note": "The M27V401 datasheet, page 5 (Read Mode DC Characteristics), gives a read supply of VCC = 3.3 V +/- 10 %. The M27W401 datasheet, page 5 (Read Mode DC Characteristics), gives a read supply of VCC = 2.7 V to 3.6 V. Both datasheets give the programming mode at VCC = 6.25 V +/- 0.25 V and VPP = 12.75 V +/- 0.25 V (M27V401 page 7, M27W401 page 7) and the PRESTO II algorithm and signature of the M27C4001, so the program values of the row stay. The M27V401 and M27W401 are a row of their own. The read VCC changes from the 5000 mV of the M27C4001 to the 3300 mV nominal, below the 5 V of the shield.",
+    "split": ["M27V401", "M27W401"],
+    "fields": {
+      "electrical.vcc_mv": { "was": 5000, "is": 3300 }
     }
   },
   "ST/M28C64": {
