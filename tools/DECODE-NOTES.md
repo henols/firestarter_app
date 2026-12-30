@@ -1037,4 +1037,4 @@ then sends the 5555h and 2AAAh cycles of the `0x06` sequences at 555h and 2AAh. 
 cycle and the sector address of a sector erase do not change. `0x05` ignores the flag.
 
 A row whose part has no datasheet in `datasheets/` (A29512A, A29001T/U, A290011T/U, A29L040) has
-no entry. The 3 V SST29VF rows have no entry: no datasheet suite tests them.
+no entry. The 3 V SST29VF rows have no entry: no test covers them.

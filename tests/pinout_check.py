@@ -8,8 +8,7 @@ The check of a chip database row against the DIP pinout of its datasheet.
 
 The datasheet pinouts and the socket of the shield come from
 tests/golden/datasheet_pinouts.json. The meta repository generates that file
-from tools/pinmap/pinouts.toml (tools/pinmap/sync_pinouts.sh), with the
-header that the firmware datasheet suites wire their models with.
+from tools/pinmap/pinouts.toml (tools/pinmap/sync_pinouts.sh).
 
 A pin name holds one or more tokens joined by "/", as the datasheet prints
 the pin (for example "OE/VPP" or "CE/PGM"):
