@@ -70,43 +70,43 @@
     }
   },
   "EXEL/XL2816A": {
-    "datasheet": "UNSOURCED",
-    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the XL2816A, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No EXEL datasheet for the XL2816A is vendored in this repository. Closed by: EXEL's own datasheet for the XL2816A, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/48/XL2816A.pdf",
+    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. The row also carries the XLE28C16A and XLS28C16A names. The XL2816A datasheet, page 1, lists 5 Volt-only Operation, Including Write, and page 4 gives the DC characteristics at VCC = 5 V +/- 5 %. The XL28C16A datasheet (48/XL28C16A.pdf), page 1, lists 5 Volt-only Operation, Including Write, and page 5 gives the DC characteristics at VCC = 5 V +/- 10 %. The program rail of every name on the row is therefore 5000 mV. The decoded vcc_mv of 5500 stays: it is the maximum of the XL28C16A range.",
     "fields": {
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
     }
   },
   "EXEL/XLE2865A": {
     "datasheet": "UNSOURCED",
-    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the XLE2865A, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No EXEL datasheet for the XLE2865A is vendored in this repository. Closed by: EXEL's own datasheet for the XLE2865A, vendored and git-tracked under datasheets/.",
+    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the XLE2865A, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback, not a decode, and not a figure any datasheet in this repository supports. Decision: keep the row unsourced. No EXEL datasheet for the XL2865A, XLE2865A or XLS2865A was found on bitsavers, deramp.com, datasheetarchive, alldatasheet or datasheetq. Closed by: EXEL's own datasheet for the XLE2865A, vendored and git-tracked under datasheets/.",
     "fields": {
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
     }
   },
   "EXEL/XLE28C16B": {
-    "datasheet": "UNSOURCED",
-    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the XLE28C16B, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No EXEL datasheet for the XLE28C16B is vendored in this repository. Closed by: EXEL's own datasheet for the XLE28C16B, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/48/XL28C16B.pdf",
+    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. The XL28C16B datasheet, page 1, lists 5 Volt-only Operation, Including Write, and page 5 gives the DC characteristics of the XLS28C16B and XLE28C16B at VCC = 5 V +/- 10 %. The program rail is therefore 5000 mV. The decoded vcc_mv of 5500 is the maximum of that range and stays.",
     "fields": {
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
     }
   },
   "EXEL/XLE28C256": {
-    "datasheet": "UNSOURCED",
-    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the XLE28C256, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No EXEL datasheet for the XLE28C256 is vendored in this repository. Closed by: EXEL's own datasheet for the XLE28C256, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/48/XL28C256.pdf",
+    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. The XL28C256 datasheet is marked Preliminary. Page 1 lists 5 Volt-only Operation, Including Write, and page 8 gives the DC characteristics of the XLS28C256 and XLE28C256 at VCC = 5 V +/- 10 %. The program rail is therefore 5000 mV. The decoded vcc_mv of 5500 is the maximum of that range and stays.",
     "fields": {
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
     }
   },
   "EXEL/XLE28C64A": {
     "datasheet": "UNSOURCED",
-    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the XLE28C64A, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No EXEL datasheet for the XLE28C64A is vendored in this repository. Closed by: EXEL's own datasheet for the XLE28C64A, vendored and git-tracked under datasheets/.",
+    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the XLE28C64A, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback, not a decode. Decision: keep the row unsourced. The vendored XL28C64 datasheet (48/XL28C64.pdf) names only the XLS28C64 and XLE28C64, without the A suffix, so it is a related document and not a source for this row. It gives 5 Volt-only Operation and VCC = 5 V +/- 10 % (pages 1 and 5). Closed by: EXEL's own datasheet for the XLE28C64A, vendored and git-tracked under datasheets/.",
     "fields": {
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
     }
   },
   "EXEL/XLE28C64B": {
-    "datasheet": "UNSOURCED",
-    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the XLE28C64B, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No EXEL datasheet for the XLE28C64B is vendored in this repository. Closed by: EXEL's own datasheet for the XLE28C64B, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/48/XL28C64B.pdf",
+    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. The XL28C64B datasheet, page 1, lists 5 Volt-only Operation, Including Write, and page 8 gives the DC characteristics of the XLS28C64B and XLE28C64B at VCC = 5 V +/- 10 %. The program rail is therefore 5000 mV. The decoded vcc_mv of 5500 is the maximum of that range and stays.",
     "fields": {
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
     }
@@ -216,15 +216,15 @@
     }
   },
   "INTEL/M2716": {
-    "datasheet": "UNSOURCED",
-    "note": "Value 25000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, whose own comment cited an Intel datasheet for 25V VPP on the Intel NMOS 2716. No Intel datasheet for the 2716 is vendored in this repository, so that citation cannot be verified here. Closed by: Intel's own 2716 datasheet, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/47/M2716M.pdf",
+    "note": "The Intel M2716/M2716M datasheet (order number 271006-003) gives VPP = +25 V for Program, Program Verify and Program Inhibit in the Mode Selection table on pages 1 and 4, and page 6 gives the D.C. and A.C. programming characteristics at VPP = 25 V +/- 1 V. Page 6 also gives 26 V as the maximum VPP during programming.",
     "fields": {
       "electrical.vpp_mv": { "was": 18000, "is": 25000 }
     }
   },
   "INTEL/M2732": {
-    "datasheet": "UNSOURCED",
-    "note": "Value 25000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, whose own comment cited an Intel datasheet for 25V VPP on the Intel NMOS 2732. No Intel datasheet for the 2732 is vendored in this repository, so that citation cannot be verified here. Closed by: Intel's own 2732 datasheet, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/30/2732.pdf",
+    "note": "The row also carries the 2732, 2732A and M2732A names. The Intel 2732 datasheet, page 6 (sheet 2-10), says that in the program mode the OE/VPP input is pulsed from a TTL level to 25 V. This 25 V cite covers the 2732 and M2732 only. The 2732A and M2732A program at 21 V +/- 0.5 V (30/M2732A.pdf, pages 3 and 6) and have an absolute maximum VPP of 22 V (30/M2732A.pdf, page 2, Table 2). henols/firestarter#413 tracks the 2732A and M2732A value.",
     "fields": {
       "electrical.vpp_mv": { "was": 18000, "is": 25000 }
     }
@@ -331,64 +331,64 @@
     }
   },
   "SGS-THOMSON/M2716": {
-    "datasheet": "UNSOURCED",
-    "note": "Value 25000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, which sourced this figure from an Intel datasheet for the Intel NMOS 2716 and applied it to this SGS-THOMSON row with no SGS-THOMSON-specific datasheet backing it. No SGS-THOMSON datasheet for this part is vendored in this repository. Closed by: SGS-THOMSON's own datasheet for ETC2716/M2716, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/47/M2716.pdf",
+    "note": "The SGS-THOMSON M2716 datasheet, page 1, lists a programming voltage of 25 V, page 2 gives the programming sequence with VPP = 25 V and VCC = 5 V, and pages 5 and 6 give the programming characteristics at VCC = 5 V +/- 5 % and VPP = 25 V +/- 1 V.",
     "fields": {
       "electrical.vpp_mv": { "was": 18000, "is": 25000 }
     }
   },
   "SGS-THOMSON/M2732A": {
-    "datasheet": "UNSOURCED",
-    "note": "Value 21000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, which sourced this figure from an Intel datasheet for the Intel NMOS 2732A and applied it to this SGS-THOMSON row with no SGS-THOMSON-specific datasheet backing it. No SGS-THOMSON datasheet for this part is vendored in this repository. Closed by: SGS-THOMSON's own datasheet for M2732A, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/30/M2732A.pdf",
+    "note": "The SGS-THOMSON M2732A datasheet, page 3, puts the part in the programming mode when the GVPP input is at 21 V, and page 6 gives the programming characteristics at VCC = 5 V +/- 5 % and VPP = 21 V +/- 0.5 V.",
     "fields": {
       "electrical.vpp_mv": { "was": 18000, "is": 21000 }
     }
   },
   "SGS-THOMSON/M28C64": {
-    "datasheet": "UNSOURCED",
-    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the M28C64, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No SGS-THOMSON datasheet for the M28C64 is vendored in this repository. Closed by: SGS-THOMSON's own datasheet for the M28C64, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/48/M28C64.pdf",
+    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. The ST M28C64 datasheet, page 1, gives a single supply voltage of 4.5 V to 5.5 V for the M28C64 and M28C64-A, and page 8 gives the DC characteristics of the 5 V range at VCC = 4.5 to 5.5 V. The part has no VPP pin and writes from VCC, so the program rail is 5000 mV. The decoded vcc_mv of 5500 is the maximum of that range and stays.",
     "fields": {
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
     }
   },
   "SGS-THOMSON/M28C64-xxW": {
-    "datasheet": "UNSOURCED",
-    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the M28C64-xxW, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No SGS-THOMSON datasheet for the M28C64-xxW is vendored in this repository. Closed by: SGS-THOMSON's own datasheet for the M28C64-xxW, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/48/M28C64.pdf",
+    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. The ST M28C64 datasheet, page 1, gives a single supply voltage of 2.7 V to 3.6 V for the M28C64-xxW, and page 8 gives the DC characteristics of the 3 V range at VCC = 2.7 to 3.6 V. The part has no VPP pin and writes from VCC, so the program rail is the 3300 mV of the row's vcc_mv. 5000 mV is above the range of the datasheet.",
     "fields": {
-      "electrical.vdd_mv": { "was": 1800, "is": 5000 }
+      "electrical.vdd_mv": { "was": 1800, "is": 3300 }
     }
   },
   "ST/M2716": {
-    "datasheet": "UNSOURCED",
-    "note": "Value 25000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, which sourced this figure from an Intel datasheet for the Intel NMOS 2716 and applied it to this ST row with no ST-specific datasheet backing it. No ST datasheet for this part is vendored in this repository. Closed by: ST's own datasheet for ETC2716/M2716, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/47/M2716.pdf",
+    "note": "The SGS-THOMSON M2716 datasheet, page 1, lists a programming voltage of 25 V, page 2 gives the programming sequence with VPP = 25 V and VCC = 5 V, and pages 5 and 6 give the programming characteristics at VCC = 5 V +/- 5 % and VPP = 25 V +/- 1 V.",
     "fields": {
       "electrical.vpp_mv": { "was": 18000, "is": 25000 }
     }
   },
   "ST/M2732A": {
-    "datasheet": "UNSOURCED",
-    "note": "Value 21000 is inherited verbatim from the deleted NMOS_TRUE_VPP_MV hardcode, which sourced this figure from an Intel datasheet for the Intel NMOS 2732A and applied it to this ST row with no ST-specific datasheet backing it. No ST datasheet for this part is vendored in this repository. Closed by: ST's own datasheet for M2732A, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/30/M2732A.pdf",
+    "note": "The SGS-THOMSON M2732A datasheet, page 3, puts the part in the programming mode when the GVPP input is at 21 V, and page 6 gives the programming characteristics at VCC = 5 V +/- 5 % and VPP = 21 V +/- 0.5 V.",
     "fields": {
       "electrical.vpp_mv": { "was": 18000, "is": 21000 }
     }
   },
   "ST/M28C64": {
-    "datasheet": "UNSOURCED",
-    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the M28C64, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No ST datasheet for the M28C64 is vendored in this repository. Closed by: ST's own datasheet for the M28C64, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/48/M28C64.pdf",
+    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. The ST M28C64 datasheet, page 1, gives a single supply voltage of 4.5 V to 5.5 V for the M28C64 and M28C64-A, and page 8 gives the DC characteristics of the 5 V range at VCC = 4.5 to 5.5 V. The part has no VPP pin and writes from VCC, so the program rail is 5000 mV. The decoded vcc_mv of 5500 is the maximum of that range and stays.",
     "fields": {
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
     }
   },
   "ST/M28C64-xxW": {
-    "datasheet": "UNSOURCED",
-    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. 1.8 V is not credible as a program rail for the M28C64-xxW, a 5 V 28C-class parallel EEPROM. The 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No ST datasheet for the M28C64-xxW is vendored in this repository. Closed by: ST's own datasheet for the M28C64-xxW, vendored and git-tracked under datasheets/.",
+    "datasheet": "datasheets/Memory_Datasheets/48/M28C64.pdf",
+    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. The ST M28C64 datasheet, page 1, gives a single supply voltage of 2.7 V to 3.6 V for the M28C64-xxW, and page 8 gives the DC characteristics of the 3 V range at VCC = 2.7 to 3.6 V. The part has no VPP pin and writes from VCC, so the program rail is the 3300 mV of the row's vcc_mv. 5000 mV is above the range of the datasheet.",
     "fields": {
-      "electrical.vdd_mv": { "was": 1800, "is": 5000 }
+      "electrical.vdd_mv": { "was": 1800, "is": 3300 }
     }
   },
   "ST/M28LV64": {
     "datasheet": "UNSOURCED",
-    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. This part is a low-voltage (LV) EEPROM, so this entry makes no claim that 5 V is right for it -- only that 1.8 V is not credible for a low-voltage part either, and that the 5000 mV held here is the unmapped-index fallback this row emitted before the decode table was completed, not a decode, and not a figure any datasheet in this repository supports. No ST datasheet for the M28LV64 is vendored in this repository. Closed by: ST's own datasheet for the M28LV64, vendored and git-tracked under datasheets/.",
+    "note": "The completed VCC decode maps vdd index 0x06 to 1800 mV. This part is a low-voltage (LV) EEPROM, so this entry makes no claim that 5 V is right for it, only that 1.8 V is not credible for it either. The 5000 mV held here is the unmapped-index fallback, not a decode, and not a figure any datasheet in this repository supports. Decision: keep the row unsourced. The vendored ST M28C64 datasheet (48/M28C64.pdf) does not name the M28LV64, and no ST datasheet for it was found on bitsavers, deramp.com, datasheetarchive, alldatasheet, datasheetq, octopart or the web.archive.org copies of st.com. Closed by: ST's own datasheet for the M28LV64, vendored and git-tracked under datasheets/.",
     "fields": {
       "electrical.vdd_mv": { "was": 1800, "is": 5000 }
     }

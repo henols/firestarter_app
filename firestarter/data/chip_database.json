@@ -11523,7 +11523,7 @@
         "size_bytes": 8192,
         "type": "EEPROM",
         "vcc_mv": 3300,
-        "vdd_mv": 5000
+        "vdd_mv": 3300
       },
       "part_number": "M28C64-xxW",
       "pinout": "DIP28_28C64",
@@ -13570,7 +13570,7 @@
         "size_bytes": 8192,
         "type": "EEPROM",
         "vcc_mv": 3300,
-        "vdd_mv": 5000
+        "vdd_mv": 3300
       },
       "part_number": "M28C64-xxW",
       "pinout": "DIP28_28C64",
