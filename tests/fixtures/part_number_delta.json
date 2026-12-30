@@ -3,13 +3,13 @@
   "aggregate": {
     "aliases_chip_not_found": 0,
     "aliases_chip_not_implemented": 16,
-    "aliases_resolving_to_comma_joined": 502,
-    "aliases_token_differs_from_part_number": 932,
+    "aliases_resolving_to_comma_joined": 511,
+    "aliases_token_differs_from_part_number": 938,
     "aliases_token_equals_part_number": 11,
-    "distinct_aliases": 943,
+    "distinct_aliases": 949,
     "distinct_part_numbers": 675,
     "part_numbers_not_lowercase_published_proxy": 729,
-    "part_numbers_with_comma": 230,
+    "part_numbers_with_comma": 233,
     "rows": 743,
     "vendors": 59
   },
@@ -962,6 +962,27 @@
     {
       "differs": true,
       "resolve_status": "ok",
+      "resolved_part_number": "AT27BV010,AT27LV010,AT27LV010A",
+      "resolves_to_comma_joined": true,
+      "token": "at27bv010"
+    },
+    {
+      "differs": true,
+      "resolve_status": "ok",
+      "resolved_part_number": "AT27BV020,AT27LV020,AT27LV020A",
+      "resolves_to_comma_joined": true,
+      "token": "at27bv020"
+    },
+    {
+      "differs": true,
+      "resolve_status": "ok",
+      "resolved_part_number": "AT27BV040,AT27LV040,AT27LV040A",
+      "resolves_to_comma_joined": true,
+      "token": "at27bv040"
+    },
+    {
+      "differs": true,
+      "resolve_status": "ok",
       "resolved_part_number": "AT27BV256,AT27LV256A,AT27LV256R",
       "resolves_to_comma_joined": true,
       "token": "at27bv256"
@@ -1081,23 +1102,44 @@
     {
       "differs": true,
       "resolve_status": "ok",
-      "resolved_part_number": "AT27LV010",
-      "resolves_to_comma_joined": false,
+      "resolved_part_number": "AT27BV010,AT27LV010,AT27LV010A",
+      "resolves_to_comma_joined": true,
       "token": "at27lv010"
     },
     {
       "differs": true,
       "resolve_status": "ok",
-      "resolved_part_number": "AT27LV020",
-      "resolves_to_comma_joined": false,
+      "resolved_part_number": "AT27BV010,AT27LV010,AT27LV010A",
+      "resolves_to_comma_joined": true,
+      "token": "at27lv010a"
+    },
+    {
+      "differs": true,
+      "resolve_status": "ok",
+      "resolved_part_number": "AT27BV020,AT27LV020,AT27LV020A",
+      "resolves_to_comma_joined": true,
       "token": "at27lv020"
     },
     {
       "differs": true,
       "resolve_status": "ok",
-      "resolved_part_number": "AT27LV040",
-      "resolves_to_comma_joined": false,
+      "resolved_part_number": "AT27BV020,AT27LV020,AT27LV020A",
+      "resolves_to_comma_joined": true,
+      "token": "at27lv020a"
+    },
+    {
+      "differs": true,
+      "resolve_status": "ok",
+      "resolved_part_number": "AT27BV040,AT27LV040,AT27LV040A",
+      "resolves_to_comma_joined": true,
       "token": "at27lv040"
+    },
+    {
+      "differs": true,
+      "resolve_status": "ok",
+      "resolved_part_number": "AT27BV040,AT27LV040,AT27LV040A",
+      "resolves_to_comma_joined": true,
+      "token": "at27lv040a"
     },
     {
       "differs": true,

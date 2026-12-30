@@ -5,7 +5,7 @@ in the fixture.
 
 Consumes `tests/fixtures/part_number_delta.json` (a measured artifact) as
 ground truth and never regenerates it: `aggregate` carries the
-domain size (943 distinct aliases, 26 filed issues, 16
+domain size (949 distinct aliases, 26 filed issues, 16
 `chip_not_implemented`), `aliases` carries one row per measured alias, and
 `filed_issues` carries the 26 real `(raw_token, resolved_part_number)`
 pairs this project has actually posted to GitHub.
@@ -117,10 +117,10 @@ def _assert_alias_sweep_matches_and_is_non_vacuous(aliases: list[dict]) -> None:
 
 
 def test_the_selector_returns_the_alias_that_matches_the_raw_token() -> None:
-    """Rung-two pin, over the whole measured alias domain (943 distinct
+    """Rung-two pin, over the whole measured alias domain (949 distinct
     aliases)."""
     delta = _load_delta()
-    assert delta["aggregate"]["distinct_aliases"] == 943, delta["aggregate"]
+    assert delta["aggregate"]["distinct_aliases"] == 949, delta["aggregate"]
     _assert_alias_sweep_matches_and_is_non_vacuous(delta["aliases"])
 
 
