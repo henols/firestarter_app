@@ -1,0 +1,8 @@
+{
+  "MACRONIX(MXIC)/MX26C2000": {
+    "datasheet": "datasheets/Memory_Datasheets/25/MX26C2000B.pdf",
+    "page": 3,
+    "note": "Macronix MX26C2000B datasheet, REV 0.7, October 4 2001 (PM0765). The part has the 28F010 command register, enabled only while VPP is at VPPH (page 3). Program: Set Up Program 40H, address and data, Program Verify, up to 25 pulses of 10 us (page 3, page 7). Erase: 20H, 20H, Erase Verify A0H, up to 30 pulses of 100 ms, no preprogram (page 3, page 6, page 8). Table 1 on page 5 gives the Program bus operation only at VPPH, and the chip ID C2H/C3H with A9 at VID. Device ID C3H is the code of the MX26C2000B only (page 22, revision history: 31H, then CFH, then C3H). WE is pin 31 and VPP is pin 1 (page 1).",
+    "protocol_id": { "was": 8, "is": 16 }
+  }
+}

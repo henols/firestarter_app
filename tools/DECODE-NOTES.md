@@ -1044,3 +1044,29 @@ matches no row stops the generator.
 `convert_to_programmer` sets `FLAG_UNLOCK_555` (`0x800`) for a row with the field. The firmware
 then sends the 5555h and 2AAAh cycles of the `0x06` sequences at 555h and 2AAh. The program data
 cycle and the sector address of a sector erase do not change. `0x05` ignores the flag.
+
+## 17. Protocol re-file: `tools/protocol_refiles.json`
+
+`infoic.xml` can file a record under a protocol that is not the command set of the part. The
+generator then gives the row the pin map, the type, the pulse width and the VPP rule of the wrong
+protocol, and the firmware sends the wrong waveform.
+
+| Part | Datasheet | Upstream | Re-filed | Command set |
+|---|---|---|---|---|
+| MACRONIX(MXIC) MX26C2000 | `Memory_Datasheets/25/MX26C2000B.pdf` p.3, p.6 | `0x08` | `0x10` | 28F010 command register at VPPH: program 40H, data, program verify; erase 20H, 20H, erase verify A0H |
+
+The MX26C2000B has the 28F010 command register. The register accepts commands only while VPP is at
+VPPH (p.3, Table 1 on p.5). WE is pin 31 and VPP is pin 1 (p.1), the `DIP32_28F020` layout.
+Protocol `0x08` sends 27C program pulses on /PGM (pin 31), which this part reads as command
+writes. The MX26C1000 and MX26C4000 rows stay on `0x08`.
+
+Each entry gives `MANUFACTURER/ALIAS`, the datasheet, the page, a note, and the `protocol_id` pair
+`{"was", "is"}`. The generator replaces the upstream `protocol_id` before `resolve_pinout_key` and
+`classify()`, so every field that the protocol selects follows the new value. The generator
+refuses an entry whose `was` is not the upstream value, whose `is` is not a known protocol or
+equals `was`, or that matches no row.
+
+A re-filed MX26C2000 row is `Flash/EEPROM`, `DIP32_28F020`, algorithm 16, with no pulse width.
+Its VPP of 12750 mV comes from `tools/datasheet_overrides.json` (p.10, VPP1 12.5–13.0 V). The
+datasheet erase pulse is 100 ms, up to 30 pulses (p.3, p.6). The row has no field that holds an
+erase pulse width.

@@ -7939,21 +7939,21 @@
       "electrical": {
         "pin_count": 32,
         "size_bytes": 262144,
-        "type": "EEPROM",
+        "type": "Flash/EEPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 12000
+        "vpp_mv": 12750
       },
       "part_number": "MX26C2000",
-      "pinout": "DIP32_27C020",
+      "pinout": "DIP32_28F020",
       "programming": {
-        "algorithm": 8,
+        "algorithm": 16,
         "chip_id_check": true,
         "chip_id_value": "0x0000c2c3",
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 100
+        "pulse_duration_us": 0
       }
     },
     {
