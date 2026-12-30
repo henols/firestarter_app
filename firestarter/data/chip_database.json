@@ -5718,7 +5718,7 @@
       "programming": {
         "algorithm": 8,
         "chip_id_check": true,
-        "chip_id_value": "0x000004e5",
+        "chip_id_value": "0x000004e6",
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
