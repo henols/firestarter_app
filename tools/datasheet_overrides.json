@@ -300,7 +300,7 @@
   },
   "NSC/NM27C020": {
     "datasheet": "datasheets/Memory_Datasheets/47/NM27C020.pdf",
-    "note": "Page 7's Programming Characteristics (Notes 14, 15, 16, 17) give tPW Program Pulse Width 45 min, 50 typ, 105 max us. Page 9's Figure 1 programming algorithm applies one 50 us pulse per step. Page 10 programs each address with a series of 50 us pulses, up to 10 pulses. The library has no National Semiconductor NM27C020 datasheet; this Fairchild sheet (DS010835) is the only NM27C020 source. Page 11's Table 2 gives manufacturer code 8F, the JEDEC code of National Semiconductor and the manufacturer byte of this row's chip ID 0x8F07. Pages 9 and 10 state that the standard National Semiconductor algorithm can also program the part. The FAIRCHILD NM27C020 row uses the same datasheet and pulse width.",
+    "note": "Page 7's Programming Characteristics (Notes 14, 15, 16, 17) give tPW Program Pulse Width 45 min, 50 typ, 105 max us. Page 9's Figure 1 programming algorithm applies one 50 us pulse per step. Page 10 programs each address with a series of 50 us pulses, up to 10 pulses. The library has no National Semiconductor NM27C020 datasheet; this Fairchild sheet (DS010835) is the only NM27C020 source. Page 11's Table 2 gives manufacturer code 8F, which the sheet says designates a part made by Fairchild Semiconductor. This row's chip ID 0x8F07 has the same manufacturer byte. Pages 9 and 10 state that the standard National Semiconductor algorithm may also be used but it will have longer programming time. The FAIRCHILD NM27C020 row uses the same datasheet and pulse width.",
     "fields": {
       "programming.pulse_duration_us": { "was": 100, "is": 50 }
     }
