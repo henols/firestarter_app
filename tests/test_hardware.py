@@ -479,8 +479,11 @@ def test_the_host_warns_about_an_implausible_vcc_once(
 @pytest.mark.parametrize(
     ("vcc_mv", "warnings"),
     [
-        (5263, 1),  # default VCC jumper is 5 V: the check stays on
-        (4999, 0),  # in the band
+        (5263, 1),  # above the 5 V band
+        (4999, 0),  # in the 5 V band
+        (3301, 0),  # in the 3.3 V band: the VCC jumper is at 3.3 V
+        (3700, 1),  # between the bands
+        (2900, 1),  # below the 3.3 V band
     ],
 )
 def test_micropetal_vcc_warning_does_not_point_at_calibration(

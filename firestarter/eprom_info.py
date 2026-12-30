@@ -154,10 +154,10 @@ class EpromConsolePresenter:
             )
 
         # The reason every hardware command gives for a chip the shield cannot
-        # drive, from the same fact checks (`resolve_chip`). A 3.3V chip is not
-        # shown here: --force runs it, and the VCC line already says 3.3V.
+        # drive, from the same fact checks (`resolve_chip`). The VCC is not one
+        # of them: the operation setup compares it with the programmer's supply.
         try:
-            resolve_chip(eprom_name, db=self.db, force=True)
+            resolve_chip(eprom_name, db=self.db)
         except ChipNotImplementedError as exc:
             combined_data["cannot_program"] = str(exc)
             # `erase` refuses the chip too, so "Can be erased" must not say yes.
