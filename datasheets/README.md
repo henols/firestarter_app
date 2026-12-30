@@ -48,8 +48,10 @@ Markdown file with the same stem is beside the PDF, for example `29/AM2716B-AM27
   `[uncertain: <value>]` marks a value that is only partly clear. Do not use a marked value as a
   fact. Get a better copy of the document.
 
-A transcription covers only the cited pages. The PDF stays the source: if a transcription and its
-PDF page do not agree, the PDF is correct. `tests/test_datasheet_transcriptions.py` checks the
+A transcription covers only the cited pages. A page is cited when a firmware test, a firmware
+datasheet model or a meta-repository pin map refers to it. A page reference in a comment is a
+citation: `p.8` in a comment that starts with `Memory_Datasheets/37/MBM28F010.pdf` cites PDF page
+8. The PDF stays the source: if a transcription and its PDF page do not agree, the PDF is correct. `tests/test_datasheet_transcriptions.py` checks the
 structure of each transcription against `Index.csv`.
 
 ## Parts in both layouts
