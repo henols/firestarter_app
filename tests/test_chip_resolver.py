@@ -24,6 +24,7 @@ import pytest
 
 from firestarter.chip_resolver import resolve_chip
 from firestarter.command_frame import VPP_MAX_MV
+from firestarter.constants import CHIP_VCC_KEY
 from firestarter.database import ROM_OE, EpromDatabase, pin_conversions
 from firestarter.exceptions import ChipNotFoundError, ChipNotImplementedError
 
@@ -56,16 +57,16 @@ def test_resolve_chip_miss_raises(db):
 
 
 def test_resolve_chip_conversion_correctness(db):
-    """resolve_chip is the round-trip identity of get_eprom + convert_to_programmer."""
+    """resolve_chip is get_eprom + convert_to_programmer, plus the chip's VCC."""
     expected = db.convert_to_programmer(db.get_eprom("W27C512"))
-    assert resolve_chip("W27C512", db=db) == expected
+    assert resolve_chip("W27C512", db=db) == {**expected, CHIP_VCC_KEY: 5000}
 
 
-def test_resolve_chip_low_vcc_raises_not_implemented(db):
-    """AM27LV010 is a 3.3V part. The shield supplies 5V, so without --force the
-    chip is refused before any wire dict is built."""
-    with pytest.raises(ChipNotImplementedError, match="shield supplies 5V"):
-        resolve_chip("AM27LV010", db=db)
+def test_a_low_vcc_chip_resolves_and_carries_its_vcc(db):
+    """AM27LV010 is a 3.3V part. resolve_chip does not know the programmer's
+    supply, so it does not refuse the chip; it passes the VCC on to the
+    supply check of the operation setup."""
+    assert resolve_chip("AM27LV010", db=db)[CHIP_VCC_KEY] == 3300
 
 
 def test_resolve_chip_25v_chip_resolves(db):
@@ -92,7 +93,7 @@ def test_resolve_chip_vpp_refusal_is_not_lifted_by_force(db):
     raw, _ = db.get_eprom_config("M2716@INTEL")
     raw["electrical"]["vpp_mv"] = 26000
     with pytest.raises(ChipNotImplementedError, match="needs VPP 26V"):
-        resolve_chip("M2716@INTEL", db=db, force=True)
+        resolve_chip("M2716@INTEL", db=db)
 
 
 def test_resolve_chip_undrivable_ce_pin_raises_not_implemented():
@@ -106,7 +107,7 @@ def test_the_27c301_rows_are_refused_even_with_force(db):
     """MBM27C1000 uses the 27C301 layout: CE on pin 2, which the shield drives
     as an address line. --force does not lift a refusal of this kind."""
     with pytest.raises(ChipNotImplementedError, match="chip pins \\[2\\]"):
-        resolve_chip("MBM27C1000", db=db, force=True)
+        resolve_chip("MBM27C1000", db=db)
 
 
 def test_the_promoted_dip24_2816_rows_resolve(db):
@@ -121,14 +122,6 @@ def test_resolve_chip_not_found_still_raises_chip_not_found(db):
     """A missing chip name raises ChipNotFoundError, not ChipNotImplementedError."""
     with pytest.raises(ChipNotFoundError):
         resolve_chip("NOTACHIP_XYZ_DOESNOTEXIST", db=db)
-
-
-def test_resolve_chip_refusal_fires_before_convert_to_programmer(db):
-    """No wire dict is produced when resolve_chip refuses a low-VCC chip."""
-    with patch.object(db, "convert_to_programmer") as mock_convert:
-        with pytest.raises(ChipNotImplementedError):
-            resolve_chip("AM27LV010", db=db)
-        mock_convert.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -149,7 +142,7 @@ def test_resolve_chip_refuses_missing_algorithm_before_convert_to_programmer(
     ):
         with patch.object(db, "convert_to_programmer") as mock_convert:
             with pytest.raises(ChipNotImplementedError):
-                resolve_chip("BROKEN_OVERRIDE_CHIP", db=db, force=True)
+                resolve_chip("BROKEN_OVERRIDE_CHIP", db=db)
             mock_convert.assert_not_called()
 
 
@@ -161,7 +154,7 @@ def test_the_27011_rows_are_refused(db):
         with pytest.raises(
             ChipNotImplementedError, match="its pin map has 14 address lines"
         ):
-            resolve_chip(name, db, force=True)
+            resolve_chip(name, db)
 
 
 @pytest.mark.parametrize("name", ["2532", "MBM27C1000"])
@@ -195,37 +188,22 @@ def test_the_sst28_5v_row_resolves(db):
     assert data["vpp_mv"] == 0
 
 
-@pytest.mark.parametrize("name", ["SST28LF040", "SST28VF040"])
-def test_the_3v_sst28_rows_are_refused_on_vcc(db, name):
-    with pytest.raises(ChipNotImplementedError, match="operating VCC is 3.3V"):
-        resolve_chip(name, db)
-
-
 @pytest.mark.parametrize(
-    ("name", "vcc"),
-    [("SST39VF040", "3V"), ("AT28LV64", "3.3V"), ("DS1230W(RW3.3V)", "3.3V")],
+    ("name", "vcc_mv"),
+    [
+        ("SST28LF040", 3300),
+        ("SST28VF040", 3300),
+        ("SST39VF040", 3000),
+        ("AT28LV64", 3300),
+        ("DS1230W(RW3.3V)", 3300),
+    ],
 )
-def test_a_3v_part_is_refused(db, name, vcc):
-    """The shield supplies 5V. A part whose VPP byte names a lower VCC is
-    refused, and the refusal names the voltage and --force."""
-    with pytest.raises(ChipNotImplementedError) as exc:
-        resolve_chip(name, db)
-    assert f"operating VCC is {vcc}, but the shield supplies 5V" in str(exc.value)
-    assert "--force" in str(exc.value)
-
-
-@pytest.mark.parametrize("name", ["SST39VF040", "AT28LV64", "DS1230W(RW3.3V)"])
-def test_a_3v_part_resolves_with_force_and_warns(db, name, caplog):
-    with caplog.at_level(logging.WARNING, logger="Firestarter"):
-        data = resolve_chip(name, db, force=True)
+def test_a_3v_part_resolves_with_its_vcc(db, name, vcc_mv):
+    """A part whose VPP byte names a VCC below 5V resolves; the supply check
+    of the operation setup compares that VCC with the programmer's supply."""
+    data = resolve_chip(name, db)
     assert data["memory-size"] > 0
-    assert "above the chip's rating" in caplog.text
-
-
-def test_a_5v_part_does_not_warn_with_force(db, caplog):
-    with caplog.at_level(logging.WARNING, logger="Firestarter"):
-        resolve_chip("W27C512", db, force=True)
-    assert "rating" not in caplog.text
+    assert data[CHIP_VCC_KEY] == vcc_mv
 
 
 def test_a_5v_class_vpp_byte_vcc_resolves(db):
@@ -243,23 +221,33 @@ def test_a_wide_voltage_part_with_a_datasheet_override_resolves(db):
     resolve_chip("FM16W08", db)
 
 
-def test_the_vcc_refusal_is_exactly_the_rows_below_4500_mv(db):
-    """With force, no row is refused on VCC. Without force, a row is refused
-    on VCC exactly when its vcc_mv is below 4.5V."""
+def test_no_row_is_refused_on_vcc_and_each_carries_it(db):
+    """resolve_chip refuses no row on its VCC. Each row it accepts carries the
+    row's vcc_mv for the supply check."""
     checked = 0
     for mfg, chips in db.proms.items():
         for chip in chips:
-            low_vcc = 0 < chip["electrical"]["vcc_mv"] < 4500
             name = db.qualified_chip_name(chip["part_number"].split(",")[0], chip, mfg)
-            for force in (False, True):
-                try:
-                    resolve_chip(name, db, force=force)
-                    refused = False
-                except ChipNotImplementedError as exc:
-                    refused = "shield supplies 5V" in str(exc)
-                assert refused == (low_vcc and not force), (name, force)
+            try:
+                data = resolve_chip(name, db)
+            except ChipNotImplementedError as exc:
+                assert "VCC" not in str(exc), name
+            else:
+                assert data[CHIP_VCC_KEY] == chip["electrical"]["vcc_mv"], name
             checked += 1
     assert checked
+
+
+def test_no_row_needs_a_supply_below_3v(db):
+    """The supply check knows two supplies, 5V and 3.3V. A row below 3.0V
+    would need a supply that no board gives."""
+    lowest = min(
+        chip["electrical"]["vcc_mv"]
+        for chips in db.proms.values()
+        for chip in chips
+        if chip["electrical"]["vcc_mv"] > 0
+    )
+    assert lowest == 3000
 
 
 def test_resolve_chip_accepts_an_18_line_intel_28f_chip(db):

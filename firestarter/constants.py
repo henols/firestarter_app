@@ -154,6 +154,15 @@ UNLOCK_555_ADDRESSES = [0x555, 0x2AA]
 # applies it; the command encoder drops it.
 OPERATION_VOLTAGES_KEY = "operation-voltages"
 
+# Non-wire key that `resolve_chip` adds to the programmer dict: the chip's
+# operating VCC in mV. `SerialCommunicator.setup_command` compares it with the
+# supply that the programmer reports in its setup ack; the command encoder
+# drops it.
+CHIP_VCC_KEY = "vcc_mv"
+
+# The host-only keys of a command dict. The command encoder drops them.
+HOST_ONLY_KEYS = frozenset((OPERATION_VOLTAGES_KEY, CHIP_VCC_KEY))
+
 # Command-dict keys are generated: command_frame.KEY_* (from the meta repo's
 # tools/protocol/command_frame.toml). Absent-semantics of two of them:
 # - KEY_PAGE_SIZE: emitted by database.convert_to_programmer only when the DB

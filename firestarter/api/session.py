@@ -164,6 +164,8 @@ class Session:
       before the port opens.
     - `FirmwareOutdatedError` / `FirmwareFrameVersionError`,
       `HardwareRevisionUnsupportedError`: the programmer cannot do it.
+    - `SupplyVoltageRefusedError`: the programmer's supply does not match
+      the chip's VCC, and `force` is false.
     - `OperationFailedError`: the operation started and failed; `.cause` has
       the reason.
     - `OperationCancelled`.
@@ -252,19 +254,20 @@ class Session:
         """The chips whose name contains `text`, as list rows."""
         return list(self.db.search_eprom(text))
 
-    def chip(self, name: str, *, force: bool = False) -> Chip:
+    def chip(self, name: str) -> Chip:
         """The chip `name`, checked for this shield.
 
         Raises `ChipNotFoundError` (or `AmbiguousChipNameError`, which names
-        the qualified names) and `ChipNotImplementedError`. A chip with a
-        VCC below 5 V is refused unless `force` is true.
+        the qualified names) and `ChipNotImplementedError`. The chip's VCC
+        is compared with the programmer's supply when an operation starts
+        (`SupplyVoltageRefusedError`), not here.
         """
-        data = resolve_chip(name, db=self.db, force=force)
+        data = resolve_chip(name, db=self.db)
         record = self.db.get_eprom(name) or {}
         return Chip(name=name, data=data, record=record)
 
-    def _chip(self, chip: Chip | str, force: bool) -> Chip:
-        return chip if isinstance(chip, Chip) else self.chip(chip, force=force)
+    def _chip(self, chip: Chip | str) -> Chip:
+        return chip if isinstance(chip, Chip) else self.chip(chip)
 
     # --- Programmer -----------------------------------------------------
 
@@ -305,7 +308,7 @@ class Session:
         cancel: threading.Event | None = None,
     ) -> bytes:
         """Read the chip, or the `size` bytes from `address`."""
-        chip = self._chip(chip, force)
+        chip = self._chip(chip)
         checks.check_address_size(chip.name, _text(address), _text(size))
         self._hooks("read", on_progress, cancel)
         data = self.operator.read_eprom_bytes(
@@ -335,7 +338,7 @@ class Session:
         With no `path` the file is `<CHIP>.bin` (or `<CHIP>-n.bin`) in the
         current folder. A failed read leaves no generated file.
         """
-        chip = self._chip(chip, force)
+        chip = self._chip(chip)
         checks.check_address_size(chip.name, _text(address), _text(size))
         self._hooks("read", on_progress, cancel)
         ok = self.operator.read_eprom(
@@ -366,7 +369,7 @@ class Session:
         Without `size` the region is `len(data)`. Without `full` the read
         stops at the first difference; with it, every range is found.
         """
-        chip = self._chip(chip, force)
+        chip = self._chip(chip)
         checks.check_region(
             chip.name,
             chip.data,
@@ -394,7 +397,7 @@ class Session:
         """`verify` with the data in the file `path`."""
         import os
 
-        chip = self._chip(chip, force)
+        chip = self._chip(chip)
         try:
             length: int | None = os.path.getsize(path)
         except OSError:
@@ -456,7 +459,7 @@ class Session:
         Without `size` the region runs from `address` to the end of the chip.
         An SRAM or FRAM has no blank state: `OperationFailedError`.
         """
-        chip = self._chip(chip, force)
+        chip = self._chip(chip)
         checks.check_region(chip.name, chip.data, _text(address), _text(size))
         return self._blank(chip, address, size, full, force, on_progress, cancel)
 
@@ -504,7 +507,7 @@ class Session:
         checks.check_erase_options(
             chip if isinstance(chip, str) else chip.name, _text(sector), blank_check
         )
-        chip = self._chip(chip, force)
+        chip = self._chip(chip)
         data = checks.erase_chip_data(chip.name, chip.data, chip.record)
         self._hooks("erase", on_progress, cancel)
         ok = self.operator.erase_eprom(
@@ -531,7 +534,7 @@ class Session:
         On a mismatch `detected` is the ID the chip sent, and `candidates`
         the database rows with that ID.
         """
-        chip = self._chip(chip, force)
+        chip = self._chip(chip)
         self._hooks("chip id", None, None)
         ok, value = self.operator.check_eprom_id(
             chip.name,
@@ -604,7 +607,7 @@ class Session:
         could not run raises it with `operation` "verify".
         """
         checks.check_write_options(verify, full)
-        chip = self._chip(chip, force)
+        chip = self._chip(chip)
         checks.check_pulse(pulse_us)
         self._notify(on_notice, checks.pulse_notice(chip.name, chip.data, pulse_us))
         skip_sdp, sdp_notice = checks.sdp_decision(chip.name, self.db, skip_sdp_unlock)
@@ -707,7 +710,7 @@ class Session:
         A part that is not a RAM raises `RefusedError`. A test that cannot
         run to the end raises `OperationFailedError`.
         """
-        chip = self._chip(chip, force)
+        chip = self._chip(chip)
         self._notify(on_notice, checks.check_ram_test(chip.name, chip.record))
         self._hooks("ram test", on_progress, cancel)
         start = time.time()

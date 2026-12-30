@@ -295,34 +295,6 @@ def test_read_undrivable_pin_typed_refusal(runner: CliRunner) -> None:
     assert UNDRIVABLE_PIN_TEST_CHIP in result.output
 
 
-def test_read_low_vcc_typed_refusal(runner: CliRunner) -> None:
-    """`firestarter read AM27LV010 out.bin` exits 1: the chip is a 3.3V part and
-    the shield supplies 5V. The refusal names --force."""
-    operator = Mock(spec=EpromOperator)
-    app = make_app_context(eprom_operator=operator)
-    result = runner.invoke(cli, ["read", "AM27LV010", "out.bin"], obj=app)
-    assert result.exit_code == 1
-    assert "operating VCC is 3.3V" in result.output
-    assert "--force" in result.output
-    assert "Traceback (most recent call last)" not in result.output
-    operator.read_eprom.assert_not_called()
-
-
-def test_read_low_vcc_with_force_runs_and_warns(runner: CliRunner, caplog) -> None:
-    import logging
-
-    operator = Mock(spec=EpromOperator)
-    operator.read_eprom.return_value = True
-    app = make_app_context(eprom_operator=operator)
-    with caplog.at_level(logging.WARNING, logger="Firestarter"):
-        result = runner.invoke(
-            cli, ["read", "AM27LV010", "out.bin", "--force"], obj=app
-        )
-    assert result.exit_code == 0, result.output
-    operator.read_eprom.assert_called_once()
-    assert "above the chip's rating" in caplog.text
-
-
 def test_write_happy_path(runner: CliRunner) -> None:
     """`firestarter write W27C512 in.bin` exits 0 when write_eprom returns True."""
     operator = Mock(spec=EpromOperator)

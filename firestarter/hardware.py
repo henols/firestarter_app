@@ -101,10 +101,14 @@ def _config_value_refusal(
 # 4.75-5.25 V (USB 2.0 section 7.2.2) and the board derives VCC from it
 # through a series switch, so a reading outside this band is the stored
 # bandgap or supply needing investigation. A bad reference scales every VPP/VPE
-# reading. The band applies to every board: the 5 V Uno boards, including the
-# MicroPetal Uno with its default 5 V VCC jumper.
+# reading. The band applies to every board: the 5 V Uno boards, and the
+# MicroPetal Uno with its VCC jumper at 5 V.
 VCC_PLAUSIBLE_MIN_MV = 4400
 VCC_PLAUSIBLE_MAX_MV = 5250
+# The MicroPetal Uno can also supply 3.3 V (its VCC jumper at 3.3 V). This is
+# 3.3 V +/-10 %, which takes in the tolerance of its fixed internal reference.
+VCC_3V3_PLAUSIBLE_MIN_MV = 2970
+VCC_3V3_PLAUSIBLE_MAX_MV = 3630
 
 
 def _identity_board(firmware_identity: str | None) -> str:
@@ -123,12 +127,15 @@ def _warn_if_vcc_implausible(vcc_mv: int, firmware_identity: str | None = None) 
     if VCC_PLAUSIBLE_MIN_MV <= vcc_mv <= VCC_PLAUSIBLE_MAX_MV:
         return False
     if _identity_board(firmware_identity) in PY32_BOARDS:
+        if VCC_3V3_PLAUSIBLE_MIN_MV <= vcc_mv <= VCC_3V3_PLAUSIBLE_MAX_MV:
+            return False
         logger.warning(
             f"Internal VCC reads {vcc_mv} mV, outside "
-            f"{VCC_PLAUSIBLE_MIN_MV}-{VCC_PLAUSIBLE_MAX_MV} mV. This board "
-            f"reads VCC against its fixed internal reference "
-            f"({FIXED_VREFINT_MV} mV), which has a tolerance. Check the 5 V "
-            "supply and the VCC jumper. This board has no calibration."
+            f"{VCC_PLAUSIBLE_MIN_MV}-{VCC_PLAUSIBLE_MAX_MV} mV (5 V) and "
+            f"{VCC_3V3_PLAUSIBLE_MIN_MV}-{VCC_3V3_PLAUSIBLE_MAX_MV} mV (3.3 V). "
+            f"This board reads VCC against its fixed internal reference "
+            f"({FIXED_VREFINT_MV} mV), which has a tolerance. Check the 5 V or "
+            "3.3 V supply and the VCC jumper. This board has no calibration."
         )
         return True
     logger.warning(CATALOG[MSG_WARN_VCC_IMPLAUSIBLE].format % vcc_mv)

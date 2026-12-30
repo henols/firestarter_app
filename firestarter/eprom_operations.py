@@ -64,6 +64,7 @@ from firestarter.exceptions import (
     ProtocolNotImplementedError,
     SerialError,
     SerialTimeoutError,
+    SupplyVoltageRefusedError,
 )
 from firestarter.flash4_erase_gate import FLASH4_PROTOCOL_ID
 from firestarter.frame_parser import encode_crc_frame
@@ -699,7 +700,11 @@ class EpromOperator:
                 f"Operation {operation} setup for {eprom_name} (state {cmd}) complete ({time.time() - start_time:.2f}s). Buffer size: {buffer_size}"
             )
             return command_dict, buffer_size
-        except (FirmwareOutdatedError, HardwareRevisionUnsupportedError):
+        except (
+            FirmwareOutdatedError,
+            HardwareRevisionUnsupportedError,
+            SupplyVoltageRefusedError,
+        ):
             # Typed refusals of this host, not transport failures: the caller
             # must see them as such (the CLI maps them to their own message,
             # and `dev test` stops the run on them).

@@ -7,10 +7,10 @@ Permission is hereby granted under MIT license.
 Single chokepoint between CLI dispatch and the EPROM database lookup/conversion.
 """
 
-import logging
 from typing import Any
 
 from firestarter.command_frame import VPP_MAX_MV
+from firestarter.constants import CHIP_VCC_KEY
 from firestarter.database import ROM_CE, ROM_OE, EpromDatabase, pin_conversions
 from firestarter.exceptions import (
     AmbiguousChipNameError,
@@ -18,13 +18,7 @@ from firestarter.exceptions import (
     ChipNotImplementedError,
 )
 
-logger = logging.getLogger("Firestarter")
-
 _NON_ZERO_WIRE_FIELDS = ("memory-size", "pin-count")
-
-# The shield supplies a fixed 5V VCC. A chip whose operating VCC is below this
-# runs out of its rating.
-_SHIELD_MIN_VCC_MV = 4500
 
 
 def _qualified_choices(name: str, db: EpromDatabase) -> list[str]:
@@ -82,9 +76,7 @@ def _misdriven_control_pins(pin_map: dict | None, pin_count: int) -> list[int]:
     return sorted(bad)
 
 
-def resolve_chip(
-    name: str, db: EpromDatabase | None = None, force: bool = False
-) -> dict[str, Any]:
+def resolve_chip(name: str, db: EpromDatabase | None = None) -> dict[str, Any]:
     """Resolve a chip name to its programmer-config dict.
 
     Looks ``name`` up in the EPROM database and converts the full record to the
@@ -104,8 +96,9 @@ def resolve_chip(
       drive with that function;
     - its pin map has fewer address lines than the chip's size needs.
 
-    A chip whose operating VCC is below the shield's 5V is refused unless
-    ``force`` is true. With ``force`` the chip resolves and a warning is shown.
+    The dict carries the chip's operating VCC under ``CHIP_VCC_KEY`` when the
+    row gives one. The supply of the programmer is known only after the port
+    opens, so ``SerialCommunicator.setup_command`` compares the two.
 
     The ``db`` parameter is a dependency-injection seam: tests pass
     ``EpromDatabase(skip_local_override=True)``. In production ``db`` is
@@ -133,19 +126,6 @@ def resolve_chip(
         raise ChipNotImplementedError(
             f"{name}: the chip needs VPP {vpp_mv / 1000:g}V, but the shield can "
             f"supply at most {VPP_MAX_MV / 1000:g}V."
-        )
-
-    vcc_mv = electrical.get("vcc_mv")
-    if isinstance(vcc_mv, int) and 0 < vcc_mv < _SHIELD_MIN_VCC_MV:
-        if not force:
-            raise ChipNotImplementedError(
-                f"{name}: the chip's operating VCC is {vcc_mv / 1000:g}V, but the "
-                "shield supplies 5V. Use --force to run it at 5V anyway."
-            )
-        logger.warning(
-            f"{name}: the chip's operating VCC is {vcc_mv / 1000:g}V. "
-            "The shield supplies 5V, which is above the chip's rating and can "
-            "damage it."
         )
 
     full = db.get_eprom(name)
@@ -187,4 +167,7 @@ def resolve_chip(
             f"{1 << len(bus)} of its {data['memory-size']} bytes. The programmer "
             "cannot address the rest of the chip."
         )
+    vcc_mv = full.get("vcc_mv")
+    if isinstance(vcc_mv, int) and vcc_mv > 0:
+        data[CHIP_VCC_KEY] = vcc_mv
     return data

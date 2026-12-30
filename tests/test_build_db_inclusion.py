@@ -129,7 +129,7 @@ class TestShieldDrivesCeAndOeInPlace:
                     chip["part_number"].split(",")[0], chip, mfg
                 )
                 try:
-                    bus = resolve_chip(name, db, force=True)["bus-config"]["bus"]
+                    bus = resolve_chip(name, db)["bus-config"]["bus"]
                 except ChipNotImplementedError:
                     continue
                 if any(line >= 24 for line in bus):

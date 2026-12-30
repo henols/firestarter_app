@@ -100,6 +100,7 @@ from firestarter.exceptions import (
     ProtocolNotImplementedError,
     RefusedError,
     SerialError,
+    SupplyVoltageRefusedError,
 )
 from firestarter.firmware import FIRMWARE_VERSION_RE, FirmwareManager
 from firestarter.fw_release_gate import feature_version
@@ -236,6 +237,7 @@ def map_typed_errors(f: Callable[..., Any] | None = None, *, exit_code: int = 1)
             PageSizeUnavailableError,
             PageAlignmentError,
             NegativeStartAddressError,
+            SupplyVoltageRefusedError,
         ) as e:
             # These messages are already the operator-facing text: the chip
             # status reason, the USB loader instructions, or a host-voiced refusal.
@@ -577,7 +579,7 @@ def search(app: AppContext, text: str) -> None:
     "-f",
     "--force",
     is_flag=True,
-    help="Force, even if the chip id doesn't match or the chip's VCC is below 5V.",
+    help="Force, even if the chip id doesn't match or the chip's VCC does not match the programmer's supply.",
 )
 @click.option("-a", "--address", default=None, help="Read start address in dec/hex")
 @click.option("-s", "--size", default=None, help="Size of the data to read in dec/hex")
@@ -656,7 +658,7 @@ _WRITE_VERIFY_VERDICT_LANDED_UNACKNOWLEDGED = (
     "-f",
     "--force",
     is_flag=True,
-    help="Force, even if the VPP or chip id doesn't match or the chip's VCC is below 5V.",
+    help="Force, even if the VPP or chip id doesn't match or the chip's VCC does not match the programmer's supply.",
 )
 @click.option("-a", "--address", default=None, help="Write start address in dec/hex")
 @click.option("--vpe-as-vpp", "vpe_as_vpp", is_flag=True, help="Use VPE as VPP voltage")
@@ -847,7 +849,7 @@ _ERASE_SECTOR_BLANK_REFUSAL = checks.ERASE_SECTOR_BLANK_REFUSAL
     "-f",
     "--force",
     is_flag=True,
-    help="Force, even if the VPP or chip id doesn't match or the chip's VCC is below 5V.",
+    help="Force, even if the VPP or chip id doesn't match or the chip's VCC does not match the programmer's supply.",
 )
 @click.option(
     "--full",
@@ -898,7 +900,7 @@ def verify(
     "-f",
     "--force",
     is_flag=True,
-    help="Force, even if the VPP or chip id doesn't match or the chip's VCC is below 5V.",
+    help="Force, even if the VPP or chip id doesn't match or the chip's VCC does not match the programmer's supply.",
 )
 @click.option(
     "--full",
@@ -942,7 +944,7 @@ def blank(
     "-f",
     "--force",
     is_flag=True,
-    help="Force, even if the VPP or chip id doesn't match or the chip's VCC is below 5V.",
+    help="Force, even if the VPP or chip id doesn't match or the chip's VCC does not match the programmer's supply.",
 )
 @click.option(
     "-b",
@@ -1029,7 +1031,7 @@ def erase(
     "-f",
     "--force",
     is_flag=True,
-    help="Force, even if the VPP is not correct or the chip's VCC is below 5V.",
+    help="Force, even if the VPP is not correct or the chip's VCC does not match the programmer's supply.",
 )
 @click.pass_obj
 @map_typed_errors
@@ -1066,7 +1068,7 @@ def chip_id(app: AppContext, eprom: str, force: bool) -> None:
 @click.option(
     "--force",
     is_flag=True,
-    help="Run even if the chip's VCC is below 5V.",
+    help="Run even if the chip's VCC does not match the programmer's supply.",
 )
 @click.pass_obj
 @map_typed_errors(exit_code=2)
@@ -1589,7 +1591,7 @@ def dev() -> None:
     "-f",
     "--force",
     is_flag=True,
-    help="Force read, even if the chip id doesn't match or the chip's VCC is below 5V.",
+    help="Force read, even if the chip id doesn't match or the chip's VCC does not match the programmer's supply.",
 )
 @click.pass_obj
 @map_typed_errors
@@ -1601,7 +1603,7 @@ def dev_read(
     force: bool,
 ) -> None:
     """Reads the content from an EPROM and prints data to console."""
-    eprom_data = resolve_chip(eprom, db=app.db, force=force)
+    eprom_data = resolve_chip(eprom, db=app.db)
     checks.check_address_size(eprom, address, size)
     ok = app.eprom_operator.dev_read_eprom(
         eprom,
@@ -1764,7 +1766,7 @@ if _DEV_TOOLS_ENABLED:
         "-f",
         "--force",
         is_flag=True,
-        help="Force read, even if the chip id doesn't match (e.g. Shield-3 missing-chip case) or the chip's VCC is below 5V.",
+        help="Force read, even if the chip id doesn't match (e.g. Shield-3 missing-chip case) or the chip's VCC does not match the programmer's supply.",
     )
     @click.option(
         "--read-settling",
@@ -1805,7 +1807,7 @@ if _DEV_TOOLS_ENABLED:
         Exits 0 on PASS, 1 on FAIL, 2 on hardware error. The three are distinct: a
         hardware error is not reported as a failed comparison.
         """
-        eprom_data = resolve_chip(eprom, db=app.db, force=force)
+        eprom_data = resolve_chip(eprom, db=app.db)
         verdict_int = app.eprom_operator.consistency_check_eprom(
             eprom,
             eprom_data,
@@ -1843,7 +1845,7 @@ if _DEV_TOOLS_ENABLED:
         "-f",
         "--force",
         is_flag=True,
-        help="Force write, even if the chip id doesn't match or the chip's VCC is below 5V.",
+        help="Force write, even if the chip id doesn't match or the chip's VCC does not match the programmer's supply.",
     )
     @click.pass_obj
     @map_typed_errors
@@ -1860,7 +1862,7 @@ if _DEV_TOOLS_ENABLED:
         Exits 0 on PASS, 1 on mismatch, 2 on hardware error. The three are distinct: a
         hardware error is not reported as a mismatch.
         """
-        eprom_data = resolve_chip(eprom, db=app.db, force=force)
+        eprom_data = resolve_chip(eprom, db=app.db)
         verdict_int = app.eprom_operator.write_cycle_eprom(
             eprom,
             eprom_data,
@@ -2065,7 +2067,7 @@ if _DEV_TOOLS_ENABLED:
         # refusal. Both dicts are needed from here on: get_eprom()
         # fed the predicate above; resolve_chip() is what the firmware
         # operation itself needs.
-        eprom_data = resolve_chip(eprom, db=app.db, force=force)
+        eprom_data = resolve_chip(eprom, db=app.db)
         try:
             _accepted, payload = app.eprom_operator.read_protection_status(
                 eprom, eprom_data, operation_flags=_build_op_flags()

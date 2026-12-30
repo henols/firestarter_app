@@ -79,6 +79,24 @@ class HardwareRevisionUnsupportedError(SerialError):
         self.detected = detected
 
 
+class SupplyVoltageRefusedError(SerialError):
+    """Raised when the programmer's supply does not match the chip's VCC.
+
+    The firmware measures its supply rail and sends it in the operation-setup
+    ack. The host compares it with the chip's operating VCC before it answers
+    the ack, so the firmware has not powered anything for the operation yet.
+    `--force` waives the refusal.
+
+    `chip_mv` is the chip's operating VCC. `supply_mv` is the reading, or None
+    when the firmware sent none (a 5 V supply is then assumed).
+    """
+
+    def __init__(self, *args: object, chip_mv: int, supply_mv: int | None) -> None:
+        super().__init__(*args)
+        self.chip_mv = chip_mv
+        self.supply_mv = supply_mv
+
+
 class EpromOperationError(Exception):
     """Custom exception for EPROM operation failures.
 
