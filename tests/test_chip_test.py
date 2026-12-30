@@ -97,7 +97,7 @@ from .fixtures.operator_doubles import (
     mock_operator,
     sdp_aware_operator,
 )
-from .plan_corpus import REAL_DB
+from .plan_corpus import REAL_DB, all_rows
 
 
 def test_address_fold_byte_zero():
@@ -247,11 +247,11 @@ def test_fingerprint_evidence_fields():
 #   AM27LV010 -- support_status "protocol-not-implemented" (resolve_chip refuses)
 
 
-def test_is_uv_eprom_exact_count_over_real_db():
-    # Enumerate the real database, so a DB change that moves the count is
-    # caught.
-    eproms = REAL_DB.get_eproms()
-    assert sum(1 for e in eproms if is_uv_eprom(e)) == 310
+def test_is_uv_eprom_follows_the_type_of_every_row():
+    for mfg, chip in all_rows(REAL_DB):
+        expected = chip["electrical"]["type"] == "UV-EPROM"
+        name = f"{mfg}/{chip['part_number']}"
+        assert is_uv_eprom(REAL_DB.map_chip_record(chip, mfg)) is expected, name
 
 
 def test_is_uv_eprom_simple_true_false_missing():

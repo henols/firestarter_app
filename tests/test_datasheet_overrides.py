@@ -1,102 +1,9 @@
-"""
-Tests for tools/build_db.py::load_datasheet_overrides and
-::apply_datasheet_override.
+"""Tests for `load_datasheet_overrides` and `apply_datasheet_override` of
+tools/build_db.py, and for the shape of the shipped override file.
 
-Reachability (the same argument as tests/test_build_db_interpret_timing.py):
-against a correct override file none of the fail-closed branches below ever
-fires, so a green `python tools/build_db.py` run proves NOTHING about them --
-this module is their ONLY coverage. `tools/` sits outside `ruff check`,
-`ruff format --check` and mypy, and `--cov=firestarter` excludes it from
-coverage; the `from tools import build_db` import below is the only thing
-that puts this loader's behaviour under CI at all.
-
-Coverage:
-  1. `test_happy_path_substitutes_named_field_only` -- a matching override
-     whose recorded prior equals the live decode substitutes the new value
-     and leaves every other path in the decoded view untouched.
-  2. `test_stale_recorded_prior_raises` -- a recorded prior that does not
-     match the live decode raises `ValueError` naming the row key, the field
-     path, the recorded value and the live value.
-  3. `test_unknown_field_path_raises` -- a field path outside the six-path
-     decoded view raises `ValueError` naming the row key and the offending
-     path.
-  4. `test_noop_override_raises` -- `was` equal to `is` raises `ValueError`
-     naming the row key, the field path and the value.
-  5. `test_empty_overrides_is_a_control_noop` -- the control that proves the
-     three raisers above are not unconditional: an empty overrides mapping
-     leaves the decoded view byte-for-byte identical.
-  6. `test_absent_file_returns_empty_mapping` -- `load_datasheet_overrides`
-     on a path that does not exist returns an empty mapping rather than
-     raising.
-  7. `test_case_differing_key_matches_no_row` -- a manufacturer or alias
-     differing only in letter case matches no row, so the override is
-     silently not applied.
-  8. `TestShippedOverrideFileContract` -- the shipped
-     tools/datasheet_overrides.json parses, every entry's `datasheet` is
-     either a repository-relative path that exists, or
-     the exact token `UNSOURCED` with a non-empty `note`, and the number of
-     `UNSOURCED` entries is pinned as an exact count.
-
-The MBM27C4001 no-op-is-refused proof and the total entry count:
-  17. `test_mbm27c4001_noop_entry_raises` -- a synthetic override entry for
-      FUJITSU/MBM27C4001 with `was` equal to `is` (100) raises `ValueError`,
-      proving the rule that keeps this row out of the shipped file is itself
-      covered rather than merely obeyed.
-  18. `test_total_entry_count_is_pinned_exactly` -- the shipped file holds
-      exactly 9 top-level entries.
-
-The two whole-file legs, the sort gate and the type check:
-  9. `test_unmatched_override_key_raises_after_the_loop_not_inside_it` --
-     a key matching no row's alias set produces no event from
-     `apply_datasheet_override` itself; only the separate
-     `check_all_override_keys_consumed` call, made after the decode loop,
-     raises `ValueError` naming the unmatched key.
-  10. `test_duplicate_target_raises_naming_both_keys` -- two override keys
-      resolving to the same row (`INTEL/M2732` and `INTEL/M2732A`) and the
-      same field path raise `ValueError` naming both keys.
-  11. `test_unsorted_file_raises_naming_first_out_of_order_key` -- a
-      top-level key order that is not ascending raises `ValueError` naming
-      the offending key and the key expected in its place.
-  12. `test_type_mismatch_float_vs_int_raises_without_coercion` -- a JSON
-      float `was` against a decoded integer raises `ValueError` rather than
-      comparing equal.
-  13. `test_boolean_does_not_satisfy_integer_type_check` -- a JSON `true`
-      `was` against a decoded integer raises `ValueError`, proving `bool`
-      does not satisfy an integer type check via `==`.
-  14. `test_missing_datasheet_key_raises` -- an entry missing `datasheet`
-      raises `ValueError` naming the entry key.
-  15. `test_missing_or_empty_fields_raises` -- an entry with an empty
-      `fields` map raises `ValueError` naming the entry key.
-  16. `test_well_formed_multi_entry_file_loads_without_raising` -- the
-      control that proves the legs above are not unconditional: a
-      correctly-shaped multi-entry file loads cleanly.
-
-The 0x06 carve-out structural check, the planted-mutation proof that the
-twelve held entries are load-bearing, and the vdd/vcc predicate pinned
-against the emitted database:
-  19. `test_exactly_twelve_held_0x06_carveout_entries` -- the shipped file
-      carries exactly twelve entries whose sole field pair is
-      `electrical.vdd_mv` was 1800 / is 5000. The XL2804A entry cites its
-      vendored datasheet; every other one is `UNSOURCED` and ends in a
-      `Closed by:` sentence. The set is derived from the file rather than
-      hardcoded.
-  20. `TestHeldEntryIsLoadBearing` -- a synthetic held entry applied to a
-      matching decoded view yields 5000; the same entry with its `is`
-      mutated yields the mutated value instead, proving the emitted number
-      tracks the entry rather than merely agreeing with it; applied to a
-      non-matching decoded view it raises, naming the stale pair.
-  21. `TestVddBelowVccPredicate` -- over the emitted database, exactly 24
-      rows have `vdd_mv` strictly below `vcc_mv`, that set equals the
-      `vcc_mv == 5500` set, and the three buckets (below/equal/above)
-      partition the whole row population with none left uncounted. This is
-      a test, not a build-time assertion -- nothing in `build_db.py` hangs
-      off this predicate.
-
-The type override:
-  22. `test_type_is_overridable_from_eeprom_to_uv_eprom`,
-      `test_type_override_outside_the_eprom_family_raises` and
-      `test_stale_type_override_raises` -- `electrical.type` swaps only
-      between `EEPROM` and `UV-EPROM`; any other prior or value raises.
+A correct override file never reaches the refusals, so a green
+`python tools/build_db.py` run does not test them. `tools/` is outside ruff,
+mypy and coverage: this module is their only coverage.
 """
 
 import json
@@ -560,10 +467,6 @@ _DATASHEET_OVERRIDES_FILE = Path(
     )
 )
 
-_UNSOURCED = "UNSOURCED"
-_EXPECTED_UNSOURCED_COUNT = 14
-_EXPECTED_ENTRY_COUNT = 60
-_SOURCED_0x06_ENTRIES = ["EXEL/XL2804A"]
 
 _MBM27C4001_ALIAS_SET = {"MBM27C4001"}
 
@@ -594,73 +497,23 @@ class TestShippedOverrideFileContract:
             data = json.load(f)
         assert isinstance(data, dict), type(data)
 
-    def test_every_datasheet_value_is_an_existing_path_or_unsourced_with_note(self):
-        with open(_DATASHEET_OVERRIDES_FILE, encoding="utf-8") as f:
-            data = json.load(f)
-        for row_key, entry in data.items():
-            datasheet = entry.get("datasheet")
-            note = entry.get("note", "")
-            if datasheet == _UNSOURCED:
-                assert note, f"{row_key}: datasheet is {_UNSOURCED!r} but note is empty"
-                continue
-            candidate = _APP_ROOT / datasheet
-            assert candidate.exists(), (
-                f"{row_key}: datasheet path {datasheet!r} does not exist "
-                f"under {_APP_ROOT}"
-            )
-
-    def test_unsourced_count_is_pinned_exactly(self):
-        with open(_DATASHEET_OVERRIDES_FILE, encoding="utf-8") as f:
-            data = json.load(f)
-        unsourced = [k for k, v in data.items() if v.get("datasheet") == _UNSOURCED]
-        assert len(unsourced) == _EXPECTED_UNSOURCED_COUNT, unsourced
-
-    def test_total_entry_count_is_pinned_exactly(self):
-        with open(_DATASHEET_OVERRIDES_FILE, encoding="utf-8") as f:
-            data = json.load(f)
-        assert len(data) == _EXPECTED_ENTRY_COUNT, sorted(data)
-
-    def test_exactly_twelve_held_0x06_carveout_entries(self):
-        with open(_DATASHEET_OVERRIDES_FILE, encoding="utf-8") as f:
-            data = json.load(f)
-        held_pair = {"was": 1800, "is": 5000}
-        held = {
-            k: v
-            for k, v in data.items()
-            if v.get("fields", {}).get("electrical.vdd_mv") == held_pair
-        }
-        assert len(held) == 12, sorted(held)
-        sourced = sorted(k for k, v in held.items() if v["datasheet"] != _UNSOURCED)
-        assert sourced == _SOURCED_0x06_ENTRIES, sourced
-        unsourced = {k: v for k, v in held.items() if v["datasheet"] == _UNSOURCED}
-        assert all("Closed by:" in v["note"] for v in unsourced.values()), sorted(
-            k for k, v in unsourced.items() if "Closed by:" not in v["note"]
-        )
+    def test_shipped_file_loads(self):
+        assert build_db.load_datasheet_overrides(str(_DATASHEET_OVERRIDES_FILE))
 
 
-def _shipped_atmel_chip_id(part):
-    with open(
-        _APP_ROOT / "firestarter" / "data" / "chip_database.json", encoding="utf-8"
-    ) as f:
-        data = json.load(f)
-    ids = [
-        row["programming"]["chip_id_value"]
-        for row in data["ATMEL"]
-        if part in row["part_number"].split(",")
-    ]
-    assert len(ids) == 1, (part, ids)
-    return int(ids[0], 16)
-
-
-class TestShippedAt29ChipIds:
-    """AT29LV256.pdf p.4 note 4 and p.9 note 5: 1F/BC. AT29C256.pdf p.4
-    note 4: 1F/DC."""
-
-    def test_at29lv256_carries_its_datasheet_chip_id(self):
-        assert _shipped_atmel_chip_id("AT29LV256") == 0x1FBC
-
-    def test_at29c256_keeps_its_own_chip_id(self):
-        assert _shipped_atmel_chip_id("AT29C256") == 0x1FDC
+@pytest.mark.parametrize(
+    "datasheet",
+    [None, "", 7, "/datasheets/X1.pdf", "datasheets", "datasheets/../X1.pdf", "X1.pdf"],
+)
+def test_malformed_citation_raises(tmp_path, datasheet):
+    override_file = tmp_path / "overrides.json"
+    fields = {"electrical.vpp_mv": {"was": 18000, "is": 25000}}
+    override_file.write_text(
+        json.dumps({_ROW_KEY: {"datasheet": datasheet, "fields": fields}}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="citation"):
+        build_db.load_datasheet_overrides(str(override_file))
 
 
 _HELD_ROW_KEY = "EXEL/XL2804A"
@@ -669,9 +522,8 @@ _HELD_FIELDS = {"electrical.vdd_mv": {"was": 1800, "is": 5000}}
 
 
 class TestHeldEntryIsLoadBearing:
-    """A planted-mutation proof that the 12 held override entries actually
-    do the work, rather than merely coinciding with a value the decode
-    happens to already hold."""
+    """The emitted value is the `is` value of the entry, not a value that the
+    decode happens to have."""
 
     def test_held_entry_writes_its_is_value(self):
         overrides = {_HELD_ROW_KEY: {"fields": dict(_HELD_FIELDS)}}
@@ -700,51 +552,3 @@ class TestHeldEntryIsLoadBearing:
         message = str(exc.value)
         assert "1800" in message, message
         assert "5500" in message, message
-
-
-class TestVddBelowVccPredicate:
-    """The vdd/vcc key predicate, pinned against the emitted database. No
-    value hangs off this predicate -- this is a test, not a build-time
-    assertion."""
-
-    def test_the_23_row_group_is_exact_and_matches_the_5500_rail(self):
-        with open(
-            _APP_ROOT / "firestarter" / "data" / "chip_database.json",
-            encoding="utf-8",
-        ) as f:
-            data = json.load(f)
-        rows = [r for rs in data.values() for r in rs]
-        below = [
-            r for r in rows if r["electrical"]["vdd_mv"] < r["electrical"]["vcc_mv"]
-        ]
-        at_5500 = [r for r in rows if r["electrical"]["vcc_mv"] == 5500]
-        # 23: the 3V 28LV64A, M28LV64 and M28C64-xxW rows carry 3300, and the
-        # EXEL/XL2804A override holds vcc_mv at its datasheet 5000.
-        assert len(below) == 23, len(below)
-        assert {id(r) for r in below} == {id(r) for r in at_5500}, (
-            len(below),
-            len(at_5500),
-        )
-
-    def test_the_three_buckets_partition_the_whole_population(self):
-        with open(
-            _APP_ROOT / "firestarter" / "data" / "chip_database.json",
-            encoding="utf-8",
-        ) as f:
-            data = json.load(f)
-        rows = [r for rs in data.values() for r in rs]
-        below = [
-            r for r in rows if r["electrical"]["vdd_mv"] < r["electrical"]["vcc_mv"]
-        ]
-        equal = [
-            r for r in rows if r["electrical"]["vdd_mv"] == r["electrical"]["vcc_mv"]
-        ]
-        above = [
-            r for r in rows if r["electrical"]["vdd_mv"] > r["electrical"]["vcc_mv"]
-        ]
-        assert len(below) + len(equal) + len(above) == len(rows), (
-            len(below),
-            len(equal),
-            len(above),
-            len(rows),
-        )

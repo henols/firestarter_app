@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -655,6 +656,16 @@ _OVERRIDABLE_DECODED_FIELDS = (
 _OVERRIDABLE_TYPES = ("EEPROM", "UV-EPROM")
 
 
+def _is_datasheet_citation(value):
+    """A citation is text: the PDF files are not in this repository."""
+    return (
+        isinstance(value, str)
+        and re.fullmatch(r"datasheets/[\w./+-]+\.pdf", value, re.IGNORECASE)
+        is not None
+        and ".." not in value
+    )
+
+
 def _validate_datasheet_overrides_shape(path, data):
     if not isinstance(data, dict):
         raise ValueError(
@@ -670,7 +681,6 @@ def _validate_datasheet_overrides_shape(path, data):
                 f"ascending order — expected {expected!r} there — refusing "
                 f"to load an unsorted override file"
             )
-    app_root = os.path.dirname(os.path.dirname(os.path.abspath(path)))
     for entry_key, entry in data.items():
         if not isinstance(entry, dict):
             raise ValueError(
@@ -720,15 +730,11 @@ def _validate_datasheet_overrides_shape(path, data):
                 )
         datasheet = entry["datasheet"]
         is_unsourced = datasheet == "UNSOURCED"
-        is_valid_path = (
-            isinstance(datasheet, str)
-            and not os.path.isabs(datasheet)
-            and os.path.exists(os.path.join(app_root, datasheet))
-        )
+        is_valid_path = _is_datasheet_citation(datasheet)
         if not is_unsourced and not is_valid_path:
             raise ValueError(
                 f"{entry_key}: datasheet {datasheet!r} is neither a "
-                f"repository-relative path nor the exact token "
+                f"datasheets/<file>.pdf path nor the exact token "
                 f"'UNSOURCED' — refusing to load an unverifiable citation"
             )
         if is_unsourced and not entry.get("note"):
@@ -770,7 +776,6 @@ def _validate_no_dip_names_shape(path, data):
             f"{path}: top-level keys {keys!r} are not in ascending order — "
             f"refusing to load an unsorted no-DIP name file"
         )
-    app_root = os.path.dirname(os.path.dirname(os.path.abspath(path)))
     for entry_key, entry in data.items():
         if entry_key.count("/") != 1 or not all(entry_key.split("/")):
             raise ValueError(
@@ -784,16 +789,11 @@ def _validate_no_dip_names_shape(path, data):
                 f"no-DIP entry"
             )
         datasheet = entry["datasheet"]
-        if not (
-            isinstance(datasheet, str)
-            and datasheet
-            and not os.path.isabs(datasheet)
-            and os.path.isfile(os.path.join(app_root, datasheet))
-        ):
+        if not _is_datasheet_citation(datasheet):
             raise ValueError(
                 f"{entry_key}: datasheet {datasheet!r} is not a "
-                f"repository-relative path to a file — a name is dropped only "
-                f"on a datasheet in the library"
+                f"datasheets/<file>.pdf path — a name is dropped only on a "
+                f"datasheet citation"
             )
         note = entry["note"]
         if not isinstance(note, str) or not note.strip():
@@ -950,7 +950,6 @@ def _validate_command_cycles_shape(path, data):
                 f"ascending order — expected {expected!r} there — refusing "
                 f"to load an unsorted command-cycle file"
             )
-    app_root = os.path.dirname(os.path.dirname(os.path.abspath(path)))
     for entry_key, entry in data.items():
         if not isinstance(entry, dict) or set(entry) != {
             "datasheet",
@@ -963,14 +962,10 @@ def _validate_command_cycles_shape(path, data):
                 f"load a malformed command-cycle entry"
             )
         datasheet = entry["datasheet"]
-        if not (
-            isinstance(datasheet, str)
-            and not os.path.isabs(datasheet)
-            and os.path.exists(os.path.join(app_root, datasheet))
-        ):
+        if not _is_datasheet_citation(datasheet):
             raise ValueError(
                 f"{entry_key}: datasheet {datasheet!r} is not a "
-                f"repository-relative path that exists — refusing to load an "
+                f"datasheets/<file>.pdf path — refusing to load an "
                 f"unverifiable citation"
             )
         page = entry["page"]

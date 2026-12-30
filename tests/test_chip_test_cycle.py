@@ -206,7 +206,7 @@ def test_tranche_images_reject_a_length_disagreement() -> None:
 
 
 def test_uv_cycles_write_different_images_to_the_SAME_slot() -> None:
-    """Successive UV cycles write different images to one slot.
+    """Successive UV cycles write different images to one slot (301 UV rows).
 
     Same slot -- so the two cycles still isolate the write path from a cell
     defect, which is the entire point of comparing them. Different bytes -- so

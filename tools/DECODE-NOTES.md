@@ -29,6 +29,9 @@ constants header `minipro.h`) are in the minipro repository,
 This repository has no copy of `infoic.xml`. Regeneration is no longer reproducible, because
 upstream `master` can change. Review the database diff before you commit it.
 
+A path in `datasheets/` in this document and in the JSON files of `tools/` is a citation. The files
+are not in this repository. Commit `e58f020` is the last one that has them.
+
 ---
 
 ## 1. LOW byte: `variant & 0xFF` (pinout-family sub-discriminator)
@@ -589,7 +592,7 @@ below 4500, and the message names the voltage. `--force` runs it anyway and prin
 
 **Limits.**
 
-- The nibble is the only evidence for most of these rows. No datasheet is vendored for them.
+- The nibble is the only evidence for most of these rows.
 - A wide-range part is refused even if it runs at 5 V, because the nibble names one nominal VCC and
   infoic has no maximum-VCC field. A vendored datasheet and an override entry restore such a row.
   Ramtron FM16W08, a wide-voltage (2.7-5.5 V) FRAM, is restored this way
@@ -730,11 +733,11 @@ The filter is every row with `electrical.vpp_mv` at 18000 mV or more. The map is
 | drop-resistor | 18000 mV | NEC | UPD2764,UPD2764C,UPD2764D | 0x07 | DIP28_2764 | Upstream decode, `0xF0` saturation, as above. |
 | drop-resistor | 18000 mV | TI | TMS2764 | 0x07 | DIP28_2764 | Upstream decode, `0xF0` saturation, as above. |
 | direct-vpe | 25000 mV | INTEL | 2732,M2732 | 0x0B | DIP24_2732 | From its datasheet (`Memory_Datasheets/47/M2732A_INTEL.pdf` p. 4 for the M2732, `Memory_Datasheets/30/2732.pdf` p. 6), an entry in `tools/datasheet_overrides.json`. |
-| direct-vpe | 25000 mV | FAIRCHILD | NMC2732 | 0x0B | DIP24_2732 | From the National NMC2732 datasheet (`Memory_Datasheets/30/NMC2732.pdf` p. 4). The archive has no Fairchild sheet. |
+| direct-vpe | 25000 mV | FAIRCHILD | NMC2732 | 0x0B | DIP24_2732 | From the National NMC2732 datasheet (`Memory_Datasheets/47/NMC2732.pdf` p. 4). The archive has no Fairchild sheet. |
 | direct-vpe | 25000 mV | FAIRCHILD | NMC27C32,NMC27C32E | 0x0B | DIP24_2732 | From its datasheet (`Memory_Datasheets/47/NMC27C32.pdf` p. 5). |
 | direct-vpe | 25000 mV | FAIRCHILD | NMC27C32EH,NMC27C32H | 0x0B | DIP24_2732 | From its datasheet (`Memory_Datasheets/47/NMC27C32.pdf` p. 5). |
 | direct-vpe | 25000 mV | FUJITSU | MBM2732 | 0x0B | DIP24_2732 | From its datasheet (`Memory_Datasheets/30/MBM2732.pdf` p. 6). |
-| direct-vpe | 25000 mV | NSC | NMC2732 | 0x0B | DIP24_2732 | From its datasheet (`Memory_Datasheets/30/NMC2732.pdf` p. 4). |
+| direct-vpe | 25000 mV | NSC | NMC2732 | 0x0B | DIP24_2732 | From its datasheet (`Memory_Datasheets/47/NMC2732.pdf` p. 4). |
 | direct-vpe | 25000 mV | INTEL | M2716,M2716M | 0x0B | DIP24_2716 | An `UNSOURCED` override entry holds it. No datasheet citation. |
 | direct-vpe | 25000 mV | SGS-THOMSON | ETC2716,M2716 | 0x0B | DIP24_2716 | An `UNSOURCED` override entry holds it. No datasheet citation. |
 | direct-vpe | 25000 mV | ST | ETC2716,M2716 | 0x0B | DIP24_2716 | An `UNSOURCED` override entry holds it. No datasheet citation. |
@@ -904,12 +907,10 @@ against a manufacturer datasheet for the part family (2026-10-28):
 - `false`: 6116, 6264, 62256, 61512, 628128, 628512 and the Winbond W24 SRAMs. These datasheets
   give only a powered data-retention mode, at VCC down to 2 V.
 
-Three limits apply:
+Two limits apply:
 
 - Some aliases were checked through their family only: W2464, W24256, W24020/040/512,
   DS1245W/1249W/1250W, M48Z512Y/V and M48Z129Y.
-- `628256` has no datasheet. It is a generic "Standard SRAM" row, and no part with that number
-  was found.
 - The field describes the selected row, not the chip in the socket. A DS1249 (256K x 8 NVRAM) used
   with the `628256` row reads `false`.
 
@@ -1003,7 +1004,7 @@ the datasheet A9 identification voltage, 12 V, a firmware constant.
 
 `infoic.xml` files a part name without an `@PACKAGE` suffix as the DIP package, beside the
 `@PLCC32` and `@TSOP32` entries of the same part. The `package_details` field of that entry has no
-SMD bit, so the DIP filter of `build_db.py` keeps it. For some names the datasheet in the library
+SMD bit, so the DIP filter of `build_db.py` keeps it. For some names the datasheet
 lists the packages of the part, and none of them is DIP. The ZIF socket of the shield takes DIP
 parts only, so a row must not give such a name a DIP pinout.
 
@@ -1013,9 +1014,8 @@ lists. The keys are sorted. `build_db.py` removes each listed name from the alia
 before it resolves the pinout. A row with no name left is not written, and the generator writes an
 `INFO:` line for it. A key that matches no row stops the build.
 
-The evidence rule: a name goes into the file only when its own datasheet is in the library and
-lists the packages of the part. A name with no datasheet in the library (`Missing.txt`) keeps the
-package that `infoic.xml` gives. A name that is dropped is not a fact of a row, so the row holds no
+The evidence rule: a name goes into the file only when its own datasheet
+lists the packages of the part. Each other name keeps the package that `infoic.xml` gives. A name that is dropped is not a fact of a row, so the row holds no
 package field and no status (§14).
 
 ## 16. Command-cycle addresses: `programming.unlock_addresses`
@@ -1042,6 +1042,3 @@ matches no row stops the generator.
 `convert_to_programmer` sets `FLAG_UNLOCK_555` (`0x800`) for a row with the field. The firmware
 then sends the 5555h and 2AAAh cycles of the `0x06` sequences at 555h and 2AAh. The program data
 cycle and the sector address of a sector erase do not change. `0x05` ignores the flag.
-
-A row whose part has no datasheet in `datasheets/` (A29512A, A29001T/U, A290011T/U, A29L040) has
-no entry. The 3 V SST29VF rows have no entry: no datasheet suite tests them.
