@@ -589,7 +589,7 @@ below 4500, and the message names the voltage. `--force` runs it anyway and prin
 
 **Limits.**
 
-- The nibble is the only evidence for most of these rows. No datasheet is vendored for them.
+- The nibble is the only evidence for most of these rows.
 - A wide-range part is refused even if it runs at 5 V, because the nibble names one nominal VCC and
   infoic has no maximum-VCC field. A vendored datasheet and an override entry restore such a row.
   Ramtron FM16W08, a wide-voltage (2.7-5.5 V) FRAM, is restored this way
@@ -897,12 +897,10 @@ against a manufacturer datasheet for the part family (2026-10-28):
 - `false`: 6116, 6264, 62256, 61512, 628128, 628512 and the Winbond W24 SRAMs. These datasheets
   give only a powered data-retention mode, at VCC down to 2 V.
 
-Three limits apply:
+Two limits apply:
 
 - Some aliases were checked through their family only: W2464, W24256, W24020/040/512,
   DS1245W/1249W/1250W, M48Z512Y/V and M48Z129Y.
-- `628256` has no datasheet. It is a generic "Standard SRAM" row, and no part with that number
-  was found.
 - The field describes the selected row, not the chip in the socket. A DS1249 (256K x 8 NVRAM) used
   with the `628256` row reads `false`.
 
@@ -1007,8 +1005,7 @@ before it resolves the pinout. A row with no name left is not written, and the g
 `INFO:` line for it. A key that matches no row stops the build.
 
 The evidence rule: a name goes into the file only when its own datasheet is in the library and
-lists the packages of the part. A name with no datasheet in the library (`Missing.txt`) keeps the
-package that `infoic.xml` gives. A name that is dropped is not a fact of a row, so the row holds no
+lists the packages of the part. Each other name keeps the package that `infoic.xml` gives. A name that is dropped is not a fact of a row, so the row holds no
 package field and no status (§14).
 
 ## 16. Command-cycle addresses: `programming.unlock_addresses`
@@ -1035,6 +1032,3 @@ matches no row stops the generator.
 `convert_to_programmer` sets `FLAG_UNLOCK_555` (`0x800`) for a row with the field. The firmware
 then sends the 5555h and 2AAAh cycles of the `0x06` sequences at 555h and 2AAh. The program data
 cycle and the sector address of a sector erase do not change. `0x05` ignores the flag.
-
-A row whose part has no datasheet in `datasheets/` (A29512A, A29001T/U, A290011T/U, A29L040) has
-no entry. The 3 V SST29VF rows have no entry: no test covers them.
