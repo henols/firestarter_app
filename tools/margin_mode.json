@@ -1,0 +1,18 @@
+{
+  "SGS-THOMSON/M27C512": {
+    "datasheet": "datasheets/M27C512.pdf",
+    "page": 15
+  },
+  "SGS-THOMSON/M27C801": {
+    "datasheet": "datasheets/Memory_Datasheets/23/M27C801.pdf",
+    "page": 9
+  },
+  "ST/M27C512": {
+    "datasheet": "datasheets/M27C512.pdf",
+    "page": 15
+  },
+  "ST/M27C801": {
+    "datasheet": "datasheets/Memory_Datasheets/23/M27C801.pdf",
+    "page": 9
+  }
+}

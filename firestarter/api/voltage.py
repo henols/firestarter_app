@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from firestarter import eprom_rows, protocols
+from firestarter.constants import MARGIN_MODE_RAIL_TOLERANCE_MV
 from firestarter.database import EpromDatabase
 from firestarter.exceptions import ChipNotFoundError
 from firestarter.vpp_display import shows_programming_vpp
@@ -74,7 +75,12 @@ def rail_target(chip: str, *, db: EpromDatabase | None = None) -> RailTarget | N
     ):
         return None
     target_mv = int(record["vpp_mv"])
-    low_mv, high_mv = window(target_mv)
+    if record.get("margin-mode"):
+        # The firmware's MARGIN MODE pre-flight window (`eprom_check_vpp`).
+        low_mv = target_mv - MARGIN_MODE_RAIL_TOLERANCE_MV
+        high_mv = target_mv + MARGIN_MODE_RAIL_TOLERANCE_MV
+    else:
+        low_mv, high_mv = window(target_mv)
     return RailTarget(
         chip=str(record.get("name", chip)),
         rail=_rail(protocol, target_mv),

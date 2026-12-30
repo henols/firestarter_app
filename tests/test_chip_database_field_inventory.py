@@ -29,6 +29,7 @@ _REQUIRED = {
 _OPTIONAL = {
     "programming": {
         "infoic_page_size_raw",
+        "margin_mode",
         "page_size",
         "protect_off_before",
         "protect_on_after",

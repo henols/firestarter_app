@@ -11425,6 +11425,7 @@
         "chip_id_check": true,
         "chip_id_value": "0x0000203d",
         "infoic_page_size_raw": 0,
+        "margin_mode": true,
         "protect_off_before": false,
         "protect_on_after": false,
         "pulse_duration_us": 100
@@ -11467,6 +11468,7 @@
         "chip_id_check": true,
         "chip_id_value": "0x00002042",
         "infoic_page_size_raw": 0,
+        "margin_mode": true,
         "protect_off_before": false,
         "protect_on_after": false,
         "pulse_duration_us": 50
@@ -13452,6 +13454,7 @@
         "chip_id_check": true,
         "chip_id_value": "0x0000203d",
         "infoic_page_size_raw": 0,
+        "margin_mode": true,
         "protect_off_before": false,
         "protect_on_after": false,
         "pulse_duration_us": 100
@@ -13494,6 +13497,7 @@
         "chip_id_check": true,
         "chip_id_value": "0x00002042",
         "infoic_page_size_raw": 0,
+        "margin_mode": true,
         "protect_off_before": false,
         "protect_on_after": false,
         "pulse_duration_us": 50

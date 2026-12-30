@@ -21,7 +21,9 @@ from typing import Any
 from firestarter.config import get_local_database, get_local_pin_maps
 from firestarter.constants import (
     FLAG_CAN_ERASE,
+    FLAG_MARGIN_MODE,
     FLAG_UNLOCK_555,
+    MARGIN_MODE_RAIL_MV,
     UNLOCK_555_ADDRESSES,
 )
 from firestarter.erase_support import erase_accepted
@@ -528,6 +530,12 @@ class EpromDatabase:
         if unlock_addresses:
             data["unlock-addresses"] = [int(a) for a in unlock_addresses]
 
+        # The rail of a MARGIN MODE write is on A9 (VID) and on VPP, so its
+        # target is the one value in both ranges, not the datasheet VPP.
+        if programming.get("margin_mode"):
+            data["margin-mode"] = True
+            data["vpp_mv"] = MARGIN_MODE_RAIL_MV
+
         if pin_count and pinout_key:
             bus_config = self.get_bus_config(
                 pin_count, pinout_key, chip_address_width(data["memory-size"])
@@ -807,6 +815,9 @@ class EpromDatabase:
         # Protocol 0x06 parts that decode the command cycles at 555h/2AAh.
         if full_eprom_data.get("unlock-addresses") == UNLOCK_555_ADDRESSES:
             simple_flags |= FLAG_UNLOCK_555
+        # 0x07/0x08 parts whose programming flow sets MARGIN MODE.
+        if full_eprom_data.get("margin-mode"):
+            simple_flags |= FLAG_MARGIN_MODE
         programmer_data["flags"] = simple_flags
 
         return programmer_data
