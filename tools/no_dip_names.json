@@ -1,4 +1,8 @@
 {
+  "FAIRCHILD/NM27LV010": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NM27LV010.pdf",
+    "note": "p.1: 32-pin TSOP and PLCC only. p.2 package types: V (PLCC) and T (TSOP). No DIP package."
+  },
   "MITSUBISHI/M5M28F101A": {
     "datasheet": "datasheets/Memory_Datasheets/37/M5M28F101AFP.pdf",
     "note": "p.1 Outline: 32pin SOP (32P2M-A), 32pin PLCC (32P0) and 32pin TSOP type-I (32P3H-E, 32P3H-F) only. No DIP package."
