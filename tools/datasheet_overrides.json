@@ -6,6 +6,33 @@
       "electrical.vpp_mv": { "was": 12000, "is": 12250 }
     }
   },
+  "ATMEL/AT27BV010": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AT27BV010.pdf",
+    "note": "AT27BV010 datasheet, page 7, DC Programming Characteristics: TA = 25 +/- 5 C, VCC = 6.5 +/- 0.25V, VPP = 13.0 +/- 0.25V. The AT27LV010A datasheet, page 7, gives the same VCC = 6.5 +/- 0.25V and VPP = 13.0 +/- 0.25V. No datasheet was found for the plain AT27LV010, so it keeps the upstream decode. The AT27BV010 and AT27LV010A are a row of their own. The row VCC changes from the decoded 5500 mV, below the 6.25V minimum, to the 6500 mV nominal.",
+    "split": ["AT27BV010", "AT27LV010A"],
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 13000 },
+      "electrical.vdd_mv": { "was": 5500, "is": 6500 }
+    }
+  },
+  "ATMEL/AT27BV020": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AT27BV020.pdf",
+    "note": "AT27BV020 datasheet, page 7, DC Programming Characteristics: TA = 25 +/- 5 C, VCC = 6.5 +/- 0.25V, VPP = 13.0 +/- 0.25V. The AT27LV020A datasheet, page 7, gives the same VCC = 6.5 +/- 0.25V and VPP = 13.0 +/- 0.25V. No datasheet was found for the plain AT27LV020, so it keeps the upstream decode. The AT27BV020 and AT27LV020A are a row of their own. The row VCC changes from the decoded 5500 mV, below the 6.25V minimum, to the 6500 mV nominal.",
+    "split": ["AT27BV020", "AT27LV020A"],
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 13000 },
+      "electrical.vdd_mv": { "was": 5500, "is": 6500 }
+    }
+  },
+  "ATMEL/AT27BV040": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AT27BV040.pdf",
+    "note": "AT27BV040 datasheet, page 7, DC Programming Characteristics: TA = 25 +/- 5 C, VCC = 6.5 +/- 0.25V, VPP = 13.0 +/- 0.25V. The AT27LV040A datasheet, page 7, Table 5-6, gives the same VCC = 6.5 +/- 0.25V and VPP = 13.0 +/- 0.25V. No datasheet was found for the plain AT27LV040, so it keeps the upstream decode. The AT27BV040 and AT27LV040A are a row of their own. The row VCC changes from the decoded 5500 mV, below the 6.25V minimum, to the 6500 mV nominal.",
+    "split": ["AT27BV040", "AT27LV040A"],
+    "fields": {
+      "electrical.vpp_mv": { "was": 12000, "is": 13000 },
+      "electrical.vdd_mv": { "was": 5500, "is": 6500 }
+    }
+  },
   "ATMEL/AT29LV256": {
     "datasheet": "datasheets/Memory_Datasheets/08/AT29LV256.pdf",
     "note": "Page 4, Operating Modes, note 4, gives Manufacturer Code 1F and Device Code BC for the AT29LV256. Page 9, Software Product Identification, uses the same codes. The INFOIC2PLUS record AT29LV256@DIP28 (protocol 0x05, variant 0x7701), which the generator reads, gives chip_id 0x1fdc. That is the device code of the AT29C256 (AT29C256.pdf page 4, note 4: Device Code DC). The INFOIC section record AT29LV256@DIP28 (protocol 0x30, variant 0x01) of the same catalog gives chip_id 0x1fbc. Deliver the datasheet value.",
