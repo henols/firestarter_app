@@ -151,7 +151,7 @@ class TestShieldDrivesCeAndOeInPlace:
                     db.pin_maps[chip["pinout"]]["pins"], chip["electrical"]["pin_count"]
                 )
                 try:
-                    resolve_chip(name, db, force=True)
+                    resolve_chip(name, db)
                     refused = False
                 except ChipNotImplementedError as exc:
                     refused = "The chip is not supported." in str(exc)
