@@ -14,11 +14,7 @@ import pytest
 from firestarter.api import rail_target
 from firestarter.codec import format_message
 from firestarter.command_codec import encode_command
-from firestarter.constants import (
-    FLAG_MARGIN_MODE,
-    MARGIN_MODE_RAIL_MV,
-    MARGIN_MODE_RAIL_TOLERANCE_MV,
-)
+from firestarter.constants import FLAG_MARGIN_MODE, MARGIN_MODE_RAIL_MV
 from firestarter.messages import CATALOG, MSG_ERR_BAD_COMMAND
 from tools import build_db
 
@@ -123,12 +119,12 @@ def test_margin_mode_part_encodes_the_flag_and_the_rail(name):
 
 
 @pytest.mark.parametrize("name", ["M27C512@ST", "M27C801@ST"])
-def test_rail_target_of_a_margin_mode_part_is_the_firmware_window(name):
+def test_rail_target_of_a_margin_mode_part_is_the_firmware_edge(name):
     target = rail_target(name, db=REAL_DB)
     assert target is not None
-    assert target.target_mv == MARGIN_MODE_RAIL_MV
-    assert target.low_mv == MARGIN_MODE_RAIL_MV - MARGIN_MODE_RAIL_TOLERANCE_MV
-    assert target.high_mv == MARGIN_MODE_RAIL_MV + MARGIN_MODE_RAIL_TOLERANCE_MV
+    assert target.target_mv == 12500
+    assert target.low_mv == 12500
+    assert target.high_mv == 12500
 
 
 def test_flags_refusal_tells_the_operator_to_update_the_firmware():

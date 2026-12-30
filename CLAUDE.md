@@ -244,7 +244,8 @@ Key fields per chip entry:
   the last. `convert_to_programmer` then sets `FLAG_MARGIN_MODE` (`0x1000`). MARGIN MODE puts VID
   on A9 and VPP on the VPP pin from the one rail of the shield, so `_map_data` sends `vpp_mv`
   `MARGIN_MODE_RAIL_MV` (12500), the one value in both ranges. The row keeps the datasheet VPP.
-  `rail_target` gives the firmware window of ±`MARGIN_MODE_RAIL_TOLERANCE_MV` (100 mV).
+  `rail_target` gives the firmware edge: `low_mv` and `high_mv` are both 12500 (the firmware
+  warns below 12.50 V and refuses above it, also with `--force`).
 
 `part_number` can hold more than one name in one comma-separated string, for example
 `W27C512,W27E512`. An exact-string match on one part number therefore misses rows. Split the field
