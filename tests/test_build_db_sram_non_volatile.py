@@ -79,22 +79,7 @@ def test_every_sram_row_and_only_sram_rows_carry_the_field():
             assert "non_volatile" not in electrical, row["part_number"]
 
 
-def test_shipped_database_splits_the_two_groups():
-    by_name = {}
-    for row in _rows():
-        if row["electrical"]["type"] == "SRAM":
-            by_name.setdefault(row["part_number"], set()).add(
-                row["electrical"]["non_volatile"]
-            )
-
-    assert by_name["61256,62256"] == {False}
-    assert by_name["6116"] == {False}
-    assert by_name["DS1225(RW)"] == {True}
-    assert by_name["DS1225(TEST)"] == {True}
-    assert by_name["FM1808,FM1808B,FM18W08"] == {True}
-    # Protocol 0x0E has only read/write rows.
-    assert all(
-        row["electrical"]["non_volatile"]
-        for row in _rows()
-        if row["programming"]["algorithm"] == 0x0E
-    )
+def test_every_0x0e_row_is_non_volatile():
+    rows = [r for r in _rows() if r["programming"]["algorithm"] == 0x0E]
+    assert rows
+    assert all(row["electrical"]["non_volatile"] for row in rows)

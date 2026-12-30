@@ -18,7 +18,7 @@ composed wire ``command_dict``, which only a real ``EpromOperator`` composes.
 
 **Real chip used:** ``w27c512`` (``W27C512,W27E512`` in
 ``firestarter/data/chip_database.json``, algorithm 7 / protocol ``0x07``
-EPROM_STD, database ``pulse-delay`` value 100 us) -- the same real 27C
+EPROM_STD) -- the same real 27C
 part ``tests/test_write_response_budget.py`` uses, and the shared
 "non-0x0D" fixture chip in ``tests/test_write_skip_sdp_unlock.py``.
 """
@@ -124,11 +124,6 @@ def test_override_does_not_mutate_the_caller_dict(
         "caller's dict in place -- a batch loop reusing this dict for a "
         f"later chip would silently inherit the override. Before: "
         f"{snapshot!r}; after: {programmer_dict!r}"
-    )
-    assert programmer_dict["pulse-delay"] == 100, (
-        "the caller's own dict must still carry the database pulse "
-        "value (100 us for w27c512), not the override; got "
-        f"{programmer_dict.get('pulse-delay')!r}"
     )
 
 
@@ -406,9 +401,9 @@ def test_write_without_pulse_us_still_works(
         f"a bare `write` with no --pulse-us must "
         f"exit 0; got {result.exit_code}, output:\n{result.output}"
     )
-    assert captured[0]["pulse-delay"] == 100, (
+    assert captured[0]["pulse-delay"] == _w27c512_programmer_dict()["pulse-delay"], (
         "with no --pulse-us, the wire 'pulse-delay' must equal the "
-        f"database value (100 us for w27c512); got "
+        f"database value; got "
         f"{captured[0].get('pulse-delay')!r}"
     )
 

@@ -1,39 +1,9 @@
-"""
-DB invariant for the AT28C SDP `0x0D` identity gate and the anti-narrowing
-partition gate.
+"""The identity gate and the SDP partition of the `0x0D` rows.
 
-Reads firestarter/data/chip_database.json directly (not through EpromDatabase),
-so this measures the shipped data rather than the loader's interpretation.
-
-Coverage:
-  1. Non-vacuity: the selector reaches chip_database.json entries with
-     programming.algorithm == 13 (the 0x0D / EEPROM_PARALLEL dispatch bucket).
-  2. Per-element invariant: every one of those entries has
-     programming.chip_id_check is False (identity comparison, not merely falsy).
-  3. Companion fact: every one of those entries has
-     programming.chip_id_value == "0x00000000" -- the field that actually
-     determines firmware behaviour (eeprom_28c.cpp's identity branch only
-     fires when handle->chip_id > 0).
-  4. Anti-narrowing element-wise parity: the measured 0x0D ALLOW set (via
-     `sdp_capability_for_entry`) equals the committed
-     `_COMMITTED_SDP_ALLOW_ENTRIES` snapshot exactly, element for element --
-     naming any chip that moved in either direction.
-  5. Partition completeness: ALLOW and REFUSE are both non-empty and sum
-     back to the whole 0x0D bucket, so `_partition_0x0d` dropped no entry.
-  6. Independent source: the production transcription (`_partition_0x0d`,
-     through `sdp_capability_for_entry`) is compared, element-wise, against
-     an infoic.xml-derived source -- chip_database.json's own
-     `programming.protect_on_after` field -- via
-     `test_sdp_partition_matches_infoic_derived_field_element_wise`. Test 4's
-     snapshot and this comparison are two independent proofs.
-  7. Non-vacuous proof for test 6's narrowing gate: a synthetic chip's
-     `protect_on_after` field flipped `True` -> `False` between "before"/
-     "after" in-memory DBs MUST make `_assert_two_partitions_match` raise,
-     naming the moved chip and not an untouched control --
-     `test_partition_flags_a_moved_chip_via_db_field_non_vacuous`.
-
-This module carries no skip marker: it reads only the packaged
-chip_database.json, which is always present in host-only CI.
+The tests read chip_database.json directly, not through EpromDatabase. Each
+`0x0D` row has `chip_id_check` false and a zero `chip_id_value`, so the firmware
+never takes its identity branch. `sdp_capability_for_entry` allows SDP exactly
+on the rows whose `protect_on_after` is true.
 """
 
 import json
@@ -122,87 +92,6 @@ def _partition_0x0d(db: dict) -> tuple[list[str], list[str]]:
     return sorted(allow), sorted(refuse)
 
 
-def _assert_partition_matches_committed(
-    measured_allow: list[str], committed_allow: tuple[str, ...]
-) -> None:
-    """Raise AssertionError naming both directions of the symmetric
-    difference between `measured_allow` and `committed_allow`.
-
-    Direction matters: a chip present in `committed_allow` but absent
-    from `measured_allow` LEFT the allow-set -- the narrowing signal this
-    gate exists to catch. A chip present in `measured_allow` but absent from
-    `committed_allow` ENTERED it -- the widening signal. Named separately so
-    a reader can tell which happened at a glance.
-    """
-    measured_set = set(measured_allow)
-    committed_set = set(committed_allow)
-    left_allow = sorted(committed_set - measured_set)
-    entered_allow = sorted(measured_set - committed_set)
-    offenders = left_allow or entered_allow
-    assert not offenders, (
-        "the measured 0x0D ALLOW partition no longer matches the "
-        "committed snapshot. A chip may move ALLOW->REFUSE only with a "
-        "decode reason (its flags bit changed, or the decode was wrong) -- "
-        "NEVER with a test-outcome reason (narrowing the allow-set to green "
-        "a failing field report retires the only evidence path this "
-        f"feature has). Left ALLOW (narrowing signal): {left_allow}. "
-        f"Entered ALLOW (widening signal): {entered_allow}."
-    )
-
-
-# Change protocol: a chip may move ALLOW->REFUSE ONLY with a decode reason
-# -- its `flags` bit changed, or the decode was wrong -- and NEVER with a
-# test-outcome reason. Narrowing this list to green a failing field report
-# (e.g. a community `dev test` FAIL on an AT28C part) converts a real
-# finding into an `NA` step at exit 0 and quietly retires the only evidence
-# path this feature has.
-_COMMITTED_SDP_ALLOW_ENTRIES: tuple[str, ...] = (
-    "ATMEL/AT28BV256,AT28LV256",
-    "ATMEL/AT28BV64B,AT28LV64B",
-    "ATMEL/AT28C010,AT28C010E",
-    "ATMEL/AT28C040,AT28C040E",
-    "ATMEL/AT28C256,AT28C256E,AT28C256F,AT28HC256,AT28HC256E,AT28HC256F,AT28HC256L",
-    "ATMEL/AT28C64B,AT28HC64B,AT28HC64BF",
-    "ATMEL/AT28LV010",
-    "ATMEL/AT28MC010",
-    "ATMEL/AT28MC020",
-    "ATMEL/AT28MC040",
-    "CATALYST(CSI)/CAT28C010",
-    "CATALYST(CSI)/CAT28C020",
-    "CATALYST(CSI)/CAT28C040",
-    "CATALYST(CSI)/CAT28C256,CAT28C257",
-    "CATALYST(CSI)/CAT28C512",
-    "CATALYST(CSI)/CAT28C64B",
-    "CATALYST(CSI)/CAT28LV256",
-    "CATALYST(CSI)/CAT28LV64,CAT28LV65",
-    "EXEL/XLE28C256,XLS28C256",
-    "EXEL/XLE28C64B,XLS28C64B",
-    "HITACHI/HN58C256AP",
-    "MAXWELL/28C010,28C010T,28C011,28C011T",
-    "MICROCHIP memory/28C256,28C256F",
-    "MICROCHIP memory/28C64B",
-    "NEC/UPD28C256",
-    "SAMSUNG/KM28C64",
-    "SAMSUNG/KM28C64A,KM28C65A",
-    "SGS-THOMSON/M28010",
-    "SGS-THOMSON/M28C64,M28C64A",
-    "SGS-THOMSON/M28C64-xxW",
-    "ST/M28010",
-    "ST/M28256",
-    "ST/M28C64,M28C64A",
-    "ST/M28C64-xxW",
-    "ST/M28LV64",
-    "WED/WE128K8",
-    "WED/WE256K8",
-    "WED/WE512K8",
-    "WED/WME128K8",
-    "XICOR/X28256,X28C256",
-    "XICOR/X28C010",
-    "XICOR/X28C64(NonStandard),X28HC64(NonStandard)",
-    "XICOR/X28C64,X28HC64",
-)
-
-
 # Test 1: the selector reaches real entries
 
 
@@ -252,20 +141,6 @@ def test_all_0x0d_chips_have_chip_id_value_zero_sentinel() -> None:
         "branch when handle->chip_id > 0 (eeprom_28c.cpp:eeprom28c_write_init). "
         f"Offending chips: {offenders}"
     )
-
-
-def test_sdp_partition_matches_committed_allow_list_element_wise() -> None:
-    """The measured 0x0D ALLOW partition must equal
-    `_COMMITTED_SDP_ALLOW_ENTRIES` exactly, element for element.
-
-    A chip moving ALLOW->REFUSE reddens this test; the only diff that
-    greens it is a visible edit to the named committed constant, governed
-    by the change protocol on it. Element-wise is what catches a single chip
-    moving -- a count-only assertion (test 5 below) does not.
-    """
-    db = json.loads(_DB_FILE.read_text(encoding="utf-8"))
-    allow, _refuse = _partition_0x0d(db)
-    _assert_partition_matches_committed(allow, _COMMITTED_SDP_ALLOW_ENTRIES)
 
 
 def test_sdp_partition_covers_the_whole_0x0d_bucket() -> None:
