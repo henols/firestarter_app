@@ -1,17 +1,17 @@
 # Datasheets
 
-This folder holds the datasheets that the chip database decodes and that the firmware datasheet
-tests cite (`firestarter_fw/test/native/avr/DATASHEET_TESTS.md`). Git keeps these files out of the
-published package (`MANIFEST.in` prunes `datasheets`).
+This folder holds the datasheets that the chip database decodes and that the chip protocol tests
+cite ([firestarter_protocol_tests](https://github.com/henols/firestarter_protocol_tests)). Git keeps
+these files out of the published package (`MANIFEST.in` prunes `datasheets`).
 
 ## Layouts
 
 The folder has two layouts.
 
-- **Flat files.** One PDF for each part, for example `M27C512.pdf`. The firmware tests cite these
+- **Flat files.** One PDF for each part, for example `M27C512.pdf`. The protocol tests cite these
   files by name only, for example `M27C512.pdf p.7`.
 - **`Memory_Datasheets/`.** Numbered folders `01` to `48`. One folder holds the documents for one
-  row of the original source table. A firmware test cites a file in this folder by its path below
+  row of the original source table. A protocol test cites a file in this folder by its path below
   `datasheets/`, for example `Memory_Datasheets/27/TMS2516.pdf p.3`.
 
 `TMS2516.PDF` and `TMS2532.PDF` are a second scan of the TMS2516 and TMS2532 datasheets. The
