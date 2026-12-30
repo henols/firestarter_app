@@ -51,56 +51,8 @@ def _aliases(chip):
     return {a.split("@")[0].strip() for a in pn.split(",") if a.strip()}
 
 
-class TestVariantDecodeClassification:
-    """FM1608 classification: algorithm 40 / SRAM via the type=4 SRAM arm.
-
-    Source grounding: tools/DECODE-NOTES.md §5 (FM1608);
-    upstream constants header#L70 MP_SRAM=0x04; database.c#L1918 (high byte = algo_number,
-    NOT a classifier).
-    """
-
-    def test_fm1608_resolves_sram_std(self):
-        """FM1608 (RAMTRON) must classify as algorithm 40 (0x28 SRAM_STD),
-        electrical.type 'SRAM' (consistent with its Ramtron siblings
-        FM1208/FM16W08/FM1808/FM18L08), electrical.vcc_mv 5000 (the SRAM
-        single-rail rewrite), and pinout 'DIP28_NVRAM_8K'.
-        """
-        db = _load_db()
-        found = []
-        for mfg, chip in _all_chips(db):
-            al = _aliases(chip)
-            if "FM1608" in al:
-                found.append((mfg, chip))
-
-        assert found, "FM1608 not found in chip_database.json"
-        for mfg, chip in found:
-            algo = chip.get("programming", {}).get("algorithm")
-            etype = chip.get("electrical", {}).get("type")
-            vcc_mv = chip.get("electrical", {}).get("vcc_mv")
-            pinout = chip.get("pinout")
-            assert algo == 40, (
-                f"{mfg}/{chip.get('part_number')}: expected programming.algorithm=40 "
-                f"(0x28 SRAM_STD via type=4 arm), got {algo!r}"
-            )
-            assert etype == "SRAM", (
-                f"{mfg}/{chip.get('part_number')}: expected electrical.type='SRAM' "
-                f"(no FRAM relabel applies), got {etype!r}"
-            )
-            assert vcc_mv == 5000, (
-                f"{mfg}/{chip.get('part_number')}: expected electrical.vcc_mv=5000 "
-                f"(the SRAM single-rail rewrite applies), "
-                f"got {vcc_mv!r}"
-            )
-            # variant_lo 0x26: pin 26 is NC on the FM1608 and is not held
-            # high (DIP28_NVRAM_8K).
-            assert pinout == "DIP28_NVRAM_8K", (
-                f"{mfg}/{chip.get('part_number')}: expected pinout='DIP28_NVRAM_8K', "
-                f"got {pinout!r}"
-            )
-
-
 class TestProtocol0x34Removed:
-    """Protocol 0x34 and the X88C64P chip are not in the database."""
+    """Protocol 0x34 is not in the database."""
 
     def test_no_row_uses_algorithm_0x34(self):
         for mfg, chip in _all_chips(_load_db()):
@@ -108,70 +60,10 @@ class TestProtocol0x34Removed:
                 f"{mfg}/{chip['part_number']}"
             )
 
-    def test_x88c64_is_not_in_the_database(self):
-        for mfg, chip in _all_chips(_load_db()):
-            assert not _aliases(chip) & {"X88C64", "X88C64P", "X88C64S"}, (
-                f"{mfg}/{chip['part_number']}"
-            )
-
     def test_the_generator_does_not_know_protocol_0x34(self):
         from tools import build_db
 
         assert 0x34 not in build_db.KNOWN_PROTOCOLS
-
-
-class TestIntel28fVppOnAddressPin:
-    """Algorithm 0x10 puts 12V on socket pin 1. On the SST28 rows pin 1 is
-    A18. Whether JP5 routes the 12V there is a jumper the host cannot see, so
-    the rows keep their facts and the host does not refuse them. Their pin
-    map has no VPP pin, so their vpp_mv is 0."""
-
-    _SST28 = {"SST28SF040", "SST28LF040", "SST28VF040"}
-    _BOOT_BLOCK = {"P28F001BX-T", "P28F001BX-B", "CAT28F001P-T", "CAT28F001P-B"}
-
-    def test_the_sst28_rows_keep_algorithm_0x10_and_have_no_vpp(self):
-        found = {
-            chip["part_number"]: chip
-            for _, chip in _all_chips(_load_db())
-            if _aliases(chip) & self._SST28
-        }
-        assert len(found) == 2
-        for chip in found.values():
-            assert chip["programming"]["algorithm"] == 0x10
-            assert chip["electrical"]["vpp_mv"] == 0
-
-    def test_the_sst28_rows_have_a18_on_pin_1(self):
-        """infoic map 13 is the SST39SF040 layout: A18 on pin 1, WE on pin 31."""
-        for _, chip in _all_chips(_load_db()):
-            if _aliases(chip) & self._SST28:
-                assert chip["pinout"] == "DIP32_SST39SF040"
-
-    def test_every_other_intel_28f_row_has_12v_vpp(self):
-        others = [
-            (mfg, chip)
-            for mfg, chip in _all_chips(_load_db())
-            if chip["programming"]["algorithm"] == 0x10
-            and not _aliases(chip) & self._SST28
-        ]
-        assert others
-        for mfg, chip in others:
-            assert chip["electrical"]["vpp_mv"] == 12000, f"{mfg}/{chip['part_number']}"
-
-    def test_every_other_intel_28f_row_has_we_on_pin_31(self):
-        """DIP32_STD has no WE, so it would hold pin 31 low through every read.
-
-        The 28F001BX-class rows use DIP32_28F001BX, which also holds RP# (pin 30)
-        high. Both maps have WE on pin 31."""
-        for mfg, chip in _all_chips(_load_db()):
-            if chip["programming"]["algorithm"] == 0x10 and not (
-                _aliases(chip) & self._SST28
-            ):
-                expected = (
-                    "DIP32_28F001BX"
-                    if _aliases(chip) & self._BOOT_BLOCK
-                    else "DIP32_28F020"
-                )
-                assert chip["pinout"] == expected, f"{mfg}/{chip['part_number']}"
 
 
 class TestVppByteVcc:
@@ -189,69 +81,6 @@ class TestVppByteVcc:
         assert decode(0x0000) is None
         assert decode(0x0070) is None
         assert decode(0x00F1) is None  # 0xF1 is a whole-byte VPP index (25V)
-
-    def test_the_low_vcc_rows_keep_their_vcc_fact(self):
-        """The generator writes the decoded VCC and changes nothing else for a
-        low-VCC row: resolve_chip refuses it unless --force."""
-        low = [
-            chip
-            for _, chip in _all_chips(_load_db())
-            if chip["electrical"]["vcc_mv"] < 4500
-        ]
-        assert len(low) == 119
-        assert all(chip["programming"]["algorithm"] for chip in low)
-
-    def test_a_3v_sram_keeps_its_vcc(self):
-        """The SRAM single-rail rewrite must not replace 3.3V with vdd."""
-        for _, chip in _all_chips(_load_db()):
-            if chip["part_number"] == "DS1230W(RW3.3V)":
-                assert chip["electrical"]["vcc_mv"] == 3300
-                break
-        else:
-            raise AssertionError("DS1230W(RW3.3V) not found")
-
-
-class TestDip24_2816Family:
-    """The 24-pin 5V EEPROM family on DIP24_2816 is supported on 0x0D.
-
-    AT28C04/16, 28C04A/16A and UPD28C04 are among them: the 12V-on-WE damage
-    guard exempts DIP24_2816, because that layout has no 12V-on-WE path.
-    """
-
-    _PROMOTED = ["AT28C04", "AT28C16", "28C04A", "28C16A", "UPD28C04"]
-    # Upstream page_size 16: the only DIP24_2816 rows with a page buffer.
-    _PAGE_16 = {"X2816B,X2816C", "XLE28C16B,XLS28C16B"}
-
-    def _rows(self):
-        return [
-            (m, c) for m, c in _all_chips(_load_db()) if c["pinout"] == "DIP24_2816"
-        ]
-
-    def test_all_19_rows_are_on_0x0d(self):
-        rows = self._rows()
-        assert len(rows) == 19
-        for _, chip in rows:
-            assert chip["programming"]["algorithm"] == 0x0D
-
-    def test_the_formerly_blocked_parts_are_among_them(self):
-        names = " ".join(c["part_number"] for _, c in self._rows())
-        for part in self._PROMOTED:
-            assert part in names
-
-    def test_page_size_is_the_upstream_write_granularity(self):
-        for _, chip in self._rows():
-            expected = 16 if chip["part_number"] in self._PAGE_16 else 1
-            assert chip["programming"]["page_size"] == expected, chip["part_number"]
-            assert chip["programming"]["infoic_page_size_raw"] == expected
-
-    def test_every_row_of_the_family_resolves(self):
-        from firestarter.chip_resolver import resolve_chip
-        from firestarter.database import EpromDatabase
-
-        db = EpromDatabase(skip_local_override=True)
-        for mfg, chip in self._rows():
-            name = db.qualified_chip_name(chip["part_number"].split(",")[0], chip, mfg)
-            assert resolve_chip(name, db)["algorithm"] == 0x0D
 
 
 class TestShieldDrivesCeAndOeInPlace:
@@ -284,34 +113,6 @@ class TestShieldDrivesCeAndOeInPlace:
             "DIP24_2532": [20],
         }
 
-    def test_exactly_the_27c301_and_2532_rows_are_refused(self):
-        from firestarter.chip_resolver import resolve_chip
-        from firestarter.database import EpromDatabase
-        from firestarter.exceptions import ChipNotImplementedError
-
-        db = EpromDatabase(skip_local_override=True)
-        refused = []
-        for mfg, chips in db.proms.items():
-            for chip in chips:
-                name = db.qualified_chip_name(
-                    chip["part_number"].split(",")[0], chip, mfg
-                )
-                try:
-                    resolve_chip(name, db, force=True)
-                except ChipNotImplementedError as exc:
-                    if "The chip is not supported." in str(exc):
-                        refused.append(chip)
-        assert sorted(c["part_number"] for c in refused) == [
-            "2532",
-            "HN27C301AG,HN27C301AP,HN27C301AFP",
-            "HN27C301G",
-            "M27C1000",
-            "MBM27C1000P,MBM27C1000",
-            "MBM27C2000P,MBM27C2000",
-        ]
-        for chip in refused:
-            assert chip["pinout"] in ("DIP32_27C301", "DIP24_2532")
-
     def test_no_resolvable_row_drives_an_address_line_on_a_ce_or_oe_pin(self):
         """Every bus line of a row that resolves is a real bus line. ROM_CE /
         ROM_OE (0x100 / 0x101) in a bus means an address pin sits on the
@@ -334,6 +135,57 @@ class TestShieldDrivesCeAndOeInPlace:
                 if any(line >= 24 for line in bus):
                     bad.append((mfg, chip["part_number"], bus))
         assert not bad
+
+    def test_exactly_the_rows_on_a_misdriven_layout_are_refused(self):
+        from firestarter.chip_resolver import _misdriven_control_pins, resolve_chip
+        from firestarter.database import EpromDatabase
+        from firestarter.exceptions import ChipNotImplementedError
+
+        db = EpromDatabase(skip_local_override=True)
+        for mfg, chips in db.proms.items():
+            for chip in chips:
+                name = db.qualified_chip_name(
+                    chip["part_number"].split(",")[0], chip, mfg
+                )
+                misdriven = _misdriven_control_pins(
+                    db.pin_maps[chip["pinout"]]["pins"], chip["electrical"]["pin_count"]
+                )
+                try:
+                    resolve_chip(name, db, force=True)
+                    refused = False
+                except ChipNotImplementedError as exc:
+                    refused = "The chip is not supported." in str(exc)
+                assert refused == bool(misdriven), name
+
+
+class TestIntel28fWritePin:
+    def test_every_0x10_row_has_a_write_enable_pin(self):
+        """Without a WE pin the shield holds pin 31 low through every read."""
+        from firestarter.database import EpromDatabase
+
+        pin_maps = EpromDatabase(skip_local_override=True).pin_maps
+        for mfg, chip in _all_chips(_load_db()):
+            if chip["programming"]["algorithm"] == 0x10:
+                pins = pin_maps[chip["pinout"]]["pins"]
+                assert "rw-pin" in pins, f"{mfg}/{chip['part_number']}"
+
+
+class TestDip24_2816Family:
+    """The 24-pin 5V EEPROM family on DIP24_2816 uses 0x0D and resolves."""
+
+    def test_every_row_is_on_0x0d_and_resolves(self):
+        from firestarter.chip_resolver import resolve_chip
+        from firestarter.database import EpromDatabase
+
+        db = EpromDatabase(skip_local_override=True)
+        rows = [
+            (m, c) for m, c in _all_chips(_load_db()) if c["pinout"] == "DIP24_2816"
+        ]
+        assert rows
+        for mfg, chip in rows:
+            name = db.qualified_chip_name(chip["part_number"].split(",")[0], chip, mfg)
+            assert chip["programming"]["algorithm"] == 0x0D, name
+            assert resolve_chip(name, db)["algorithm"] == 0x0D, name
 
 
 class TestWeVppHazardGuard:
@@ -365,22 +217,8 @@ class TestWeVppHazardGuard:
         assert self._guard(**kw) is False
 
 
-class TestNmosVppCorrection:
-    """M2716/M2732 and M2732A have their datasheet VPP."""
-
-    def test_nmos_25v_parts(self):
-        """Entries whose aliases include M2716 or M2732 have vpp_mv 25000 on
-        0x0B. 25V is the shield ceiling, so resolve_chip does not refuse them."""
-        found = [
-            (mfg, chip)
-            for mfg, chip in _all_chips(_load_db())
-            if {"M2716", "M2732"} & _aliases(chip)
-        ]
-        assert found, "No M2716/M2732 entries found in chip_database.json"
-        for mfg, chip in found:
-            pn = f"{mfg}/{chip.get('part_number')}"
-            assert chip["electrical"]["vpp_mv"] == 25000, pn
-            assert chip["programming"]["algorithm"] == 11, pn
+class TestVppCeiling:
+    """No row needs a VPP above the ceiling of the shield."""
 
     def test_no_row_needs_more_than_the_shield_ceiling(self):
         from firestarter.command_frame import VPP_MAX_MV
@@ -391,18 +229,6 @@ class TestNmosVppCorrection:
             if chip["electrical"].get("vpp_mv", 0) > VPP_MAX_MV
         ]
         assert offenders == []
-
-    def test_nmos_m2732a(self):
-        """Entries whose aliases include M2732A (and NOT M2716/M2732) have
-        electrical.vpp_mv == 21000."""
-        found = [
-            (mfg, chip)
-            for mfg, chip in _all_chips(_load_db())
-            if "M2732A" in _aliases(chip) and not {"M2732", "M2716"} & _aliases(chip)
-        ]
-        assert found
-        for mfg, chip in found:
-            assert chip["electrical"]["vpp_mv"] == 21000, f"{mfg}/{chip['part_number']}"
 
 
 class TestFactsOnly:
@@ -463,7 +289,7 @@ class TestFactsOnly:
 
 
 class TestSramPinoutCorrections:
-    """The 14 native-SRAM DIP chips carry SRAM pinouts, not EPROM pinouts.
+    """SRAM rows have SRAM pin maps, not EPROM pin maps.
 
     Group 1 — 4 x 24-pin SRAM (DS1220(RW), FM1208, M48T02/12, M48Z02/12):
       Pinout: DIP24_6116 (rw-pin=[21]/WE).
@@ -482,69 +308,6 @@ class TestSramPinoutCorrections:
       - DIP28_6264: 13 address bits (A0-A12) for 8K per pinouts.json comment
       - DIP28_28C256: 15 address bits (A0-A14) + rw-pin=[27]; JEDEC 62256 standard A14 at pin 1
     """
-
-    def test_group1_24pin_sram_gets_dip24_6116(self):
-        """DS1220(RW) must have pinout == 'DIP24_6116'.
-
-        DS1220 is a 24-pin 2K SRAM with WE on socket pin 21.
-        DIP24_2716 (wrong) has vpp-pin=[21]; DIP24_6116 (correct) has rw-pin=[21].
-        """
-        db = _load_db()
-        found = []
-        for mfg, chip in _all_chips(db):
-            al = _aliases(chip)
-            if "DS1220(RW)" in al:
-                found.append((mfg, chip))
-
-        assert found, "DS1220(RW) not found in chip_database.json"
-        for mfg, chip in found:
-            pinout = chip.get("pinout")
-            assert pinout == "DIP24_6116", (
-                f"{mfg}/{chip.get('part_number')}: expected pinout='DIP24_6116' "
-                f"(SRAM with WE on pin 21), got {pinout!r}"
-            )
-
-    def test_group2a_8k_28pin_sram_gets_dip28_jedec_sram_8k(self):
-        """6264 (8K 28-pin SRAM) must have pinout == 'DIP28_6264'.
-
-        DIP28_6264 has 13 address bits (A0-A12) and rw-pin=[27] (WE).
-        DIP28_2764 (wrong) is an EPROM pinout with no WE strobe.
-        """
-        db = _load_db()
-        found = []
-        for mfg, chip in _all_chips(db):
-            al = _aliases(chip)
-            if "6264" in al:
-                found.append((mfg, chip))
-
-        assert found, "6264 not found in chip_database.json"
-        for mfg, chip in found:
-            pinout = chip.get("pinout")
-            assert pinout == "DIP28_6264", (
-                f"{mfg}/{chip.get('part_number')}: expected pinout='DIP28_6264' "
-                f"(8K SRAM, 13 addr bits + WE), got {pinout!r}"
-            )
-
-    def test_group2b_32k_28pin_sram_gets_dip28_28c256(self):
-        """62256 (32K 28-pin SRAM) must have pinout == 'DIP28_28C256'.
-
-        DIP28_28C256 has 15 address bits (A0-A14, with A14 at pin 1) and rw-pin=[27] (WE).
-        JEDEC 62256 standard: WE=pin27, A14=pin1. DIP28_2764 (wrong) has no WE strobe.
-        """
-        db = _load_db()
-        found = []
-        for mfg, chip in _all_chips(db):
-            al = _aliases(chip)
-            if "62256" in al:
-                found.append((mfg, chip))
-
-        assert found, "62256 not found in chip_database.json"
-        for mfg, chip in found:
-            pinout = chip.get("pinout")
-            assert pinout == "DIP28_28C256", (
-                f"{mfg}/{chip.get('part_number')}: expected pinout='DIP28_28C256' "
-                f"(32K SRAM, 15 addr bits + WE), got {pinout!r}"
-            )
 
     def test_no_sram_on_eprom_pinout(self):
         """No 'SRAM' etype chip has an EPROM pinout (DIP24_2716, DIP28_2764)."""

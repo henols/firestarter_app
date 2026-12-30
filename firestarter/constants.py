@@ -142,6 +142,13 @@ FLAG_SKIP_FINAL_VERIFY = 0x200
 # whose database row names that operation's voltage.
 FLAG_OP_VOLTAGE = 0x400
 
+# Firmware sync: firestarter.h FLAG_UNLOCK_555. Protocol 0x06 sends its unlock
+# and command cycles at 555h/2AAh, not at 5555h/2AAAh. The host sets it for a
+# chip whose database row has `unlock_addresses` [0x555, 0x2AA]. A part that
+# compares A14-A0 or A11-A0 in a command cycle ignores the other pair.
+FLAG_UNLOCK_555 = 0x800
+UNLOCK_555_ADDRESSES = [0x555, 0x2AA]
+
 # Non-wire hint carried by `convert_to_programmer` output: the database's
 # per-operation voltages, {"erase": mV, "chip-id": mV}. `_setup_operation`
 # applies it; the command encoder drops it.

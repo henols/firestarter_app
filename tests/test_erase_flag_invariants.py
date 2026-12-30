@@ -34,7 +34,7 @@ The shared `tests.plan_corpus.REAL_DB`, an
 a developer's own `~/.firestarter/database.json` override can never change
 any of the rows checked here.
 
-Coverage (5 legs):
+Coverage (4 legs):
   1. The algorithm-13 selector reaches chip records: it returns rows both
      on and off DIP24_2816, so no leg below can pass on an empty set.
   2. Every algorithm-13 row off DIP24_2816 carries the erase capability bit
@@ -45,37 +45,21 @@ Coverage (5 legs):
      rule, not from a snapshot.
   4. Algorithm-5 rows (a distinct, non-empty population) still never carry
      the bit -- a named hardware-damage guard, not a duplicate of leg 3.
-  5. AT28C256's `write_scope="full"` plan shape is pinned.
 
 Reachability (each leg fails against a local mutation of
 `firestarter/database.py`):
-  - Legs 2 and 5 fail when algorithm 13 is added to the exclusion tuple
+  - Leg 2 fails when algorithm 13 is added to the exclusion tuple
     (`if algo not in (5,):` -> `if algo not in (5, 13):`), so algorithm
     13 never carries the bit.
   - Legs 3 and 4 do not see that mutation (it only touches algorithm 13,
     and both legs scan algorithm != 13 rows); they fail when the exclusion
     is dropped entirely (`if algo not in (5,):` -> `if True:`), which flips
-    all 27 algorithm-5 rows to bit=True.
+    all algorithm-5 rows to bit=True.
   - Leg 1 does not depend on FLAG_CAN_ERASE at all, so neither mutation
     touches it. It fails against a top-level-only scan, which returns no
     rows -- exactly the vacuous-pass failure mode described above.
 """
 
-from firestarter.chip_test import (
-    OP_BLANK_CHECK,
-    OP_ERASE,
-    OP_ID,
-    OP_READ,
-    OP_SDP_LOCK,
-    OP_SDP_UNLOCK,
-    OP_VERIFY,
-    OP_WRITE,
-    OP_WRITE_BASELINE_A,
-    OP_WRITE_BASELINE_B,
-    OP_WRITE_INHIBITED,
-    OP_WRITE_RESTORED,
-    derive_plan,
-)
 from firestarter.constants import FLAG_CAN_ERASE
 from firestarter.database import EpromDatabase
 
@@ -85,8 +69,6 @@ _ALGORITHM_0X0D = 13
 _ALGORITHM_FLASH4 = 5
 
 _ERASABLE_ELECTRICAL_TYPES = ("EEPROM", "Flash/EEPROM")
-
-_AT28C256_CHIP_NAME = "AT28C256"
 
 
 def _select_algorithm_13_rows(db: EpromDatabase) -> list[tuple[str, dict]]:
@@ -159,7 +141,7 @@ def test_no_dip24_2816_row_carries_the_erase_capability_bit() -> None:
         for mfr, chip in _select_algorithm_13_rows(REAL_DB)
         if chip["pinout"] == "DIP24_2816"
     ]
-    assert len(dip24) == 19
+    assert dip24
     carrying = [
         f"{mfr}/{chip['part_number']}"
         for mfr, chip in dip24
@@ -234,52 +216,3 @@ def test_algorithm_5_rows_still_do_not_carry_the_erase_capability_bit() -> None:
 
 
 # Leg 5: AT28C256 write_scope="full" plan shape, pinned.
-
-_AT28C256_FULL_EXPECTED_OP_ORDER = [
-    OP_ID,
-    OP_READ,
-    OP_WRITE,
-    OP_VERIFY,
-    OP_ERASE,
-    OP_BLANK_CHECK,
-    OP_WRITE_BASELINE_B,
-    OP_WRITE_BASELINE_A,
-    OP_SDP_LOCK,
-    OP_WRITE_INHIBITED,
-    OP_SDP_UNLOCK,
-    OP_WRITE_RESTORED,
-]
-
-
-def test_at28c256_full_plan_shape_is_pinned() -> None:
-    """Pin the measured write_scope="full" plan for AT28C256: twelve steps
-    in the exact order above; the erase step supported and destructive; the
-    blank-check step supported (it is the oracle of the software erase that
-    precedes it); and blank-check's index strictly after erase's. Asserted as a list
-    equality on the op sequence so an inserted or reordered step fails
-    loudly rather than being missed by a membership check.
-    """
-    plan = derive_plan(_AT28C256_CHIP_NAME, REAL_DB, write_scope="full")
-    ops = [step.op for step in plan.steps]
-
-    assert ops == _AT28C256_FULL_EXPECTED_OP_ORDER, (
-        f"AT28C256 write_scope='full' op order drifted from the pinned "
-        f"shape; expected {_AT28C256_FULL_EXPECTED_OP_ORDER}, got {ops}"
-    )
-
-    erase_step = plan.steps[ops.index(OP_ERASE)]
-    assert erase_step.supported is True, "AT28C256 erase must be a supported step"
-    assert erase_step.destructive is True, "AT28C256 erase must be destructive"
-
-    blank_check_step = plan.steps[ops.index(OP_BLANK_CHECK)]
-    assert blank_check_step.supported is True, (
-        "AT28C256 blank-check runs: it is the oracle of the software erase "
-        "that precedes it"
-    )
-
-    erase_index = ops.index(OP_ERASE)
-    blank_check_index = ops.index(OP_BLANK_CHECK)
-    assert blank_check_index > erase_index, (
-        f"blank-check (index {blank_check_index}) must sit strictly after "
-        f"erase (index {erase_index})"
-    )

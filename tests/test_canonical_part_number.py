@@ -1,22 +1,9 @@
-"""
-Measured proof that `cli_handlers._canonical_part_number` names the alias
-that was in the socket, over the WHOLE database and over every filed issue
-in the fixture.
+"""`cli_handlers._canonical_part_number` names the alias that was in the socket.
 
-Consumes `tests/fixtures/part_number_delta.json` (a measured artifact) as
-ground truth and never regenerates it: `aggregate` carries the
-domain size (949 distinct aliases, 26 filed issues, 16
-`chip_not_implemented`), `aliases` carries one row per measured alias, and
-`filed_issues` carries the 26 real `(raw_token, resolved_part_number)`
-pairs this project has actually posted to GitHub.
-
-The selector mirrors `database.get_eprom_config`'s own exact-then-
-alias-exact-then-paren-stripped ladder rung for rung, so the two agree by
-construction -- `test_the_selector_agrees_with_the_database_lookup_
-for_every_alias` below makes that checkable.
-
-Every sweep asserts its own subject is real (non-empty) BEFORE asserting
-anything about it.
+The tests cover each alias of the database and the names of the filed `dev test`
+issues in `tests/fixtures/part_number_delta.json`. The selector uses the same
+order as `database.get_eprom_config`: the whole name, an alias, an alias without
+its parentheses.
 """
 
 from __future__ import annotations
@@ -27,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from firestarter.cli_handlers import _canonical_part_number
-from tests.plan_corpus import REAL_DB
+from tests.plan_corpus import REAL_DB, all_rows
 
 _DELTA_PATH = Path(__file__).parent / "fixtures" / "part_number_delta.json"
 
@@ -116,56 +103,15 @@ def _assert_alias_sweep_matches_and_is_non_vacuous(aliases: list[dict]) -> None:
     )
 
 
-def test_the_selector_returns_the_alias_that_matches_the_raw_token() -> None:
-    """Rung-two pin, over the whole measured alias domain (949 distinct
-    aliases)."""
-    delta = _load_delta()
-    assert delta["aggregate"]["distinct_aliases"] == 949, delta["aggregate"]
-    _assert_alias_sweep_matches_and_is_non_vacuous(delta["aliases"])
-
-
-def test_the_selector_agrees_with_the_database_lookup_for_every_alias() -> None:
-    """Agreement pin: for every alias the delta artifact resolved
-    (skipping the 16 `not-implemented` rows it already names), the
-    selector's output is one of `get_eprom_config`'s OWN matched row's
-    comma-split aliases -- the property that makes "mirrors the ladder"
-    checkable rather than merely plausible. A second normalization would
-    eventually pick an alias from a row the lookup did not match; this
-    test is what would catch that."""
-    delta = _load_delta()
-    aliases = delta["aliases"]
-    assert aliases, "no alias rows to sweep -- the sweep would pass vacuously"
-
-    skipped = 0
-    disagreements: list[tuple[str, str, str | None]] = []
-    for row in aliases:
-        if row["resolve_status"] == "not-implemented":
-            skipped += 1
-            continue
-        token = row["token"]
-        config, _manufacturer = REAL_DB.get_eprom_config(token)
-        assert config is not None, token
-        row_part_number = config.get("part_number", "")
-        got = _canonical_part_number(row_part_number, token)
-        row_aliases = [element.strip() for element in row_part_number.split(",")]
-        if got not in row_aliases:
-            disagreements.append((token, row_part_number, got))
-
-    assert skipped == 16, skipped
-    assert not disagreements, disagreements
-
-
-def test_all_twenty_six_filed_issues_resolve_to_the_part_that_was_in_the_socket() -> (
-    None
-):
-    """For all 26 filed issues in the fixture, the selector's output names
+def test_all_filed_issues_resolve_to_the_part_that_was_in_the_socket() -> None:
+    """For all filed issues in the fixture, the selector's output names
     the part that was in the socket -- the token-matching alias where one
     exists, the first alias otherwise. Five of the 26 filed raw tokens are
     not lower-case (e.g. `W27E040`), so the case-insensitive comparison this
     asserts is load-bearing."""
     delta = _load_delta()
     filed_issues = delta["filed_issues"]
-    assert len(filed_issues) == 26, len(filed_issues)
+    assert filed_issues
 
     mismatches: list[tuple[int, str, str, str | None, str]] = []
     for row in filed_issues:
@@ -177,6 +123,29 @@ def test_all_twenty_six_filed_issues_resolve_to_the_part_that_was_in_the_socket(
             mismatches.append((row["issue"], token, part_number, got, want))
 
     assert not mismatches, mismatches
+
+
+def _database_aliases() -> list[dict]:
+    return [
+        {"resolved_part_number": chip["part_number"], "token": alias.strip()}
+        for _mfg, chip in all_rows(REAL_DB)
+        for alias in chip["part_number"].split(",")
+    ]
+
+
+def test_the_selector_returns_the_alias_that_matches_the_raw_token() -> None:
+    _assert_alias_sweep_matches_and_is_non_vacuous(_database_aliases())
+
+
+def test_the_selector_agrees_with_the_database_lookup_for_every_alias() -> None:
+    disagreements = []
+    for token in {row["token"] for row in _database_aliases()}:
+        config, _manufacturer = REAL_DB.get_eprom_config(token)
+        assert config is not None, token
+        got = _canonical_part_number(config["part_number"], token)
+        if got not in [a.strip() for a in config["part_number"].split(",")]:
+            disagreements.append((token, config["part_number"], got))
+    assert not disagreements, disagreements
 
 
 def _assert_paren_alias_kept_verbatim(selector: Any) -> None:

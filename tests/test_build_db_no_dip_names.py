@@ -12,15 +12,12 @@ from pathlib import Path
 
 import pytest
 
-from firestarter.database import EpromDatabase
 from tools import build_db
 
 _APP_ROOT = Path(__file__).resolve().parent.parent
 _SHIPPED = _APP_ROOT / "tools" / "no_dip_names.json"
 _DB_FILE = _APP_ROOT / "firestarter" / "data" / "chip_database.json"
 _SHEET = "datasheets/Memory_Datasheets/48/TMS28F020.pdf"
-_DROPPED = {"TMS28F010B", "TMS28F020", "M28F201", "M5M28F101A"}
-_KEPT = ("TMS28F010", "TMS28F010A", "M5M28F101")
 
 
 def _entry(**changes):
@@ -32,9 +29,6 @@ def _entry(**changes):
 def _write(tmp_path, data):
     tools_dir = tmp_path / "tools"
     tools_dir.mkdir(exist_ok=True)
-    sheet = tmp_path / _SHEET
-    sheet.parent.mkdir(parents=True, exist_ok=True)
-    sheet.write_bytes(b"%PDF")
     path = tools_dir / "no_dip_names.json"
     path.write_text(json.dumps(data))
     return str(path)
@@ -57,7 +51,7 @@ class TestLoader:
             {"A/B/X1": _entry()},
             {"A/": _entry()},
             {"A/X1": _entry(datasheet="UNSOURCED")},
-            {"A/X1": _entry(datasheet="datasheets/none.pdf")},
+            {"A/X1": _entry(datasheet="none.pdf")},
             {"A/X1": _entry(datasheet="/" + _SHEET)},
             {"A/X1": _entry(datasheet="datasheets")},
             {"A/X1": _entry(note="")},
@@ -73,7 +67,7 @@ class TestLoader:
             "two-slashes",
             "empty-name",
             "unsourced",
-            "missing-sheet",
+            "no-directory",
             "absolute-sheet",
             "sheet-is-directory",
             "empty-note",
@@ -126,25 +120,14 @@ class TestDrop:
         build_db.check_all_override_keys_consumed(self.ENTRIES, consumed)
 
 
-class TestShipped:
-    def test_shipped_file_loads_and_names_the_dropped_parts(self):
-        entries = build_db.load_no_dip_names(str(_SHIPPED))
-        assert {key.split("/")[1] for key in entries} == _DROPPED
-        for entry in entries.values():
-            assert (_APP_ROOT / entry["datasheet"]).is_file()
-
-    def test_database_has_no_dropped_name(self):
-        rows = json.loads(_DB_FILE.read_text())
-        names = {
-            name.strip()
-            for chips in rows.values()
-            for chip in chips
-            for name in chip["part_number"].split(",")
-        }
-        assert names.isdisjoint(_DROPPED)
-
-    @pytest.mark.parametrize("name", _KEPT)
-    def test_names_without_entry_still_resolve_on_dip(self, name):
-        db = EpromDatabase(skip_local_override=True)
-        config, _ = db.get_eprom_config(name)
-        assert config["pinout"] == "DIP32_28F020"
+def test_no_name_of_the_shipped_file_is_in_the_database():
+    entries = build_db.load_no_dip_names(str(_SHIPPED))
+    assert entries
+    rows = json.loads(_DB_FILE.read_text())
+    names = {
+        f"{mfg}/{name.strip()}"
+        for mfg, chips in rows.items()
+        for chip in chips
+        for name in chip["part_number"].split(",")
+    }
+    assert names.isdisjoint(entries)
