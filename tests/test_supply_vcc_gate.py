@@ -74,7 +74,11 @@ def test_a_matching_supply_passes(chip_mv, supply_mv):
 @pytest.mark.parametrize(
     ("chip_mv", "supply_mv", "text"),
     [
-        (3300, None, "the programmer supplies 5V"),
+        (
+            3300,
+            None,
+            "the programmer reported no supply reading, so a 5V supply is assumed",
+        ),
         (3300, 5020, "the programmer supplies 5.02V"),
         (3000, 4000, "the programmer supplies 4.00V"),
         (5000, 3301, "the programmer supplies 3.30V"),
@@ -262,3 +266,20 @@ def test_cli_lock_status_force_clears_the_supply_gate_off_the_wire(caplog):
     (command,) = seen
     assert command[SUPPLY_OVERRIDE_KEY] is True
     assert not command["flags"] & FLAG_FORCE
+
+
+def test_cli_ram_test_shows_the_refusal_with_a_force_hint():
+    result = _invoke(["ram-test", "62256"], 3301, [])
+    assert result.exit_code == 2, result.output
+    assert "the programmer supplies 3.30V" in result.output
+    assert "Use --force to run it anyway." in result.output
+
+
+def test_cli_ram_test_force_clears_the_supply_gate(caplog):
+    seen: list = []
+    with caplog.at_level(logging.WARNING):
+        result = _invoke(["ram-test", "62256", "--force"], 3301, seen)
+    assert "the programmer supplies 3.30V" not in result.output
+    assert "can damage the chip" in caplog.text
+    (command,) = seen
+    assert command[SUPPLY_OVERRIDE_KEY] is True

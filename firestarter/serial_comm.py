@@ -840,7 +840,7 @@ class SerialCommunicator:
             if chip_is_5v:
                 return
             supply_text = (
-                "the programmer supplies 5V"
+                "the programmer reported no supply reading, so a 5V supply is assumed"
                 if supply_mv is None
                 else f"the programmer supplies {supply_mv / 1000:.2f}V"
             )

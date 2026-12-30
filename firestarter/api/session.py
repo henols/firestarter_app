@@ -45,6 +45,7 @@ from firestarter.channel import (
 from firestarter.chip_resolver import resolve_chip
 from firestarter.compare import CompareResult, render_compare_lines
 from firestarter.config import ConfigManager
+from firestarter.constants import SUPPLY_OVERRIDE_KEY
 from firestarter.database import EpromDatabase
 from firestarter.eprom_operations import EpromOperator, build_flags
 from firestarter.exceptions import (
@@ -708,13 +709,17 @@ class Session:
 
         The test overwrites every cell; a non-volatile part gives a notice.
         A part that is not a RAM raises `RefusedError`. A test that cannot
-        run to the end raises `OperationFailedError`.
+        run to the end raises `OperationFailedError`. `force` runs the test
+        when the programmer's supply does not match the chip's VCC.
         """
         chip = self._chip(chip)
         self._notify(on_notice, checks.check_ram_test(chip.name, chip.record))
         self._hooks("ram test", on_progress, cancel)
         start = time.time()
-        passed, failure, reason = self.operator.ram_test(chip.name, dict(chip.data))
+        data = dict(chip.data)
+        if force:
+            data[SUPPLY_OVERRIDE_KEY] = True
+        passed, failure, reason = self.operator.ram_test(chip.name, data)
         seconds = time.time() - start
         if passed or failure is not None:
             return RamTestResult(
