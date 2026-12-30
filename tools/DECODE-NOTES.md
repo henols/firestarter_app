@@ -340,6 +340,10 @@ record when a datasheet gives two:
   (`tPW` typ 50.0 µs, PDF page 7). For `PTC/PT28C020` it is the typical pulse of 10 µs (PDF page 1).
   The three NEC rows `UPD27C1001A`, `UPD27C2001` and `UPD27C4001` decode to 100 µs, which is the
   datasheet `tPW` typ of 0.1 ms.
+- For `NM27C020` it is the Turbo Programming value of 50 µs (`tPW` typ 50 µs, PDF page 7). The
+  `FAIRCHILD` and `NSC` rows both use it. The `FAIRCHILD` upstream row also lists `NM27LV020` and
+  `NM27P020`, which have no datasheet. The override entry splits `NM27C020` into a row of its own,
+  so the other two names keep the decoded 100 µs.
 - A correct value still gives an incomplete fast algorithm. The firmware does not implement the
   `tOPW` over-program pulse of the datasheet, whatever value `pulse_duration_us` has.
 
@@ -353,9 +357,9 @@ chip with protocol {protocol_id:#04x} has unparseable pulse_delay {raw_hex!r} �
 No shipped row reaches this branch against the pinned `infoic.xml`. The only test of the branch is
 `tests/test_build_db_interpret_timing.py`, with synthetic input.
 
-Related entries in `tools/datasheet_overrides.json`: `FUJITSU/MBM27128`, `FUJITSU/MBM27C1000`,
-`FUJITSU/MBM27C1001`, `HITACHI/HN27C101G`, `HITACHI/HN27C4001G`, `NEC/UPD27128`, `NEC/UPD27256`,
-`PTC/PT28C020`.
+Related entries in `tools/datasheet_overrides.json`: `FAIRCHILD/NM27C020`, `FUJITSU/MBM27128`,
+`FUJITSU/MBM27C1000`, `FUJITSU/MBM27C1001`, `HITACHI/HN27C101G`, `HITACHI/HN27C4001G`,
+`NEC/UPD27128`, `NEC/UPD27256`, `NSC/NM27C020`, `PTC/PT28C020`.
 
 ---
 

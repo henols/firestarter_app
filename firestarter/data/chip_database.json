@@ -5352,7 +5352,7 @@
         "vdd_mv": 5500,
         "vpp_mv": 13000
       },
-      "part_number": "NM27C020,NM27LV020,NM27P020",
+      "part_number": "NM27LV020,NM27P020",
       "pinout": "DIP32_27C020",
       "programming": {
         "algorithm": 8,
@@ -5362,6 +5362,27 @@
         "protect_off_before": false,
         "protect_on_after": false,
         "pulse_duration_us": 100
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 32,
+        "size_bytes": 262144,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 5500,
+        "vpp_mv": 13000
+      },
+      "part_number": "NM27C020",
+      "pinout": "DIP32_27C020",
+      "programming": {
+        "algorithm": 8,
+        "chip_id_check": true,
+        "chip_id_value": "0x00008f07",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 50
       }
     },
     {
@@ -10131,7 +10152,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 100
+        "pulse_duration_us": 50
       }
     },
     {
