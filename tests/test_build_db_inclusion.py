@@ -129,7 +129,7 @@ class TestShieldDrivesCeAndOeInPlace:
                     chip["part_number"].split(",")[0], chip, mfg
                 )
                 try:
-                    bus = resolve_chip(name, db, force=True)["bus-config"]["bus"]
+                    bus = resolve_chip(name, db)["bus-config"]["bus"]
                 except ChipNotImplementedError:
                     continue
                 if any(line >= 24 for line in bus):
@@ -151,7 +151,7 @@ class TestShieldDrivesCeAndOeInPlace:
                     db.pin_maps[chip["pinout"]]["pins"], chip["electrical"]["pin_count"]
                 )
                 try:
-                    resolve_chip(name, db, force=True)
+                    resolve_chip(name, db)
                     refused = False
                 except ChipNotImplementedError as exc:
                     refused = "The chip is not supported." in str(exc)

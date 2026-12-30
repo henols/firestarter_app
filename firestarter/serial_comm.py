@@ -27,6 +27,7 @@ import firestarter.transport_counters as transport_counters
 from firestarter.config import ConfigManager
 from firestarter.constants import (
     BAUD_RATE,
+    CHIP_VCC_KEY,
     COMMAND_FW_VERSION,
     FLAG_CAN_ERASE,
     FLAG_CHIP_ENABLE,
@@ -37,6 +38,7 @@ from firestarter.constants import (
     REVISION_0,
     REVISION_1,
     REVISION_2_1,
+    SUPPLY_OVERRIDE_KEY,
 )
 from firestarter.exceptions import (
     FirmwareFrameVersionError,
@@ -46,6 +48,7 @@ from firestarter.exceptions import (
     ProtocolNotImplementedError,
     SerialError,
     SerialTimeoutError,
+    SupplyVoltageRefusedError,
 )
 
 # Re-exports: test_decoder.py imports MAGIC_PREAMBLE, LogMessage, Response and
@@ -155,6 +158,7 @@ class SerialCommunicator:
     # found". Class defaults of None keep the gates fail-closed instead.
     firmware_identity: str | None = None
     hw_revision: int | None = None
+    supply_vcc_mv: int | None = None
     # The id of an ERROR frame that the caller caused on purpose, so the
     # frame is logged at DEBUG, not ERROR. A read that stops acking at the
     # first mismatch sets it to MSG_ERR_TIMEOUT: the firmware's ack-wait
@@ -199,6 +203,9 @@ class SerialCommunicator:
         # _probe_port does.
         self.firmware_identity: str | None = None
         self.hw_revision: int | None = None
+        # The supply the firmware measured, from the u16 after the version
+        # string of the ack. None when the ack has no such field.
+        self.supply_vcc_mv: int | None = None
         # Bounded record of every id frame
         # successfully decoded on this connection. Populated by the
         # _decode_id_frame override below. A set of integers only — nothing
@@ -427,6 +434,8 @@ class SerialCommunicator:
                 # A truncated or malformed length prefix also leaves
                 # firmware_identity None rather than yielding a partial string,
                 # so a mangled ack degrades to "refuse", not to "probably fine".
+                # The supply tail after the version string: [vcc_mv u16 BE].
+                self.supply_vcc_mv = None
                 if len(params_bytes) >= 4:
                     self.hw_revision = params_bytes[2]
                     ver_end = 4 + params_bytes[3]
@@ -434,6 +443,10 @@ class SerialCommunicator:
                         self.firmware_identity = params_bytes[4:ver_end].decode(
                             "ascii", errors="replace"
                         )
+                    if ver_end + 2 <= len(params_bytes):
+                        self.supply_vcc_mv = struct.unpack(
+                            ">H", params_bytes[ver_end : ver_end + 2]
+                        )[0]
         return result
 
     def _read_and_parse_lines(self, timeout: float) -> Generator[Response, None, None]:
@@ -799,6 +812,65 @@ class SerialCommunicator:
             detected=detected,
         )
 
+    # A chip with an operating VCC below this is a 3 V part (the database's
+    # lowest row is 3.0 V); at or above it, a 5 V part.
+    _CHIP_5V_MIN_MV = 4500
+    # Supply bands. A reading at or above 4.0 V is a 5 V supply, at or below
+    # 3.6 V a 3.3 V supply. A reading between them, or 0 (the firmware could
+    # not measure it), is neither.
+    _SUPPLY_5V_MIN_MV = 4000
+    _SUPPLY_3V3_MAX_MV = 3600
+
+    @staticmethod
+    def _validate_supply_vcc(command_to_send: dict, supply_mv: int | None) -> None:
+        """Pure-policy supply check. Raises on reject, returns on pass.
+
+        Compares the chip's operating VCC (`CHIP_VCC_KEY`) with the supply the
+        firmware measured. A command without a chip VCC is not checked. With
+        no reading in the ack a 5 V supply is assumed. `FLAG_FORCE` or a true
+        `SUPPLY_OVERRIDE_KEY` turns a refusal into a warning. The refusal text
+        names no override: each caller has its own (the CLI adds the hint for
+        a command that has --force).
+        """
+        chip_mv = command_to_send.get(CHIP_VCC_KEY)
+        if not chip_mv:
+            return
+        chip_is_5v = chip_mv >= SerialCommunicator._CHIP_5V_MIN_MV
+        if supply_mv is None or supply_mv >= SerialCommunicator._SUPPLY_5V_MIN_MV:
+            if chip_is_5v:
+                return
+            supply_text = (
+                "the programmer reported no supply reading, so a 5V supply is assumed"
+                if supply_mv is None
+                else f"the programmer supplies {supply_mv / 1000:.2f}V"
+            )
+        elif 0 < supply_mv <= SerialCommunicator._SUPPLY_3V3_MAX_MV:
+            if not chip_is_5v:
+                return
+            supply_text = f"the programmer supplies {supply_mv / 1000:.2f}V"
+        elif supply_mv == 0:
+            supply_text = "the programmer could not measure its supply"
+        else:
+            supply_text = (
+                f"the programmer's supply reads {supply_mv / 1000:.2f}V, "
+                f"which is neither a 5V nor a 3.3V supply"
+            )
+
+        problem = f"The chip's operating VCC is {chip_mv / 1000:g}V, but {supply_text}."
+        if command_to_send.get("flags", 0) & FLAG_FORCE or command_to_send.get(
+            SUPPLY_OVERRIDE_KEY
+        ):
+            logger.warning(
+                f"{problem} Running it anyway (--force). The wrong supply can "
+                f"damage the chip."
+            )
+            return
+        raise SupplyVoltageRefusedError(
+            problem,
+            chip_mv=chip_mv,
+            supply_mv=supply_mv,
+        )
+
     def setup_command(
         self,
         command_to_send: dict,
@@ -958,6 +1030,7 @@ class SerialCommunicator:
         SerialCommunicator._validate_hardware_revision(
             command_to_send, self.hw_revision
         )
+        SerialCommunicator._validate_supply_vcc(command_to_send, self.supply_vcc_mv)
 
         self.programmer_info = msg
         logger.debug(f"Programmer setup complete on {self.port_name}: {msg}")
@@ -1083,7 +1156,7 @@ class SerialCommunicator:
             )
             return communicator
 
-        except HardwareRevisionUnsupportedError:
+        except (HardwareRevisionUnsupportedError, SupplyVoltageRefusedError):
             # MUST precede the SerialError clause below (it is a subclass) and
             # MUST re-raise. `return None` would show a safety refusal as
             # "no programmer found" for a board that is attached.
@@ -1198,6 +1271,7 @@ class SerialCommunicator:
             except (
                 FirmwareOutdatedError,
                 HardwareRevisionUnsupportedError,
+                SupplyVoltageRefusedError,
                 ProtocolNotImplementedError,
             ) as e:
                 if status_update_active:

@@ -11,11 +11,10 @@ import json
 from pathlib import Path
 
 from firestarter.chip_resolver import resolve_chip
+from firestarter.constants import CHIP_VCC_KEY
 from firestarter.database import EpromDatabase
-from firestarter.exceptions import ChipNotImplementedError
 
 _DB_FILE = Path(__file__).parent.parent / "firestarter" / "data" / "chip_database.json"
-_SHIELD_MIN_VCC_MV = 4500
 
 
 def _rows() -> list[tuple[str, dict]]:
@@ -68,16 +67,14 @@ def test_every_0x0d_row_has_the_upstream_page_and_protect_fields() -> None:
     assert not offenders, offenders
 
 
-def test_a_0x0d_row_is_refused_without_force_only_for_a_low_vcc() -> None:
+def test_every_0x0d_row_resolves_and_carries_its_vcc() -> None:
+    """The supply check of the operation setup compares the carried VCC with
+    the programmer's supply, so resolve_chip refuses no 0x0D row for its VCC."""
     db = EpromDatabase(skip_local_override=True)
     for mfr, chips in db.proms.items():
         for chip in chips:
             if chip["programming"]["algorithm"] != 0x0D:
                 continue
             name = db.qualified_chip_name(chip["part_number"].split(",")[0], chip, mfr)
-            try:
-                resolve_chip(name, db)
-                refused = False
-            except ChipNotImplementedError:
-                refused = True
-            assert refused == (chip["electrical"]["vcc_mv"] < _SHIELD_MIN_VCC_MV), name
+            data = resolve_chip(name, db)
+            assert data[CHIP_VCC_KEY] == chip["electrical"]["vcc_mv"], name

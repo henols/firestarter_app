@@ -595,14 +595,18 @@ override can still correct it. A 5V-class value leaves `vcc_mv` as decoded. The 
 rewrite (`vcc_mv = vdd_mv`) does not run on a row whose nibble names a low VCC, so DS1230W keeps
 3300.
 
-**The refusal.** The shield supplies a fixed 5 V. `resolve_chip` refuses a chip whose `vcc_mv` is
-below 4500, and the message names the voltage. `--force` runs it anyway and prints a warning:
-5 V is above the chip's rating. In the shipped database 119 rows have such a VCC.
+**The supply check.** The supply comes from the board, not from the shield: a 5 V Uno-class board
+gives 5 V, and the MicroPetal Uno gives 5 V or 3.3 V by its VCC jumper. The firmware measures its
+supply and sends it in the operation-setup ack. The host compares it with `vcc_mv` before the
+operation starts: a chip below 4500 runs on a 3.3 V supply and is refused on a 5 V supply; a chip
+at or above 4500 runs on a 5 V supply and is refused on a 3.3 V supply. The message names both
+voltages. `--force` runs it anyway and prints a warning. In the shipped database 119 rows have a
+VCC below 4500; the lowest is 3000.
 
 **Limits.**
 
 - The nibble is the only evidence for most of these rows.
-- A wide-range part is refused even if it runs at 5 V, because the nibble names one nominal VCC and
+- A wide-range part is refused on a 5 V supply even if it runs at 5 V, because the nibble names one nominal VCC and
   infoic has no maximum-VCC field. A vendored datasheet and an override entry restore such a row.
   Ramtron FM16W08, a wide-voltage (2.7-5.5 V) FRAM, is restored this way
   (`datasheets/FM16W08.pdf`, henols/firestarter#171). The other 3.3 V rows have not been checked
@@ -988,7 +992,6 @@ the operation, and calculates each refusal from the row:
 | CE or OE of `pinout` on another pin than the shield's CE/OE driver | the chip is not supported (27C301, TI 2532) |
 | an address line inside the chip's width on the shield's CE/OE pin | the chip is not supported |
 | fewer address lines in `pinout` than the size needs | the rest of the chip cannot be reached (27011) |
-| `vcc_mv` below 4500 | refused unless `--force`; with it, a warning (§9.6) |
 
 `info` shows the same reason on a `Cannot program:` line.
 
