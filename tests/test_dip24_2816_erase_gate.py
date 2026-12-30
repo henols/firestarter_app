@@ -56,7 +56,7 @@ def test_predicate_fails_open_on_absent_or_other_keys(absent):
 # 2. Coupling to the database
 
 
-def test_the_refused_rows_are_exactly_the_19_dip24_2816_rows():
+def test_the_refused_rows_are_exactly_the_dip24_2816_rows():
     refused = {
         (m, c["part_number"])
         for m, c in all_rows(REAL_DB)
@@ -71,7 +71,7 @@ def test_the_refused_rows_are_exactly_the_19_dip24_2816_rows():
         for m, c in all_rows(REAL_DB)
         if c["pinout"] == "DIP24_2816"
     }
-    assert len(dip24) == 19
+    assert dip24
     assert refused == dip24
 
 

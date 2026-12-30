@@ -33,8 +33,8 @@ The properties, matching page_size_gate.py's require_page_alignment contract:
      does not exist, so the early returns are shown to run before the size
      probe.
   6. `dev test` shape: a 256-byte payload at address 0 passes for a
-     page size of 128 and is refused for a page size of 512, the measured
-     form of "25 of 27 protocol 0x05 parts are unaffected, 2 are refused."
+     page size of 128 and is refused for a page size of 512. A
+     full write is aligned on every protocol 0x05 row.
   7. Rendering: PageAlignmentError surfaces through map_typed_errors as a
      Click exception carrying the guard's own text verbatim, with no generic
      "Programmer error:" prefix in front of it -- both directly and through a
@@ -46,6 +46,7 @@ from unittest.mock import Mock, patch
 import click
 import pytest
 
+from firestarter.chip_test import OP_WRITE, derive_plan
 from firestarter.cli_handlers import cli, map_typed_errors
 from firestarter.config import ConfigManager
 from firestarter.database import EpromDatabase
@@ -294,3 +295,22 @@ def test_page_alignment_error_renders_through_cli_write_command(tmp_path, runner
     assert result.exit_code != 0
     assert message in result.output
     assert "Programmer error" not in result.output
+
+
+def test_dev_test_full_write_is_page_aligned_on_every_0x05_row(tmp_path) -> None:
+    db = EpromDatabase(skip_local_override=True)
+    checked = 0
+    for manufacturer, chips in db.proms.items():
+        for chip in chips:
+            if chip["programming"]["algorithm"] != FLASH4_PROTOCOL_ID:
+                continue
+            name = f"{chip['part_number'].split(',')[0]}@{manufacturer}"
+            plan = derive_plan(name, db, write_scope="full")
+            (step,) = [s for s in plan.steps if s.op == OP_WRITE]
+            start, length = step.write_region
+            payload = tmp_path / "payload.bin"
+            payload.write_bytes(b"\xff" * length)
+            wire = db.convert_to_programmer(db.get_eprom(name))
+            require_page_alignment(name, wire, "write", hex(start), str(payload))
+            checked += 1
+    assert checked

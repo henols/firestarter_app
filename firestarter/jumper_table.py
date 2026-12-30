@@ -30,7 +30,8 @@ Sources:
     "28pin" side) and socket pin 1 (the "32pin" side).
   - No Rev 0/1 path reaches socket pin 25.
 - Rev 2.x (JP4): the Rev 2.3 schematic,
-  `datasheets/Memory_Datasheets/07/RURP_Rev2.3.kicad_sch`, and a bench probe of a Rev 2.2 shield.
+  `Memory_Datasheets/07/RURP_Rev2.3.kicad_sch` in `datasheets/` of
+  henols/firestarter_protocol_tests, and a bench probe of a Rev 2.2 shield.
   - The JP4 common pad goes to socket pin 1, which carries the pin-1 VPP node through the bridged
     JP5.
   - Rev 2.2 and later: the pole toward the board edge goes to socket pin 3 (28-pin pin 1). The pole
@@ -38,7 +39,7 @@ Sources:
   - Rev 2.0/2.1: two positions. The "Closed" destination is inferred to be socket pin 3, but no one
     has measured it. The entries that depend on it have `probe_pending=True`.
 - Rev 2.x socket pin 30: the Rev 2.1 and Rev 2.3 schematics,
-  `datasheets/Memory_Datasheets/07/RURP_Rev2.1.kicad_sch` and `RURP_Rev2.3.kicad_sch`, which have
+  `RURP_Rev2.1.kicad_sch` and `RURP_Rev2.3.kicad_sch` in the same directory, which have
   the same circuit. No jumper reaches socket pin 30. Q10 (MMBT3906, emitter on +5 V) drives it high while the
   A17 net (U4 pin 15, bus line 20) is high, through R22 and Q9 (MMBT3904). Otherwise R18 (4k7)
   pulls it to GND.

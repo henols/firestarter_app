@@ -29,6 +29,9 @@ constants header `minipro.h`) are in the minipro repository,
 This repository has no copy of `infoic.xml`. Regeneration is no longer reproducible, because
 upstream `master` can change. Review the database diff before you commit it.
 
+A path in `datasheets/` in this document and in the JSON files of `tools/` is a citation. The files
+are not in this repository. Commit `e58f020` is the last one that has them.
+
 ---
 
 ## 1. LOW byte: `variant & 0xFF` (pinout-family sub-discriminator)
@@ -994,7 +997,7 @@ the datasheet A9 identification voltage, 12 V, a firmware constant.
 
 `infoic.xml` files a part name without an `@PACKAGE` suffix as the DIP package, beside the
 `@PLCC32` and `@TSOP32` entries of the same part. The `package_details` field of that entry has no
-SMD bit, so the DIP filter of `build_db.py` keeps it. For some names the datasheet in the library
+SMD bit, so the DIP filter of `build_db.py` keeps it. For some names the datasheet
 lists the packages of the part, and none of them is DIP. The ZIF socket of the shield takes DIP
 parts only, so a row must not give such a name a DIP pinout.
 
@@ -1004,7 +1007,7 @@ lists. The keys are sorted. `build_db.py` removes each listed name from the alia
 before it resolves the pinout. A row with no name left is not written, and the generator writes an
 `INFO:` line for it. A key that matches no row stops the build.
 
-The evidence rule: a name goes into the file only when its own datasheet is in the library and
+The evidence rule: a name goes into the file only when its own datasheet
 lists the packages of the part. Each other name keeps the package that `infoic.xml` gives. A name that is dropped is not a fact of a row, so the row holds no
 package field and no status (§14).
 
