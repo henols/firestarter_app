@@ -345,6 +345,121 @@ def test_well_formed_multi_entry_file_loads_without_raising(tmp_path):
     assert set(result) == {"ALPHA/ONE", "ZEBRA/TWO"}, result
 
 
+_SPLIT_ROW = ["2732", "2732A", "M2732", "M2732A"]
+
+
+def _split_entry(split, was=25000, is_=21000):
+    return {
+        "datasheet": "UNSOURCED",
+        "note": "test fixture",
+        "split": split,
+        "fields": {"electrical.vpp_mv": {"was": was, "is": is_}},
+    }
+
+
+def test_row_without_split_is_one_partition_in_upstream_order():
+    overrides = {
+        "INTEL/2732A": {
+            "datasheet": "UNSOURCED",
+            "note": "test fixture",
+            "fields": {"electrical.vpp_mv": {"was": 25000, "is": 21000}},
+        }
+    }
+    parts = build_db.alias_partitions(overrides, "INTEL", _SPLIT_ROW)
+    assert parts == [_SPLIT_ROW], parts
+
+
+def test_split_emits_two_rows_and_only_the_split_row_gets_the_fields():
+    overrides = {"INTEL/2732A": _split_entry(["2732A", "M2732A"])}
+    parts = build_db.alias_partitions(overrides, "INTEL", _SPLIT_ROW)
+    assert parts == [["2732", "M2732"], ["2732A", "M2732A"]], parts
+
+    consumed = set()
+    emitted = []
+    for part in parts:
+        decoded = {**_decoded(), "electrical.vpp_mv": 25000}
+        build_db.apply_datasheet_override(
+            overrides, "INTEL", set(part), decoded, consumed_keys=consumed
+        )
+        emitted.append((",".join(part), decoded["electrical.vpp_mv"]))
+    assert emitted == [("2732,M2732", 25000), ("2732A,M2732A", 21000)], emitted
+    build_db.check_all_override_keys_consumed(overrides, consumed)
+
+
+def test_two_splits_leave_the_remainder_first():
+    row = ["MBM2732", "MBM2732A", "MBM27C32", "MBM27C32A"]
+    overrides = {
+        "FUJITSU/MBM2732": _split_entry(["MBM2732"], 18000, 25000),
+        "FUJITSU/MBM2732A": _split_entry(["MBM2732A"], 18000, 21000),
+    }
+    parts = build_db.alias_partitions(overrides, "FUJITSU", row)
+    assert parts == [["MBM27C32", "MBM27C32A"], ["MBM2732"], ["MBM2732A"]], parts
+
+
+def test_split_alias_missing_from_row_raises():
+    overrides = {"INTEL/2732A": _split_entry(["2732A", "M2732B"])}
+    with pytest.raises(ValueError) as exc:
+        build_db.alias_partitions(overrides, "INTEL", _SPLIT_ROW)
+    message = str(exc.value)
+    assert "INTEL/2732A" in message, message
+    assert "M2732B" in message, message
+
+
+def test_overlapping_splits_raise():
+    overrides = {
+        "INTEL/2732A": _split_entry(["2732A", "M2732A"]),
+        "INTEL/M2732A": _split_entry(["M2732A"]),
+    }
+    with pytest.raises(ValueError) as exc:
+        build_db.alias_partitions(overrides, "INTEL", _SPLIT_ROW)
+    assert "M2732A" in str(exc.value), exc.value
+
+
+def test_split_that_takes_every_alias_raises():
+    overrides = {"INTEL/2732A": _split_entry(sorted(_SPLIT_ROW))}
+    with pytest.raises(ValueError) as exc:
+        build_db.alias_partitions(overrides, "INTEL", _SPLIT_ROW)
+    assert "every alias" in str(exc.value), exc.value
+
+
+def test_unconsumed_split_key_is_still_caught_after_the_loop():
+    overrides = {"INTEL/2732A": _split_entry(["2732A"])}
+    consumed = set()
+    for part in build_db.alias_partitions(overrides, "NOBODY", ["NOTHING"]):
+        build_db.apply_datasheet_override(
+            overrides, "NOBODY", set(part), _decoded(), consumed_keys=consumed
+        )
+    with pytest.raises(ValueError) as exc:
+        build_db.check_all_override_keys_consumed(overrides, consumed)
+    assert "INTEL/2732A" in str(exc.value), exc.value
+
+
+@pytest.mark.parametrize(
+    "split",
+    [[], "2732A", ["M2732A", "2732A"], ["2732A", "2732A"], ["2732A", ""], ["M2732A"]],
+)
+def test_malformed_split_is_refused_at_load(tmp_path, split):
+    override_file = tmp_path / "overrides.json"
+    override_file.write_text(
+        json.dumps({"INTEL/2732A": _split_entry(split)}), encoding="utf-8"
+    )
+    with pytest.raises(ValueError) as exc:
+        build_db.load_datasheet_overrides(str(override_file))
+    message = str(exc.value)
+    assert "INTEL/2732A" in message, message
+    assert "split" in message, message
+
+
+def test_well_formed_split_loads(tmp_path):
+    override_file = tmp_path / "overrides.json"
+    override_file.write_text(
+        json.dumps({"INTEL/2732A": _split_entry(["2732A", "M2732A"])}),
+        encoding="utf-8",
+    )
+    result = build_db.load_datasheet_overrides(str(override_file))
+    assert result["INTEL/2732A"]["split"] == ["2732A", "M2732A"], result
+
+
 _DATASHEET_OVERRIDES_FILE = Path(
     os.environ.get(
         "FIRESTARTER_DATASHEET_OVERRIDES_FILE",

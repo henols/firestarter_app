@@ -70,6 +70,7 @@ from firestarter.exceptions import (
     ProgrammerNotFoundError,
     RefusedError,
     SerialError,
+    SupplyVoltageRefusedError,
 )
 from firestarter.firmware import FirmwareUpdate, ReleaseInfo
 from firestarter.usb_boards import Target, list_targets
@@ -118,6 +119,7 @@ __all__ = [
     "ReleaseInfo",
     "SerialError",
     "Session",
+    "SupplyVoltageRefusedError",
     "Target",
     "VoltageSample",
     "WriteResult",

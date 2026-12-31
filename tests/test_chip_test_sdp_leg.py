@@ -45,7 +45,7 @@ Test taxonomy:
     test_run_fatal_escapes -> ProgrammerNotFoundError and
       FirmwareOutdatedError each escape run_plan by object identity (not
       merely by class), and SerialError.__subclasses__() is pinned to the
-      measured three-class census so a future fourth subclass fails loudly
+      measured class census so a future new subclass fails loudly
       instead of silently bypassing the re-raise clause.
     test_assertion_error_propagates -> the deliberate AssertionError shape
       from _dispatch_multi_run's terminal refusal still escapes run_plan,
@@ -115,6 +115,7 @@ Test taxonomy:
       standing OP_SDP_UNLOCK not in _DESTRUCTIVE_OPS invariant.
 """
 
+import functools
 from pathlib import Path
 from unittest.mock import ANY, Mock
 
@@ -180,6 +181,7 @@ from firestarter.exceptions import (
     ProgrammerNotFoundError,
     SerialError,
     SerialTimeoutError,
+    SupplyVoltageRefusedError,
 )
 from firestarter.sdp_capability import sdp_capability
 from firestarter.sdp_honesty import unreadable_state_caveat
@@ -418,11 +420,17 @@ def test_hardware_error_degrades_one_step():
 
 @pytest.mark.parametrize(
     "exc_cls",
-    [ProgrammerNotFoundError, FirmwareOutdatedError, HardwareRevisionUnsupportedError],
+    [
+        ProgrammerNotFoundError,
+        FirmwareOutdatedError,
+        HardwareRevisionUnsupportedError,
+        functools.partial(SupplyVoltageRefusedError, chip_mv=3300, supply_mv=5000),
+    ],
 )
 def test_run_fatal_escapes(exc_cls):
-    """ProgrammerNotFoundError, FirmwareOutdatedError and
-    HardwareRevisionUnsupportedError ESCAPE run_plan unchanged --
+    """ProgrammerNotFoundError, FirmwareOutdatedError,
+    HardwareRevisionUnsupportedError and SupplyVoltageRefusedError ESCAPE
+    run_plan unchanged --
     these are run-fatal host-setup conditions that belong to cli_handlers.py's
     @map_typed_errors mapper, not chip findings. Escape is asserted by object
     IDENTITY, not just class, so a re-wrap cannot pass.
@@ -439,11 +447,13 @@ def test_run_fatal_escapes(exc_cls):
         ProgrammerNotFoundError,
         FirmwareOutdatedError,
         HardwareRevisionUnsupportedError,
+        SupplyVoltageRefusedError,
     }, (
         "SerialError gained or lost a subclass -- "
         "_run_step's (ProgrammerNotFoundError, FirmwareOutdatedError, "
-        "HardwareRevisionUnsupportedError) re-raise clause is only complete "
-        "against the FOUR-class census named here; a new subclass would "
+        "HardwareRevisionUnsupportedError, SupplyVoltageRefusedError) re-raise "
+        "clause is only complete against the FIVE-class census named here; "
+        "a new subclass would "
         "silently fall through to the (SerialError, HardwareOperationError) "
         "degrade clause instead of escaping, turning a no-board/old-firmware/"
         "wrong-shield run into a false BAD-step report."
@@ -454,7 +464,7 @@ def test_run_fatal_escapes(exc_cls):
     operator.read_eprom.side_effect = injected
     plan = _plan_with_steps(Step(op=OP_READ, supported=True, reason=""))
 
-    with pytest.raises(exc_cls) as excinfo:
+    with pytest.raises(type(injected)) as excinfo:
         run_plan(plan, operator, REAL_DB)
     assert excinfo.value is injected, (
         "the exception that escaped run_plan is not the SAME instance that "

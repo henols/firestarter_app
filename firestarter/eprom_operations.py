@@ -64,6 +64,7 @@ from firestarter.exceptions import (
     ProtocolNotImplementedError,
     SerialError,
     SerialTimeoutError,
+    SupplyVoltageRefusedError,
 )
 from firestarter.flash4_erase_gate import FLASH4_PROTOCOL_ID
 from firestarter.frame_parser import encode_crc_frame
@@ -699,7 +700,11 @@ class EpromOperator:
                 f"Operation {operation} setup for {eprom_name} (state {cmd}) complete ({time.time() - start_time:.2f}s). Buffer size: {buffer_size}"
             )
             return command_dict, buffer_size
-        except (FirmwareOutdatedError, HardwareRevisionUnsupportedError):
+        except (
+            FirmwareOutdatedError,
+            HardwareRevisionUnsupportedError,
+            SupplyVoltageRefusedError,
+        ):
             # Typed refusals of this host, not transport failures: the caller
             # must see them as such (the CLI maps them to their own message,
             # and `dev test` stops the run on them).
@@ -2336,6 +2341,10 @@ class EpromOperator:
             logger.debug(f"Using {eprom_name.upper()}'s pin map")
             is_ok, _ = self.comm.expect_ack()
             return is_ok  # True if RURP acknowledged end, False otherwise
+        except SupplyVoltageRefusedError:
+            # A refusal for the operator, not a transport failure: the caller
+            # shows its text.
+            raise
         except (SerialError, SerialTimeoutError) as e:
             logger.error(f"Error during dev_set_address_mode: {e}")
             return False
