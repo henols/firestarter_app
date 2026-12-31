@@ -31,8 +31,12 @@ def _write(tmp_path, data):
     return str(path)
 
 
+def _false_row(part_number="B"):
+    return {"part_number": part_number, "programming": {"margin_mode": False}}
+
+
 def test_well_formed_file_loads(tmp_path):
-    path = _write(tmp_path, {"A": [_row("B"), _row("C,C2")]})
+    path = _write(tmp_path, {"A": [_row("B"), _false_row("C,C2")]})
     assert set(build_db.load_margin_mode(path)) == {("A", "B"), ("A", "C,C2")}
 
 
@@ -46,8 +50,11 @@ def test_unsorted_rows_raise(tmp_path):
     "row,match",
     [
         (_row(note="x"), "unknown keys"),
-        ({"part_number": "B", "programming": {"margin_mode": False}}, "not true"),
-        ({"part_number": "B", "programming": {"margin_mode": 1}}, "not true"),
+        ({"part_number": "B", "programming": {"margin_mode": 1}}, "not true or false"),
+        (
+            {"part_number": "B", "programming": {"margin_mode": "no"}},
+            "not true or false",
+        ),
         ({"part_number": "B", "electrical": {"vpp_mv": 12500}}, "unknown keys"),
     ],
 )
@@ -57,11 +64,12 @@ def test_malformed_row_raises(tmp_path, row, match):
         build_db.load_margin_mode(path)
 
 
+@pytest.mark.parametrize("row", [_row(), _false_row()])
 @pytest.mark.parametrize("algorithm", [0x0B, 0x0D, 0x06])
-def test_row_on_another_protocol_raises(algorithm):
+def test_row_on_another_protocol_raises(algorithm, row):
     with pytest.raises(ValueError, match="0x07 and 0x08 only"):
         build_db.apply_margin_mode(
-            {("A", "B"): _row()}, "A", ["B"], {"algorithm": algorithm}, set()
+            {("A", "B"): row}, "A", ["B"], {"algorithm": algorithm}, set(), []
         )
 
 
@@ -70,10 +78,56 @@ def test_matching_row_sets_the_fact_and_is_used(algorithm):
     used: set[tuple[str, str]] = set()
     programming = {"algorithm": algorithm}
     build_db.apply_margin_mode(
-        {("A", "B,B2"): _row("B,B2")}, "A", ["B", "B2"], programming, used
+        {("A", "B,B2"): _row("B,B2")}, "A", ["B", "B2"], programming, used, []
     )
     assert programming["margin_mode"] is True
     assert used == {("A", "B,B2")}
+
+
+@pytest.mark.parametrize("algorithm", [0x07, 0x08])
+def test_false_row_is_used_and_sets_no_field(algorithm):
+    used: set[tuple[str, str]] = set()
+    programming = {"algorithm": algorithm, "chip_id_value": "0x0000208d"}
+    undecided: list[tuple[str, str]] = []
+    build_db.apply_margin_mode(
+        {("A", "B"): _false_row()}, "A", ["B"], programming, used, undecided
+    )
+    assert "margin_mode" not in programming
+    assert used == {("A", "B")}
+    assert undecided == []
+
+
+@pytest.mark.parametrize(
+    "algorithm,chip_id,needs",
+    [
+        (0x07, "0x0000208d", True),
+        (0x08, "0x00002061", True),
+        (0x07, "0x00009b08", False),
+        (0x07, "0x00000000", False),
+        (0x07, None, False),
+        (0x0D, "0x00002041", False),
+    ],
+)
+def test_undecided_row_is_collected_only_for_an_st_chip_id(algorithm, chip_id, needs):
+    programming = {"algorithm": algorithm, "chip_id_value": chip_id}
+    undecided: list[tuple[str, str]] = []
+    build_db.apply_margin_mode({}, "A", ["B"], programming, set(), undecided)
+    assert "margin_mode" not in programming
+    assert undecided == ([("A", "B")] if needs else [])
+
+
+def test_undecided_rows_raise():
+    build_db.check_margin_mode_decided([], "margin_mode.json")
+    with pytest.raises(ValueError, match="A/B.*true or false"):
+        build_db.check_margin_mode_decided([("A", "B")], "margin_mode.json")
+
+
+def test_every_st_eprom_row_of_the_shipped_database_is_decided():
+    decided = set(build_db.load_margin_mode(build_db.MARGIN_MODE_FILE))
+    for mfg, chips in REAL_DB.proms.items():
+        for chip in chips:
+            if build_db.needs_margin_mode_decision(chip["programming"]):
+                assert (mfg, chip["part_number"]) in decided, (mfg, chip)
 
 
 def test_unused_row_raises():
@@ -81,8 +135,12 @@ def test_unused_row_raises():
         build_db.check_all_rows_used({("A", "B"): _row()}, set(), "margin_mode.json")
 
 
-def test_the_shipped_entries_are_exactly_the_rows_with_the_fact():
-    cited = set(build_db.load_margin_mode(build_db.MARGIN_MODE_FILE))
+def test_the_shipped_true_entries_are_exactly_the_rows_with_the_fact():
+    cited = {
+        key
+        for key, row in build_db.load_margin_mode(build_db.MARGIN_MODE_FILE).items()
+        if row["programming"]["margin_mode"]
+    }
     assert cited
     found = set()
     for mfg, chips in REAL_DB.proms.items():

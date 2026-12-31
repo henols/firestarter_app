@@ -898,25 +898,47 @@ def apply_command_cycles(cycles, mfg_name, part_names, programming, used):
 MARGIN_MODE_PROTOCOLS = (0x07, 0x08)
 
 
+# The chip-ID manufacturer code of ST (SGS-THOMSON). The ST datasheets give
+# two programming flows: one sets and resets MARGIN MODE, the other activates
+# it automatically. The catalog does not tell them apart, so margin_mode.json
+# holds the datasheet value of each protocol 0x07/0x08 row with this code.
+MARGIN_MODE_DECISION_MANUFACTURER_ID = 0x20
+
+
 def load_margin_mode(path):
     rows = load_rows(path, {"programming": ["margin_mode"]})
     for key, row in rows.items():
-        if row["programming"]["margin_mode"] is not True:
+        if type(row["programming"]["margin_mode"]) is not bool:
             raise ValueError(
                 f"{os.path.basename(path)}: {_row_label(key)}: margin_mode is "
-                f"not true"
+                f"not true or false"
             )
     return rows
 
 
-def apply_margin_mode(entries, mfg_name, part_names, programming, used):
+def needs_margin_mode_decision(programming):
+    """True for a protocol 0x07/0x08 row whose chip ID names ST."""
+    if programming["algorithm"] not in MARGIN_MODE_PROTOCOLS:
+        return False
+    chip_id = programming.get("chip_id_value")
+    if not chip_id:
+        return False
+    return (int(chip_id, 16) >> 8) & 0xFF == MARGIN_MODE_DECISION_MANUFACTURER_ID
+
+
+def apply_margin_mode(entries, mfg_name, part_names, programming, used, undecided):
     """Set programming.margin_mode on a row that a MARGIN MODE row names.
 
     The programming flow of such a part sets MARGIN MODE before the first
-    program pulse and resets it after the last.
+    program pulse and resets it after the last. A row whose MARGIN MODE row
+    is false gets no field. A row that needs a decision
+    (needs_margin_mode_decision) and has no MARGIN MODE row goes into
+    ``undecided``.
     """
     key = (mfg_name, ",".join(part_names))
     if key not in entries:
+        if needs_margin_mode_decision(programming):
+            undecided.append(key)
         return
     if programming["algorithm"] not in MARGIN_MODE_PROTOCOLS:
         raise ValueError(
@@ -925,7 +947,20 @@ def apply_margin_mode(entries, mfg_name, part_names, programming, used):
             f"refusing to apply it"
         )
     used.add(key)
-    programming["margin_mode"] = True
+    if entries[key]["programming"]["margin_mode"]:
+        programming["margin_mode"] = True
+
+
+def check_margin_mode_decided(undecided, path):
+    if undecided:
+        raise ValueError(
+            f"{os.path.basename(path)}: {sorted(_row_label(k) for k in undecided)!r} "
+            f"are protocol 0x07/0x08 rows with an ST chip ID "
+            f"({MARGIN_MODE_DECISION_MANUFACTURER_ID:#04x}) and no margin_mode "
+            f"row. Give each one true or false from the datasheet programming "
+            f"flowchart (SET and RESET MARGIN MODE steps) — refusing to write "
+            f"{OUTPUT_FILE}"
+        )
 
 
 # Protocols whose write path runs a datasheet algorithm of eprom_rows.ALGORITHMS.
@@ -1014,6 +1049,7 @@ def main():
     _used_command_cycles = set()
     _margin_mode = load_margin_mode(MARGIN_MODE_FILE)
     _used_margin_mode = set()
+    _undecided_margin_mode = []
     _fast_algorithm = load_fast_algorithm(FAST_ALGORITHM_FILE)
     _used_fast_algorithm = set()
 
@@ -1283,6 +1319,7 @@ def main():
                         _part_names,
                         chip_entry["programming"],
                         _used_margin_mode,
+                        _undecided_margin_mode,
                     )
                     apply_fast_algorithm(
                         _fast_algorithm,
@@ -1363,6 +1400,7 @@ def main():
     check_all_rows_used(_no_dip_names, _used_no_dip_names, NO_DIP_NAMES_FILE)
     check_all_rows_used(_command_cycles, _used_command_cycles, COMMAND_CYCLES_FILE)
     check_all_rows_used(_margin_mode, _used_margin_mode, MARGIN_MODE_FILE)
+    check_margin_mode_decided(_undecided_margin_mode, MARGIN_MODE_FILE)
     check_all_rows_used(_fast_algorithm, _used_fast_algorithm, FAST_ALGORITHM_FILE)
     check_split_or_matched(_split_overrides, _matched_overrides)
     report_redundant_overrides(_redundant_overrides)

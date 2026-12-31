@@ -1001,7 +1001,9 @@ holds the `part_number` and only the fields that it sets, with their new values.
 is the `part_number` of the generated row, as `chip_database.json` gives it. In
 `chip_overrides.json`, a `part_number` that holds some, but not all, of the names of an upstream
 row is a row of its own, with the names in upstream order. A row of `no_dip_names.json` holds one
-name and no field. A row that matches no generated row stops the build.
+name and no field. A row that matches no generated row stops the build. A `margin_mode.json` row
+holds `true` or `false`. A `false` row adds no field, and each protocol `0x07`/`0x08` row with an
+ST chip ID (`0x20xx`) needs a row: the build stops without it.
 
 **The refusals come from the facts.** `resolve_chip` refuses a chip only when the shield cannot do
 the operation, and calculates each refusal from the row:

@@ -245,7 +245,10 @@ sets, with their values. No file holds a citation, a note or an old value.
   some, but not all, names of an upstream row makes those names a row of their own. Give the
   names in upstream order.
 - `tools/command_cycles.json` — `programming.unlock_addresses` of a protocol `0x06` row.
-- `tools/margin_mode.json` — `programming.margin_mode` of a protocol `0x07` or `0x08` row.
+- `tools/margin_mode.json` — `programming.margin_mode` of a protocol `0x07` or `0x08` row,
+  `true` or `false`. A `false` row adds no field. Each `0x07`/`0x08` row whose chip ID has the ST
+  manufacturer code `0x20` must have a row here: the catalog does not tell the two ST programming
+  flows apart (see `margin_mode` below).
 - `tools/fast_algorithm.json` — `programming.fast_algorithm` of a protocol `0x07` or `0x08` row.
 - `tools/no_dip_names.json` — names whose part has no DIP package, one per row.
 
@@ -261,6 +264,10 @@ for a fact that `infoic.xml` does not carry.
 - It stops when a row of `chip_overrides.json`, `no_dip_names.json`, `command_cycles.json`,
   `margin_mode.json` or `fast_algorithm.json` matches no generated row, or when one override row
   matches a whole upstream row and splits another one.
+- It stops when a protocol `0x07`/`0x08` row with an ST chip ID (`0x20xx`) has no row in
+  `margin_mode.json`. Read the programming flowchart of the datasheet. SET and RESET MARGIN MODE
+  steps, with a MARGIN MODE AC table, give `true`. A margin circuit that is "automatically
+  activated", or a flow without MARGIN MODE, gives `false`.
 - It does not apply an override value that the decode already gives. It prints
   `REDUNDANT: MFG/PN: field value is the decoded value` on stderr instead. Remove that field from
   `chip_overrides.json`. When upstream corrects a value, its override becomes redundant like this.

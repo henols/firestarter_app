@@ -1,6 +1,60 @@
 {
   "SGS-THOMSON": [
     {
+      "part_number": "M27128A",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M27256",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M27512",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M2764A",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M27C1000",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M27C1001,M27V101",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M27C2001,M27V201,M27W201",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M27C256B",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M27C4001,M27V401",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
       "part_number": "M27C512,M27V512",
       "programming": {
         "margin_mode": true
@@ -11,9 +65,87 @@
       "programming": {
         "margin_mode": true
       }
+    },
+    {
+      "part_number": "M87C257",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M87C257(8D)",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "ST27128A",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "ST27256",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "ST2764A",
+      "programming": {
+        "margin_mode": false
+      }
     }
   ],
   "ST": [
+    {
+      "part_number": "M27128A",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M27256",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M27512",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M2764A",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M27C1001,M27V101,M27W101",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M27C2001,M27V201,M27W201",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M27C256B",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M27C4001,M27V401,M27W401",
+      "programming": {
+        "margin_mode": false
+      }
+    },
     {
       "part_number": "M27C512,M27V512,M27W512",
       "programming": {
@@ -24,6 +156,36 @@
       "part_number": "M27C801",
       "programming": {
         "margin_mode": true
+      }
+    },
+    {
+      "part_number": "M87C257",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "M87C257(8D)",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "ST27128A",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "ST27256",
+      "programming": {
+        "margin_mode": false
+      }
+    },
+    {
+      "part_number": "ST2764A",
+      "programming": {
+        "margin_mode": false
       }
     }
   ]
