@@ -18,6 +18,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from firestarter import eprom_rows
 from firestarter.config import get_local_database, get_local_pin_maps
 from firestarter.constants import (
     FLAG_CAN_ERASE,
@@ -540,6 +541,10 @@ class EpromDatabase:
             data["margin-mode"] = True
             data["vpp_mv"] = MARGIN_MODE_RAIL_MV
 
+        fast_algorithm = programming.get("fast_algorithm")
+        if fast_algorithm:
+            data["fast-algorithm"] = fast_algorithm
+
         if pin_count and pinout_key:
             bus_config = self.get_bus_config(
                 pin_count, pinout_key, chip_address_width(data["memory-size"])
@@ -815,6 +820,12 @@ class EpromDatabase:
         # 0x07/0x08 parts whose programming flow sets MARGIN MODE.
         if full_eprom_data.get("margin-mode"):
             simple_flags |= FLAG_MARGIN_MODE
+        # 0x07/0x08 parts with a datasheet programming algorithm: its code in
+        # the algorithm field of the flags (eprom_rows.ALGORITHMS).
+        fast_algorithm = full_eprom_data.get("fast-algorithm")
+        if fast_algorithm and full_eprom_data.get("protocol-id") in (0x07, 0x08):
+            code = eprom_rows.ALGORITHMS[fast_algorithm][0]
+            simple_flags |= code << eprom_rows.ALGORITHM_FLAG_SHIFT
         programmer_data["flags"] = simple_flags
 
         return programmer_data

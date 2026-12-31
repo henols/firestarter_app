@@ -29,6 +29,7 @@ _REQUIRED = {
 _OPTIONAL = {
     "programming": {
         "can_erase",
+        "fast_algorithm",
         "infoic_page_size_raw",
         "margin_mode",
         "page_size",

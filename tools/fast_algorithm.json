@@ -1,0 +1,30 @@
+{
+  "FUJITSU": [
+    {
+      "part_number": "MBM27128",
+      "programming": {
+        "fast_algorithm": "x20_1x"
+      }
+    }
+  ],
+  "INTEL": [
+    {
+      "part_number": "27128,D27128",
+      "programming": {
+        "fast_algorithm": "x15_4x"
+      }
+    },
+    {
+      "part_number": "2764",
+      "programming": {
+        "fast_algorithm": "x15_4x"
+      }
+    },
+    {
+      "part_number": "2764A",
+      "programming": {
+        "fast_algorithm": "x25_3x"
+      }
+    }
+  ]
+}

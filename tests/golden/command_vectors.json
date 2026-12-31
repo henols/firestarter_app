@@ -312,6 +312,36 @@
       "name": "write_m27c512_margin_mode"
     },
     {
+      "cmd": 2,
+      "fields": {
+        "algorithm": 7,
+        "bus-config": {
+          "bus": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        },
+        "memory-size": 8192,
+        "pin-count": 28,
+        "pulse-delay": 1000,
+        "vpp_mv": 21000
+      },
+      "flags": 16384,
+      "frame": "f501024000003a000020000000000000000000071c5208000003e8000000000000000000000000000102030405060708090a0b0cffffffffffffffffff00000000",
+      "name": "write_m5l2764k_algorithm_x15_4x"
+    },
+    {
       "cmd": 14,
       "fields": {},
       "flags": 0,
@@ -429,7 +459,7 @@
       "refusal": 2
     },
     {
-      "frame": "f5010d20000000",
+      "frame": "f5010d80000000",
       "name": "flag_above_defined",
       "refusal": 2
     },

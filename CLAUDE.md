@@ -231,8 +231,8 @@ Run it once on an unchanged tree first, then review the diff of your change on t
 
 For each upstream row the generator removes the names of `no_dip_names.json`, decodes the fields
 (`tools/DECODE-NOTES.md` tells how), splits off the names of a `chip_overrides.json` row, and
-applies `chip_overrides.json`, `command_cycles.json` and `margin_mode.json`. After the last
-upstream row it adds the rows of `extra_chips.json`.
+applies `chip_overrides.json`, `command_cycles.json`, `margin_mode.json` and
+`fast_algorithm.json`. After the last upstream row it adds the rows of `extra_chips.json`.
 
 The source files add to the generated data. Do not change a generated row in any other place. Each
 has the shape of `chip_database.json`, `{"MANUFACTURER": [row, ...]}` with manufacturers and part
@@ -246,6 +246,7 @@ sets, with their values. No file holds a citation, a note or an old value.
   names in upstream order.
 - `tools/command_cycles.json` — `programming.unlock_addresses` of a protocol `0x06` row.
 - `tools/margin_mode.json` — `programming.margin_mode` of a protocol `0x07` or `0x08` row.
+- `tools/fast_algorithm.json` — `programming.fast_algorithm` of a protocol `0x07` or `0x08` row.
 - `tools/no_dip_names.json` — names whose part has no DIP package, one per row.
 
 **Fix the decode first.** A value that is wrong for a group of chips is a decode bug. Fix it in
@@ -257,9 +258,9 @@ for a fact that `infoic.xml` does not carry.
 
 **The generator checks the source files.**
 
-- It stops when a row of `chip_overrides.json`, `no_dip_names.json`, `command_cycles.json` or
-  `margin_mode.json` matches no generated row, or when one override row matches a whole upstream
-  row and splits another one.
+- It stops when a row of `chip_overrides.json`, `no_dip_names.json`, `command_cycles.json`,
+  `margin_mode.json` or `fast_algorithm.json` matches no generated row, or when one override row
+  matches a whole upstream row and splits another one.
 - It does not apply an override value that the decode already gives. It prints
   `REDUNDANT: MFG/PN: field value is the decoded value` on stderr instead. Remove that field from
   `chip_overrides.json`. When upstream corrects a value, its override becomes redundant like this.
@@ -313,6 +314,13 @@ Key fields per chip entry:
   `MARGIN_MODE_RAIL_MV` (12500), the one value in both ranges. The row keeps the datasheet VPP.
   `rail_target` gives the firmware edge: `low_mv` and `high_mv` are both 12500 (the firmware
   warns below 12.50 V and refuses above it, also with `--force`).
+- `fast_algorithm` — protocol `0x07` and `0x08` rows only (`programming`). The name of the
+  datasheet programming algorithm, a key of the generated `eprom_rows.ALGORITHMS`: `x25_3x`,
+  `x15_4x` or `x20_1x` (the pulse count, then the overprogram factor). `convert_to_programmer`
+  puts its code into the flag field `0x6000` (`ALGORITHM_FLAG_SHIFT` 13). The firmware then gives
+  each byte that verifies after X pulses one overprogram pulse of factor × X pulse widths, and
+  `write_budget` counts it. A row without it sends code 0: the row default of `eprom_rows.toml`.
+  A firmware without the field refuses the frame (`MSG_ERR_BAD_COMMAND`, undefined flag bit).
 
 `part_number` can hold more than one name in one comma-separated string, for example
 `W27C512,W27E512`. An exact-string match on one part number therefore misses rows. Split the field

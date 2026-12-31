@@ -40,7 +40,8 @@
         "chip_id_value": "0x00000000",
         "protect_off_before": false,
         "protect_on_after": false,
-        "infoic_page_size_raw": 0
+        "infoic_page_size_raw": 0,
+        "fast_algorithm": "x15_4x"
       },
       "pinout": "DIP28_2764"
     }

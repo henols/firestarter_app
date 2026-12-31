@@ -10,8 +10,9 @@ The host sets its MAIN-phase response timeout for a write from this value.
 The host knows every input, so it calculates the value itself; the
 `MSG_OK_READY` ack does not carry it.
 
-The row values (`max_pulses`, `energy_cap_us`, the fallback pulse width) come
-from the generated `eprom_rows.py`. The meta repo generates it and the
+The row values (`max_pulses`, `energy_cap_us`, the fallback pulse width) and
+the datasheet algorithms (`ALGORITHMS`) come from the generated
+`eprom_rows.py`. The meta repo generates it and the
 firmware's `include/eprom_rows.h` from `tools/protocol/eprom_rows.toml`, so the
 two sides cannot drift apart.
 
@@ -53,10 +54,26 @@ def worst_pulses(max_pulses: int, pulse_us: int, energy_cap_us: int) -> int:
     return min(max_pulses, -(-energy_cap_us // pulse_us))
 
 
-def block_budget_s(protocol: int, pulse_us: int, block_bytes: int) -> int | None:
+def algorithm_code(protocol: int, flags: int) -> int:
+    """The datasheet algorithm code of a write's flags, 0 for the row default.
+
+    Only protocols 0x07 and 0x08 read the field.
+    """
+    if protocol not in (0x07, 0x08):
+        return 0
+    return (flags & eprom_rows.ALGORITHM_FLAG_MASK) >> eprom_rows.ALGORITHM_FLAG_SHIFT
+
+
+def block_budget_s(
+    protocol: int, pulse_us: int, block_bytes: int, flags: int = 0
+) -> int | None:
     """Worst-case time for one write block, in whole seconds, padded.
 
     padded = ceil(block_bytes x per-byte pulse time / 1e6) x 2 + 2
+
+    With a datasheet algorithm in `flags`, a byte takes at most its
+    max_pulses pulses and an overprogram pulse of factor x max_pulses pulse
+    widths.
 
     The doubling covers the overhead that scales with the pulse count: the
     settle and verify strobe per pulse, the address latches, the final
@@ -68,6 +85,12 @@ def block_budget_s(protocol: int, pulse_us: int, block_bytes: int) -> int | None
     if row is None:
         return None
     pulse = pulse_us or row.fallback_pulse_us
-    per_byte_us = worst_pulses(row.max_pulses, pulse, row.energy_cap_us) * pulse
+    code = algorithm_code(protocol, flags)
+    algorithm = next((a for a in eprom_rows.ALGORITHMS.values() if a[0] == code), None)
+    if algorithm is not None:
+        _, max_pulses, factor, _ = algorithm
+        per_byte_us = max_pulses * (1 + factor) * pulse
+    else:
+        per_byte_us = worst_pulses(row.max_pulses, pulse, row.energy_cap_us) * pulse
     raw_s = -(-(per_byte_us * block_bytes) // 1_000_000)
     return raw_s * 2 + 2
