@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from firestarter import dip24_2816_erase_gate, flash4_erase_gate, ram_test
+from firestarter import eeprom28c_erase_gate, flash4_erase_gate, ram_test
 from firestarter.address_parser import (
     parse_address,
     parse_size,
@@ -189,11 +189,13 @@ def erase_chip_data(
     """The programmer data for an erase, or `EraseUnsupportedError`.
 
     The database leaves the erase flag clear for flash4, so `write` never
-    carries it; the erase sets it for this command only. A DIP24 2816 part
-    cannot be erased by this shield.
+    carries it; the erase sets it for this command only. A 0x0D part without
+    the software chip erase cannot be erased by this shield.
     """
-    if dip24_2816_erase_gate.is_affected(record.get("pin-map")):
-        raise EraseUnsupportedError(dip24_2816_erase_gate.refusal_text(eprom))
+    if eeprom28c_erase_gate.is_affected(
+        record.get("protocol-id"), record.get("software-chip-erase")
+    ):
+        raise EraseUnsupportedError(eeprom28c_erase_gate.refusal_text(eprom))
     if flash4_erase_gate.is_flash4(chip_data):
         return flash4_erase_gate.with_erase_flag(chip_data)
     return dict(chip_data)

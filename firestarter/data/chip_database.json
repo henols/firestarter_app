@@ -2101,7 +2101,8 @@
         "page_size": 128,
         "protect_off_before": true,
         "protect_on_after": true,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "software_chip_erase": true
       }
     },
     {
@@ -2274,7 +2275,8 @@
         "infoic_page_size_raw": 64,
         "protect_off_before": true,
         "protect_on_after": true,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "software_chip_erase": true
       }
     },
     {
@@ -10059,7 +10061,8 @@
         "infoic_page_size_raw": 64,
         "protect_off_before": true,
         "protect_on_after": true,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "software_chip_erase": true
       }
     },
     {
@@ -11517,7 +11520,8 @@
         "page_size": 128,
         "protect_off_before": true,
         "protect_on_after": true,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "software_chip_erase": true
       }
     },
     {
@@ -13546,7 +13550,8 @@
         "page_size": 128,
         "protect_off_before": true,
         "protect_on_after": true,
-        "pulse_duration_us": 0
+        "pulse_duration_us": 0,
+        "software_chip_erase": true
       }
     },
     {

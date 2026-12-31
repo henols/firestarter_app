@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from firestarter import dip24_2816_erase_gate
+from firestarter import eeprom28c_erase_gate
 from firestarter.database import EpromDatabase
 from firestarter.erase_support import erase_supported, is_electrically_erasable
 from firestarter.exceptions import ChipNotFoundError
@@ -55,16 +55,18 @@ def _is_sram(electrical_type: object, protocol: object) -> bool:
 
 
 def _erase(
-    chip: str, etype: object, protocol: object, pin_map: object
+    chip: str, etype: object, protocol: object, software_chip_erase: object
 ) -> OperationSupport:
-    if erase_supported(etype, protocol, pin_map):
+    if erase_supported(etype, protocol, software_chip_erase):
         return SUPPORTED
     if etype == UV_EPROM:
         return OperationSupport(False, NO_ERASE_UV)
     if _is_sram(etype, protocol):
         return OperationSupport(False, NO_ERASE_SRAM)
-    if dip24_2816_erase_gate.is_affected(pin_map):
-        return OperationSupport(False, dip24_2816_erase_gate.refusal_text(chip))
+    if is_electrically_erasable(etype) and eeprom28c_erase_gate.is_affected(
+        protocol, software_chip_erase
+    ):
+        return OperationSupport(False, eeprom28c_erase_gate.refusal_text(chip))
     return OperationSupport(False, NO_ERASE)
 
 
@@ -88,7 +90,7 @@ def chip_operations(chip: str, *, db: EpromDatabase | None = None) -> ChipOperat
     protocol = record.get("protocol-id")
     return ChipOperations(
         chip=chip,
-        erase=_erase(chip, etype, protocol, record.get("pin-map")),
+        erase=_erase(chip, etype, protocol, record.get("software-chip-erase")),
         blank_check=_blank_check(etype, protocol),
         chip_id=SUPPORTED
         if record.get("chip-id")

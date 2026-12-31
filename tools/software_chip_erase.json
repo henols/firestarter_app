@@ -1,0 +1,40 @@
+{
+  "ATMEL": [
+    {
+      "part_number": "AT28C010,AT28C010E",
+      "programming": {
+        "software_chip_erase": true
+      }
+    },
+    {
+      "part_number": "AT28C256,AT28C256E,AT28C256F,AT28HC256,AT28HC256E,AT28HC256F,AT28HC256L",
+      "programming": {
+        "software_chip_erase": true
+      }
+    }
+  ],
+  "NEC": [
+    {
+      "part_number": "UPD28C256",
+      "programming": {
+        "software_chip_erase": true
+      }
+    }
+  ],
+  "SGS-THOMSON": [
+    {
+      "part_number": "M28010",
+      "programming": {
+        "software_chip_erase": true
+      }
+    }
+  ],
+  "ST": [
+    {
+      "part_number": "M28010",
+      "programming": {
+        "software_chip_erase": true
+      }
+    }
+  ]
+}

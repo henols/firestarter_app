@@ -231,8 +231,8 @@ Run it once on an unchanged tree first, then review the diff of your change on t
 
 For each upstream row the generator removes the names of `no_dip_names.json`, decodes the fields
 (`tools/DECODE-NOTES.md` tells how), splits off the names of a `chip_overrides.json` row, and
-applies `chip_overrides.json`, `command_cycles.json` and `margin_mode.json`. After the last
-upstream row it adds the rows of `extra_chips.json`.
+applies `chip_overrides.json`, `command_cycles.json`, `margin_mode.json` and
+`software_chip_erase.json`. After the last upstream row it adds the rows of `extra_chips.json`.
 
 The source files add to the generated data. Do not change a generated row in any other place. Each
 has the shape of `chip_database.json`, `{"MANUFACTURER": [row, ...]}` with manufacturers and part
@@ -246,6 +246,10 @@ sets, with their values. No file holds a citation, a note or an old value.
   names in upstream order.
 - `tools/command_cycles.json` — `programming.unlock_addresses` of a protocol `0x06` row.
 - `tools/margin_mode.json` — `programming.margin_mode` of a protocol `0x07` or `0x08` row.
+- `tools/software_chip_erase.json` — `programming.software_chip_erase` of a protocol `0x0D` row
+  whose datasheet gives the six-byte software chip erase. The host sets `FLAG_CAN_ERASE` on a
+  `0x0D` row only with this fact. On any other `0x0D` part the erase code is stored as data
+  (`eeprom28c_erase_gate.py`).
 - `tools/no_dip_names.json` — names whose part has no DIP package, one per row.
 
 **Fix the decode first.** A value that is wrong for a group of chips is a decode bug. Fix it in
@@ -257,9 +261,9 @@ for a fact that `infoic.xml` does not carry.
 
 **The generator checks the source files.**
 
-- It stops when a row of `chip_overrides.json`, `no_dip_names.json`, `command_cycles.json` or
-  `margin_mode.json` matches no generated row, or when one override row matches a whole upstream
-  row and splits another one.
+- It stops when a row of `chip_overrides.json`, `no_dip_names.json`, `command_cycles.json`,
+  `margin_mode.json` or `software_chip_erase.json` matches no generated row, or when one override
+  row matches a whole upstream row and splits another one.
 - It does not apply an override value that the decode already gives. It prints
   `REDUNDANT: MFG/PN: field value is the decoded value` on stderr instead. Remove that field from
   `chip_overrides.json`. When upstream corrects a value, its override becomes redundant like this.
@@ -269,7 +273,8 @@ After a change to `pinouts.json`, also make the firmware SDP test header again
 
 **The protocol tests copy some rows.** `adapters/firestarter/rows.h` in
 `firestarter_protocol_tests` holds, by hand, the row that this CLI sends for each baseline chip of
-those tests (their `README.md`, "Chips"). No check compares it with `chip_database.json`. When a
+those tests (their `README.md`, "Chips"). `tools/check_protocol_rows.py` in the meta repository
+compares the two; no CI runs it. When a
 change moves the pin map, the bus lines, the protocol or the flags of a baseline chip, change its
 row in `rows.h` too, and run `./ptest all --chip NAME` there.
 
