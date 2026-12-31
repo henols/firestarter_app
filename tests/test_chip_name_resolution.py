@@ -40,12 +40,6 @@ def _resolved(manufacturer, chip):
     return {**_wire(manufacturer, chip), CHIP_VCC_KEY: chip["electrical"]["vcc_mv"]}
 
 
-def _row(manufacturer, alias):
-    return next(
-        c for c in REAL_DB.proms[manufacturer] if alias in c["part_number"].split(",")
-    )
-
-
 def test_every_alias_of_every_row_has_a_name_that_selects_that_row_alone():
     unreachable = []
     for manufacturer, chip in all_rows(REAL_DB):
@@ -104,8 +98,8 @@ def test_an_unqualified_name_keeps_the_first_row_in_database_order():
 
 
 def test_the_manufacturer_qualifier_ignores_case_and_refuses_a_stranger():
-    assert REAL_DB.get_eprom_config("m2716@st")[1] == "ST"
-    assert REAL_DB.get_eprom_config("M2716@NOBODY") == (None, None)
+    assert REAL_DB.get_eprom_config("m2732a@st")[1] == "ST"
+    assert REAL_DB.get_eprom_config("M2732A@NOBODY") == (None, None)
 
 
 def test_a_manufacturer_prefix_selects_the_one_manufacturer_it_starts():
@@ -113,17 +107,20 @@ def test_a_manufacturer_prefix_selects_the_one_manufacturer_it_starts():
     # An exact name wins over a prefix: ST, not Standard SRAM.
     assert REAL_DB.resolve_manufacturer("st") == "ST"
     # A prefix of more than one manufacturer selects none.
-    assert REAL_DB.get_eprom_config("M2716@S") == (None, None)
+    assert REAL_DB.get_eprom_config("M2732A@S") == (None, None)
 
 
 def test_a_qualified_name_programs_with_that_manufacturers_row():
-    st_chip = _row("ST", "M2716")
-    qualified = resolve_chip("M2716@ST", db=REAL_DB)
+    st_chip = next(c for c in REAL_DB.proms["ST"] if c["part_number"] == "M28F256")
+    intel_chip = next(
+        c for c in REAL_DB.proms["INTEL"] if c["part_number"] == "M28F256"
+    )
+    qualified = resolve_chip("M28F256@ST", db=REAL_DB)
     assert qualified == _resolved("ST", st_chip)
-    assert qualified != _resolved("INTEL", _row("INTEL", "M2716"))
+    assert qualified["vpp_mv"] != _wire("INTEL", intel_chip)["vpp_mv"]
 
 
-@pytest.mark.parametrize("name", ["M2716", "27C256", "DS1220"])
+@pytest.mark.parametrize("name", ["M28F256", "27C256", "DS1220"])
 def test_an_ambiguous_name_is_refused_and_each_choice_named(name):
     with pytest.raises(AmbiguousChipNameError) as exc:
         resolve_chip(name, db=REAL_DB)
@@ -136,7 +133,7 @@ def test_an_ambiguous_name_is_refused_and_each_choice_named(name):
         assert f"'{choice}'" in str(exc.value)
 
 
-@pytest.mark.parametrize("name", ["W27C512", "M2716@ST", "M2732A", "DS1220(TEST)"])
+@pytest.mark.parametrize("name", ["W27C512", "M2732A@ST", "DS1220(TEST)"])
 def test_a_name_that_selects_one_programming_is_accepted(name):
     assert resolve_chip(name, db=REAL_DB)
 
@@ -149,25 +146,25 @@ def _invoke(args):
 
 
 def test_a_hardware_command_refuses_an_ambiguous_name_before_the_operator():
-    result, operator = _invoke(["read", "M2716"])
+    result, operator = _invoke(["read", "M28F256"])
     assert result.exit_code == 1, result.output
-    assert "'M2716@ST'" in result.output
+    assert "'M28F256@ST'" in result.output
     assert operator.method_calls == []
 
 
 def test_a_hardware_command_runs_with_the_qualified_name():
-    result, operator = _invoke(["read", "M2716@ST"])
+    result, operator = _invoke(["read", "M2732A@ST"])
     assert result.exit_code == 0, result.output
-    st_chip = _row("ST", "M2716")
+    st_chip = next(c for c in REAL_DB.proms["ST"] if c["part_number"] == "M2732A")
     sent = operator.read_eprom.call_args.args[1]
     assert sent["vpp_mv"] == _wire("ST", st_chip)["vpp_mv"]
 
 
 def test_info_shows_an_ambiguous_name_and_names_the_others(caplog):
     with caplog.at_level(logging.WARNING):
-        result, _ = _invoke(["info", "M2716"])
+        result, _ = _invoke(["info", "M28F256"])
     assert result.exit_code == 0, result.output
-    assert "'M2716@ST'" in caplog.text
+    assert "'M28F256@ST'" in caplog.text
 
 
 def test_the_list_table_marks_rows_that_need_a_qualifier(caplog):
@@ -183,9 +180,9 @@ def test_the_list_table_marks_rows_that_need_a_qualifier(caplog):
 
 
 def test_completion_offers_the_qualified_names():
-    offered = [item.value for item in _complete_eprom(None, None, "M271")]
-    assert {"M2716@INTEL", "M2716@ST", "M2716@SGS-THOMSON"} <= set(offered)
-    assert "M2716" not in offered
+    offered = [item.value for item in _complete_eprom(None, None, "M28F25")]
+    assert {"M28F256@INTEL", "M28F256@ST", "M28F256@SGS-THOMSON"} <= set(offered)
+    assert "M28F256" not in offered
 
 
 def test_completion_offers_each_alias_on_its_own():
@@ -197,7 +194,7 @@ def test_completion_offers_each_alias_on_its_own():
 
 def test_alternatives_leave_out_rows_that_program_the_same():
     """A name matching several rows with one wire dict needs no choice."""
-    for name in ("M2716", "27C256", "DS1220"):
+    for name in ("M28F256", "27C256", "DS1220"):
         chosen = _wire(*reversed(REAL_DB.get_eprom_config(name)))
         for alternative in REAL_DB.ambiguous_alternatives(name):
             chip, manufacturer = REAL_DB.get_eprom_config(alternative)

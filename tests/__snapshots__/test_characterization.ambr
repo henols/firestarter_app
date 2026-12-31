@@ -699,7 +699,8 @@
   | AS29F002B           | ALLIANCE         |   32 | 0x5234     | Flash/EEPROM| -    |
   | AM2716              | AMD              |   24 |            | UV-EPROM    | 18.0v|
   | AM2716B             | AMD              |   24 |            | UV-EPROM    | 13.0v|
-  | AM2732,AM2732A      | AMD              |   24 |            | UV-EPROM    | 18.0v|
+  | AM2732              | AMD              |   24 |            | UV-EPROM    | 25.0v|
+  | AM2732A             | AMD              |   24 |            | UV-EPROM    | 21.0v|
   | AM2732B             | AMD              |   24 |            | UV-EPROM    | 13.0v|
   | AM2764A             | AMD              |   28 | 0x0108     | UV-EPROM    | 13.0v|
   | AM27128A            | AMD              |   28 | 0x0189     | UV-EPROM    | 13.0v|
@@ -941,10 +942,10 @@
   | NM27C64Q,NM27LC64,N…| FAIRCHILD        |   28 | 0x8FC2     | UV-EPROM    | 13.0v|
   | NM27C128,NMC27C128B…| FAIRCHILD        |   28 | 0x8F83     | UV-EPROM    | 13.0v|
   | NMC2732             | FAIRCHILD        |   24 |            | UV-EPROM    | 25.0v|
-  | NMC27C16            | FAIRCHILD        |   24 |            | UV-EPROM    | 18.0v|
+  | NMC27C16            | FAIRCHILD        |   24 |            | UV-EPROM    | 25.0v|
   | NMC27C16B,NMC27C16BQ| FAIRCHILD        |   24 |            | UV-EPROM    | 13.0v|
-  | NMC27C16Q           | FAIRCHILD        |   24 |            | UV-EPROM    | 18.0v|
-  | NMC27C32Q           | FAIRCHILD        |   24 |            | UV-EPROM    | 18.0v|
+  | NMC27C16Q           | FAIRCHILD        |   24 |            | UV-EPROM    | 25.0v|
+  | NMC27C32Q           | FAIRCHILD        |   24 |            | UV-EPROM    | 25.0v|
   | NMC27C32,NMC27C32E  | FAIRCHILD        |   24 |            | UV-EPROM    | 25.0v|
   | NMC27C32EH,NMC27C32H| FAIRCHILD        |   24 |            | UV-EPROM    | 25.0v|
   | NMC27C32B,NMC27C32…*| FAIRCHILD        |   24 |            | UV-EPROM    | 13.0v|
@@ -1175,9 +1176,9 @@
   | NM27P020            | NSC              |   32 | 0x8F07     | UV-EPROM    | 13.0v|
   | NM27P040            | NSC              |   32 | 0x8F08     | UV-EPROM    | 13.0v|
   | NMC2732             | NSC              |   24 |            | UV-EPROM    | 25.0v|
-  | NMC27C16            | NSC              |   24 |            | UV-EPROM    | 18.0v|
+  | NMC27C16            | NSC              |   24 |            | UV-EPROM    | 25.0v|
   | NMC27C16B           | NSC              |   24 |            | UV-EPROM    | 13.0v|
-  | NMC27C16Q           | NSC              |   24 |            | UV-EPROM    | 18.0v|
+  | NMC27C16Q           | NSC              |   24 |            | UV-EPROM    | 25.0v|
   | NMC27C32B*          | NSC              |   24 |            | UV-EPROM    | 12.0v|
   | MSM27C201           | OKI              |   32 |            | UV-EPROM    | 11.5v|
   | MSM27C401           | OKI              |   32 |            | UV-EPROM    | 11.5v|

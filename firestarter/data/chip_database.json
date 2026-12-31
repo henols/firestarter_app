@@ -113,10 +113,31 @@
         "size_bytes": 4096,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 6500,
-        "vpp_mv": 18000
+        "vdd_mv": 5000,
+        "vpp_mv": 25000
       },
-      "part_number": "AM2732,AM2732A",
+      "part_number": "AM2732",
+      "pinout": "DIP24_2732",
+      "programming": {
+        "algorithm": 11,
+        "chip_id_check": false,
+        "chip_id_value": "0x00000000",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 500
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 24,
+        "size_bytes": 4096,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 5000,
+        "vpp_mv": 21000
+      },
+      "part_number": "AM2732A",
       "pinout": "DIP24_2732",
       "programming": {
         "algorithm": 11,
@@ -5455,7 +5476,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "NMC27C16",
       "pinout": "DIP24_2716",
@@ -5497,7 +5518,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "NMC27C16Q",
       "pinout": "DIP24_2716",
@@ -5518,7 +5539,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "NMC27C32Q",
       "pinout": "DIP24_2732",
@@ -10546,7 +10567,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6250,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "NMC27C16",
       "pinout": "DIP24_2716",
@@ -10588,7 +10609,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6250,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "NMC27C16Q",
       "pinout": "DIP24_2716",
