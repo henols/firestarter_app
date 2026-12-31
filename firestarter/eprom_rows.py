@@ -18,3 +18,15 @@ VPP_PATHS = {
     0x08: "drop",  # PROTO_EPROM_32PIN
     0x0B: "direct_vpe",  # PROTO_EPROM_24PIN
 }
+
+# The datasheet programming algorithms of 0x07 and 0x08. The host sends the
+# code in the command flags: (code << ALGORITHM_FLAG_SHIFT) & ALGORITHM_FLAG_MASK.
+ALGORITHM_FLAG_SHIFT = 13
+ALGORITHM_FLAG_MASK = 0x6000
+
+# name: (code, max_pulses, overprogram_factor, overprogram_at_limit)
+ALGORITHMS = {
+    "x25_3x": (1, 25, 3, False),
+    "x15_4x": (2, 15, 4, True),
+    "x20_1x": (3, 20, 1, False),
+}

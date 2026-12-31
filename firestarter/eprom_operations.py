@@ -552,14 +552,15 @@ class EpromOperator:
         """Return the per-response wait for a write's MAIN phase, in seconds.
 
         `write_budget.block_budget_s` gives the padded worst case for one
-        block of a 27C EPROM protocol, from the command's own algorithm and
-        pulse-delay and the firmware's block size. It is used verbatim: the
+        block of a 27C EPROM protocol, from the command's own algorithm,
+        pulse-delay and flags and the firmware's block size. It is used verbatim: the
         padding is already in it. Any other protocol uses the fallback.
         """
         budget = write_budget.block_budget_s(
             int(cmd_data.get(cf.KEY_PROTOCOL, 0)),
             int(cmd_data.get(cf.KEY_PULSE_DELAY, 0)),
             buffer_size,
+            int(cmd_data.get("flags", 0)),
         )
         if budget is not None:
             return float(budget)

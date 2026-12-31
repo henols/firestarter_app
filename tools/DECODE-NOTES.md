@@ -325,8 +325,10 @@ record when a datasheet gives two:
 - The firmware runs a loop that verifies after each pulse. It does not send one fixed pulse.
 - `handle->pulse_delay` is the program pulse width for each byte, in µs. The firmware applies it up
   to `max_pulses` times (25 for protocols `0x07`/`0x08`), with a verify after each pulse.
-- `overprogram_factor` is **0** in the parameter rows of `0x07`, `0x08` and `0x0B`. No target ever
-  gets an over-program margin pulse.
+- A `0x07`/`0x08` row with `programming.fast_algorithm` (`tools/fast_algorithm.json`, or the row in
+  `tools/extra_chips.json`) gets the pulse count and the overprogram pulse of its datasheet
+  algorithm: one pulse of factor × X × `pulse_delay` after a byte verifies at pulse X
+  (`eprom_rows.ALGORITHMS`). A row without it gets no overprogram pulse.
 - Record the **initial** programming pulse width (`tPW`) of the fast algorithm. Do not record a
   conventional single-shot width.
 - For `FUJITSU/MBM27128`, that is the Quick Pro value of 1000 µs (`TPW = 1 ms ± 50 µs`, datasheet
@@ -343,8 +345,8 @@ record when a datasheet gives two:
   `FAIRCHILD` and `NSC` rows both use it. The `FAIRCHILD` upstream row also lists `NM27LV020` and
   `NM27P020`, which have no datasheet. The override entry splits `NM27C020` into a row of its own,
   so the other two names keep the decoded 100 µs.
-- A correct value still gives an incomplete fast algorithm. The firmware does not implement the
-  `tOPW` over-program pulse of the datasheet, whatever value `pulse_duration_us` has.
+- The overprogram pulse `tOPW` of the datasheet is a multiple of this width. Only a row with
+  `programming.fast_algorithm` gets it.
 
 **Empty input fails closed.** A missing or unparseable `pulse_delay` raises an error. It does not
 default to `0`. The message is:

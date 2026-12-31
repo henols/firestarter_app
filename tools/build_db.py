@@ -15,6 +15,7 @@ from firestarter.protocols import (  # noqa: E402
     SRAM_PROTOCOL_IDS,
 )
 from firestarter.vpp_display import shows_programming_vpp  # noqa: E402
+from firestarter.eprom_rows import ALGORITHMS  # noqa: E402
 
 # 1. CONFIGURATION
 # ==========================================
@@ -38,6 +39,9 @@ COMMAND_CYCLES_FILE = os.path.join(os.path.dirname(__file__), "command_cycles.js
 # 0x07/0x08 rows whose datasheet programming flow sets MARGIN MODE (see
 # apply_margin_mode).
 MARGIN_MODE_FILE = os.path.join(os.path.dirname(__file__), "margin_mode.json")
+# 0x07/0x08 rows whose datasheet gives the programming algorithm (see
+# apply_fast_algorithm).
+FAST_ALGORITHM_FILE = os.path.join(os.path.dirname(__file__), "fast_algorithm.json")
 
 # 2. PINOUT LIBRARY (The Missing Physical Layer)
 
@@ -924,6 +928,54 @@ def apply_margin_mode(entries, mfg_name, part_names, programming, used):
     programming["margin_mode"] = True
 
 
+# Protocols whose write path runs a datasheet algorithm of eprom_rows.ALGORITHMS.
+FAST_ALGORITHM_PROTOCOLS = (0x07, 0x08)
+
+
+def check_fast_algorithm(label, programming):
+    """Stop when programming.fast_algorithm is not usable on the row.
+
+    The value must name an algorithm of eprom_rows.ALGORITHMS, and the
+    row must be on protocol 0x07 or 0x08.
+    """
+    name = programming["fast_algorithm"]
+    if name not in ALGORITHMS:
+        raise ValueError(
+            f"{label}: fast_algorithm {name!r} is not one of {sorted(ALGORITHMS)!r}"
+        )
+    if programming.get("algorithm") not in FAST_ALGORITHM_PROTOCOLS:
+        raise ValueError(
+            f"{label}: row has algorithm {programming.get('algorithm')!r}, but "
+            f"fast_algorithm applies to protocols 0x07 and 0x08 only"
+        )
+
+
+def load_fast_algorithm(path):
+    rows = load_rows(path, {"programming": ["fast_algorithm"]})
+    for key, row in rows.items():
+        name = row["programming"]["fast_algorithm"]
+        if name not in ALGORITHMS:
+            raise ValueError(
+                f"{os.path.basename(path)}: {_row_label(key)}: fast_algorithm "
+                f"{name!r} is not one of {sorted(ALGORITHMS)!r}"
+            )
+    return rows
+
+
+def apply_fast_algorithm(entries, mfg_name, part_names, programming, used):
+    """Set programming.fast_algorithm on a row that a fast-algorithm row names.
+
+    The value names the datasheet pulse algorithm of the part: the pulse
+    count and the overprogram pulse (eprom_rows.ALGORITHMS).
+    """
+    key = (mfg_name, ",".join(part_names))
+    if key not in entries:
+        return
+    programming["fast_algorithm"] = entries[key]["programming"]["fast_algorithm"]
+    check_fast_algorithm(_row_label(key), programming)
+    used.add(key)
+
+
 def main():
     print(f"Downloading the chip catalog: {CHIP_CATALOG_URL}")
     try:
@@ -962,6 +1014,8 @@ def main():
     _used_command_cycles = set()
     _margin_mode = load_margin_mode(MARGIN_MODE_FILE)
     _used_margin_mode = set()
+    _fast_algorithm = load_fast_algorithm(FAST_ALGORITHM_FILE)
+    _used_fast_algorithm = set()
 
     print("Processing and enriching data...")
 
@@ -1230,6 +1284,13 @@ def main():
                         chip_entry["programming"],
                         _used_margin_mode,
                     )
+                    apply_fast_algorithm(
+                        _fast_algorithm,
+                        mfg_name,
+                        _part_names,
+                        chip_entry["programming"],
+                        _used_fast_algorithm,
+                    )
                     # VPP is a fact of a chip only when its protocol drives a
                     # programming voltage. A row on such a protocol always has
                     # vpp_mv: the decoded value when its pin map has a VPP pin,
@@ -1302,6 +1363,7 @@ def main():
     check_all_rows_used(_no_dip_names, _used_no_dip_names, NO_DIP_NAMES_FILE)
     check_all_rows_used(_command_cycles, _used_command_cycles, COMMAND_CYCLES_FILE)
     check_all_rows_used(_margin_mode, _used_margin_mode, MARGIN_MODE_FILE)
+    check_all_rows_used(_fast_algorithm, _used_fast_algorithm, FAST_ALGORITHM_FILE)
     check_split_or_matched(_split_overrides, _matched_overrides)
     report_redundant_overrides(_redundant_overrides)
 
@@ -1336,6 +1398,12 @@ def main():
                         f"{os.path.basename(EXTRA_CHIPS_FILE)}: {mfg_name}/"
                         f"{extra.get('part_number')}: keys {unknown!r} are not "
                         f"row keys {list(FACT_KEYS)!r}"
+                    )
+                if "fast_algorithm" in extra.get("programming", {}):
+                    check_fast_algorithm(
+                        f"{os.path.basename(EXTRA_CHIPS_FILE)}: {mfg_name}/"
+                        f"{extra.get('part_number')}",
+                        extra["programming"],
                     )
             complete_db.setdefault(mfg_name, []).extend(extra_chips)
             supplement_count += len(extra_chips)
