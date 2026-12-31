@@ -171,9 +171,9 @@ def test_blank_check_reports_not_blank(make_comm, fake_serial):
 # --- erase ------------------------------------------------------------------
 
 
-def test_erase_of_a_dip24_2816_part_is_unsupported():
+def test_erase_of_a_0x0d_part_without_the_software_chip_erase_is_unsupported():
     operator = Mock(spec=EpromOperator)
-    chip = Chip(name="X2816", data=CHIP.data, record={"pin-map": "DIP24_2816"})
+    chip = Chip(name="X2816", data=CHIP.data, record={"protocol-id": 0x0D})
     with pytest.raises(EraseUnsupportedError):
         _session(operator).erase(chip)
     operator.erase_eprom.assert_not_called()

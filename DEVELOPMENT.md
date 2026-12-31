@@ -50,6 +50,8 @@ the generated row and only the fields it sets:
 - `tools/command_cycles.json`: `programming.unlock_addresses` of a protocol `0x06` chip that takes
   its command cycles at 555h/2AAh.
 - `tools/margin_mode.json`: `programming.margin_mode` of a protocol `0x07`/`0x08` chip.
+- `tools/software_chip_erase.json`: `programming.software_chip_erase` of a protocol `0x0D` chip
+  that decodes the six-byte software chip erase. Only those `0x0D` chips can be erased.
 - `tools/no_dip_names.json`: names that have no DIP package.
 
 When the generator prints a `REDUNDANT:` line, the decode now gives that override value: remove it

@@ -56,12 +56,14 @@ def test_chip_operations(db, chip, erase, blank, chip_id):
     assert chip_operations(chip, db=db) == ChipOperations(chip, erase, blank, chip_id)
 
 
-def test_a_2816_eeprom_has_a_blank_check_but_no_erase(db):
-    result = chip_operations("AM28C16A", db=db)
+@pytest.mark.parametrize("chip", ["AM28C16A", "AT28C64B"])
+def test_a_28c_eeprom_without_the_software_chip_erase_has_a_blank_check_but_no_erase(
+    db, chip
+):
+    result = chip_operations(chip, db=db)
     assert not result.erase.supported
-    assert (
-        "AM28C16A" in result.erase.reason and "no erase command" in result.erase.reason
-    )
+    assert chip in result.erase.reason
+    assert "no software chip erase" in result.erase.reason
     assert result.blank_check == YES
 
 

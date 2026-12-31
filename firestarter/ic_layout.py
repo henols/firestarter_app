@@ -441,7 +441,9 @@ class EpromSpecBuilder:
         # A chip the shield cannot drive is changed to "no" in eprom_info (resolve_chip).
         # SRAM and absent/unknown type: no can_erase_str row.
         if erase_accepted(
-            etype, eprom_data.get("protocol-id"), eprom_data.get("pin-map")
+            etype,
+            eprom_data.get("protocol-id"),
+            eprom_data.get("software-chip-erase"),
         ):
             output_data["can_erase_str"] = CAN_ERASE_YES
         elif is_electrically_erasable(etype) and (

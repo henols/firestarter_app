@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from firestarter import dip24_2816_erase_gate, messages
+from firestarter import eeprom28c_erase_gate, messages
 from firestarter.chip_resolver import resolve_chip
 from firestarter.compare import (
     _FF_RATIO_THRESHOLD,  # noqa: F401 -- re-exported; see comment below
@@ -635,17 +635,17 @@ def derive_plan(name: str, db: Any, *, write_scope: str) -> Plan:
     else:
         if etype == "UV-EPROM":
             reason = "UV-EPROM has no electrical erase (UV light only)"
-        elif dip24_2816_erase_gate.is_affected(full.get("pin-map")):
+        elif eeprom28c_erase_gate.is_affected(
+            protocol, full.get("software-chip-erase")
+        ) and etype in ("EEPROM", "Flash/EEPROM"):
             reason = (
-                "this 24-pin 5V EEPROM has no erase command; no erase step is "
+                "this 28C EEPROM has no software chip erase; no erase step is "
                 "planned for it"
             )
         elif protocol == _PROTOCOL_EEPROM_28C:
             # DEFENSIVE FALLTHROUGH -- see `_PROTOCOL_EEPROM_28C`'s own comment above.
-            # Unreachable from the shipped database (FLAG_CAN_ERASE is set on all 84
-            # algorithm-13 rows); it fires only for a `0x0D` row whose
-            # `electrical-type` falls outside {"EEPROM", "Flash/EEPROM"} -- a
-            # user-override shape. The reason must not name the internal
+            # It fires only for a `0x0D` row whose `electrical-type` falls outside
+            # {"EEPROM", "Flash/EEPROM"} -- a user-override shape. The reason must not name the internal
             # FLAG_CAN_ERASE mechanism: it states only that the row's recorded
             # electrical type does not describe an electrically-erasable part, so no
             # erase step is planned for it.

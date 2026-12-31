@@ -536,6 +536,10 @@ class EpromDatabase:
             data["margin-mode"] = True
             data["vpp_mv"] = MARGIN_MODE_RAIL_MV
 
+        # A 0x0D part that decodes the six-byte software chip erase.
+        if programming.get("software_chip_erase"):
+            data["software-chip-erase"] = True
+
         if pin_count and pinout_key:
             bus_config = self.get_bus_config(
                 pin_count, pinout_key, chip_address_width(data["memory-size"])
@@ -794,10 +798,9 @@ class EpromDatabase:
         # routes the firmware into an erase that asserts the VPP regulator on a
         # 5V-only chip. 12V on a 5V part.
         #
-        # Algorithm 13 gets the flag: the firmware has a 28C erase (the AN-0544B
-        # software chip erase), and the standalone `erase` command's refusal gate
-        # reads the flag. Clear it for algorithm 13 only if the firmware loses
-        # that erase arm.
+        # Algorithm 13 gets the flag only for a part that decodes the six-byte
+        # software chip erase (`software-chip-erase`). On any other 0x0D part
+        # the firmware erase would store the code bytes as data.
         #
         # The flag does NOT make `write` erase implicitly -- erase stays a
         # standalone step.
@@ -809,7 +812,7 @@ class EpromDatabase:
         if erase_accepted(
             full_eprom_data.get("electrical-type", ""),
             algo,
-            full_eprom_data.get("pin-map"),
+            full_eprom_data.get("software-chip-erase"),
         ):
             simple_flags |= FLAG_CAN_ERASE  # FLAG_CAN_ERASE is 0x02
         # Protocol 0x06 parts that decode the command cycles at 555h/2AAh.

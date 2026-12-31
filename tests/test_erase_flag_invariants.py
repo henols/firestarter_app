@@ -1,7 +1,8 @@
 """Exhaustive host-side proof that FLAG_CAN_ERASE for algorithm 13
 (0x0D / EEPROM_POLL) is SCOPED: this module walks every row in the
-generated database and asserts that the algorithm-13 rows off DIP24_2816
-carry the bit and that every other row follows the general rule.
+generated database and asserts that the algorithm-13 rows carry the bit
+exactly when they have the software chip erase, and that every other row
+follows the general rule.
 
 **Anti-vacuity rule, stated up front (the same trap
 `test_page_size_invariants.py`'s own selector docstring documents):** the
@@ -36,9 +37,10 @@ any of the rows checked here.
 
 Coverage (4 legs):
   1. The algorithm-13 selector reaches chip records: it returns rows both
-     on and off DIP24_2816, so no leg below can pass on an empty set.
-  2. Every algorithm-13 row off DIP24_2816 carries the erase capability bit
-     after conversion.
+     with and without `software_chip_erase`, so no leg below can pass on an
+     empty set.
+  2. An algorithm-13 row carries the erase capability bit after conversion
+     exactly when it has `software_chip_erase`.
   3. Every row that is NOT algorithm 13 has a bit value matching the
      general rule (set when electrical type is erasable AND algorithm
      is not 5, clear otherwise) -- the scope proof, expressed from the
@@ -103,49 +105,49 @@ def _erase_capability_bit(db: EpromDatabase, manufacturer: str, chip: dict) -> b
     return bool(wire["flags"] & FLAG_CAN_ERASE)
 
 
-# Leg 1: the selector reaches chip records on both sides of the DIP24_2816 split.
+# Leg 1: the selector reaches chip records on both sides of the
+# software-chip-erase split.
 
 
-def test_algorithm_13_selector_reaches_rows_on_and_off_dip24_2816() -> None:
-    """Every other leg filters `_select_algorithm_13_rows`; an empty or
-    one-sided selection would let those legs pass vacuously."""
-    pinouts = {chip["pinout"] for _, chip in _select_algorithm_13_rows(REAL_DB)}
-    assert "DIP24_2816" in pinouts
-    assert pinouts - {"DIP24_2816"}, "no algorithm-13 row off DIP24_2816"
+def _has_software_chip_erase(chip: dict) -> bool:
+    return chip.get("programming", {}).get("software_chip_erase") is True
 
 
-# Leg 2: every algorithm-13 row off DIP24_2816 carries the erase bit.
-
-
-def test_every_algorithm_13_row_off_dip24_2816_carries_the_erase_capability_bit() -> (
+def test_algorithm_13_selector_reaches_rows_with_and_without_the_software_chip_erase() -> (
     None
 ):
-    algo13_rows = _select_algorithm_13_rows(REAL_DB)
+    """Every other leg filters `_select_algorithm_13_rows`; an empty or
+    one-sided selection would let those legs pass vacuously."""
+    split = {
+        _has_software_chip_erase(chip) for _, chip in _select_algorithm_13_rows(REAL_DB)
+    }
+    assert split == {True, False}
+
+
+# Leg 2: every algorithm-13 row with the software chip erase carries the bit.
+
+
+def test_every_algorithm_13_row_with_the_software_chip_erase_carries_the_bit() -> None:
     offenders = [
-        f"{mfr}/{chip.get('part_number', '?')}"
-        for mfr, chip in algo13_rows
-        if chip["pinout"] != "DIP24_2816"
+        f"{mfr}/{chip['part_number']}"
+        for mfr, chip in _select_algorithm_13_rows(REAL_DB)
+        if _has_software_chip_erase(chip)
         and not _erase_capability_bit(REAL_DB, mfr, chip)
     ]
     assert not offenders, (
-        f"every algorithm-13 row off DIP24_2816 must carry the erase "
-        f"capability bit after conversion; rows missing it: {offenders}"
+        f"every algorithm-13 row with the software chip erase must carry the "
+        f"erase capability bit after conversion; rows missing it: {offenders}"
     )
 
 
-def test_no_dip24_2816_row_carries_the_erase_capability_bit() -> None:
-    """These parts have no command decoder: the software erase would store
-    bytes as data. The firmware must never be told it may erase them."""
-    dip24 = [
-        (mfr, chip)
-        for mfr, chip in _select_algorithm_13_rows(REAL_DB)
-        if chip["pinout"] == "DIP24_2816"
-    ]
-    assert dip24
+def test_no_algorithm_13_row_without_the_software_chip_erase_carries_the_bit() -> None:
+    """On these parts the six-byte erase code is stored as data. The firmware
+    must never be told it may erase them."""
     carrying = [
         f"{mfr}/{chip['part_number']}"
-        for mfr, chip in dip24
-        if _erase_capability_bit(REAL_DB, mfr, chip)
+        for mfr, chip in _select_algorithm_13_rows(REAL_DB)
+        if not _has_software_chip_erase(chip)
+        and _erase_capability_bit(REAL_DB, mfr, chip)
     ]
     assert not carrying, carrying
 

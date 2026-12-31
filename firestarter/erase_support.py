@@ -15,15 +15,16 @@ page write erases each page internally. The `erase` command sets the flag for th
 (`flash4_erase_gate.with_erase_flag`), and refuses firmware older than 3.2.2, which cannot run that
 erase safely.
 
-The DIP24_2816 pin map is excluded because those parts have no command decoder. The software erase
-would store bytes as data and report success. Refer to `dip24_2816_erase_gate`.
+A protocol 0x0D row is excluded unless the part has the six-byte software chip erase. On any
+other 0x0D part the erase would store bytes as data and report success. Refer to
+`eeprom28c_erase_gate`.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from firestarter import dip24_2816_erase_gate
+from firestarter import eeprom28c_erase_gate
 from firestarter.flash4_erase_gate import FLASH4_PROTOCOL_ID
 
 ELECTRICALLY_ERASABLE_TYPES = frozenset({"EEPROM", "Flash/EEPROM"})
@@ -35,24 +36,24 @@ def is_electrically_erasable(electrical_type: Any) -> bool:
 
 
 def erase_accepted(
-    electrical_type: Any, algorithm: Any, pinout_key: Any = None
+    electrical_type: Any, algorithm: Any, software_chip_erase: Any = False
 ) -> bool:
     """True when the host sets `FLAG_CAN_ERASE`, so that the `erase` command can erase the chip."""
     return (
         is_electrically_erasable(electrical_type)
         and algorithm != FLASH4_PROTOCOL_ID
-        and not dip24_2816_erase_gate.is_affected(pinout_key)
+        and not eeprom28c_erase_gate.is_affected(algorithm, software_chip_erase)
     )
 
 
 def erase_supported(
-    electrical_type: Any, algorithm: Any, pinout_key: Any = None
+    electrical_type: Any, algorithm: Any, software_chip_erase: Any = False
 ) -> bool:
     """True when the `erase` command can erase the chip.
 
     This is `erase_accepted`, and also a flash4 part: the `erase` command sets
     `FLAG_CAN_ERASE` for that one command.
     """
-    return erase_accepted(electrical_type, algorithm, pinout_key) or (
+    return erase_accepted(electrical_type, algorithm, software_chip_erase) or (
         is_electrically_erasable(electrical_type) and algorithm == FLASH4_PROTOCOL_ID
     )

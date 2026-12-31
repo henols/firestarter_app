@@ -33,6 +33,7 @@ _OPTIONAL = {
         "page_size",
         "protect_off_before",
         "protect_on_after",
+        "software_chip_erase",
         "unlock_addresses",
     },
     "electrical": {"non_volatile", "vpp_mv"},

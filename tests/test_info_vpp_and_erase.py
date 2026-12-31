@@ -142,7 +142,7 @@ def test_uv_rows_say_uv_erase_only(rows: list[tuple[dict, dict, dict]]) -> None:
 @pytest.mark.parametrize(
     ("electrical_type", "algorithm", "expected"),
     [
-        ("EEPROM", 0x0D, True),
+        ("EEPROM", 0x0D, False),
         ("Flash/EEPROM", 0x06, True),
         ("Flash/EEPROM", flash4_erase_gate.FLASH4_PROTOCOL_ID, False),
         ("UV-EPROM", 0x07, False),
@@ -177,7 +177,7 @@ def test_an_erasable_chip_that_cannot_be_programmed_does_not_say_yes() -> None:
     assert "at most 25V" in data["cannot_program"]
 
 
-@pytest.mark.parametrize("chip", ["AT28BV64", "SST39VF040"])
+@pytest.mark.parametrize("chip", ["SST39VF040"])
 def test_a_low_vcc_erasable_chip_says_yes(db: EpromDatabase, chip: str) -> None:
     """A 3V erasable chip can be erased with --force, so info says Yes and
     shows no "Cannot program" line."""
@@ -192,23 +192,29 @@ def test_a_low_vcc_erasable_chip_says_yes(db: EpromDatabase, chip: str) -> None:
     assert not data.get("cannot_program")
 
 
-def test_dip24_2816_rows_say_erase_is_not_supported(
+def test_0x0d_rows_without_the_software_chip_erase_say_not_supported(
     db: EpromDatabase, rows: list[tuple[dict, dict, dict]]
 ) -> None:
-    """The DIP24_2816 rows have no erase command, so info says so."""
-    dip24 = [s for ic, _, s in rows if ic["pinout"] == "DIP24_2816"]
-    assert dip24
-    assert all(s["can_erase_str"] == CAN_ERASE_NOT_SUPPORTED for s in dip24)
+    """A 0x0D part without the software chip erase cannot be erased, so info
+    says so."""
+    refused = [
+        s
+        for ic, _, s in rows
+        if ic["programming"]["algorithm"] == 0x0D
+        and not ic["programming"].get("software_chip_erase")
+    ]
+    assert refused
+    assert all(s["can_erase_str"] == CAN_ERASE_NOT_SUPPORTED for s in refused)
 
 
 @pytest.mark.parametrize(
-    ("pinout_key", "expected"),
-    [("DIP24_2816", False), ("DIP28_28C256", True), (None, True)],
+    ("software_chip_erase", "expected"),
+    [(True, True), (False, False), (None, False)],
 )
-def test_erase_accepted_excludes_only_the_dip24_2816_pin_map(
-    pinout_key: object, expected: bool
+def test_erase_accepted_on_0x0d_needs_the_software_chip_erase(
+    software_chip_erase: object, expected: bool
 ) -> None:
-    assert erase_accepted("EEPROM", 0x0D, pinout_key) is expected
+    assert erase_accepted("EEPROM", 0x0D, software_chip_erase) is expected
 
 
 def test_supported_erasable_chip_says_yes(db: EpromDatabase) -> None:
