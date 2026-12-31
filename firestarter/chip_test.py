@@ -635,12 +635,13 @@ def derive_plan(name: str, db: Any, *, write_scope: str) -> Plan:
     else:
         if etype == "UV-EPROM":
             reason = "UV-EPROM has no electrical erase (UV light only)"
-        elif eeprom28c_erase_gate.is_affected(
-            protocol, full.get("software-chip-erase")
-        ) and etype in ("EEPROM", "Flash/EEPROM"):
+        elif eeprom28c_erase_gate.is_affected(full) and etype in (
+            "EEPROM",
+            "Flash/EEPROM",
+        ):
             reason = (
-                "this 28C EEPROM has no software chip erase; no erase step is "
-                "planned for it"
+                "this 28C EEPROM has no chip erase that the programmer can use; "
+                "no erase step is planned for it"
             )
         elif protocol == _PROTOCOL_EEPROM_28C:
             # DEFENSIVE FALLTHROUGH -- see `_PROTOCOL_EEPROM_28C`'s own comment above.

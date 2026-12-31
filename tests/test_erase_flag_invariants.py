@@ -1,7 +1,8 @@
 """Exhaustive host-side proof that FLAG_CAN_ERASE for algorithm 13
 (0x0D / EEPROM_POLL) is SCOPED: this module walks every row in the
 generated database and asserts that the algorithm-13 rows carry the bit
-exactly when they have the software chip erase, and that every other row
+exactly when they have the /OE Chip Erase (catalog `can_erase` without the
+software data protection facts), and that every other row
 follows the general rule.
 
 **Anti-vacuity rule, stated up front (the same trap
@@ -37,10 +38,10 @@ any of the rows checked here.
 
 Coverage (4 legs):
   1. The algorithm-13 selector reaches chip records: it returns rows both
-     with and without `software_chip_erase`, so no leg below can pass on an
+     with and without the /OE Chip Erase, so no leg below can pass on an
      empty set.
   2. An algorithm-13 row carries the erase capability bit after conversion
-     exactly when it has `software_chip_erase`.
+     exactly when it has the /OE Chip Erase.
   3. Every row that is NOT algorithm 13 has a bit value matching the
      general rule (set when electrical type is erasable AND algorithm
      is not 5, clear otherwise) -- the scope proof, expressed from the
@@ -106,48 +107,49 @@ def _erase_capability_bit(db: EpromDatabase, manufacturer: str, chip: dict) -> b
 
 
 # Leg 1: the selector reaches chip records on both sides of the
-# software-chip-erase split.
+# Chip Erase split.
 
 
-def _has_software_chip_erase(chip: dict) -> bool:
-    return chip.get("programming", {}).get("software_chip_erase") is True
+def _has_oe_chip_erase(chip: dict) -> bool:
+    prog = chip.get("programming", {})
+    return (
+        prog.get("can_erase") is True
+        and not prog.get("protect_off_before")
+        and not prog.get("protect_on_after")
+    )
 
 
-def test_algorithm_13_selector_reaches_rows_with_and_without_the_software_chip_erase() -> (
+def test_algorithm_13_selector_reaches_rows_with_and_without_the_oe_chip_erase() -> (
     None
 ):
     """Every other leg filters `_select_algorithm_13_rows`; an empty or
     one-sided selection would let those legs pass vacuously."""
-    split = {
-        _has_software_chip_erase(chip) for _, chip in _select_algorithm_13_rows(REAL_DB)
-    }
+    split = {_has_oe_chip_erase(chip) for _, chip in _select_algorithm_13_rows(REAL_DB)}
     assert split == {True, False}
 
 
-# Leg 2: every algorithm-13 row with the software chip erase carries the bit.
+# Leg 2: every algorithm-13 row with the /OE Chip Erase carries the bit.
 
 
-def test_every_algorithm_13_row_with_the_software_chip_erase_carries_the_bit() -> None:
+def test_every_algorithm_13_row_with_the_oe_chip_erase_carries_the_bit() -> None:
     offenders = [
         f"{mfr}/{chip['part_number']}"
         for mfr, chip in _select_algorithm_13_rows(REAL_DB)
-        if _has_software_chip_erase(chip)
-        and not _erase_capability_bit(REAL_DB, mfr, chip)
+        if _has_oe_chip_erase(chip) and not _erase_capability_bit(REAL_DB, mfr, chip)
     ]
     assert not offenders, (
-        f"every algorithm-13 row with the software chip erase must carry the "
+        f"every algorithm-13 row with the /OE Chip Erase must carry the "
         f"erase capability bit after conversion; rows missing it: {offenders}"
     )
 
 
-def test_no_algorithm_13_row_without_the_software_chip_erase_carries_the_bit() -> None:
-    """On these parts the six-byte erase code is stored as data. The firmware
-    must never be told it may erase them."""
+def test_no_algorithm_13_row_without_the_oe_chip_erase_carries_the_bit() -> None:
+    """The firmware erase puts VH on /OE. A part whose datasheet does not rate
+    /OE for it must never get the flag."""
     carrying = [
         f"{mfr}/{chip['part_number']}"
         for mfr, chip in _select_algorithm_13_rows(REAL_DB)
-        if not _has_software_chip_erase(chip)
-        and _erase_capability_bit(REAL_DB, mfr, chip)
+        if not _has_oe_chip_erase(chip) and _erase_capability_bit(REAL_DB, mfr, chip)
     ]
     assert not carrying, carrying
 

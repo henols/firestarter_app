@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from firestarter import eprom_rows, protocols
+from firestarter import eeprom28c_erase_gate, eprom_rows, protocols
 from firestarter.constants import MARGIN_MODE_RAIL_MV
 from firestarter.database import EpromDatabase
 from firestarter.exceptions import ChipNotFoundError
@@ -25,7 +25,8 @@ class RailTarget:
 
     `rail` is "VPP" (VPE through the drop resistor) or "VPE" (the regulator output): the rail
     the firmware uses for the chip, and the rail to read while the potentiometer is set.
-    Below `low_mv` the firmware warns before a write; above `high_mv` it stops the write.
+    Below `low_mv` the firmware warns before a write; above `high_mv` it stops the write. For a
+    0x0D chip with the Chip Erase the edges are those of the erase: VH on /OE.
     """
 
     chip: str
@@ -68,6 +69,16 @@ def rail_target(chip: str, *, db: EpromDatabase | None = None) -> RailTarget | N
     record = db.get_eprom(chip)
     if not record:
         raise ChipNotFoundError(chip)
+    if eeprom28c_erase_gate.oe_chip_erase(record):
+        # The firmware Chip Erase puts the regulator output on /OE. It warns below VH min and
+        # refuses above VH max, also with `--force`.
+        return RailTarget(
+            chip=str(record.get("name", chip)),
+            rail="VPE",
+            target_mv=eeprom28c_erase_gate.CHIP_ERASE_MV,
+            low_mv=eeprom28c_erase_gate.CHIP_ERASE_LOW_MV,
+            high_mv=eeprom28c_erase_gate.CHIP_ERASE_HIGH_MV,
+        )
     protocol = record.get("protocol-id")
     pins = db.get_pin_map(record.get("pin-count"), record.get("pin-map"))
     if not isinstance(protocol, int) or not shows_programming_vpp(

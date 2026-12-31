@@ -190,11 +190,9 @@ def erase_chip_data(
 
     The database leaves the erase flag clear for flash4, so `write` never
     carries it; the erase sets it for this command only. A 0x0D part without
-    the software chip erase cannot be erased by this shield.
+    the /OE Chip Erase is refused.
     """
-    if eeprom28c_erase_gate.is_affected(
-        record.get("protocol-id"), record.get("software-chip-erase")
-    ):
+    if eeprom28c_erase_gate.is_affected(record):
         raise EraseUnsupportedError(eeprom28c_erase_gate.refusal_text(eprom))
     if flash4_erase_gate.is_flash4(chip_data):
         return flash4_erase_gate.with_erase_flag(chip_data)

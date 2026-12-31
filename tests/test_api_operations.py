@@ -34,7 +34,7 @@ YES = OperationSupport(True)
         # electrically erasable 27C-pinout EEPROM
         ("W27C512", YES, YES, YES),
         # 28C EEPROM with no ID in the database
-        ("AT28C256", YES, YES, OperationSupport(False, ops.NO_CHIP_ID)),
+        ("AT28C16", YES, YES, OperationSupport(False, ops.NO_CHIP_ID)),
         # flash4: the erase command sets the erase flag itself
         ("W29C040", YES, YES, YES),
         # SRAM and NVRAM: no erase, no blank state
@@ -56,14 +56,14 @@ def test_chip_operations(db, chip, erase, blank, chip_id):
     assert chip_operations(chip, db=db) == ChipOperations(chip, erase, blank, chip_id)
 
 
-@pytest.mark.parametrize("chip", ["AM28C16A", "AT28C64B"])
-def test_a_28c_eeprom_without_the_software_chip_erase_has_a_blank_check_but_no_erase(
+@pytest.mark.parametrize("chip", ["AM28C16A", "AT28C64B", "AT28C256"])
+def test_a_28c_eeprom_without_the_oe_chip_erase_has_a_blank_check_but_no_erase(
     db, chip
 ):
     result = chip_operations(chip, db=db)
     assert not result.erase.supported
     assert chip in result.erase.reason
-    assert "no software chip erase" in result.erase.reason
+    assert "no chip erase that the programmer can use" in result.erase.reason
     assert result.blank_check == YES
 
 

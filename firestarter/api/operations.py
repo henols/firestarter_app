@@ -9,7 +9,9 @@ A UI uses this to enable only the operations that a chip supports. Nothing here 
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from firestarter import eeprom28c_erase_gate
 from firestarter.database import EpromDatabase
@@ -54,18 +56,16 @@ def _is_sram(electrical_type: object, protocol: object) -> bool:
     return electrical_type == "SRAM" or protocol in SRAM_PROTOCOL_IDS
 
 
-def _erase(
-    chip: str, etype: object, protocol: object, software_chip_erase: object
-) -> OperationSupport:
-    if erase_supported(etype, protocol, software_chip_erase):
+def _erase(chip: str, record: Mapping[str, Any]) -> OperationSupport:
+    etype = record.get("electrical-type")
+    protocol = record.get("protocol-id")
+    if erase_supported(record):
         return SUPPORTED
     if etype == UV_EPROM:
         return OperationSupport(False, NO_ERASE_UV)
     if _is_sram(etype, protocol):
         return OperationSupport(False, NO_ERASE_SRAM)
-    if is_electrically_erasable(etype) and eeprom28c_erase_gate.is_affected(
-        protocol, software_chip_erase
-    ):
+    if is_electrically_erasable(etype) and eeprom28c_erase_gate.is_affected(record):
         return OperationSupport(False, eeprom28c_erase_gate.refusal_text(chip))
     return OperationSupport(False, NO_ERASE)
 
@@ -90,7 +90,7 @@ def chip_operations(chip: str, *, db: EpromDatabase | None = None) -> ChipOperat
     protocol = record.get("protocol-id")
     return ChipOperations(
         chip=chip,
-        erase=_erase(chip, etype, protocol, record.get("software-chip-erase")),
+        erase=_erase(chip, record),
         blank_check=_blank_check(etype, protocol),
         chip_id=SUPPORTED
         if record.get("chip-id")

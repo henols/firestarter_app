@@ -1725,11 +1725,9 @@ def test_baseline_gate_closes_dead_write_path_allow_chip_full_leg():
     members) is NEVER itself gated by `baseline_gate_closed`: both baseline
     directions always run regardless of the gate's state, since they are
     what DECIDE it. Against this fixture, `write-baseline-a` reports OK.
-    Erase is a real supported, destructive step that runs and reports OK
-    against `_dead_write_path_operator()` (whose `erase_eprom` always
-    succeeds); it precedes the SDP leg block, so the baseline gate does not
-    gate it. The blank-check after the 0x0D software erase runs too. Id is
-    the only NA step for this chip.
+    The chip has no chip erase that the programmer can use, so erase is NA.
+    The blank-check runs before the write. Id and erase are the NA steps for
+    this chip.
     """
     name = "AT28C256"
     allowed, _reason = sdp_capability(name, REAL_DB)
@@ -1764,20 +1762,21 @@ def test_baseline_gate_closes_dead_write_path_allow_chip_full_leg():
     operator.sdp_lock.assert_not_called()
 
     erase_result = _result(results, OP_ERASE)
-    assert erase_result.verdict == VERDICT_OK, (
-        f"erase is a supported step that runs regardless of the SDP "
-        f"baseline gate, got {erase_result.verdict!r}"
+    assert erase_result.verdict == VERDICT_NA, (
+        f"erase of a chip without a usable chip erase is NA, got "
+        f"{erase_result.verdict!r}"
     )
+    operator.erase_eprom.assert_not_called()
 
     counts = count_applicable(plan, results)
-    assert counts.n_ran == 7, (
-        f"measured n_ran={counts.n_ran}, expected 7 -- the blank-check "
-        "after the 0x0D software erase runs"
+    assert counts.n_ran == 6, (
+        f"measured n_ran={counts.n_ran}, expected 6 -- read, blank-check, "
+        "write, verify and the two baseline writes"
     )
-    assert counts.m_applicable == 11, (
-        f"measured m_applicable={counts.m_applicable}, expected 11 "
-        "(5 shipped-supported [read/write/verify/erase/blank-check] + 6 "
-        "SDP-leg-supported; id is the only NA step for this chip)"
+    assert counts.m_applicable == 10, (
+        f"measured m_applicable={counts.m_applicable}, expected 10 "
+        "(4 shipped-supported [read/blank-check/write/verify] + 6 "
+        "SDP-leg-supported; id and erase are the NA steps for this chip)"
     )
 
 

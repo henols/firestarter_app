@@ -440,11 +440,7 @@ class EpromSpecBuilder:
         # FLAG_CAN_ERASE (erase_support.erase_accepted), so the line and the command agree.
         # A chip the shield cannot drive is changed to "no" in eprom_info (resolve_chip).
         # SRAM and absent/unknown type: no can_erase_str row.
-        if erase_accepted(
-            etype,
-            eprom_data.get("protocol-id"),
-            eprom_data.get("software-chip-erase"),
-        ):
+        if erase_accepted(eprom_data):
             output_data["can_erase_str"] = CAN_ERASE_YES
         elif is_electrically_erasable(etype) and (
             eprom_data.get("protocol-id") == FLASH4_PROTOCOL_ID

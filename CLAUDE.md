@@ -231,8 +231,8 @@ Run it once on an unchanged tree first, then review the diff of your change on t
 
 For each upstream row the generator removes the names of `no_dip_names.json`, decodes the fields
 (`tools/DECODE-NOTES.md` tells how), splits off the names of a `chip_overrides.json` row, and
-applies `chip_overrides.json`, `command_cycles.json`, `margin_mode.json` and
-`software_chip_erase.json`. After the last upstream row it adds the rows of `extra_chips.json`.
+applies `chip_overrides.json`, `command_cycles.json` and `margin_mode.json`. After the last
+upstream row it adds the rows of `extra_chips.json`.
 
 The source files add to the generated data. Do not change a generated row in any other place. Each
 has the shape of `chip_database.json`, `{"MANUFACTURER": [row, ...]}` with manufacturers and part
@@ -246,10 +246,6 @@ sets, with their values. No file holds a citation, a note or an old value.
   names in upstream order.
 - `tools/command_cycles.json` — `programming.unlock_addresses` of a protocol `0x06` row.
 - `tools/margin_mode.json` — `programming.margin_mode` of a protocol `0x07` or `0x08` row.
-- `tools/software_chip_erase.json` — `programming.software_chip_erase` of a protocol `0x0D` row
-  whose datasheet gives the six-byte software chip erase. The host sets `FLAG_CAN_ERASE` on a
-  `0x0D` row only with this fact. On any other `0x0D` part the erase code is stored as data
-  (`eeprom28c_erase_gate.py`).
 - `tools/no_dip_names.json` — names whose part has no DIP package, one per row.
 
 **Fix the decode first.** A value that is wrong for a group of chips is a decode bug. Fix it in
@@ -261,9 +257,9 @@ for a fact that `infoic.xml` does not carry.
 
 **The generator checks the source files.**
 
-- It stops when a row of `chip_overrides.json`, `no_dip_names.json`, `command_cycles.json`,
-  `margin_mode.json` or `software_chip_erase.json` matches no generated row, or when one override
-  row matches a whole upstream row and splits another one.
+- It stops when a row of `chip_overrides.json`, `no_dip_names.json`, `command_cycles.json` or
+  `margin_mode.json` matches no generated row, or when one override row matches a whole upstream
+  row and splits another one.
 - It does not apply an override value that the decode already gives. It prints
   `REDUNDANT: MFG/PN: field value is the decoded value` on stderr instead. Remove that field from
   `chip_overrides.json`. When upstream corrects a value, its override becomes redundant like this.
@@ -304,6 +300,12 @@ Key fields per chip entry:
 - `unlock_addresses` — protocol `0x06` rows only (`programming`). `[1365, 682]` (555h/2AAh) when
   the datasheet gives the command cycles at that pair. `convert_to_programmer` then sets
   `FLAG_UNLOCK_555` (`0x800`). A row without it uses 5555h/2AAAh. See `tools/DECODE-NOTES.md` §16.
+- `can_erase` — `programming`, from infoic `flags` bit `0x10`: the catalog lists an erase for the
+  chip. On protocol `0x0D` the host sets `FLAG_CAN_ERASE` only for a row with `can_erase` and
+  without `protect_off_before`/`protect_on_after` (`eeprom28c_erase_gate.py`). The firmware erase
+  of `0x0D` puts VH (12 V) on /OE, and only the datasheets of those rows rate /OE for it. See
+  `tools/DECODE-NOTES.md` §13.1. `rail_target` gives these rows the VPE target 12 V (11.5 V to
+  12.5 V).
 - `margin_mode` — protocol `0x07` and `0x08` rows only (`programming`). `true` when the
   datasheet programming flow sets MARGIN MODE before the first program pulse and resets it after
   the last. `convert_to_programmer` then sets `FLAG_MARGIN_MODE` (`0x1000`). MARGIN MODE puts VID
