@@ -20,8 +20,6 @@ This repository holds `firestarter`, the command-line tool of the Firestarter EP
 
 ## Project
 
-- [CHANGELOG.md](https://github.com/henols/firestarter/blob/main/CHANGELOG.md): the one change log
-  for all Firestarter parts.
 - [Report a problem](https://github.com/henols/firestarter/issues) in the project issue tracker.
 - [MIT license](https://github.com/henols/firestarter_app/blob/main/LICENSE).
 - [Buy me a coffee on Ko-fi](https://ko-fi.com/E1E21I2WWW).

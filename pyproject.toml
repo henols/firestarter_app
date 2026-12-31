@@ -53,7 +53,7 @@ dependencies = [
     "hidapi>=0.14",
 ]
 
-urls = { "Homepage" = "https://github.com/henols/firestarter_app", "Changelog" = "https://github.com/henols/firestarter/blob/main/CHANGELOG.md", "Documentation" = "https://github.com/henols/firestarter/wiki" }
+urls = { "Homepage" = "https://github.com/henols/firestarter_app", "Documentation" = "https://github.com/henols/firestarter/wiki" }
 
 [project.optional-dependencies]
 dev = [
