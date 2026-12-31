@@ -463,8 +463,8 @@ def erase_blank_check_violations(plan):
     `write_execute` conjunct that gates the write step's own emission.
 
     The blank-check behind the erase must be supported: it is the erase's
-    oracle. Each family with a supported erase (0x0D and 0x05 included,
-    which have a software chip erase) runs it.
+    oracle. Each family with a supported erase (0x0D and 0x05 included)
+    runs it.
     """
     bounds = chip_test.cycle_block_bounds(plan.steps)
     violations = []
@@ -486,7 +486,7 @@ def erase_blank_check_violations(plan):
 
 def test_every_executable_erase_has_a_blank_check_behind_it_in_the_block():
     """Generalizes `tests/test_chip_test_blank_check_order.py`
-    (`test_at28c256_blank_check_runs_after_the_software_erase`) from one
+    (`test_at28c16_blank_check_runs_after_the_chip_erase`) from one
     hand-pinned chip's absolute Plan.steps indexes to all 677 chips at
     their single reachable scope, scoped to the production cycle block
     rather than to raw positions. Does not restate that module's

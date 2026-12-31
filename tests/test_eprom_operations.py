@@ -2011,15 +2011,12 @@ class TestSdpOperationsWireShape:
     def test_sdp_command_flags_carry_the_db_can_erase_bit(
         self, make_comm, fake_serial
     ) -> None:
-        """The composed command_dict["flags"] for an at28c256 carries
-        FLAG_CAN_ERASE: `configure_eeprom28c` implements the AN-0544B
-        software chip erase and `CMD_ERASE` is wired to it.
+        """The FLAG_CAN_ERASE bit of the composed command_dict["flags"] for an
+        at28c256 is the bit of its database row. The row has software data
+        protection, so the bit is clear.
 
-        Carrying the bit on an SDP command frame does NOT mean an SDP
-        command erases anything. The bit is a capability advertisement read
-        only by the firmware's standalone-erase precondition
-        (`eprom_erase`'s refusal gate in `eprom_operations.cpp`); the 0x0D
-        write path has no erase-on-write block, and sdp_unlock itself
+        The bit is read only by the firmware's standalone-erase precondition
+        (`eprom_erase`'s refusal gate in `eprom_operations.cpp`); sdp_unlock
         performs no erase.
         """
         from firestarter.constants import FLAG_CAN_ERASE
@@ -2032,7 +2029,8 @@ class TestSdpOperationsWireShape:
         with connect_via(make_comm) as captured:
             operator.sdp_unlock("at28c256", _at28c256_programmer_dict())
 
-        assert captured[0]["flags"] & FLAG_CAN_ERASE
+        expected = _at28c256_programmer_dict()["flags"] & FLAG_CAN_ERASE
+        assert captured[0]["flags"] & FLAG_CAN_ERASE == expected == 0
 
     def test_skip_sdp_unlock_bit_reaches_the_wire(self, make_comm, fake_serial) -> None:
         """build_flags(skip_sdp_unlock=True) passed as operation_flags into

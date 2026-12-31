@@ -491,6 +491,10 @@ class EpromDatabase:
             # infoic flags bit 15 (MP_PROTECT_AFTER): the chip has software
             # data protection, so the SDP sequences are commands to it.
             "protect-on-after": bool(programming.get("protect_on_after")),
+            # infoic flags bit 14 (MP_OFF_PROTECT_BEFORE).
+            "protect-off-before": bool(programming.get("protect_off_before")),
+            # infoic flags bit 0x10: the catalog lists an erase for the chip.
+            "can-erase": bool(programming.get("can_erase")),
         }
 
         # SRAM-class rows only. info shows it on the Type line.
@@ -535,10 +539,6 @@ class EpromDatabase:
         if programming.get("margin_mode"):
             data["margin-mode"] = True
             data["vpp_mv"] = MARGIN_MODE_RAIL_MV
-
-        # A 0x0D part that decodes the six-byte software chip erase.
-        if programming.get("software_chip_erase"):
-            data["software-chip-erase"] = True
 
         if pin_count and pinout_key:
             bus_config = self.get_bus_config(
@@ -798,9 +798,8 @@ class EpromDatabase:
         # routes the firmware into an erase that asserts the VPP regulator on a
         # 5V-only chip. 12V on a 5V part.
         #
-        # Algorithm 13 gets the flag only for a part that decodes the six-byte
-        # software chip erase (`software-chip-erase`). On any other 0x0D part
-        # the firmware erase would store the code bytes as data.
+        # Algorithm 13 gets the flag only for a part with the datasheet Chip
+        # Erase that puts VH on /OE (`eeprom28c_erase_gate.oe_chip_erase`).
         #
         # The flag does NOT make `write` erase implicitly -- erase stays a
         # standalone step.
@@ -808,12 +807,7 @@ class EpromDatabase:
         # The rule is `erase_support.erase_accepted`. The `info` "Can be erased" line uses the
         # same function.
         simple_flags = 0
-        algo = programmer_data["algorithm"]  # already computed above from protocol-id
-        if erase_accepted(
-            full_eprom_data.get("electrical-type", ""),
-            algo,
-            full_eprom_data.get("software-chip-erase"),
-        ):
+        if erase_accepted(full_eprom_data):
             simple_flags |= FLAG_CAN_ERASE  # FLAG_CAN_ERASE is 0x02
         # Protocol 0x06 parts that decode the command cycles at 555h/2AAh.
         if full_eprom_data.get("unlock-addresses") == UNLOCK_555_ADDRESSES:

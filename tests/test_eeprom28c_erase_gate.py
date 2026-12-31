@@ -4,23 +4,24 @@ Copyright (c) 2026 Henrik Olsson
 
 Permission is hereby granted under MIT license.
 
-Erase refusal for the protocol 0x0D parts without the software chip erase.
+The erase rule of the protocol 0x0D parts.
 
-Only some 28C EEPROMs decode the six-byte chip erase code. On any other part
-the 0x0D firmware erase would store its command bytes as data and report
-success. The refusal lives in `erase_support.erase_accepted`, so the erase
-flag, `info`, `dev test` and `erase` agree.
+The 0x0D firmware erase is the datasheet Chip Erase with VH on /OE. The host
+allows it only for a row with the catalog `can_erase` fact and without the
+software data protection facts. The rule lives in
+`erase_support.erase_accepted`, so the erase flag, `info`, `dev test` and
+`erase` agree.
 
 Coverage:
-  1. THE PREDICATE -- True for a 0x0D row without the fact (fail closed);
-     False for a 0x0D row with it and for every other protocol.
-  2. COUPLING TO THE DATABASE -- the 0x0D rows that keep the erase are exactly
-     the rows of tools/software_chip_erase.json.
+  1. THE PREDICATE -- from the record fields only.
+  2. COUPLING TO THE DATABASE -- the 0x0D rows that get the erase flag are
+     exactly the rows with `can_erase` and without the SDP facts.
   3. THE CLI -- `erase` on a refused part prints one refusal line and never
      reaches the operator or the hardware; `--ignore-unsupported` exits 0 with
-     the same output; a part with the software chip erase reaches the operator.
+     the same output; a part with the Chip Erase reaches the operator.
   4. DEV TEST -- no erase step is planned for a refused part, and the reason
-     says why; a part with the software chip erase keeps its erase step.
+     says why; a part with the Chip Erase keeps its erase step.
+  5. THE RAIL -- `rail_target` gives a Chip Erase part the VH window on VPE.
 """
 
 from unittest.mock import Mock
@@ -29,12 +30,12 @@ import pytest
 from click.testing import CliRunner
 
 from firestarter import chip_test, eeprom28c_erase_gate
+from firestarter.api import rail_target
 from firestarter.cli_handlers import cli
 from firestarter.constants import FLAG_CAN_ERASE
 from firestarter.eprom_operations import EpromOperator
 from firestarter.erase_support import erase_accepted
 from firestarter.hardware import HardwareManager
-from tools import build_db
 
 from .conftest import make_app_context
 from .plan_corpus import REAL_DB, all_rows
@@ -42,53 +43,64 @@ from .plan_corpus import REAL_DB, all_rows
 # 1. The predicate
 
 
+def _record(protocol=0x0D, can_erase=True, off_before=False, on_after=False):
+    return {
+        "protocol-id": protocol,
+        "electrical-type": "EEPROM",
+        "can-erase": can_erase,
+        "protect-off-before": off_before,
+        "protect-on-after": on_after,
+    }
+
+
 @pytest.mark.parametrize(
-    ("algorithm", "software_chip_erase", "expected"),
+    ("record", "oe_chip_erase"),
     [
-        (0x0D, None, True),
-        (0x0D, False, True),
-        (0x0D, 1, True),
-        (0x0D, True, False),
-        (0x06, None, False),
-        (0x05, None, False),
-        (0x07, None, False),
-        (None, None, False),
+        (_record(), True),
+        (_record(can_erase=False), False),
+        (_record(on_after=True), False),
+        (_record(off_before=True), False),
+        (_record(off_before=True, on_after=True), False),
+        (_record(protocol=0x06), False),
+        ({"protocol-id": 0x0D}, False),
     ],
 )
-def test_predicate(algorithm, software_chip_erase, expected):
-    assert eeprom28c_erase_gate.is_affected(algorithm, software_chip_erase) is expected
+def test_predicate(record, oe_chip_erase):
+    assert eeprom28c_erase_gate.oe_chip_erase(record) is oe_chip_erase
+    assert eeprom28c_erase_gate.is_affected(record) is (
+        record.get("protocol-id") == 0x0D and not oe_chip_erase
+    )
+
+
+def test_the_gate_does_not_touch_other_protocols():
+    record = _record(protocol=0x06, can_erase=False)
+    assert eeprom28c_erase_gate.is_affected(record) is False
+    assert erase_accepted(record) is True
 
 
 # 2. Coupling to the database
 
 
-def test_the_0x0d_rows_that_keep_the_erase_are_exactly_the_listed_rows():
-    listed = set(build_db.load_software_chip_erase(build_db.SOFTWARE_CHIP_ERASE_FILE))
-    assert listed
-    kept = set()
+def test_the_0x0d_rows_with_the_erase_flag_follow_the_catalog_facts():
+    kept = 0
+    refused = 0
     for mfg, chip in all_rows(REAL_DB):
-        if chip["programming"]["algorithm"] != 0x0D:
+        prog = chip["programming"]
+        if prog["algorithm"] != 0x0D:
             continue
-        accepted = erase_accepted(
-            chip["electrical"]["type"],
-            0x0D,
-            chip["programming"].get("software_chip_erase"),
+        expected = (
+            chip["electrical"]["type"] in ("EEPROM", "Flash/EEPROM")
+            and prog.get("can_erase") is True
+            and not prog.get("protect_off_before")
+            and not prog.get("protect_on_after")
         )
-        wire = REAL_DB.convert_to_programmer(REAL_DB.map_chip_record(chip, mfg))
-        assert bool(wire["flags"] & FLAG_CAN_ERASE) == accepted, chip["part_number"]
-        if accepted:
-            kept.add((mfg, chip["part_number"]))
-    assert kept == listed
-
-
-def test_every_dip24_2816_row_is_refused():
-    dip24 = [c for _, c in all_rows(REAL_DB) if c["pinout"] == "DIP24_2816"]
-    assert dip24
-    for chip in dip24:
-        assert eeprom28c_erase_gate.is_affected(
-            chip["programming"]["algorithm"],
-            chip["programming"].get("software_chip_erase"),
-        ), chip["part_number"]
+        record = REAL_DB.map_chip_record(chip, mfg)
+        wire = REAL_DB.convert_to_programmer(record)
+        assert bool(wire["flags"] & FLAG_CAN_ERASE) is expected, chip["part_number"]
+        assert erase_accepted(record) is expected, chip["part_number"]
+        kept += expected
+        refused += not expected
+    assert kept and refused
 
 
 # 3. The CLI
@@ -103,7 +115,7 @@ def _app():
     )
 
 
-@pytest.mark.parametrize("chip", ["AT28C16", "AT28C64B", "X2864AP"])
+@pytest.mark.parametrize("chip", ["AT28C64B", "AT28C256", "X2864AP"])
 def test_cli_erase_on_a_refused_part_refuses_before_any_hardware_call(chip):
     app = _app()
     result = CliRunner().invoke(cli, ["erase", chip], obj=app)
@@ -125,8 +137,8 @@ def test_cli_erase_ignore_unsupported_exits_0_with_the_same_line():
     ignored_app.eprom_operator.erase_eprom.assert_not_called()
 
 
-@pytest.mark.parametrize("chip", ["AT28C256", "AT28C010"])
-def test_cli_erase_on_a_part_with_the_software_chip_erase_reaches_the_operator(chip):
+@pytest.mark.parametrize("chip", ["AT28C16", "AT28C64", "28C64A"])
+def test_cli_erase_on_a_part_with_the_chip_erase_reaches_the_operator(chip):
     app = _app()
     result = CliRunner().invoke(cli, ["erase", chip], obj=app)
     assert result.exit_code == 0, result.output
@@ -150,12 +162,26 @@ def _erase_step(name):
     return steps[0]
 
 
-@pytest.mark.parametrize("chip", ["AT28C16", "AT28C64B"])
+@pytest.mark.parametrize("chip", ["AT28C64B", "AT28C256"])
 def test_dev_test_plans_no_erase_for_a_refused_part(chip):
     step = _erase_step(chip)
     assert step.supported is False
-    assert "no software chip erase" in step.reason
+    assert "no chip erase that the programmer can use" in step.reason
 
 
-def test_dev_test_keeps_the_erase_for_a_part_with_the_software_chip_erase():
-    assert _erase_step("AT28C256").supported is True
+def test_dev_test_keeps_the_erase_for_a_part_with_the_chip_erase():
+    assert _erase_step("AT28C16").supported is True
+
+
+# 5. The rail
+
+
+def test_rail_target_of_a_chip_erase_part_is_vh_on_vpe():
+    target = rail_target("AT28C16", db=REAL_DB)
+    assert target is not None
+    assert target.rail == "VPE"
+    assert (target.target_mv, target.low_mv, target.high_mv) == (12000, 11500, 12500)
+
+
+def test_rail_target_of_a_refused_0x0d_part_is_none():
+    assert rail_target("AT28C64B", db=REAL_DB) is None

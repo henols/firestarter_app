@@ -431,7 +431,7 @@
   Number of pins:     28
   Memory size         0x8000
   Type:               EEPROM
-  Can be erased:      yes (electrically erasable)
+  Can be erased:      no (erase is not supported for this chip)
   VCC:                5.0v
   Chip ID:            -
   

@@ -38,11 +38,6 @@ COMMAND_CYCLES_FILE = os.path.join(os.path.dirname(__file__), "command_cycles.js
 # 0x07/0x08 rows whose datasheet programming flow sets MARGIN MODE (see
 # apply_margin_mode).
 MARGIN_MODE_FILE = os.path.join(os.path.dirname(__file__), "margin_mode.json")
-# 0x0D rows whose datasheet gives the six-byte software chip erase (see
-# apply_software_chip_erase).
-SOFTWARE_CHIP_ERASE_FILE = os.path.join(
-    os.path.dirname(__file__), "software_chip_erase.json"
-)
 
 # 2. PINOUT LIBRARY (The Missing Physical Layer)
 
@@ -929,40 +924,6 @@ def apply_margin_mode(entries, mfg_name, part_names, programming, used):
     programming["margin_mode"] = True
 
 
-SOFTWARE_CHIP_ERASE_PROTOCOL = 0x0D
-
-
-def load_software_chip_erase(path):
-    rows = load_rows(path, {"programming": ["software_chip_erase"]})
-    for key, row in rows.items():
-        if row["programming"]["software_chip_erase"] is not True:
-            raise ValueError(
-                f"{os.path.basename(path)}: {_row_label(key)}: "
-                f"software_chip_erase is not true"
-            )
-    return rows
-
-
-def apply_software_chip_erase(entries, mfg_name, part_names, programming, used):
-    """Set programming.software_chip_erase on a row that the file names.
-
-    The part decodes the six-byte chip erase code (AAh/55h/80h/AAh/55h/10h at
-    5555h/2AAAh). A 0x0D part without it stores those bytes as data, so the host
-    sets the erase flag of a 0x0D row only when the row has this fact.
-    """
-    key = (mfg_name, ",".join(part_names))
-    if key not in entries:
-        return
-    if programming["algorithm"] != SOFTWARE_CHIP_ERASE_PROTOCOL:
-        raise ValueError(
-            f"{_row_label(key)}: row has algorithm {programming['algorithm']:#04x}, "
-            f"but the software chip erase applies to protocol 0x0D only — "
-            f"refusing to apply it"
-        )
-    used.add(key)
-    programming["software_chip_erase"] = True
-
-
 def main():
     print(f"Downloading the chip catalog: {CHIP_CATALOG_URL}")
     try:
@@ -1001,8 +962,6 @@ def main():
     _used_command_cycles = set()
     _margin_mode = load_margin_mode(MARGIN_MODE_FILE)
     _used_margin_mode = set()
-    _software_chip_erase = load_software_chip_erase(SOFTWARE_CHIP_ERASE_FILE)
-    _used_software_chip_erase = set()
 
     print("Processing and enriching data...")
 
@@ -1231,6 +1190,9 @@ def main():
                             "algorithm": proto_id,
                             "pulse_duration_us": _d_pulse,
                             "chip_id_check": True if (flags & 0x20) else False,
+                            # flags bit 0x10: the catalog lists an erase for the
+                            # chip. DECODE-NOTES.md §13.1.
+                            "can_erase": True if (flags & 0x10) else False,
                             "chip_id_value": _d_chip_id,
                             # flags bit 14 = MP_OFF_PROTECT_BEFORE, bit 15 =
                             # MP_PROTECT_AFTER [upstream src/database.c]. Decoded from
@@ -1267,13 +1229,6 @@ def main():
                         _part_names,
                         chip_entry["programming"],
                         _used_margin_mode,
-                    )
-                    apply_software_chip_erase(
-                        _software_chip_erase,
-                        mfg_name,
-                        _part_names,
-                        chip_entry["programming"],
-                        _used_software_chip_erase,
                     )
                     # VPP is a fact of a chip only when its protocol drives a
                     # programming voltage. A row on such a protocol always has
@@ -1347,9 +1302,6 @@ def main():
     check_all_rows_used(_no_dip_names, _used_no_dip_names, NO_DIP_NAMES_FILE)
     check_all_rows_used(_command_cycles, _used_command_cycles, COMMAND_CYCLES_FILE)
     check_all_rows_used(_margin_mode, _used_margin_mode, MARGIN_MODE_FILE)
-    check_all_rows_used(
-        _software_chip_erase, _used_software_chip_erase, SOFTWARE_CHIP_ERASE_FILE
-    )
     check_split_or_matched(_split_overrides, _matched_overrides)
     report_redundant_overrides(_redundant_overrides)
 

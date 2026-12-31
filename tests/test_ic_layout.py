@@ -233,7 +233,7 @@ def test_can_erase_row_and_wire_capability_bit_agree_for_algorithm_13(
     spec_builder: EpromSpecBuilder,
     db: EpromDatabase,
 ) -> None:
-    """AT28C256 (algorithm 13 / 0x0D, electrical-type EEPROM): both axes must
+    """AT28C16 (algorithm 13 / 0x0D, electrical-type EEPROM): both axes must
     be affirmative for the SAME chip in the SAME test — the display row via
     ``build_specifications`` and the wire bit via
     ``EpromDatabase.convert_to_programmer`` — because a leg that checks only
@@ -243,21 +243,21 @@ def test_can_erase_row_and_wire_capability_bit_agree_for_algorithm_13(
     evidence, not a tautology.
     ``_interpret_flags``'s third, unrelated info-flags value is out of scope.
     """
-    eprom = db.get_eprom("AT28C256")
-    assert eprom is not None, "AT28C256 not found in database"
+    eprom = db.get_eprom("AT28C16")
+    assert eprom is not None, "AT28C16 not found in database"
 
     display = spec_builder.build_specifications(
         eprom, electrical_type=eprom.get("electrical-type")
     )
     assert display is not None
     assert display.get("can_erase_str", "").startswith("yes"), (
-        f"AT28C256 can_erase_str must be affirmative, got "
+        f"AT28C16 can_erase_str must be affirmative, got "
         f"{display.get('can_erase_str')!r}"
     )
 
     wire = db.convert_to_programmer(eprom)
     assert wire["flags"] & FLAG_CAN_ERASE, (
-        "AT28C256 wire flags must carry FLAG_CAN_ERASE — the two axes must "
+        "AT28C16 wire flags must carry FLAG_CAN_ERASE — the two axes must "
         "agree with the affirmative info row above"
     )
 

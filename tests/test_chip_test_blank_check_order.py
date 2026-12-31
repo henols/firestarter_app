@@ -18,10 +18,10 @@ the database itself):
   - AM27512 (UV-EPROM) -- a pre-write blank-check is genuinely actionable
     on an irrecoverable UV write, so blank-check stays before the write
     regardless of write_scope.
-  - AT28C256 (protocol 0x0D, 28C family) -- FLAG_CAN_ERASE is set for this
-    family, so it shares M8720's placement: blank-check runs AFTER the
-    software erase step and BEFORE the SDP leg's six-op contiguous terminal
-    block.
+  - AT28C16 (protocol 0x0D, 28C family) -- FLAG_CAN_ERASE is set for this
+    part (the /OE Chip Erase), so it shares M8720's placement: blank-check
+    runs AFTER the erase step and BEFORE the SDP leg's six-op contiguous
+    terminal block.
 """
 
 from firestarter.chip_test import (
@@ -42,7 +42,7 @@ _CHIP_ERASABLE = "M8720"
 # blank-check here is genuinely actionable -- the write is irrecoverable and
 # only UV light erases.
 _CHIP_UV = "AM27512"
-_CHIP_AUTO_ERASE_28C = "AT28C256"
+_CHIP_AUTO_ERASE_28C = "AT28C16"
 
 
 def test_m8720_full_blank_check_moves_after_erase_before_sdp_leg():
@@ -87,20 +87,19 @@ def test_am27512_uv_blank_check_position_is_unchanged():
     assert blank_check_step.supported is True
 
 
-def test_at28c256_blank_check_runs_after_the_software_erase():
-    """Protocol 0x0D has a software chip erase. The erase step
+def test_at28c16_blank_check_runs_after_the_chip_erase():
+    """AT28C16 has the /OE Chip Erase. The erase step
     (index 4) precedes blank-check (index 5), so blank-check is the erase's
     oracle and runs, as for M8720. The SDP leg's six ops stay a contiguous
     terminal block after it."""
     plan = derive_plan(_CHIP_AUTO_ERASE_28C, REAL_DB, write_scope="full")
     ops = [s.op for s in plan.steps]
 
-    assert OP_ERASE in ops, "fixture setup error: AT28C256 must have an erase step"
+    assert OP_ERASE in ops, "fixture setup error: AT28C16 must have an erase step"
     blank_check_index = ops.index(OP_BLANK_CHECK)
     erase_index = ops.index(OP_ERASE)
     assert blank_check_index == 5, (
-        f"blank-check must sit at the exact measured index 5 (moved from "
-        f"the old index 2), got {blank_check_index}"
+        f"blank-check must sit at the exact measured index 5, got {blank_check_index}"
     )
     assert erase_index == 4, (
         f"erase must sit at the exact measured index 4, got {erase_index}"

@@ -2009,16 +2009,12 @@ class TestBlankCheckAfterEraseKaq:
         steps = {s["op"]: s for s in data["steps"]}
         assert steps["blank-check"]["verdict"] == "OK", steps["blank-check"]
 
-    def test_28c_chip_blank_check_runs_after_the_software_erase(
+    def test_28c_chip_blank_check_runs_after_the_chip_erase(
         self, runner: CliRunner
     ) -> None:
-        """AT28C256 (protocol 0x0D): the blank-check runs after the software
-        chip erase and is its oracle. A device that is blank only once the
-        erase has run verdicts OK and the run exits 0.
-
-        AT28C256 has software data protection, so its plan carries the
-        six-step SDP leg -- `make_held_lock_operator()` is used so the
-        leg's own steps succeed and do not confound the exit-0 assertion."""
+        """AT28C16 (protocol 0x0D): the blank-check runs after the /OE Chip
+        Erase and is its oracle. A device that is blank only once the erase
+        has run verdicts OK and the run exits 0."""
         operator = make_held_lock_operator()
 
         def _blank_only_after_erase(name: str, eprom_data: dict, **kwargs) -> int:
@@ -2028,9 +2024,9 @@ class TestBlankCheckAfterEraseKaq:
         app = make_app_context(
             eprom_operator=operator, hardware_manager=make_hardware_manager()
         )
-        result = runner.invoke(cli, ["dev", "test", _CHIP_ALLOW], obj=app)
+        result = runner.invoke(cli, ["dev", "test", "AT28C16"], obj=app)
         assert result.exit_code == 0, result.output
-        data = _load_report(_CHIP_ALLOW)
+        data = _load_report("AT28C16")
         steps = {s["op"]: s for s in data["steps"]}
         assert steps["blank-check"]["verdict"] == "OK", steps["blank-check"]
         operator.check_eprom_blank.assert_called()

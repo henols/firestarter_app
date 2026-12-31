@@ -154,16 +154,17 @@ def test_uv_rows_say_uv_erase_only(rows: list[tuple[dict, dict, dict]]) -> None:
 def test_erase_accepted(
     electrical_type: object, algorithm: object, expected: bool
 ) -> None:
-    assert erase_accepted(electrical_type, algorithm) is expected
+    record = {"electrical-type": electrical_type, "protocol-id": algorithm}
+    assert erase_accepted(record) is expected
 
 
 def test_an_erasable_chip_that_cannot_be_programmed_does_not_say_yes() -> None:
     """A chip that resolve_chip refuses even with --force cannot be erased
-    on this shield, so info does not say Yes. The row is AT28C256 with a
+    on this shield, so info does not say Yes. The row is AT28C16 with a
     VPP above the 25V ceiling, in a database of its own (the module `db`
     fixture is shared)."""
     db = EpromDatabase(skip_local_override=True)
-    chip = "AT28C256"
+    chip = "AT28C16"
     raw, manufacturer = db.get_eprom_config(chip)
     assert raw is not None
     raw["electrical"]["vpp_mv"] = 30000
@@ -192,36 +193,46 @@ def test_a_low_vcc_erasable_chip_says_yes(db: EpromDatabase, chip: str) -> None:
     assert not data.get("cannot_program")
 
 
-def test_0x0d_rows_without_the_software_chip_erase_say_not_supported(
+def test_0x0d_rows_without_the_oe_chip_erase_say_not_supported(
     db: EpromDatabase, rows: list[tuple[dict, dict, dict]]
 ) -> None:
-    """A 0x0D part without the software chip erase cannot be erased, so info
-    says so."""
+    """A 0x0D part without the /OE Chip Erase cannot be erased, so info says
+    so."""
     refused = [
         s
         for ic, _, s in rows
         if ic["programming"]["algorithm"] == 0x0D
-        and not ic["programming"].get("software_chip_erase")
+        and (
+            not ic["programming"].get("can_erase")
+            or ic["programming"].get("protect_on_after")
+        )
     ]
     assert refused
     assert all(s["can_erase_str"] == CAN_ERASE_NOT_SUPPORTED for s in refused)
 
 
 @pytest.mark.parametrize(
-    ("software_chip_erase", "expected"),
-    [(True, True), (False, False), (None, False)],
+    ("can_erase", "protect", "expected"),
+    [(True, False, True), (True, True, False), (False, False, False)],
 )
-def test_erase_accepted_on_0x0d_needs_the_software_chip_erase(
-    software_chip_erase: object, expected: bool
+def test_erase_accepted_on_0x0d_needs_the_oe_chip_erase(
+    can_erase: bool, protect: bool, expected: bool
 ) -> None:
-    assert erase_accepted("EEPROM", 0x0D, software_chip_erase) is expected
+    record = {
+        "electrical-type": "EEPROM",
+        "protocol-id": 0x0D,
+        "can-erase": can_erase,
+        "protect-off-before": protect,
+        "protect-on-after": protect,
+    }
+    assert erase_accepted(record) is expected
 
 
 def test_supported_erasable_chip_says_yes(db: EpromDatabase) -> None:
-    eprom = db.get_eprom("AT28C256")
-    raw, manufacturer = db.get_eprom_config("AT28C256")
+    eprom = db.get_eprom("AT28C16")
+    raw, manufacturer = db.get_eprom_config("AT28C16")
     data = EpromConsolePresenter(db).prepare_detailed_eprom_data(
-        "AT28C256", eprom, None, raw, manufacturer
+        "AT28C16", eprom, None, raw, manufacturer
     )
     assert data is not None
     assert data["can_erase_str"] == CAN_ERASE_YES

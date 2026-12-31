@@ -97,19 +97,25 @@ def test_convert_uv_eprom_no_flag_can_erase(db: EpromDatabase) -> None:
     assert out["flags"] & FLAG_CAN_ERASE == 0
 
 
-def test_convert_at28c256_flash_eeprom_flag_can_erase_set(
-    db: EpromDatabase,
-) -> None:
-    """AT28C256 (Flash/EEPROM, routed to 0x0D) carries FLAG_CAN_ERASE.
+def test_convert_at28c16_flag_can_erase_set(db: EpromDatabase) -> None:
+    """AT28C16 (0x0D, `can_erase`, no software data protection) carries
+    FLAG_CAN_ERASE: its datasheet gives the Chip Erase with VH on /OE, which
+    `configure_eeprom28c` runs for `CMD_ERASE`.
+    """
+    full = db.get_eprom("AT28C16")
+    assert full is not None
+    out = db.convert_to_programmer(full)
+    assert out["flags"] & FLAG_CAN_ERASE
 
-    `configure_eeprom28c` implements the AN-0544B software chip erase and
-    `CMD_ERASE` is wired to it. The flag is read at `eprom_operations.cpp`'s
-    `eprom_erase` precondition as the standalone erase command's refusal gate.
+
+def test_convert_at28c256_no_flag_can_erase(db: EpromDatabase) -> None:
+    """AT28C256 (0x0D with software data protection) has no FLAG_CAN_ERASE:
+    the datasheets of that catalog group do not all rate /OE for VH.
     """
     full = db.get_eprom("AT28C256")
     assert full is not None
     out = db.convert_to_programmer(full)
-    assert out["flags"] & FLAG_CAN_ERASE
+    assert out["flags"] & FLAG_CAN_ERASE == 0
 
 
 def test_convert_w29c040_no_flag_can_erase(db: EpromDatabase) -> None:
