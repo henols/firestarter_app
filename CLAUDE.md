@@ -207,13 +207,15 @@ that value. If the ack has no size, the host uses 512.
 revision to `a8efaedc` so the build is reproducible. This repository has
 no copy of the XML. The script writes `firestarter/data/chip_database.json`.
 
-Three files add to the generated data. Do not change a generated row in any other place:
+Four files add to the generated data. Do not change a generated row in any other place:
 
 - `tools/extra_chips.json` — adds a real chip that `infoic.xml` does not list.
 - `tools/datasheet_overrides.json` — changes a generated field value. Each entry records the old
   value, the new value and a datasheet citation.
 - `tools/command_cycles.json` — adds `programming.unlock_addresses` to a protocol `0x06` row. Each
   entry has a datasheet citation and a page.
+- `tools/margin_mode.json` — adds `programming.margin_mode` to a protocol `0x07` or `0x08` row.
+  Each entry has a datasheet citation and a page.
 
 Key fields per chip entry:
 
@@ -241,6 +243,13 @@ Key fields per chip entry:
 - `unlock_addresses` — protocol `0x06` rows only (`programming`). `[1365, 682]` (555h/2AAh) when
   the datasheet gives the command cycles at that pair. `convert_to_programmer` then sets
   `FLAG_UNLOCK_555` (`0x800`). A row without it uses 5555h/2AAAh. See `tools/DECODE-NOTES.md` §16.
+- `margin_mode` — protocol `0x07` and `0x08` rows only (`programming`). `true` when the
+  datasheet programming flow sets MARGIN MODE before the first program pulse and resets it after
+  the last. `convert_to_programmer` then sets `FLAG_MARGIN_MODE` (`0x1000`). MARGIN MODE puts VID
+  on A9 and VPP on the VPP pin from the one rail of the shield, so `_map_data` sends `vpp_mv`
+  `MARGIN_MODE_RAIL_MV` (12500), the one value in both ranges. The row keeps the datasheet VPP.
+  `rail_target` gives the firmware edge: `low_mv` and `high_mv` are both 12500 (the firmware
+  warns below 12.50 V and refuses above it, also with `--force`).
 
 `part_number` can hold more than one name in one comma-separated string, for example
 `W27C512,W27E512`. An exact-string match on one part number therefore misses rows. Split the field

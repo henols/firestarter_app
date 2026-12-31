@@ -51,6 +51,10 @@ logger = logging.getLogger("Codec")
 _REGISTER_VIEW_REG_FIRESTARTER = 1
 _REGISTER_VIEW_ADDR = 2
 
+# MSG_ERR_BAD_COMMAND reason FLAGS (command_frame REFUSALS): an undefined flag
+# bit is set.
+_REFUSE_FLAGS = 2
+
 
 def volts(mv: int) -> str:
     """`'12.449 V'` for a millivolt value: every millivolt the firmware sent."""
@@ -175,7 +179,15 @@ def format_message(msg_id: int, params: list[Any], entry: MessageDef) -> str | N
 
     if msg_id == MSG_ERR_BAD_COMMAND and len(params) == 1:
         code = params[0]
-        return f"Command refused: {REFUSALS.get(code, f'reason {code}')}"
+        text = f"Command refused: {REFUSALS.get(code, f'reason {code}')}"
+        if code == _REFUSE_FLAGS:
+            # The host sends only the flags it defines, so the firmware does
+            # not know one of them.
+            text += (
+                ". The firmware is older than this CLI: update it with "
+                "'firestarter fw --install'"
+            )
+        return text
 
     if msg_id == MSG_INFO_REGISTERS and len(params) == 5:
         return _render_registers(*params)

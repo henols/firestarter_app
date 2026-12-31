@@ -278,6 +278,40 @@
       "name": "write_sst29sf010_unlock_555"
     },
     {
+      "cmd": 2,
+      "fields": {
+        "algorithm": 7,
+        "bus-config": {
+          "bus": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ]
+        },
+        "chip-id": 8253,
+        "memory-size": 65536,
+        "pin-count": 28,
+        "pulse-delay": 100,
+        "vpp_mv": 12500
+      },
+      "flags": 4096,
+      "frame": "f501021000003a000100000000000000000000071c30d400000064203d00000000000000000000000102030405060708090a0b0c0d0e0fffffffffffff00000000",
+      "name": "write_m27c512_margin_mode"
+    },
+    {
       "cmd": 14,
       "fields": {},
       "flags": 0,
@@ -395,7 +429,7 @@
       "refusal": 2
     },
     {
-      "frame": "f5010d10000000",
+      "frame": "f5010d20000000",
       "name": "flag_above_defined",
       "refusal": 2
     },

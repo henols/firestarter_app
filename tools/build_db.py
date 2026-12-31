@@ -39,6 +39,9 @@ NO_DIP_NAMES_FILE = os.path.join(os.path.dirname(__file__), "no_dip_names.json")
 # Datasheet command-cycle addresses of 0x06 rows that do not decode
 # 5555h/2AAAh (see apply_command_cycles).
 COMMAND_CYCLES_FILE = os.path.join(os.path.dirname(__file__), "command_cycles.json")
+# 0x07/0x08 rows whose datasheet programming flow sets MARGIN MODE (see
+# apply_margin_mode).
+MARGIN_MODE_FILE = os.path.join(os.path.dirname(__file__), "margin_mode.json")
 
 # 2. PINOUT LIBRARY (The Missing Physical Layer)
 
@@ -1022,6 +1025,82 @@ def check_all_command_cycle_keys_consumed(cycles, consumed_keys):
         )
 
 
+# Protocols whose write path sets and resets MARGIN MODE (FLAG_MARGIN_MODE).
+MARGIN_MODE_PROTOCOLS = (0x07, 0x08)
+
+
+def _validate_margin_mode_shape(path, data):
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"{path}: top-level JSON value is {type(data).__name__}, not "
+            f"an object — refusing to load a malformed MARGIN MODE file"
+        )
+    keys = list(data)
+    for i, (found, expected) in enumerate(zip(keys, sorted(keys))):
+        if found != expected:
+            raise ValueError(
+                f"{path}: top-level key {found!r} at position {i} breaks "
+                f"ascending order — expected {expected!r} there — refusing "
+                f"to load an unsorted MARGIN MODE file"
+            )
+    for entry_key, entry in data.items():
+        if not isinstance(entry, dict) or set(entry) != {"datasheet", "page"}:
+            raise ValueError(
+                f"{entry_key}: entry {entry!r} does not have exactly the keys "
+                f"'datasheet' and 'page' — refusing to load a malformed "
+                f"MARGIN MODE entry"
+            )
+        if not _is_datasheet_citation(entry["datasheet"]):
+            raise ValueError(
+                f"{entry_key}: datasheet {entry['datasheet']!r} is not a "
+                f"datasheets/<file>.pdf path — refusing to load an "
+                f"unverifiable citation"
+            )
+        page = entry["page"]
+        if type(page) is not int or page < 1:
+            raise ValueError(
+                f"{entry_key}: page {page!r} is not a positive integer — "
+                f"refusing to load an entry without a datasheet page"
+            )
+
+
+def load_margin_mode(path):
+    with open(path) as f:
+        data = json.load(f)
+    _validate_margin_mode_shape(path, data)
+    return data
+
+
+def apply_margin_mode(entries, mfg_name, alias_set, programming, consumed_keys):
+    """Set programming.margin_mode on a row that a MARGIN MODE entry names.
+
+    The datasheet programming flow of such a part sets MARGIN MODE before the
+    first program pulse and resets it after the last.
+    """
+    for alias in sorted(alias_set):
+        entry_key = f"{mfg_name}/{alias}"
+        if entry_key not in entries:
+            continue
+        if programming["algorithm"] not in MARGIN_MODE_PROTOCOLS:
+            raise ValueError(
+                f"{entry_key}: row has algorithm {programming['algorithm']:#04x}, "
+                f"but MARGIN MODE applies to protocols 0x07 and 0x08 only — "
+                f"refusing to apply it"
+            )
+        consumed_keys.add(entry_key)
+        programming["margin_mode"] = True
+
+
+def check_all_margin_mode_keys_consumed(entries, consumed_keys):
+    unmatched = sorted(set(entries) - set(consumed_keys))
+    if unmatched:
+        raise ValueError(
+            f"{unmatched!r} matched no row's MANUFACTURER/ALIAS in the "
+            f"decoded database — refusing to write {OUTPUT_FILE} with a "
+            f"dead MARGIN MODE entry"
+        )
+
+
 def main():
     print("Downloading latest chip catalog (infoic.xml)...")
     try:
@@ -1053,6 +1132,8 @@ def main():
     _consumed_no_dip_keys = set()
     _command_cycles = load_command_cycles(COMMAND_CYCLES_FILE)
     _consumed_command_cycle_keys = set()
+    _margin_mode = load_margin_mode(MARGIN_MODE_FILE)
+    _consumed_margin_mode_keys = set()
 
     print("Processing and enriching data...")
 
@@ -1305,6 +1386,13 @@ def main():
                         chip_entry["programming"],
                         _consumed_command_cycle_keys,
                     )
+                    apply_margin_mode(
+                        _margin_mode,
+                        mfg_name,
+                        _chip_aliases,
+                        chip_entry["programming"],
+                        _consumed_margin_mode_keys,
+                    )
                     # VPP is a fact of a chip only when its protocol drives a
                     # programming voltage. A row on such a protocol always has
                     # vpp_mv: the decoded value when its pin map has a VPP pin,
@@ -1378,6 +1466,7 @@ def main():
     check_all_command_cycle_keys_consumed(
         _command_cycles, _consumed_command_cycle_keys
     )
+    check_all_margin_mode_keys_consumed(_margin_mode, _consumed_margin_mode_keys)
 
     # Merge tools/extra_chips.json after the decode loop, before the JSON write.
     # These are real parts that infoic.xml does not list (2516, 2532).

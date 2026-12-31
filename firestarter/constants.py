@@ -149,6 +149,18 @@ FLAG_OP_VOLTAGE = 0x400
 FLAG_UNLOCK_555 = 0x800
 UNLOCK_555_ADDRESSES = [0x555, 0x2AA]
 
+# Firmware sync: firestarter.h FLAG_MARGIN_MODE. The 0x07/0x08 write sets
+# MARGIN MODE before the first program pulse of each block and resets it after
+# the last. The host sets it for a chip whose database row has
+# `margin_mode`. MARGIN MODE puts VID on A9 and VPP on the VPP pin from the one
+# rail of the shield. 12.50 V is the one value in both ranges of these parts
+# (VPP 12.75 V +/- 0.25 V, VID 11.5 V to 12.5 V), so the host asks for it.
+# Firmware sync: eprom.h EPROM_MARGIN_RAIL_MV. Before a MARGIN MODE write the
+# firmware refuses a rail above this value (also with --force) and warns below
+# it.
+FLAG_MARGIN_MODE = 0x1000
+MARGIN_MODE_RAIL_MV = 12500
+
 # Non-wire hint carried by `convert_to_programmer` output: the database's
 # per-operation voltages, {"erase": mV, "chip-id": mV}. `_setup_operation`
 # applies it; the command encoder drops it.
