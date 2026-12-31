@@ -287,8 +287,8 @@
     }
   },
   "INTEL/2732A": {
-    "datasheet": "datasheets/Memory_Datasheets/47/M2732.pdf",
-    "note": "Page 6, section D (2732A Programming): the 2732A is programmed exactly as the 2732 except that VPP = 21V +/- 0.5V. The Intel M2732A sheet (datasheets/Memory_Datasheets/47/M2732A_INTEL.pdf) page 4 pulses OE/VPP of the M2732A to 21V (25V for the M2732) and says that exceeding 21.5V damages it; page 6 gives VPP = 21V +/- 0.5V. The 2732 and M2732 share the upstream row and program at 25V (page 5), so the 2732A and M2732A are a row of their own. Both sheets program at VCC = 5V +/- 5% (M2732.pdf page 5, M2732A_INTEL.pdf page 6), so the program VCC is 5000 mV. The program pulse is the 50 ms active-low TTL pulse on CE of the M2732A sheet page 4, and page 6 gives tPW = 45/50/55 ms (min/typ/max); datasheets/2732A.pdf page 6 gives tPW = 20/50/55 ms for the 2732A.",
+    "datasheet": "datasheets/2732A.pdf",
+    "note": "Page 6 programming characteristics: VPP = 21V +/- 0.5V, VCC = 5V +/- 5%. datasheets/Memory_Datasheets/47/M2732A_INTEL.pdf page 6 gives the same VPP and VCC for the M2732A with tPW = 45/50/55 ms, and page 4 says that exceeding 21.5V damages the M2732A. The 2732 and M2732 share this upstream row and program at 25V, so the 2732A and M2732A are a row of their own.",
     "split": ["2732A", "M2732A"],
     "fields": {
       "electrical.vpp_mv": { "was": 18000, "is": 21000 },
@@ -320,8 +320,8 @@
     }
   },
   "INTEL/M2732": {
-    "datasheet": "datasheets/Memory_Datasheets/47/M2732.pdf",
-    "note": "Page 2 refers the M2732 programming to Intel's PROM/ROM programming instructions, which pages 4 to 6 reproduce. Page 4 programs the 2732 with VPP = 25V on OE/VPP, and page 5 gives the DC and AC Programming Characteristics at VCC = 5V +/- 5% and VPP = 25V +/- 1V. The 2732 and M2732 program at 25V. The 2732A and M2732A, which share the upstream row, program at 21V and are a row of their own. The program VCC is the 5000 mV of VCC = 5V +/- 5%. The Intel M2732A sheet (datasheets/Memory_Datasheets/47/M2732A_INTEL.pdf) page 4 programs the M2732A as the M2732 except for VPP, with a 50 ms active-low TTL pulse on CE of at most 55 ms.",
+    "datasheet": "datasheets/Memory_Datasheets/47/M2732A_INTEL.pdf",
+    "note": "The Intel M2732A sheet, page 4 (7-11): programming of the M2732A is the same as that of the Intel M2732 except for the programming voltage, and OE/VPP is pulsed to 25V for the M2732. Table 1 on the same page gives VCC +5 in program mode, and the program pulse is a 50 ms active-low TTL pulse on CE, of at most 55 ms. The Intel 2732 sheet (datasheets/Memory_Datasheets/30/2732.pdf, page 6) gives the same 25V and 50 ms for the commercial part.",
     "fields": {
       "electrical.vpp_mv": { "was": 18000, "is": 25000 },
       "electrical.vdd_mv": { "was": 5500, "is": 5000 },

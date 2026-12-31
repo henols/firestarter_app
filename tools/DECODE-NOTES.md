@@ -745,7 +745,7 @@ The filter is every row with `electrical.vpp_mv` at 18000 mV or more. The map is
 | drop-resistor | 18000 mV | MITSUBISHI | M5M27C128 | 0x07 | DIP28_27128 | Upstream decode, `0xF0` saturation, as above. |
 | drop-resistor | 18000 mV | NEC | UPD2764,UPD2764C,UPD2764D | 0x07 | DIP28_2764 | Upstream decode, `0xF0` saturation, as above. |
 | drop-resistor | 18000 mV | TI | TMS2764 | 0x07 | DIP28_2764 | Upstream decode, `0xF0` saturation, as above. |
-| direct-vpe | 25000 mV | INTEL | 2732,M2732 | 0x0B | DIP24_2732 | Changed from its datasheet (`Memory_Datasheets/47/M2732.pdf` pp. 4, 5), 18000 → 25000. |
+| direct-vpe | 25000 mV | INTEL | 2732,M2732 | 0x0B | DIP24_2732 | Changed from the Intel datasheets (`Memory_Datasheets/47/M2732A_INTEL.pdf` p. 4, `Memory_Datasheets/30/2732.pdf` p. 6), 18000 → 25000. |
 | direct-vpe | 25000 mV | AMD | AM2732 | 0x0B | DIP24_2732 | Changed from its datasheet (`Memory_Datasheets/47/AM2732.pdf` p. 3), 18000 → 25000. |
 | direct-vpe | 25000 mV | FAIRCHILD | NMC2732 | 0x0B | DIP24_2732 | Changed from the National NMC2732 datasheet (`Memory_Datasheets/47/NMC2732.pdf` p. 4), 13000 → 25000. The archive has no Fairchild sheet. |
 | direct-vpe | 25000 mV | FAIRCHILD | NMC27C16 | 0x0B | DIP24_2716 | Changed from its datasheet (`Memory_Datasheets/29/NMC27C16.pdf` p. 5), 18000 → 25000. |
@@ -763,7 +763,7 @@ The filter is every row with `electrical.vpp_mv` at 18000 mV or more. The map is
 | direct-vpe | 25000 mV | TEXAS INSTRUMENTS | 2516 | 0x0B | DIP24_2716 | Hardcoded in the supplement (`tools/extra_chips.json`), `UNVERIFIED`, no write proof. Not from the decode or the override file. |
 | direct-vpe | 25000 mV | TEXAS INSTRUMENTS | 2532 | 0x0B | DIP24_2532 | Hardcoded in the supplement (`tools/extra_chips.json`), `UNVERIFIED`, no write proof. Not from the decode or the override file. `resolve_chip` refuses it: the shield drives its pin 18 (A11) as CE. |
 | direct-vpe | 21000 mV | AMD | AM2732A | 0x0B | DIP24_2732 | Changed from its datasheet (`Memory_Datasheets/47/AM2732A.pdf` pp. 3, 5), 18000 → 21000. |
-| direct-vpe | 21000 mV | INTEL | 2732A,M2732A | 0x0B | DIP24_2732 | Changed from the Intel datasheets (`Memory_Datasheets/47/M2732.pdf` p. 6, `Memory_Datasheets/47/M2732A_INTEL.pdf` pp. 4, 6), 18000 → 21000. |
+| direct-vpe | 21000 mV | INTEL | 2732A,M2732A | 0x0B | DIP24_2732 | Changed from the Intel datasheets (`2732A.pdf` p. 6, `Memory_Datasheets/47/M2732A_INTEL.pdf` pp. 4, 6), 18000 → 21000. |
 | direct-vpe | 21000 mV | FUJITSU | MBM2732A | 0x0B | DIP24_2732 | Changed from its datasheet (`Memory_Datasheets/47/MBM2732A.pdf` p. 5), 18000 → 21000. |
 | direct-vpe | 21000 mV | SGS-THOMSON | M2732A | 0x0B | DIP24_2732 | Changed from its datasheet (`Memory_Datasheets/30/M2732A.pdf` pp. 3, 6), 18000 → 21000. |
 | direct-vpe | 21000 mV | ST | M2732A | 0x0B | DIP24_2732 | Changed from its datasheet (`Memory_Datasheets/30/M2732A.pdf` pp. 3, 6), 18000 → 21000. |
