@@ -3,27 +3,42 @@
 This repository holds the Python host CLI for the Firestarter EPROM programmer. The CLI talks to the
 Arduino firmware over serial at 250000 baud.
 
-## Development Commands
+## Tests
 
 ```bash
-pip install -e '.[test]'            # install in dev mode. CI installs the [test] extra.
-./firestarter_test.sh [EPROM]       # run the hardware integration test
-python tools/build_db.py            # generate the chip database from infoic.xml
+pip install -e '.[test]'                        # once: editable install with the test extra
+ruff check firestarter/ tests/
+ruff format --check firestarter/ tests/
+FIRESTARTER_DEV_TOOLS=1 pytest tests/ -n auto   # the suite, as CI runs it
+./firestarter_test.sh [EPROM]                   # integration test on a real board and chip
 ```
 
-**CI runs Python 3.11.** The devcontainer runs a later Python. A later interpreter can change some
-snapshot failures into collection errors. A green local run therefore does not prove a green CI
-run. Run the suite on Python 3.11 before you trust the result.
+`ci.yml` runs the two `ruff` steps, the suite with `--cov=firestarter --cov-fail-under=70`, and
+then `pip install -e .` and `firestarter --help`.
 
-## What CI runs
+- **Set `FIRESTARTER_DEV_TOOLS=1`.** About fifty tests drive the `dev` commands. Without the
+  variable a stable build registers only `dev read` and `dev test`.
+- **CI runs Python 3.11.** The devcontainer runs a later Python. A later interpreter can change some
+  snapshot failures into collection errors. A green local run therefore does not prove a green CI
+  run. Run the suite on Python 3.11 before you trust the result.
+- **Outside `/workspaces/firestarter_app` the snapshot tests test the wrong code.**
+  `tests/test_characterization.py` (syrupy snapshots) and other CLI tests start the `firestarter`
+  entry point on PATH. That is the editable install of the main checkout. Run from a worktree, they
+  test the main checkout, so they can pass when CI fails. Put a shim named `firestarter` first on
+  PATH:
 
-`.github/workflows/ci.yml` has one job. It uses Python 3.11, installs `.[test]`, and runs these
-steps in this order:
+  ```bash
+  #!/bin/sh
+  PYTHONPATH=<worktree> exec python3 -c 'import sys; from firestarter.main import main; sys.argv[0]="firestarter"; main()' "$@"
+  ```
 
-1. `ruff check firestarter/ tests/`
-2. `ruff format --check firestarter/ tests/`
-3. `pytest tests/ --cov=firestarter --cov-report=term-missing --cov-fail-under=70`
-4. A smoke test: `pip install -e .`, then `firestarter --help`.
+  `test_compare.py::TestImportPurity` and
+  `test_diagnostic_report.py::test_report_module_is_orchestrator_only` start `python3 -I`, which
+  imports the installed package. From a worktree they always fail. They pass in CI.
+- The suite does not run the firmware. The chip protocols of the firmware are tested in
+  `firestarter_protocol_tests` (see "The protocol tests copy some rows" below).
+
+## CI and releases
 
 **Only a version tag publishes this package.** A push to a branch never publishes. A push of a tag
 `X.Y.Z`, `X.Y.ZbN` or `X.Y.ZrcN` that points at a commit on `main` starts `release.yml`:
@@ -203,22 +218,60 @@ that value. If the ack has no size, the host uses 512.
 
 ### Database Pipeline
 
-`tools/build_db.py` downloads the latest chip catalog, `infoic.xml`, from the upstream default
-branch (`CHIP_CATALOG_URL`). This repository has no copy of the XML. The script writes
-`firestarter/data/chip_database.json`. Review the database diff before you commit it.
+`firestarter/data/chip_database.json` is generated. **Never edit it.** To change a row, change
+`tools/build_db.py`, `firestarter/data/pinouts.json` or a source file below, run
+`python tools/build_db.py`, and commit the database together with the change.
 
-These files add to the generated data. Do not change a generated row in any other place. Each
+`build_db.py` takes no arguments. Each run downloads the latest chip catalog, `infoic.xml`, from
+the upstream default branch (`CHIP_CATALOG_URL`), and removes its XML comments before it parses
+it: upstream has comments with `--`, which is malformed XML. This repository has no copy of the
+XML. Because the catalog is always the latest one, a run can change rows that you did not touch.
+Run it once on an unchanged tree first, then review the diff of your change on top of that
+(`.claude/skills/devtest-rootcause/scripts/diff_db.py` in the meta repository diffs per chip).
+
+For each upstream row the generator removes the names of `no_dip_names.json`, decodes the fields
+(`tools/DECODE-NOTES.md` tells how), splits off the names of a `chip_overrides.json` row, and
+applies `chip_overrides.json`, `command_cycles.json` and `margin_mode.json`. After the last
+upstream row it adds the rows of `extra_chips.json`.
+
+The source files add to the generated data. Do not change a generated row in any other place. Each
 has the shape of `chip_database.json`, `{"MANUFACTURER": [row, ...]}` with manufacturers and part
 numbers sorted. A row holds the `part_number` of the generated row and only the fields that it
 sets, with their values. No file holds a citation, a note or an old value.
 
-- `tools/extra_chips.json` — full rows of real chips that `infoic.xml` does not list.
+- `tools/extra_chips.json` — full rows of real chips that `infoic.xml` does not list. It never
+  changes a chip that `infoic.xml` has.
 - `tools/chip_overrides.json` — the corrected value of a generated field. A `part_number` with
-  some, but not all, names of an upstream row makes those names a row of their own. A value that
-  the decode already gives is printed as `REDUNDANT:`: remove it.
+  some, but not all, names of an upstream row makes those names a row of their own. Give the
+  names in upstream order.
 - `tools/command_cycles.json` — `programming.unlock_addresses` of a protocol `0x06` row.
 - `tools/margin_mode.json` — `programming.margin_mode` of a protocol `0x07` or `0x08` row.
 - `tools/no_dip_names.json` — names whose part has no DIP package, one per row.
+
+**Fix the decode first.** A value that is wrong for a group of chips is a decode bug. Fix it in
+`build_db.py` with a generic rule from catalog facts: the address width, the `<maps>` bond mask,
+`electrical.type` or the protocol. Use a specific catalog value (`variant_lo`, a full `pin_map`)
+only when nothing else separates the rows, and say in the pull request which rules are
+hard-coded. Never use the variant high byte (`tools/DECODE-NOTES.md` §2). Add an override row only
+for a fact that `infoic.xml` does not carry.
+
+**The generator checks the source files.**
+
+- It stops when a row of `chip_overrides.json`, `no_dip_names.json`, `command_cycles.json` or
+  `margin_mode.json` matches no generated row, or when one override row matches a whole upstream
+  row and splits another one.
+- It does not apply an override value that the decode already gives. It prints
+  `REDUNDANT: MFG/PN: field value is the decoded value` on stderr instead. Remove that field from
+  `chip_overrides.json`. When upstream corrects a value, its override becomes redundant like this.
+
+After a change to `pinouts.json`, also make the firmware SDP test header again
+(`tools/gen_sdp_bus_config.py`, see `DEVELOPMENT.md`).
+
+**The protocol tests copy some rows.** `adapters/firestarter/rows.h` in
+`firestarter_protocol_tests` holds, by hand, the row that this CLI sends for each baseline chip of
+those tests (their `README.md`, "Chips"). No check compares it with `chip_database.json`. When a
+change moves the pin map, the bus lines, the protocol or the flags of a baseline chip, change its
+row in `rows.h` too, and run `./ptest all --chip NAME` there.
 
 Key fields per chip entry:
 
@@ -290,8 +343,6 @@ the promotion they go to `configure_eprom`. Two arms promote:
 2. `proto_id` is `0x07`, `0x08` or `0x0B`, **and** one of these is true:
    - `pinout_key` is `DIP28_28C64` or `DIP28_28C256`.
    - `pinout_key` is `DIP28_2764`, `DIP28_27128` or `DIP28_27011`, and `flags & 0x10` is set.
-     These three keys are the one former `DIP28_2764` key, split by the infoic `pin_map`. The arm
-     covers the same rows as before the split.
 
 A real 5V flash chip on the same DIP28 layout keeps its flash algorithm. A later arm handles it.
 **Do not make either arm wider.**
@@ -303,12 +354,11 @@ damages the part.
 
 Rows on `DIP32_28C040` have the upstream `protocol_id` `0x0D`. `classify()` keeps that value, so
 these rows need no promotion. WE is pin 31: infoic `<maps>` 9, 11 and 13 bond pin 31 and leave
-pin 30 unbonded on the 28C512/28C010. The former `DIP32_28C512_EEPROM` put WE on pin 30.
+pin 30 unbonded on the 28C512/28C010.
 
 Seven chips stay on `0x07` and `configure_eprom`, and need 12V VPP: W27C512, SST27SF512,
 SST27VF512, W27C257, W27E257, SST27SF256 and SST27VF256. They are electrically-erasable EEPROMs, not
-UV-EPROMs. Their `electrical.type` is `EEPROM` and `flags & 0x10` is set. Refer to commit
-`cca7d62`. They use `DIP28_27512` or `DIP28_27256`. Both pinouts have a real VPP pin, so 12V on
+UV-EPROMs. Their `electrical.type` is `EEPROM` and `flags & 0x10` is set. They use `DIP28_27512` or `DIP28_27256`. Both pinouts have a real VPP pin, so 12V on
 that pin is correct.
 
 ### Constants
