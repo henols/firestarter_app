@@ -237,7 +237,7 @@
   },
   "INTEL/2732A": {
     "datasheet": "datasheets/Memory_Datasheets/47/M2732.pdf",
-    "note": "Page 6, section D (2732A Programming): the 2732A is programmed exactly as the 2732 except that VPP = 21V +/- 0.5V. The same section covers the M2732A. The 2732 and M2732 share the upstream row and program at 25V (page 5), so the 2732A and M2732A are a row of their own.",
+    "note": "Page 6, section D (2732A Programming): the 2732A is programmed exactly as the 2732 except that VPP = 21V +/- 0.5V. The Intel M2732A sheet (datasheets/Memory_Datasheets/47/M2732A_INTEL.pdf) page 4 pulses OE/VPP of the M2732A to 21V (25V for the M2732) and says that exceeding 21.5V damages it; page 6 gives VPP = 21V +/- 0.5V. The 2732 and M2732 share the upstream row and program at 25V (page 5), so the 2732A and M2732A are a row of their own.",
     "split": ["2732A", "M2732A"],
     "fields": {
       "electrical.vpp_mv": { "was": 18000, "is": 21000 }
