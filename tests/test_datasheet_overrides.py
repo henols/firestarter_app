@@ -552,3 +552,50 @@ class TestHeldEntryIsLoadBearing:
         message = str(exc.value)
         assert "1800" in message, message
         assert "5500" in message, message
+
+
+_DB = json.loads(
+    (_APP_ROOT / "firestarter" / "data" / "chip_database.json").read_text(
+        encoding="utf-8"
+    )
+)
+_OVERRIDES = json.loads(
+    (_APP_ROOT / "tools" / "datasheet_overrides.json").read_text(encoding="utf-8")
+)
+
+
+def _shipped_rows(key):
+    """The shipped rows that an override entry writes: the row of its split
+    names, else every row of the manufacturer that carries its name."""
+    manufacturer, alias = key.split("/", 1)
+    entry = _OVERRIDES[key]
+    rows = _DB[manufacturer]
+    if "split" in entry:
+        return [
+            r for r in rows if set(r["part_number"].split(",")) == set(entry["split"])
+        ]
+    return [r for r in rows if alias in r["part_number"].split(",")]
+
+
+@pytest.mark.parametrize("key", sorted(_OVERRIDES))
+def test_shipped_database_carries_every_override_value(key):
+    rows = _shipped_rows(key)
+    assert len(rows) == 1, (key, [r["part_number"] for r in rows])
+    for path, change in _OVERRIDES[key]["fields"].items():
+        section, field = path.split(".", 1)
+        assert rows[0][section][field] == change["is"], (key, path, rows[0])
+
+
+def test_split_names_leave_the_row_and_the_rest_keep_the_decode():
+    """The FAIRCHILD NM27C020 split takes only its own name. The names left
+    on the row keep the decoded pulse width."""
+    entry = _OVERRIDES["FAIRCHILD/NM27C020"]
+    pulse = entry["fields"]["programming.pulse_duration_us"]
+    rest = [
+        r
+        for r in _DB["FAIRCHILD"]
+        if {"NM27LV020", "NM27P020"} & set(r["part_number"].split(","))
+    ]
+    assert len(rest) == 1, rest
+    assert "NM27C020" not in rest[0]["part_number"].split(","), rest
+    assert rest[0]["programming"]["pulse_duration_us"] == pulse["was"], rest

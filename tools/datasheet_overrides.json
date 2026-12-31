@@ -127,6 +127,14 @@
       "electrical.vpp_mv": { "was": 12000, "is": 12750 }
     }
   },
+  "FAIRCHILD/NM27C020": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NM27C020.pdf",
+    "note": "Page 7's Programming Characteristics (Notes 14, 15, 16, 17) give tPW Program Pulse Width 45 min, 50 typ, 105 max us. Page 9's Figure 1 programming algorithm applies one 50 us pulse per step. Page 10 programs each address with a series of 50 us pulses, up to 10 pulses. No datasheet was found for the NM27LV020 or the NM27P020, so they keep the upstream decode. The NM27C020 is a row of its own. The row VPP 13.0 V is inside the 12.5-13.0 V range of page 7.",
+    "split": ["NM27C020"],
+    "fields": {
+      "programming.pulse_duration_us": { "was": 100, "is": 50 }
+    }
+  },
   "FUJITSU/MBM27128": {
     "datasheet": "datasheets/MBM27128.pdf",
     "note": "Figure 3, the Quick Pro flow chart on page 4-20, specifies TPW = 1 ms +/- 50 us with VCC = 6V +/- 0.25V, VPP = 21V +/- 0.5V and an X = 20 pulse ceiling. Page 4-19's conventional procedure specifies a 50 ms pulse and is the wrong reading here: the firmware consumes this field as the initial pulse width of a verify-per-pulse loop capped at 25 pulses with overprogram_factor = 0 on protocols 0x07 and 0x08, which is the fast Quick Pro algorithm's shape and not the conventional single-shot one. Note also that the corrected value still yields an incomplete Quick Pro, because the firmware never emits the datasheet's tOPW over-program pulse. This entry's electrical.vdd_mv field also comes from that same Figure 3 table's VCC = 6V +/- 0.25V figure. This entry's electrical.vpp_mv field also comes from that same Figure 3 Quick Pro table's VPP = 21V +/- 0.5V figure.",
@@ -288,6 +296,13 @@
     "note": "PDF page 4 gives the programming AC characteristics at VCC = +6.5V +/- 0.25V and VPP = +12.5V +/- 0.3V, with tPW 0.095/0.1/0.105 ms (min/typ/max). The row already has the datasheet program VCC (6500 mV) and pulse width (100 us). The decoded VPP of 12000 mV is below the 12.2V minimum. The shield holds VCC at 5V.",
     "fields": {
       "electrical.vpp_mv": { "was": 12000, "is": 12500 }
+    }
+  },
+  "NSC/NM27C020": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NM27C020.pdf",
+    "note": "Page 7's Programming Characteristics (Notes 14, 15, 16, 17) give tPW Program Pulse Width 45 min, 50 typ, 105 max us. Page 9's Figure 1 programming algorithm applies one 50 us pulse per step. Page 10 programs each address with a series of 50 us pulses, up to 10 pulses. The library has no National Semiconductor NM27C020 datasheet; this Fairchild sheet (DS010835) is the only NM27C020 source. Page 11's Table 2 gives manufacturer code 8F, which the sheet says designates a part made by Fairchild Semiconductor. This row's chip ID 0x8F07 has the same manufacturer byte. Pages 9 and 10 state that the standard National Semiconductor algorithm may also be used but it will have longer programming time. The FAIRCHILD NM27C020 row uses the same datasheet and pulse width.",
+    "fields": {
+      "programming.pulse_duration_us": { "was": 100, "is": 50 }
     }
   },
   "NSC/NM27P040": {
