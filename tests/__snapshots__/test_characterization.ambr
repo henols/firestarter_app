@@ -96,7 +96,7 @@
     -a, --address TEXT  Blank check start address in dec/hex
     -s, --size TEXT     Size of the data to blank check in dec/hex
     -f, --force         Force, even if the VPP or chip id doesn't match or the
-                        chip's VCC is below 5V.
+                        chip's VCC does not match the programmer's supply.
     --full              Report every non-blank range, not just the first.
     --help              Show this message and exit.
   
@@ -185,7 +185,8 @@
   
   Options:
     -f, --force                   Force, even if the VPP or chip id doesn't
-                                  match or the chip's VCC is below 5V.
+                                  match or the chip's VCC does not match the
+                                  programmer's supply.
     -b, --blank-check             Do a blank check after erase.
     -s, --sector-address ADDRESS  Sector address for sector erase (hex e.g.
                                   0x10000). Omit for chip erase.
@@ -263,8 +264,8 @@
     Checks an EPROM, if supported.
   
   Options:
-    -f, --force  Force, even if the VPP is not correct or the chip's VCC is
-                 below 5V.
+    -f, --force  Force, even if the VPP is not correct or the chip's VCC does
+                 not match the programmer's supply.
     --help       Show this message and exit.
   
   '''
@@ -300,7 +301,7 @@
   
   Options:
     -f, --force         Force, even if the chip id doesn't match or the chip's
-                        VCC is below 5V.
+                        VCC does not match the programmer's supply.
     -a, --address TEXT  Read start address in dec/hex
     -s, --size TEXT     Size of the data to read in dec/hex
     --help              Show this message and exit.
@@ -337,7 +338,7 @@
     -a, --address TEXT  Verify start address in dec/hex
     -s, --size TEXT     Size of the data to verify in dec/hex
     -f, --force         Force, even if the VPP or chip id doesn't match or the
-                        chip's VCC is below 5V.
+                        chip's VCC does not match the programmer's supply.
     --full              Report every mismatching range, not just the first.
     --help              Show this message and exit.
   
@@ -387,7 +388,8 @@
                               erasable chip leaves un-erased bits that cannot be
                               reprogrammed.
     -f, --force               Force, even if the VPP or chip id doesn't match or
-                              the chip's VCC is below 5V.
+                              the chip's VCC does not match the programmer's
+                              supply.
     -a, --address TEXT        Write start address in dec/hex
     --vpe-as-vpp              Use VPE as VPP voltage
     --pulse-us INTEGER RANGE  Override the database program-pulse width for this
@@ -775,9 +777,12 @@
   | AT27C512R           | ATMEL            |   28 | 0x1E0D     | UV-EPROM    | 13.0v|
   | AT27HC256,AT27HC256L| ATMEL            |   28 | 0x1F94     | UV-EPROM    | 12.0v|
   | AT27HC256R,AT27HC25…| ATMEL            |   28 | 0x1E94     | UV-EPROM    | 13.0v|
-  | AT27BV010,AT27LV010…| ATMEL            |   32 | 0x1E05     | UV-EPROM    | 12.0v|
-  | AT27BV020,AT27LV020…| ATMEL            |   32 | 0x1E86     | UV-EPROM    | 12.0v|
-  | AT27BV040,AT27LV040…| ATMEL            |   32 | 0x1E0B     | UV-EPROM    | 12.0v|
+  | AT27LV010           | ATMEL            |   32 | 0x1E05     | UV-EPROM    | 12.0v|
+  | AT27BV010,AT27LV010A| ATMEL            |   32 | 0x1E05     | UV-EPROM    | 13.0v|
+  | AT27LV020           | ATMEL            |   32 | 0x1E86     | UV-EPROM    | 12.0v|
+  | AT27BV020,AT27LV020A| ATMEL            |   32 | 0x1E86     | UV-EPROM    | 13.0v|
+  | AT27LV040           | ATMEL            |   32 | 0x1E0B     | UV-EPROM    | 12.0v|
+  | AT27BV040,AT27LV040A| ATMEL            |   32 | 0x1E0B     | UV-EPROM    | 13.0v|
   | AT27BV256,AT27LV256…| ATMEL            |   28 | 0x1E8C     | UV-EPROM    | 12.0v|
   | AT27BV512,AT27LV512…| ATMEL            |   28 | 0x1E0D     | UV-EPROM    | 12.0v|
   | AT28BV64,AT28LV64   | ATMEL            |   28 |            | EEPROM      | -    |
@@ -1491,7 +1496,8 @@
                               erasable chip leaves un-erased bits that cannot be
                               reprogrammed.
     -f, --force               Force, even if the VPP or chip id doesn't match or
-                              the chip's VCC is below 5V.
+                              the chip's VCC does not match the programmer's
+                              supply.
     -a, --address TEXT        Write start address in dec/hex
     --vpe-as-vpp              Use VPE as VPP voltage
     --pulse-us INTEGER RANGE  Override the database program-pulse width for this

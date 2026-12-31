@@ -22,6 +22,7 @@ from click.testing import CliRunner
 
 from firestarter.chip_resolver import resolve_chip
 from firestarter.cli_handlers import _canonical_part_number, _complete_eprom, cli
+from firestarter.constants import CHIP_VCC_KEY
 from firestarter.eprom_info import print_eprom_list_table
 from firestarter.eprom_operations import EpromOperator
 from firestarter.exceptions import AmbiguousChipNameError
@@ -33,6 +34,10 @@ from .plan_corpus import REAL_DB, all_rows
 
 def _wire(manufacturer, chip):
     return REAL_DB.convert_to_programmer(REAL_DB.map_chip_record(chip, manufacturer))
+
+
+def _resolved(manufacturer, chip):
+    return {**_wire(manufacturer, chip), CHIP_VCC_KEY: chip["electrical"]["vcc_mv"]}
 
 
 def _row(manufacturer, alias):
@@ -114,8 +119,8 @@ def test_a_manufacturer_prefix_selects_the_one_manufacturer_it_starts():
 def test_a_qualified_name_programs_with_that_manufacturers_row():
     st_chip = _row("ST", "M2716")
     qualified = resolve_chip("M2716@ST", db=REAL_DB)
-    assert qualified == _wire("ST", st_chip)
-    assert qualified != _wire("INTEL", _row("INTEL", "M2716"))
+    assert qualified == _resolved("ST", st_chip)
+    assert qualified != _resolved("INTEL", _row("INTEL", "M2716"))
 
 
 @pytest.mark.parametrize("name", ["M2716", "27C256", "DS1220"])

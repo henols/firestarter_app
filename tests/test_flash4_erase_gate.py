@@ -195,7 +195,7 @@ def test_predicate_matches_real_database_algorithm_5_rows_exactly():
     actual = set()
     for name in all_part_numbers:
         try:
-            programmer_data = resolve_chip(name, db=db, force=True)
+            programmer_data = resolve_chip(name, db=db)
         except (ChipNotFoundError, ChipNotImplementedError):
             continue
         if is_flash4(programmer_data):
