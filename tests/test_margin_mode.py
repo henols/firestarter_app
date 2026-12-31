@@ -20,66 +20,65 @@ from tools import build_db
 
 from .plan_corpus import REAL_DB
 
-_GOOD_ENTRY = {"datasheet": "datasheets/M27C512.pdf", "page": 15}
+
+def _row(part_number="B", **extra):
+    return {"part_number": part_number, "programming": {"margin_mode": True}, **extra}
 
 
 def _write(tmp_path, data):
-    tools_dir = tmp_path / "tools"
-    tools_dir.mkdir()
-    path = tools_dir / "margin_mode.json"
+    path = tmp_path / "margin_mode.json"
     path.write_text(json.dumps(data))
     return str(path)
 
 
 def test_well_formed_file_loads(tmp_path):
-    path = _write(tmp_path, {"A/B": _GOOD_ENTRY, "A/C": _GOOD_ENTRY})
-    assert set(build_db.load_margin_mode(path)) == {"A/B", "A/C"}
+    path = _write(tmp_path, {"A": [_row("B"), _row("C,C2")]})
+    assert set(build_db.load_margin_mode(path)) == {("A", "B"), ("A", "C,C2")}
 
 
-def test_unsorted_keys_raise(tmp_path):
-    path = _write(tmp_path, {"A/C": _GOOD_ENTRY, "A/B": _GOOD_ENTRY})
+def test_unsorted_rows_raise(tmp_path):
+    path = _write(tmp_path, {"A": [_row("C"), _row("B")]})
     with pytest.raises(ValueError, match="ascending order"):
         build_db.load_margin_mode(path)
 
 
 @pytest.mark.parametrize(
-    "entry,match",
+    "row,match",
     [
-        ({"datasheet": "datasheets/x.pdf"}, "exactly the keys"),
-        ({**_GOOD_ENTRY, "note": "x"}, "exactly the keys"),
-        ({**_GOOD_ENTRY, "datasheet": "/datasheets/x.pdf"}, "citation"),
-        ({**_GOOD_ENTRY, "page": 0}, "positive integer"),
-        ({**_GOOD_ENTRY, "page": "15"}, "positive integer"),
+        (_row(note="x"), "unknown keys"),
+        ({"part_number": "B", "programming": {"margin_mode": False}}, "not true"),
+        ({"part_number": "B", "programming": {"margin_mode": 1}}, "not true"),
+        ({"part_number": "B", "electrical": {"vpp_mv": 12500}}, "unknown keys"),
     ],
 )
-def test_malformed_entry_raises(tmp_path, entry, match):
-    path = _write(tmp_path, {"A/B": entry})
+def test_malformed_row_raises(tmp_path, row, match):
+    path = _write(tmp_path, {"A": [row]})
     with pytest.raises(ValueError, match=match):
         build_db.load_margin_mode(path)
 
 
 @pytest.mark.parametrize("algorithm", [0x0B, 0x0D, 0x06])
-def test_entry_on_another_protocol_raises(algorithm):
+def test_row_on_another_protocol_raises(algorithm):
     with pytest.raises(ValueError, match="0x07 and 0x08 only"):
         build_db.apply_margin_mode(
-            {"A/B": _GOOD_ENTRY}, "A", {"B"}, {"algorithm": algorithm}, set()
+            {("A", "B"): _row()}, "A", ["B"], {"algorithm": algorithm}, set()
         )
 
 
 @pytest.mark.parametrize("algorithm", [0x07, 0x08])
-def test_matching_entry_sets_the_fact_and_is_consumed(algorithm):
-    consumed: set[str] = set()
+def test_matching_row_sets_the_fact_and_is_used(algorithm):
+    used: set[tuple[str, str]] = set()
     programming = {"algorithm": algorithm}
     build_db.apply_margin_mode(
-        {"A/B": _GOOD_ENTRY}, "A", {"B", "B2"}, programming, consumed
+        {("A", "B,B2"): _row("B,B2")}, "A", ["B", "B2"], programming, used
     )
     assert programming["margin_mode"] is True
-    assert consumed == {"A/B"}
+    assert used == {("A", "B,B2")}
 
 
-def test_unmatched_entry_raises():
-    with pytest.raises(ValueError, match="dead MARGIN MODE entry"):
-        build_db.check_all_margin_mode_keys_consumed({"A/B": _GOOD_ENTRY}, set())
+def test_unused_row_raises():
+    with pytest.raises(ValueError, match="A/B"):
+        build_db.check_all_rows_used({("A", "B"): _row()}, set(), "margin_mode.json")
 
 
 def test_the_shipped_entries_are_exactly_the_rows_with_the_fact():
@@ -97,15 +96,12 @@ def test_the_shipped_entries_are_exactly_the_rows_with_the_fact():
                 assert wire["vpp_mv"] == chip["electrical"].get("vpp_mv", 0), name
                 continue
             assert chip["programming"]["algorithm"] in (0x07, 0x08), name
-            # The database keeps the datasheet VPP; the wire asks for the rail
+            # The database keeps the chip VPP; the wire asks for the rail
             # value that is in the VPP range and in the VID range.
             assert chip["electrical"]["vpp_mv"] == 13000, name
             assert wire["vpp_mv"] == MARGIN_MODE_RAIL_MV, name
-            keys = {
-                f"{mfg}/{alias.strip()}" for alias in chip["part_number"].split(",")
-            }
-            assert keys & cited, name
-            found |= keys & cited
+            assert (mfg, chip["part_number"]) in cited, name
+            found.add((mfg, chip["part_number"]))
     assert found == cited
 
 

@@ -1,18 +1,30 @@
 {
-  "SGS-THOMSON/M27C512": {
-    "datasheet": "datasheets/M27C512.pdf",
-    "page": 15
-  },
-  "SGS-THOMSON/M27C801": {
-    "datasheet": "datasheets/Memory_Datasheets/23/M27C801.pdf",
-    "page": 9
-  },
-  "ST/M27C512": {
-    "datasheet": "datasheets/M27C512.pdf",
-    "page": 15
-  },
-  "ST/M27C801": {
-    "datasheet": "datasheets/Memory_Datasheets/23/M27C801.pdf",
-    "page": 9
-  }
+  "SGS-THOMSON": [
+    {
+      "part_number": "M27C512,M27V512",
+      "programming": {
+        "margin_mode": true
+      }
+    },
+    {
+      "part_number": "M27C801",
+      "programming": {
+        "margin_mode": true
+      }
+    }
+  ],
+  "ST": [
+    {
+      "part_number": "M27C512,M27V512,M27W512",
+      "programming": {
+        "margin_mode": true
+      }
+    },
+    {
+      "part_number": "M27C801",
+      "programming": {
+        "margin_mode": true
+      }
+    }
+  ]
 }

@@ -305,7 +305,7 @@ class TestSramPinoutCorrections:
 
     Evidence:
       - DIP24_6116: rw-pin=[21] (WE); DS1220 datasheet pin 21 = WE (piersfinlayson/one-rom verified)
-      - DIP28_6264: 13 address bits (A0-A12) for 8K per pinouts.json comment
+      - DIP28_6264: 13 address bits (A0-A12) for 8K
       - DIP28_28C256: 15 address bits (A0-A14) + rw-pin=[27]; JEDEC 62256 standard A14 at pin 1
     """
 

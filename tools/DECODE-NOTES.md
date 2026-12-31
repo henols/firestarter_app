@@ -29,8 +29,7 @@ constants header `minipro.h`) are in the minipro repository,
 This repository has no copy of `infoic.xml`. Regeneration is no longer reproducible, because
 upstream `master` can change. Review the database diff before you commit it.
 
-A path in `datasheets/` in this document and in the JSON files of `tools/` is a citation. The files
-are not in this repository. Commit `e58f020` is the last one that has them.
+A path in `datasheets/` in this document is a citation. The files are not in this repository. Commit `e58f020` is the last one that has them.
 
 ---
 
@@ -197,9 +196,13 @@ as FM1608 and AT28C64 (shared `0x4126`) need a different `electrical.type`. Use
 
 ## 3. The catalog URL in `build_db.py`
 
-- `CHIP_CATALOG_URL` in `build_db.py` is pinned to the reference commit `a8efaedc` (§0), the
-  revision that the decode logic was last verified against. Each regeneration is therefore
-  reproducible. Upstream `master` no longer parses as XML (December 2026).
+- `CHIP_CATALOG_URL` in `build_db.py` gets the latest `infoic.xml` of the upstream default branch
+  (`-/raw/HEAD/`). Review the database diff before you commit it.
+- An upstream comment can hold `--`, which XML does not allow in a comment. `build_db.py` drops
+  each comment before it parses the file. A comment carries no data.
+- A field of `tools/chip_overrides.json` whose value the decode already gives changes nothing.
+  The generator prints a `REDUNDANT:` line for it. Remove that field, and the row when it has no
+  field left.
 
 ---
 
@@ -262,14 +265,10 @@ Old notes sometimes say "FM1608 0x40". That mixes decimal 40 and hex 0x28. The t
   `type`/`proto`/`pm_idx`/`flags`. No high-byte value is a guess.
 - **2516 and 2532 are NOT a decode gap.** They are real 24-pin UV-EPROMs that `infoic.xml` does not
   list at all. This is a different problem from a field that the generator cannot decode.
-- `tools/extra_chips.json` supplies them. The file uses the manufacturer as its key. It has one
-  record each for 2516 and 2532. Each record has a `source: "non-upstream-supplement"` marker and a datasheet
-  citation. These notes stay in `extra_chips.json`: the merge writes only the fact keys (§14).
+- `tools/extra_chips.json` supplies them, as full rows under the manufacturer (§14).
 - `build_db.py` merges `EXTRA_CHIPS_FILE` into `complete_db` in `main()`, **after** the
   `infoic.xml` decode loop and **before** the JSON write. The supplement records do not go through
   `classify()` or `resolve_pinout_key`. They arrive fully specified.
-- No write on real hardware proves the 2516 (`verification_note` in `extra_chips.json`). Its wire
-  values do not change.
 - 2532 uses the non-JEDEC `DIP24_2532` pinout (VPP = pin 21). This is different from `DIP24_2732`.
 
 ---
@@ -304,7 +303,7 @@ family default, not a value for each part.
 The front page says *"Fast programming: 0.1ms pulse"*. Raw `0x0064` read as 100 µs is exactly the
 typical value, in the unit of the datasheet.
 
-**The value is not per part.** The pinned `infoic.xml` has **675** `<ic>` entries with `proto_id`
+**The value is not per part.** The `infoic.xml` of `a8efaedc` has **675** `<ic>` entries with `proto_id`
 0x07 or 0x08, before the DIP filter. Of these, **462** (68.4%) have raw `pulse_delay=0x0064` (100).
 Two Fujitsu parts share that raw value but have different datasheet values:
 
@@ -354,10 +353,10 @@ default to `0`. The message is:
 chip with protocol {protocol_id:#04x} has unparseable pulse_delay {raw_hex!r} — refusing to default to 0 us
 ```
 
-No shipped row reaches this branch against the pinned `infoic.xml`. The only test of the branch is
+No shipped row reaches this branch. The only test of the branch is
 `tests/test_build_db_interpret_timing.py`, with synthetic input.
 
-Related entries in `tools/datasheet_overrides.json`: `FAIRCHILD/NM27C020`, `FUJITSU/MBM27128`,
+Related rows in `tools/chip_overrides.json`: `FAIRCHILD/NM27C020`, `FUJITSU/MBM27128`,
 `FUJITSU/MBM27C1000`, `FUJITSU/MBM27C1001`, `HITACHI/HN27C101G`, `HITACHI/HN27C4001G`,
 `NEC/UPD27128`, `NEC/UPD27256`, `NSC/NM27C020`, `PTC/PT28C020`.
 
@@ -406,7 +405,7 @@ indices and on 8 of 8 shared VPP indices.
 
 **A wrong citation, now removed.** `VCC_VOLTAGES` and the `_VCC_MARGIN_RAIL_MV` block below it
 carried the same marker, `[VERIFIED: upstream database.c#L130-L135 @ a8efaedc —
-tl866ii_vcc_voltages[]]`. At the pinned SHA, lines 130-135 are `tl866a_vpp_voltages[]` and the
+tl866ii_vcc_voltages[]]`. At `a8efaedc`, lines 130-135 are `tl866a_vpp_voltages[]` and the
 start of `tl866a_vcc_voltages[]`. `tl866ii_vcc_voltages[]` is at L154-L159, and
 `xg_vcc_voltages[]` is at L182-L190. Both copies named the wrong table and the wrong lines. Both are
 deleted. This section holds the correct provenance.
@@ -415,7 +414,7 @@ deleted. This section holds the correct provenance.
 
 Twelve rows have voltage word `0x64xx`: seven EXEL, three ST and two SGS-THOMSON 28C-class parts.
 With the completed table they decode to 1800 mV. A 1.8 V program rail is not credible for a 28C-class
-parallel EEPROM. Twelve explicit entries in `tools/datasheet_overrides.json` replace the value.
+parallel EEPROM. Twelve rows in `tools/chip_overrides.json` replace the value.
 Index `0x06` stays in the table.
 
 - Ten rows are 5 V parts and get `vdd_mv: 5000`. Seven of them cite a vendored datasheet that
@@ -426,15 +425,14 @@ Index `0x06` stays in the table.
 - `EXEL/XL2804A` also holds `vcc_mv` at 5000: its datasheet gives VCC 5 V ± 5 % (page 4), and
   the decoded 5500 is above that range. The other rows keep 5500. The `XL2816A` row also carries
   the `XLE28C16A` and `XLS28C16A` names, and the XL28C16A datasheet gives 5 V ± 10 %.
-- `EXEL/XLE2865A`, `EXEL/XLE28C64A` and `ST/M28LV64` are `UNSOURCED`. No datasheet for these
-  parts was found. `ST/M28LV64` is a low-voltage part, so its 5000 makes no claim about the part.
+- No datasheet was found for `EXEL/XLE2865A`, `EXEL/XLE28C64A` and `ST/M28LV64`. `ST/M28LV64` is a low-voltage part, so its 5000 makes no claim about the part.
 - The two `M28C64-xxW` rows (`ST`, `SGS-THOMSON`) are the 2.7-3.6 V variant of `48/M28C64.pdf`.
   Their entries give `vdd_mv: 3300`, the same value as their `vcc_mv`.
 
 **The VPP byte gives the same kind of value.** `W27E257` has VPP index `0x80`, which decodes to
 13500 mV. Its datasheet (`datasheets/W27E257.pdf`, Revision A3, page 7) gives a program voltage of
-11.75-12.25 V, and 14 V (VPE) only for erase. The `WINBOND/W27E257` entry in
-`tools/datasheet_overrides.json` holds the row at 12000 mV (henols/firestarter#23).
+11.75-12.25 V, and 14 V (VPE) only for erase. The `WINBOND/W27E257` row in
+`tools/chip_overrides.json` holds 12000 mV.
 
 Six `0x08` rows have the same kind of VPP value. Their datasheets are in
 `datasheets/Memory_Datasheets/47/`:
@@ -448,8 +446,8 @@ Six `0x08` rows have the same kind of VPP value. Their datasheets are in
   holds 12750 mV.
 
 **Nine 32-pin `0x08` rows.** The datasheets in `datasheets/Memory_Datasheets/47/` give a program
-VPP that the decoded rail index does not hold. One entry for each row in
-`tools/datasheet_overrides.json` holds the datasheet VPP (mV). The datasheet program VCC is given
+VPP that the decoded rail index does not hold. One row in
+`tools/chip_overrides.json` for each holds the datasheet VPP (mV). The datasheet program VCC is given
 for reference; only `WSI/WS27C010L` overrides it:
 
 | Row | VPP decoded → datasheet | Program VCC decoded, datasheet |
@@ -474,7 +472,7 @@ split, and it takes the lowest CY27H010 VPP (12.5-13 V gives 12500 mV).
 and `UPD27256`.
 
 - All five rows decode to vdd index `0x04`. `VCC_VOLTAGES` maps that index to 5500 mV.
-- `tools/datasheet_overrides.json` now holds each row at the datasheet value, 6000 mV.
+- `tools/chip_overrides.json` holds each row at the datasheet value, 6000 mV.
 - Two Hitachi rows also decode to index `0x04`. The `HN27C101G` datasheet gives 6.0 V ± 0.25 V
   (6000 mV), and the `HN27C4001` datasheet gives 6.25 V ± 0.25 V (6250 mV). Their entries hold
   those values.
@@ -511,8 +509,8 @@ more. The field records what the model can select, and it clamps there.
 **The edge case and the dead branch.** `xg_vpp_voltages[]` has two indices above `0xF0`:
 `0xF1` = 25000 and `0xF2` = 21000.
 
-- These are the same two values as the `is` values of the NMOS 2716/2732 entries in
-  `tools/datasheet_overrides.json`. Those entries cite the part datasheets, not this table.
+- These are the same two values as the NMOS 2716/2732 rows of `tools/chip_overrides.json`. Those
+  values come from the part datasheets, not from this table.
 - No filtered row has `0xF1` or `0xF2` today. A regeneration with the completed table gives the
   same database, byte for byte.
 - No test can reach either branch until upstream adds an `infoic.xml` row with one of these low
@@ -553,9 +551,9 @@ more row out, so the shipped database has 23 rows with `vdd_mv < vcc_mv`, all at
   PLD variants, which the `type in {1, 4}` filter excludes. The same bits mean different things in
   different part families. This is a second example of the result of this section.
 
-Sources: `tools/datasheet_overrides.json` entries `FUJITSU/MBM27128`, `FUJITSU/MBM27C1001`,
+Sources: `tools/chip_overrides.json` rows `FUJITSU/MBM27128`, `FUJITSU/MBM27C1001`,
 `FUJITSU/MBM27C4001`, `HITACHI/HN27C101G`, `HITACHI/HN27C4001G`, `NEC/UPD27128`, `NEC/UPD27256`
-and the twelve `0x06` entries.
+and the twelve `0x06` rows.
 `database.c#L125-L126`, `database.c#L161-L170`, `database.c#L182-L190` and `upstream constants header#L84-L85`,
 all @ a8efaedc.
 
@@ -943,10 +941,10 @@ from `INFOIC2PLUS`. A matching catalog row is not necessarily supported by Fires
 Do not use unverified bit correlations as programming rules. Check the manufacturer's datasheet
 for the specific part before changing its behavior.
 
-An entry in `tools/datasheet_overrides.json` can set `electrical.type` when the datasheet
-contradicts the `0x10` result. The entry can only change `EEPROM` to `UV-EPROM` or the reverse:
+A row in `tools/chip_overrides.json` can set `electrical.type` when the datasheet
+contradicts the `0x10` result. It can only change `EEPROM` to `UV-EPROM` or the reverse:
 `SRAM` and `Flash/EEPROM` select other build paths and other firmware handlers, and
-`build_db.py` refuses them. The algorithm does not change. One row has such an entry:
+`build_db.py` refuses them. The algorithm does not change. One row has such an override:
 `PTC/PT28C020` has `0x10` set, but its datasheet (`datasheets/Memory_Datasheets/47/PT28C020.pdf`)
 names it an OTP part. The database has no OTP type, so the row is `UV-EPROM`, the EPROM-family type
 without electrical erase.
@@ -959,12 +957,12 @@ AT28C64B has a 64-byte page and the catalog row has a 128-byte write buffer.
 Check the datasheet for the exact model; CAT28C64B has a 32-byte page.
 
 A promoted `0x0D` row does not get `page_size` from `infoic.xml`, so the firmware writes it with
-its 64-byte floor. A part with a smaller real page would wrap inside the page. A datasheet
-override in `tools/datasheet_overrides.json` can set `programming.page_size` (`"was": 0` means
-that none is delivered). Two rows have one: CAT28C64B (32 bytes, `datasheets/CAT28C64B.pdf`) and
+its 64-byte floor. A part with a smaller real page would wrap inside the page. A row in
+`tools/chip_overrides.json` can set `programming.page_size` (the decoded 0 means that none is
+delivered). Two rows have one: CAT28C64B (32 bytes, `datasheets/CAT28C64B.pdf`) and
 X2864AP (16 bytes, `datasheets/X2864A.pdf`, an extract of the Xicor 1985 Data Book). The other
 DIP28_28C64 rows with a raw page of 16 or 32 have no vendored datasheet and keep the floor. Add
-an override for one only when its datasheet is vendored (henols/firestarter#157).
+an override for one only from its datasheet.
 
 ### 13.3 Other fields
 
@@ -983,8 +981,16 @@ an override for one only when its datasheet is vendored (henols/firestarter#157)
 A database row holds only facts of the chip: `part_number`, `electrical`, `programming`,
 `pinout` and `nc_pins` (`FACT_KEYS` in `build_db.py`). The generator writes no status, no
 reason and no verification note, and it never changes a fact to express a policy (no
-`algorithm` of 0). A supplement row in `extra_chips.json` can carry its citation and notes; the
-merge drops every key that is not a fact key.
+`algorithm` of 0). A row of `extra_chips.json` holds only these keys, and the generator refuses any other key.
+
+The source files of `tools/` that change generated rows (`chip_overrides.json`,
+`command_cycles.json`, `margin_mode.json`) and `no_dip_names.json` have the same shape as
+`chip_database.json`: `{"MANUFACTURER": [row, ...]}`, manufacturers and part numbers sorted. A row
+holds the `part_number` and only the fields that it sets, with their new values. Its `part_number`
+is the `part_number` of the generated row, as `chip_database.json` gives it. In
+`chip_overrides.json`, a `part_number` that holds some, but not all, of the names of an upstream
+row is a row of its own, with the names in upstream order. A row of `no_dip_names.json` holds one
+name and no field. A row that matches no generated row stops the build.
 
 **The refusals come from the facts.** `resolve_chip` refuses a chip only when the shield cannot do
 the operation, and calculates each refusal from the row:
@@ -1017,11 +1023,9 @@ SMD bit, so the DIP filter of `build_db.py` keeps it. For some names the datashe
 lists the packages of the part, and none of them is DIP. The ZIF socket of the shield takes DIP
 parts only, so a row must not give such a name a DIP pinout.
 
-`tools/no_dip_names.json` lists these names. Each key is `MANUFACTURER/NAME`; each value has the
-`datasheet` (a path in `datasheets/`) and a `note` with the page and the packages that the sheet
-lists. The keys are sorted. `build_db.py` removes each listed name from the alias list of the row
+`tools/no_dip_names.json` lists these names, one row each (§14). `build_db.py` removes each listed name from the alias list of the row
 before it resolves the pinout. A row with no name left is not written, and the generator writes an
-`INFO:` line for it. A key that matches no row stops the build.
+`INFO:` line for it. A name that matches no row stops the build.
 
 The evidence rule: a name goes into the file only when its own datasheet
 lists the packages of the part. Each other name keeps the package that `infoic.xml` gives. A name that is dropped is not a fact of a row, so the row holds no
@@ -1043,10 +1047,10 @@ A10–A0 in a command cycle (Am29F040B, A29040) reads both 5555h and 555h as 555
 
 `infoic.xml` has no field that tells the two groups apart: A29002T and AS29F002T have the same
 protocol, variant (`0x7180`), flags and pin map. `tools/command_cycles.json` therefore gives the
-pair for each `MANUFACTURER/ALIAS`, with the datasheet and the page. The generator writes
+pair for each such row (§14). The generator writes
 `programming.unlock_addresses` `[1365, 682]` (555h, 2AAh) on the row. A row without the field uses
-5555h/2AAAh. The file accepts only that pair, and only on an algorithm `0x06` row. An entry that
-matches no row stops the generator.
+5555h/2AAAh. The file accepts only that pair, and only on an algorithm `0x06` row. A row that
+matches no generated row stops the generator.
 
 `convert_to_programmer` sets `FLAG_UNLOCK_555` (`0x800`) for a row with the field. The firmware
 then sends the 5555h and 2AAAh cycles of the `0x06` sequences at 555h and 2AAh. The program data

@@ -17,64 +17,53 @@ from tools import build_db
 _APP_ROOT = Path(__file__).resolve().parent.parent
 _SHIPPED = _APP_ROOT / "tools" / "no_dip_names.json"
 _DB_FILE = _APP_ROOT / "firestarter" / "data" / "chip_database.json"
-_SHEET = "datasheets/Memory_Datasheets/48/TMS28F020.pdf"
-
-
-def _entry(**changes):
-    entry = {"datasheet": _SHEET, "note": "p.1: PLCC and TSOP only."}
-    entry.update(changes)
-    return entry
 
 
 def _write(tmp_path, data):
-    tools_dir = tmp_path / "tools"
-    tools_dir.mkdir(exist_ok=True)
-    path = tools_dir / "no_dip_names.json"
+    path = tmp_path / "no_dip_names.json"
     path.write_text(json.dumps(data))
     return str(path)
 
 
 class TestLoader:
-    def test_absent_file_returns_empty_mapping(self, tmp_path):
-        assert build_db.load_no_dip_names(str(tmp_path / "none.json")) == {}
+    def test_absent_file_raises(self, tmp_path):
+        with pytest.raises(FileNotFoundError):
+            build_db.load_no_dip_names(str(tmp_path / "none.json"))
 
     def test_valid_file_loads(self, tmp_path):
-        data = {"A/X1": _entry(), "B/X2": _entry()}
-        assert build_db.load_no_dip_names(_write(tmp_path, data)) == data
+        data = {
+            "A": [{"part_number": "X1"}, {"part_number": "X2"}],
+            "B": [{"part_number": "X2"}],
+        }
+        assert set(build_db.load_no_dip_names(_write(tmp_path, data))) == {
+            ("A", "X1"),
+            ("A", "X2"),
+            ("B", "X2"),
+        }
 
     @pytest.mark.parametrize(
         "data",
         [
             ["A/X1"],
-            {"B/X2": _entry(), "A/X1": _entry()},
-            {"X1": _entry()},
-            {"A/B/X1": _entry()},
-            {"A/": _entry()},
-            {"A/X1": _entry(datasheet="UNSOURCED")},
-            {"A/X1": _entry(datasheet="none.pdf")},
-            {"A/X1": _entry(datasheet="/" + _SHEET)},
-            {"A/X1": _entry(datasheet="datasheets")},
-            {"A/X1": _entry(note="")},
-            {"A/X1": _entry(note="  ")},
-            {"A/X1": _entry(extra=1)},
-            {"A/X1": {"datasheet": _SHEET}},
-            {"A/X1": "PLCC"},
+            {"B": [{"part_number": "X2"}], "A": [{"part_number": "X1"}]},
+            {"A": [{"part_number": "X2"}, {"part_number": "X1"}]},
+            {"A": []},
+            {"A": [{"part_number": ""}]},
+            {"A": [{"part_number": "X1,X2"}]},
+            {"A": [{"part_number": "X1", "note": "PLCC only"}]},
+            {"A": [{"part_number": "X1", "electrical": {"vpp_mv": 1}}]},
+            {"A": ["X1"]},
         ],
         ids=[
             "not-object",
-            "unsorted",
-            "no-manufacturer",
-            "two-slashes",
+            "unsorted-manufacturers",
+            "unsorted-names",
+            "no-rows",
             "empty-name",
-            "unsourced",
-            "no-directory",
-            "absolute-sheet",
-            "sheet-is-directory",
-            "empty-note",
-            "blank-note",
+            "two-names",
             "extra-key",
-            "no-note",
-            "entry-not-object",
+            "a-field",
+            "row-not-object",
         ],
     )
     def test_malformed_file_raises(self, tmp_path, data):
@@ -83,7 +72,10 @@ class TestLoader:
 
 
 class TestDrop:
-    ENTRIES = {"TI/TMS28F010B": _entry(), "TI/TMS28F020": _entry()}
+    ENTRIES = {
+        ("TI", "TMS28F010B"): {"part_number": "TMS28F010B"},
+        ("TI", "TMS28F020"): {"part_number": "TMS28F020"},
+    }
 
     def test_drops_only_the_listed_name_and_keeps_order(self):
         consumed = set()
@@ -91,7 +83,7 @@ class TestDrop:
             self.ENTRIES, "TI", ["TMS28F010", "TMS28F010A", "TMS28F010B"], consumed
         )
         assert kept == ["TMS28F010", "TMS28F010A"]
-        assert consumed == {"TI/TMS28F010B"}
+        assert consumed == {("TI", "TMS28F010B")}
 
     def test_same_name_of_another_manufacturer_is_kept(self):
         consumed = set()
@@ -107,17 +99,17 @@ class TestDrop:
             build_db.drop_no_dip_names(self.ENTRIES, "TI", ["TMS28F020"], consumed)
             == []
         )
-        assert consumed == {"TI/TMS28F020"}
+        assert consumed == {("TI", "TMS28F020")}
 
     def test_dead_key_raises(self):
         consumed = set()
         build_db.drop_no_dip_names(self.ENTRIES, "TI", ["TMS28F020"], consumed)
         with pytest.raises(ValueError, match="TMS28F010B"):
-            build_db.check_all_override_keys_consumed(self.ENTRIES, consumed)
+            build_db.check_all_rows_used(self.ENTRIES, consumed, "no_dip_names.json")
 
     def test_all_keys_consumed_does_not_raise(self):
         consumed = set(self.ENTRIES)
-        build_db.check_all_override_keys_consumed(self.ENTRIES, consumed)
+        build_db.check_all_rows_used(self.ENTRIES, consumed, "no_dip_names.json")
 
 
 def test_no_name_of_the_shipped_file_is_in_the_database():
@@ -125,7 +117,7 @@ def test_no_name_of_the_shipped_file_is_in_the_database():
     assert entries
     rows = json.loads(_DB_FILE.read_text())
     names = {
-        f"{mfg}/{name.strip()}"
+        (mfg, name.strip())
         for mfg, chips in rows.items()
         for chip in chips
         for name in chip["part_number"].split(",")

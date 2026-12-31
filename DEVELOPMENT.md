@@ -40,12 +40,20 @@ before you trust them.
 python tools/build_db.py
 ```
 
-`tools/build_db.py` downloads the latest chip catalog (`infoic.xml`, upstream master) and writes the
-database. To add a chip that `infoic.xml` does not have, edit `tools/extra_chips.json`. To correct
-a generated value, add an entry with a datasheet citation to `tools/datasheet_overrides.json`.
-For a protocol `0x06` chip whose datasheet gives the command cycles at 555h/2AAh, add an entry to
-`tools/command_cycles.json`.
-Commit the regenerated database together with the change.
+`tools/build_db.py` downloads the latest chip catalog (`infoic.xml`, the upstream default branch)
+and writes the database. The files in `tools/` that add to it have the shape of
+`chip_database.json`: `{"MANUFACTURER": [row, ...]}`, sorted, and a row holds the `part_number` of
+the generated row and only the fields it sets:
+
+- `tools/extra_chips.json`: full rows of chips that `infoic.xml` does not have.
+- `tools/chip_overrides.json`: the corrected value of a generated field.
+- `tools/command_cycles.json`: `programming.unlock_addresses` of a protocol `0x06` chip that takes
+  its command cycles at 555h/2AAh.
+- `tools/margin_mode.json`: `programming.margin_mode` of a protocol `0x07`/`0x08` chip.
+- `tools/no_dip_names.json`: names that have no DIP package.
+
+When the generator prints a `REDUNDANT:` line, the decode now gives that override value: remove it
+from `tools/chip_overrides.json`. Commit the regenerated database together with the change.
 
 [tools/DECODE-NOTES.md](tools/DECODE-NOTES.md) tells you how the generator decodes each field.
 
@@ -55,7 +63,7 @@ Do not edit these files. Change the source, run the generator, and commit the re
 
 | File | Source | Generator |
 |---|---|---|
-| `firestarter/data/chip_database.json` | `infoic.xml`, `tools/extra_chips.json`, `tools/datasheet_overrides.json`, `firestarter/data/pinouts.json` | `python tools/build_db.py` |
+| `firestarter/data/chip_database.json` | `infoic.xml`, `firestarter/data/pinouts.json` and the JSON files of `tools/` | `python tools/build_db.py` |
 | `firestarter/messages.py` | `tools/catalog/messages.toml` in the meta repository | `tools/catalog/sync_to_subrepos.sh` in the meta repository |
 | `firestarter/command_frame.py`, `tests/golden/command_vectors.json` | `tools/protocol/command_frame.toml` in the meta repository | `tools/protocol/sync_to_subrepos.sh` in the meta repository |
 | `firestarter/eprom_rows.py` | `tools/protocol/eprom_rows.toml` in the meta repository | `tools/protocol/sync_to_subrepos.sh` in the meta repository |

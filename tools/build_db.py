@@ -18,21 +18,17 @@ from firestarter.vpp_display import shows_programming_vpp  # noqa: E402
 
 # 1. CONFIGURATION
 # ==========================================
-# The catalog is pinned to upstream revision a8efaedc, so the build is
-# reproducible. The [VERIFIED: ... @ a8efaedc] markers record the revision
-# against which the decode was last checked (see tools/DECODE-NOTES.md §0).
-CHIP_CATALOG_URL = (
-    "https://gitlab.com/DavidGriffith/minipro/-/raw/a8efaedc/infoic.xml"
-)
+# The latest catalog of the upstream default branch. The [VERIFIED: ... @
+# a8efaedc] markers give the revision against which the decode was checked
+# (see tools/DECODE-NOTES.md §0).
+CHIP_CATALOG_URL = "https://gitlab.com/DavidGriffith/minipro/-/raw/HEAD/infoic.xml"
 _DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "firestarter", "data")
 OUTPUT_FILE = os.path.join(_DATA_DIR, "chip_database.json")
 PINOUT_FILE = os.path.join(_DATA_DIR, "pinouts.json")
 # Curated non-upstream chip supplement, merged post-decode (see
 # the EXTRA_CHIPS block in main()). Physically-real chips absent from infoic.xml.
 EXTRA_CHIPS_FILE = os.path.join(os.path.dirname(__file__), "extra_chips.json")
-DATASHEET_OVERRIDES_FILE = os.path.join(
-    os.path.dirname(__file__), "datasheet_overrides.json"
-)
+CHIP_OVERRIDES_FILE = os.path.join(os.path.dirname(__file__), "chip_overrides.json")
 # Names that infoic.xml files as the DIP package, but whose own datasheet
 # lists its packages and none of them is DIP (see DECODE-NOTES.md §15).
 NO_DIP_NAMES_FILE = os.path.join(os.path.dirname(__file__), "no_dip_names.json")
@@ -659,278 +655,200 @@ _OVERRIDABLE_DECODED_FIELDS = (
 _OVERRIDABLE_TYPES = ("EEPROM", "UV-EPROM")
 
 
-def _is_datasheet_citation(value):
-    """A citation is text: the PDF files are not in this repository."""
-    return (
-        isinstance(value, str)
-        and re.fullmatch(r"datasheets/[\w./+-]+\.pdf", value, re.IGNORECASE)
-        is not None
-        and ".." not in value
-    )
+_ROW_SECTIONS = ("electrical", "programming")
 
 
-def _validate_datasheet_overrides_shape(path, data):
-    if not isinstance(data, dict):
-        raise ValueError(
-            f"{path}: top-level JSON value is {type(data).__name__}, not "
-            f"an object — refusing to load a malformed override file"
-        )
-    keys = list(data)
-    sorted_keys = sorted(keys)
-    for i, (found, expected) in enumerate(zip(keys, sorted_keys)):
-        if found != expected:
-            raise ValueError(
-                f"{path}: top-level key {found!r} at position {i} breaks "
-                f"ascending order — expected {expected!r} there — refusing "
-                f"to load an unsorted override file"
-            )
-    for entry_key, entry in data.items():
-        if not isinstance(entry, dict):
-            raise ValueError(
-                f"{entry_key}: override entry is {type(entry).__name__}, "
-                f"not an object — refusing to load a malformed override "
-                f"entry"
-            )
-        for required_key in ("datasheet", "fields"):
-            if required_key not in entry:
-                raise ValueError(
-                    f"{entry_key}: override entry is missing required key "
-                    f"{required_key!r} — refusing to load an incomplete "
-                    f"override entry"
-                )
-        fields = entry["fields"]
-        if not isinstance(fields, dict) or not fields:
-            raise ValueError(
-                f"{entry_key}: fields map {fields!r} is empty or not an "
-                f"object — refusing to load an override entry with "
-                f"nothing to apply"
-            )
-        for field_path, pair in fields.items():
-            if not isinstance(pair, dict) or set(pair) != {"was", "is"}:
-                raise ValueError(
-                    f"{entry_key}: field {field_path!r} value {pair!r} is "
-                    f"not a {{'was', 'is'}} pair — refusing to load a "
-                    f"malformed field entry"
-                )
-        if "split" in entry:
-            split = entry["split"]
-            if (
-                not isinstance(split, list)
-                or not split
-                or not all(isinstance(a, str) and a for a in split)
-                or split != sorted(set(split))
-            ):
-                raise ValueError(
-                    f"{entry_key}: split {split!r} is not a non-empty, "
-                    f"sorted list of unique alias names — refusing to load a "
-                    f"malformed split"
-                )
-            if not any(entry_key.endswith(f"/{a}") for a in split):
-                raise ValueError(
-                    f"{entry_key}: split {split!r} does not hold the entry's "
-                    f"own alias — refusing to split off a row that the "
-                    f"entry's fields do not reach"
-                )
-        datasheet = entry["datasheet"]
-        is_unsourced = datasheet == "UNSOURCED"
-        is_valid_path = _is_datasheet_citation(datasheet)
-        if not is_unsourced and not is_valid_path:
-            raise ValueError(
-                f"{entry_key}: datasheet {datasheet!r} is neither a "
-                f"datasheets/<file>.pdf path nor the exact token "
-                f"'UNSOURCED' — refusing to load an unverifiable citation"
-            )
-        if is_unsourced and not entry.get("note"):
-            raise ValueError(
-                f"{entry_key}: datasheet is 'UNSOURCED' but note is "
-                f"{entry.get('note')!r} — refusing to load an unsourced "
-                f"entry with no explanation"
-            )
+def _row_label(key):
+    mfg_name, part_number = key
+    return f"{mfg_name}/{part_number}"
 
 
-def load_datasheet_overrides(path):
-    if not os.path.exists(path):
-        return {}
+def load_rows(path, fields):
+    """Load a file of partial chip rows, {MANUFACTURER: [row, ...]}.
+
+    A row has the shape of a chip_database.json row: a part_number and the
+    sections it sets. ``fields`` maps each section to the field names it may
+    hold; an empty mapping allows a part_number only. Returns
+    {(MANUFACTURER, part_number): row}.
+    """
     with open(path) as f:
         data = json.load(f)
-    _validate_datasheet_overrides_shape(path, data)
-    return data
-
-
-def check_all_override_keys_consumed(overrides, consumed_keys):
-    unmatched = sorted(set(overrides) - set(consumed_keys))
-    if unmatched:
-        raise ValueError(
-            f"{unmatched!r} matched no row's MANUFACTURER/ALIAS in the "
-            f"decoded database — refusing to write {OUTPUT_FILE} with a "
-            f"dead override entry"
-        )
-
-
-def _validate_no_dip_names_shape(path, data):
+    name = os.path.basename(path)
     if not isinstance(data, dict):
+        raise ValueError(f"{name}: the top level is not an object")
+    if list(data) != sorted(data):
+        raise ValueError(f"{name}: the manufacturers are not in ascending order")
+    rows = {}
+    for mfg_name, entries in data.items():
+        if not mfg_name or not isinstance(entries, list) or not entries:
+            raise ValueError(
+                f"{name}: {mfg_name!r} does not hold a non-empty list of rows"
+            )
+        part_numbers = []
+        for entry in entries:
+            if not isinstance(entry, dict):
+                raise ValueError(f"{name}: {mfg_name}: row {entry!r} is not an object")
+            part_number = entry.get("part_number")
+            aliases = part_number.split(",") if isinstance(part_number, str) else []
+            if not aliases or not all(aliases) or len(set(aliases)) != len(aliases):
+                raise ValueError(
+                    f"{name}: {mfg_name}: part_number {part_number!r} is not a "
+                    f"comma-separated list of unique names"
+                )
+            label = f"{name}: {mfg_name}/{part_number}"
+            sections = set(entry) - {"part_number"}
+            unknown = sections - set(fields)
+            if unknown:
+                raise ValueError(f"{label}: unknown keys {sorted(unknown)!r}")
+            if fields and not sections:
+                raise ValueError(f"{label}: the row sets no field")
+            for section in sorted(sections):
+                values = entry[section]
+                if not isinstance(values, dict) or not values:
+                    raise ValueError(f"{label}: {section} is not a non-empty object")
+                unknown = set(values) - set(fields[section])
+                if unknown:
+                    raise ValueError(
+                        f"{label}: {section} has unknown fields {sorted(unknown)!r}"
+                    )
+            part_numbers.append(part_number)
+            rows[(mfg_name, part_number)] = entry
+        if part_numbers != sorted(set(part_numbers)):
+            raise ValueError(
+                f"{name}: {mfg_name}: the part numbers are not unique and in "
+                f"ascending order"
+            )
+    return rows
+
+
+def check_all_rows_used(rows, used, path):
+    unused = sorted(_row_label(key) for key in set(rows) - set(used))
+    if unused:
         raise ValueError(
-            f"{path}: top-level JSON value is {type(data).__name__}, not an "
-            f"object — refusing to load a malformed no-DIP name file"
+            f"{os.path.basename(path)}: {unused!r} matched no generated row — "
+            f"refusing to write {OUTPUT_FILE}"
         )
-    keys = list(data)
-    if keys != sorted(keys):
-        raise ValueError(
-            f"{path}: top-level keys {keys!r} are not in ascending order — "
-            f"refusing to load an unsorted no-DIP name file"
-        )
-    for entry_key, entry in data.items():
-        if entry_key.count("/") != 1 or not all(entry_key.split("/")):
-            raise ValueError(
-                f"{entry_key!r}: key is not MANUFACTURER/NAME — refusing to "
-                f"load a no-DIP entry that matches no row"
-            )
-        if not isinstance(entry, dict) or set(entry) != {"datasheet", "note"}:
-            raise ValueError(
-                f"{entry_key}: entry {entry!r} does not have exactly the keys "
-                f"'datasheet' and 'note' — refusing to load a malformed "
-                f"no-DIP entry"
-            )
-        datasheet = entry["datasheet"]
-        if not _is_datasheet_citation(datasheet):
-            raise ValueError(
-                f"{entry_key}: datasheet {datasheet!r} is not a "
-                f"datasheets/<file>.pdf path — a name is dropped only on a "
-                f"datasheet citation"
-            )
-        note = entry["note"]
-        if not isinstance(note, str) or not note.strip():
-            raise ValueError(
-                f"{entry_key}: note {note!r} is empty — refusing to load a "
-                f"no-DIP entry that does not give the packages of the sheet"
-            )
+
+
+def load_chip_overrides(path):
+    fields = {}
+    for field_path in _OVERRIDABLE_DECODED_FIELDS:
+        section, field = field_path.split(".")
+        fields.setdefault(section, []).append(field)
+    return load_rows(path, fields)
 
 
 def load_no_dip_names(path):
-    if not os.path.exists(path):
-        return {}
-    with open(path) as f:
-        data = json.load(f)
-    _validate_no_dip_names_shape(path, data)
-    return data
+    rows = load_rows(path, {})
+    for key in rows:
+        if "," in key[1]:
+            raise ValueError(
+                f"{os.path.basename(path)}: {_row_label(key)}: give one name per row"
+            )
+    return rows
 
 
-def drop_no_dip_names(entries, mfg_name, names, consumed_keys):
+def drop_no_dip_names(rows, mfg_name, names, used):
     kept = []
     for alias in names:
-        entry_key = f"{mfg_name}/{alias}"
-        if entry_key in entries:
-            consumed_keys.add(entry_key)
+        key = (mfg_name, alias)
+        if key in rows:
+            used.add(key)
         else:
             kept.append(alias)
     return kept
 
 
 def alias_partitions(overrides, mfg_name, aliases):
-    """Split one upstream row's aliases into the rows that the generator emits.
+    """Split one upstream row's names into the rows that the generator emits.
 
-    An override entry with a ``split`` list takes those aliases out of the
-    upstream row into a row of their own, so that names which one infoic
-    record shares can carry different datasheet values. The remaining aliases
-    come first, in upstream order; then each split row, in upstream order.
+    An override row whose part_number holds some, but not all, of the names of
+    the upstream row is a row of its own. The other names stay together and
+    come first; then each split row, in upstream order.
     """
+    names = set(aliases)
     splits = []
-    for alias in aliases:
-        entry = overrides.get(f"{mfg_name}/{alias}")
-        if entry is None or "split" not in entry:
+    for mfg, part_number in overrides:
+        part = part_number.split(",")
+        if mfg != mfg_name or not set(part) < names:
             continue
-        part = entry["split"]
-        missing = [a for a in part if a not in aliases]
-        if missing:
+        if [a for a in aliases if a in part] != part:
             raise ValueError(
-                f"{mfg_name}/{alias}: split names {missing!r}, which the "
-                f"upstream row {aliases!r} does not hold — refusing to emit "
-                f"a row for an unknown alias"
+                f"{mfg_name}/{part_number}: the names are not in the order of "
+                f"the upstream row {','.join(aliases)}"
             )
-        if part not in splits:
-            splits.append(part)
+        splits.append(part)
+    splits.sort(key=lambda part: aliases.index(part[0]))
     taken = [a for part in splits for a in part]
     if len(taken) != len(set(taken)):
         raise ValueError(
-            f"{mfg_name}: split lists {splits!r} share an alias — refusing to "
-            f"emit one alias in two rows"
+            f"{mfg_name}: the override rows {[','.join(p) for p in splits]!r} "
+            f"share a name — refusing to emit one name in two rows"
         )
     rest = [a for a in aliases if a not in taken]
-    if splits and not rest:
-        raise ValueError(
-            f"{mfg_name}: split lists {splits!r} take every alias of the "
-            f"upstream row {aliases!r} — the override fields alone change "
-            f"the whole row"
-        )
-    return [rest] + [[a for a in aliases if a in part] for part in splits]
+    return ([rest] if rest else []) + splits
 
 
-def apply_datasheet_override(
-    overrides, mfg_name, alias_set, decoded, consumed_keys=None
-):
-    if consumed_keys is None:
-        consumed_keys = set()
-    written_by = {}
-    for alias in sorted(alias_set):
-        entry_key = f"{mfg_name}/{alias}"
-        entry = overrides.get(entry_key)
-        if entry is None:
-            continue
-        consumed_keys.add(entry_key)
-        for field_path, pair in entry.get("fields", {}).items():
+def apply_override(overrides, mfg_name, part_names, decoded, used, redundant):
+    """Write the fields of the override row of a generated row into its decoded view.
+
+    A field whose value the decode already gives changes nothing. It goes into
+    ``redundant`` as (row key, field path, value), so that it can be removed.
+    """
+    key = (mfg_name, ",".join(part_names))
+    row = overrides.get(key)
+    if row is None:
+        return decoded
+    used.add(key)
+    label = _row_label(key)
+    for section in _ROW_SECTIONS:
+        for field, value in row.get(section, {}).items():
+            field_path = f"{section}.{field}"
             if field_path not in decoded:
                 raise ValueError(
-                    f"{entry_key}: override names field path {field_path!r}, "
-                    f"which is not one of the overridable decoded fields "
-                    f"{list(_OVERRIDABLE_DECODED_FIELDS)!r} — refusing to "
-                    f"apply an unknown field path"
+                    f"{label}: {field_path!r} is not one of the overridable "
+                    f"fields {list(_OVERRIDABLE_DECODED_FIELDS)!r}"
                 )
-            if field_path in written_by:
-                raise ValueError(
-                    f"{written_by[field_path]!r} and {entry_key!r} both "
-                    f"target {field_path!r} on the same row — refusing to "
-                    f"apply two overrides to one field"
-                )
-            was = pair["was"]
-            is_ = pair["is"]
             live = decoded[field_path]
-            if type(was) is not type(live):
+            if type(value) is not type(live):
                 raise ValueError(
-                    f"{entry_key}: {field_path!r} recorded prior {was!r} "
-                    f"({type(was).__name__}) does not match the live "
-                    f"decode's type {type(live).__name__} ({live!r}) — "
-                    f"refusing to coerce"
+                    f"{label}: {field_path!r} value {value!r} "
+                    f"({type(value).__name__}) does not have the type of the "
+                    f"decoded value {live!r} ({type(live).__name__}) — refusing "
+                    f"to coerce"
                 )
-            if type(is_) is not type(live):
-                raise ValueError(
-                    f"{entry_key}: {field_path!r} override value {is_!r} "
-                    f"({type(is_).__name__}) does not match the live "
-                    f"decode's type {type(live).__name__} ({live!r}) — "
-                    f"refusing to coerce"
-                )
-            if was != live:
-                raise ValueError(
-                    f"{entry_key}: recorded prior {was!r} for {field_path!r} "
-                    f"does not match the live decode {live!r} — refusing to "
-                    f"apply a stale override"
-                )
-            if was == is_:
-                raise ValueError(
-                    f"{entry_key}: {field_path!r} override value {is_!r} "
-                    f"equals the recorded prior {was!r} — refusing a no-op "
-                    f"override"
-                )
+            if value == live:
+                redundant.append((key, field_path, value))
+                continue
             if field_path == "electrical.type" and not (
-                was in _OVERRIDABLE_TYPES and is_ in _OVERRIDABLE_TYPES
+                live in _OVERRIDABLE_TYPES and value in _OVERRIDABLE_TYPES
             ):
                 raise ValueError(
-                    f"{entry_key}: 'electrical.type' override {was!r} -> "
-                    f"{is_!r} is not between {list(_OVERRIDABLE_TYPES)!r} — "
-                    f"refusing to move a row to another build path"
+                    f"{label}: 'electrical.type' {live!r} -> {value!r} is not "
+                    f"between {list(_OVERRIDABLE_TYPES)!r} — refusing to move a "
+                    f"row to another build path"
                 )
-            decoded[field_path] = is_
-            written_by[field_path] = entry_key
+            decoded[field_path] = value
     return decoded
+
+
+def check_split_or_matched(split_keys, matched_keys):
+    both = sorted(_row_label(key) for key in split_keys & matched_keys)
+    if both:
+        raise ValueError(
+            f"{os.path.basename(CHIP_OVERRIDES_FILE)}: {both!r} name a whole "
+            f"upstream row and also part of another — refusing to choose one"
+        )
+
+
+def report_redundant_overrides(redundant):
+    """Print each override field that the decode already gives."""
+    for key, field_path, value in sorted(set(redundant)):
+        print(
+            f"REDUNDANT: {_row_label(key)}: {field_path} {value!r} is the decoded "
+            f"value. Remove it from {os.path.basename(CHIP_OVERRIDES_FILE)}.",
+            file=sys.stderr,
+        )
 
 
 # The only command-cycle address pair that the firmware sends besides the
@@ -939,170 +857,75 @@ UNLOCK_555_ADDRESSES = [0x555, 0x2AA]
 COMMAND_CYCLES_PROTOCOL = 0x06
 
 
-def _validate_command_cycles_shape(path, data):
-    if not isinstance(data, dict):
-        raise ValueError(
-            f"{path}: top-level JSON value is {type(data).__name__}, not "
-            f"an object — refusing to load a malformed command-cycle file"
-        )
-    keys = list(data)
-    for i, (found, expected) in enumerate(zip(keys, sorted(keys))):
-        if found != expected:
-            raise ValueError(
-                f"{path}: top-level key {found!r} at position {i} breaks "
-                f"ascending order — expected {expected!r} there — refusing "
-                f"to load an unsorted command-cycle file"
-            )
-    for entry_key, entry in data.items():
-        if not isinstance(entry, dict) or set(entry) != {
-            "datasheet",
-            "page",
-            "unlock_addresses",
-        }:
-            raise ValueError(
-                f"{entry_key}: entry {entry!r} does not have exactly the keys "
-                f"'datasheet', 'page' and 'unlock_addresses' — refusing to "
-                f"load a malformed command-cycle entry"
-            )
-        datasheet = entry["datasheet"]
-        if not _is_datasheet_citation(datasheet):
-            raise ValueError(
-                f"{entry_key}: datasheet {datasheet!r} is not a "
-                f"datasheets/<file>.pdf path — refusing to load an "
-                f"unverifiable citation"
-            )
-        page = entry["page"]
-        if type(page) is not int or page < 1:
-            raise ValueError(
-                f"{entry_key}: page {page!r} is not a positive integer — "
-                f"refusing to load an entry without a datasheet page"
-            )
-        if entry["unlock_addresses"] != UNLOCK_555_ADDRESSES or any(
-            type(a) is not int for a in entry["unlock_addresses"]
-        ):
-            raise ValueError(
-                f"{entry_key}: unlock_addresses {entry['unlock_addresses']!r} "
-                f"is not {UNLOCK_555_ADDRESSES!r}, the only pair the firmware "
-                f"can send besides its default — refusing to load it"
-            )
-
-
 def load_command_cycles(path):
-    with open(path) as f:
-        data = json.load(f)
-    _validate_command_cycles_shape(path, data)
-    return data
+    rows = load_rows(path, {"programming": ["unlock_addresses"]})
+    for key, row in rows.items():
+        value = row["programming"]["unlock_addresses"]
+        if value != UNLOCK_555_ADDRESSES or any(type(a) is not int for a in value):
+            raise ValueError(
+                f"{os.path.basename(path)}: {_row_label(key)}: unlock_addresses "
+                f"{value!r} is not {UNLOCK_555_ADDRESSES!r}, the only pair the "
+                f"firmware can send besides its default"
+            )
+    return rows
 
 
-def apply_command_cycles(cycles, mfg_name, alias_set, programming, consumed_keys):
-    """Set programming.unlock_addresses on a row that a command-cycle entry names.
+def apply_command_cycles(cycles, mfg_name, part_names, programming, used):
+    """Set programming.unlock_addresses on a row that a command-cycle row names.
 
     A row that no entry names gets no field: the firmware then sends the
     protocol default 5555h/2AAAh.
     """
-    for alias in sorted(alias_set):
-        entry_key = f"{mfg_name}/{alias}"
-        entry = cycles.get(entry_key)
-        if entry is None:
-            continue
-        if programming["algorithm"] != COMMAND_CYCLES_PROTOCOL:
-            raise ValueError(
-                f"{entry_key}: row has algorithm {programming['algorithm']:#04x}, "
-                f"but command-cycle addresses apply to protocol "
-                f"{COMMAND_CYCLES_PROTOCOL:#04x} only — refusing to apply it"
-            )
-        consumed_keys.add(entry_key)
-        programming["unlock_addresses"] = list(entry["unlock_addresses"])
-
-
-def check_all_command_cycle_keys_consumed(cycles, consumed_keys):
-    unmatched = sorted(set(cycles) - set(consumed_keys))
-    if unmatched:
+    key = (mfg_name, ",".join(part_names))
+    row = cycles.get(key)
+    if row is None:
+        return
+    if programming["algorithm"] != COMMAND_CYCLES_PROTOCOL:
         raise ValueError(
-            f"{unmatched!r} matched no row's MANUFACTURER/ALIAS in the "
-            f"decoded database — refusing to write {OUTPUT_FILE} with a "
-            f"dead command-cycle entry"
+            f"{_row_label(key)}: row has algorithm {programming['algorithm']:#04x}, "
+            f"but command-cycle addresses apply to protocol "
+            f"{COMMAND_CYCLES_PROTOCOL:#04x} only — refusing to apply it"
         )
+    used.add(key)
+    programming["unlock_addresses"] = list(row["programming"]["unlock_addresses"])
 
 
 # Protocols whose write path sets and resets MARGIN MODE (FLAG_MARGIN_MODE).
 MARGIN_MODE_PROTOCOLS = (0x07, 0x08)
 
 
-def _validate_margin_mode_shape(path, data):
-    if not isinstance(data, dict):
-        raise ValueError(
-            f"{path}: top-level JSON value is {type(data).__name__}, not "
-            f"an object — refusing to load a malformed MARGIN MODE file"
-        )
-    keys = list(data)
-    for i, (found, expected) in enumerate(zip(keys, sorted(keys))):
-        if found != expected:
-            raise ValueError(
-                f"{path}: top-level key {found!r} at position {i} breaks "
-                f"ascending order — expected {expected!r} there — refusing "
-                f"to load an unsorted MARGIN MODE file"
-            )
-    for entry_key, entry in data.items():
-        if not isinstance(entry, dict) or set(entry) != {"datasheet", "page"}:
-            raise ValueError(
-                f"{entry_key}: entry {entry!r} does not have exactly the keys "
-                f"'datasheet' and 'page' — refusing to load a malformed "
-                f"MARGIN MODE entry"
-            )
-        if not _is_datasheet_citation(entry["datasheet"]):
-            raise ValueError(
-                f"{entry_key}: datasheet {entry['datasheet']!r} is not a "
-                f"datasheets/<file>.pdf path — refusing to load an "
-                f"unverifiable citation"
-            )
-        page = entry["page"]
-        if type(page) is not int or page < 1:
-            raise ValueError(
-                f"{entry_key}: page {page!r} is not a positive integer — "
-                f"refusing to load an entry without a datasheet page"
-            )
-
-
 def load_margin_mode(path):
-    with open(path) as f:
-        data = json.load(f)
-    _validate_margin_mode_shape(path, data)
-    return data
-
-
-def apply_margin_mode(entries, mfg_name, alias_set, programming, consumed_keys):
-    """Set programming.margin_mode on a row that a MARGIN MODE entry names.
-
-    The datasheet programming flow of such a part sets MARGIN MODE before the
-    first program pulse and resets it after the last.
-    """
-    for alias in sorted(alias_set):
-        entry_key = f"{mfg_name}/{alias}"
-        if entry_key not in entries:
-            continue
-        if programming["algorithm"] not in MARGIN_MODE_PROTOCOLS:
+    rows = load_rows(path, {"programming": ["margin_mode"]})
+    for key, row in rows.items():
+        if row["programming"]["margin_mode"] is not True:
             raise ValueError(
-                f"{entry_key}: row has algorithm {programming['algorithm']:#04x}, "
-                f"but MARGIN MODE applies to protocols 0x07 and 0x08 only — "
-                f"refusing to apply it"
+                f"{os.path.basename(path)}: {_row_label(key)}: margin_mode is "
+                f"not true"
             )
-        consumed_keys.add(entry_key)
-        programming["margin_mode"] = True
+    return rows
 
 
-def check_all_margin_mode_keys_consumed(entries, consumed_keys):
-    unmatched = sorted(set(entries) - set(consumed_keys))
-    if unmatched:
+def apply_margin_mode(entries, mfg_name, part_names, programming, used):
+    """Set programming.margin_mode on a row that a MARGIN MODE row names.
+
+    The programming flow of such a part sets MARGIN MODE before the first
+    program pulse and resets it after the last.
+    """
+    key = (mfg_name, ",".join(part_names))
+    if key not in entries:
+        return
+    if programming["algorithm"] not in MARGIN_MODE_PROTOCOLS:
         raise ValueError(
-            f"{unmatched!r} matched no row's MANUFACTURER/ALIAS in the "
-            f"decoded database — refusing to write {OUTPUT_FILE} with a "
-            f"dead MARGIN MODE entry"
+            f"{_row_label(key)}: row has algorithm {programming['algorithm']:#04x}, "
+            f"but MARGIN MODE applies to protocols 0x07 and 0x08 only — "
+            f"refusing to apply it"
         )
+    used.add(key)
+    programming["margin_mode"] = True
 
 
 def main():
-    print("Downloading latest chip catalog (infoic.xml)...")
+    print(f"Downloading the chip catalog: {CHIP_CATALOG_URL}")
     try:
         r = requests.get(CHIP_CATALOG_URL, timeout=30)
         r.raise_for_status()
@@ -1115,7 +938,9 @@ def main():
         sys.exit(1)
 
     try:
-        root = ET.fromstring(r.content)
+        # Upstream comments can hold "--", which XML does not allow in a
+        # comment. A comment carries no data, so drop each one before parsing.
+        root = ET.fromstring(re.sub(rb"<!--.*?-->", b"", r.content, flags=re.S))
     except ET.ParseError as exc:
         print(f"Error parsing chip catalog XML: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -1126,14 +951,17 @@ def main():
     read_write_sram_parts = collect_read_write_sram_parts(root)
     _unbonded_failures = []
     _decode_failures = []
-    _datasheet_overrides = load_datasheet_overrides(DATASHEET_OVERRIDES_FILE)
-    _consumed_override_keys = set()
+    _chip_overrides = load_chip_overrides(CHIP_OVERRIDES_FILE)
+    _used_overrides = set()
+    _split_overrides = set()
+    _matched_overrides = set()
+    _redundant_overrides = []
     _no_dip_names = load_no_dip_names(NO_DIP_NAMES_FILE)
-    _consumed_no_dip_keys = set()
+    _used_no_dip_names = set()
     _command_cycles = load_command_cycles(COMMAND_CYCLES_FILE)
-    _consumed_command_cycle_keys = set()
+    _used_command_cycles = set()
     _margin_mode = load_margin_mode(MARGIN_MODE_FILE)
-    _consumed_margin_mode_keys = set()
+    _used_margin_mode = set()
 
     print("Processing and enriching data...")
 
@@ -1219,12 +1047,12 @@ def main():
                     )
                 )
                 _part_names = drop_no_dip_names(
-                    _no_dip_names, mfg_name, _part_names, _consumed_no_dip_keys
+                    _no_dip_names, mfg_name, _part_names, _used_no_dip_names
                 )
                 if not _part_names:
                     print(
-                        f"INFO: skipping {mfg_name}/{name} — its datasheet gives "
-                        f"no DIP package ({os.path.basename(NO_DIP_NAMES_FILE)})",
+                        f"INFO: skipping {mfg_name}/{name}: each name is in "
+                        f"{os.path.basename(NO_DIP_NAMES_FILE)}",
                         file=sys.stderr,
                     )
                     continue
@@ -1314,16 +1142,22 @@ def main():
                     "programming.chip_id_value": ic.get("chip_id"),
                 }
                 for _part_names in alias_partitions(
-                    _datasheet_overrides, mfg_name, _row_names
+                    _chip_overrides, mfg_name, _row_names
                 ):
-                    _chip_aliases = set(_part_names)
+                    _row_key = (mfg_name, ",".join(_part_names))
+                    if _row_key in _chip_overrides:
+                        if len(_part_names) < len(_row_names):
+                            _split_overrides.add(_row_key)
+                        else:
+                            _matched_overrides.add(_row_key)
                     _decoded_view = dict(_row_decoded)
-                    apply_datasheet_override(
-                        _datasheet_overrides,
+                    apply_override(
+                        _chip_overrides,
                         mfg_name,
-                        _chip_aliases,
+                        _part_names,
                         _decoded_view,
-                        consumed_keys=_consumed_override_keys,
+                        _used_overrides,
+                        _redundant_overrides,
                     )
                     _etype = _decoded_view["electrical.type"]
                     mem_size = _decoded_view["electrical.size_bytes"]
@@ -1382,16 +1216,16 @@ def main():
                     apply_command_cycles(
                         _command_cycles,
                         mfg_name,
-                        _chip_aliases,
+                        _part_names,
                         chip_entry["programming"],
-                        _consumed_command_cycle_keys,
+                        _used_command_cycles,
                     )
                     apply_margin_mode(
                         _margin_mode,
                         mfg_name,
-                        _chip_aliases,
+                        _part_names,
                         chip_entry["programming"],
-                        _consumed_margin_mode_keys,
+                        _used_margin_mode,
                     )
                     # VPP is a fact of a chip only when its protocol drives a
                     # programming voltage. A row on such a protocol always has
@@ -1461,15 +1295,15 @@ def main():
             if chips:
                 complete_db[mfg_name] = chips
 
-    check_all_override_keys_consumed(_datasheet_overrides, _consumed_override_keys)
-    check_all_override_keys_consumed(_no_dip_names, _consumed_no_dip_keys)
-    check_all_command_cycle_keys_consumed(
-        _command_cycles, _consumed_command_cycle_keys
-    )
-    check_all_margin_mode_keys_consumed(_margin_mode, _consumed_margin_mode_keys)
+    check_all_rows_used(_chip_overrides, _used_overrides, CHIP_OVERRIDES_FILE)
+    check_all_rows_used(_no_dip_names, _used_no_dip_names, NO_DIP_NAMES_FILE)
+    check_all_rows_used(_command_cycles, _used_command_cycles, COMMAND_CYCLES_FILE)
+    check_all_rows_used(_margin_mode, _used_margin_mode, MARGIN_MODE_FILE)
+    check_split_or_matched(_split_overrides, _matched_overrides)
+    report_redundant_overrides(_redundant_overrides)
 
     # Merge tools/extra_chips.json after the decode loop, before the JSON write.
-    # These are real parts that infoic.xml does not list (2516, 2532).
+    # These are real parts that infoic.xml does not list.
     #
     # Supplement records arrive FULLY SPECIFIED and are NOT routed through
     # classify() / resolve_pinout_key — they have no infoic.xml fields to
@@ -1478,16 +1312,28 @@ def main():
     if os.path.exists(EXTRA_CHIPS_FILE):
         with open(EXTRA_CHIPS_FILE) as ef:
             extra_db = json.load(ef)
+        if list(extra_db) != sorted(extra_db):
+            raise ValueError(
+                f"{os.path.basename(EXTRA_CHIPS_FILE)}: the manufacturers are not "
+                f"in ascending order"
+            )
         for mfg_name, extra_chips in extra_db.items():
             if not isinstance(extra_chips, list):
                 continue
-            # A supplement row arrives fully specified. Only its fact keys
-            # reach the database: the citation and the notes stay in
-            # EXTRA_CHIPS_FILE.
-            extra_chips = [
-                {key: extra[key] for key in FACT_KEYS if key in extra}
-                for extra in extra_chips
-            ]
+            part_numbers = [extra.get("part_number") for extra in extra_chips]
+            if part_numbers != sorted(set(part_numbers)):
+                raise ValueError(
+                    f"{os.path.basename(EXTRA_CHIPS_FILE)}: {mfg_name}: the part "
+                    f"numbers are not unique and in ascending order"
+                )
+            for extra in extra_chips:
+                unknown = sorted(set(extra) - set(FACT_KEYS))
+                if unknown:
+                    raise ValueError(
+                        f"{os.path.basename(EXTRA_CHIPS_FILE)}: {mfg_name}/"
+                        f"{extra.get('part_number')}: keys {unknown!r} are not "
+                        f"row keys {list(FACT_KEYS)!r}"
+                    )
             complete_db.setdefault(mfg_name, []).extend(extra_chips)
             supplement_count += len(extra_chips)
         print(
