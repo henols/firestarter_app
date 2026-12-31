@@ -1,17 +1,19 @@
 {
   "AMD/AM2732": {
     "datasheet": "datasheets/Memory_Datasheets/47/AM2732.pdf",
-    "note": "Page 3 (Programming): the programming mode is entered when +25V is applied to the OE/VPP pin. The AM2732A, which shares the upstream row, programs at 21V and is a row of its own.",
+    "note": "Page 3 (Programming): the programming mode is entered when +25V is applied to the OE/VPP pin. The AM2732A, which shares the upstream row, programs at 21V and is a row of its own. Page 1 gives one +5V supply for all modes, and page 5 gives the supply voltage as +4.75V to +5.25V; the programming table on page 4 raises no VCC, so the program VCC is 5000 mV.",
     "fields": {
-      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 },
+      "electrical.vdd_mv": { "was": 6500, "is": 5000 }
     }
   },
   "AMD/AM2732A": {
     "datasheet": "datasheets/Memory_Datasheets/47/AM2732A.pdf",
-    "note": "Page 3 (Programming) enters the programming mode with +21V on OE/VPP, and page 5 gives +22V as the absolute maximum VPP during programming. The AM2732 shares the upstream row and programs at +25V (datasheets/Memory_Datasheets/47/AM2732.pdf page 3), above the AM2732A absolute maximum, so the AM2732A is a row of its own.",
+    "note": "Page 3 (Programming) enters the programming mode with +21V on OE/VPP, and page 5 gives +22V as the absolute maximum VPP during programming. The AM2732 shares the upstream row and programs at +25V (datasheets/Memory_Datasheets/47/AM2732.pdf page 3), above the AM2732A absolute maximum, so the AM2732A is a row of its own. Page 5 gives the Am2732A supply voltage as +4.75V to +5.25V, and the programming table on page 4 raises no VCC, so the program VCC is 5000 mV.",
     "split": ["AM2732A"],
     "fields": {
-      "electrical.vpp_mv": { "was": 18000, "is": 21000 }
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 },
+      "electrical.vdd_mv": { "was": 6500, "is": 5000 }
     }
   },
   "AMIC/A27020": {
@@ -237,10 +239,11 @@
   },
   "INTEL/2732A": {
     "datasheet": "datasheets/Memory_Datasheets/47/M2732.pdf",
-    "note": "Page 6, section D (2732A Programming): the 2732A is programmed exactly as the 2732 except that VPP = 21V +/- 0.5V. The Intel M2732A sheet (datasheets/Memory_Datasheets/47/M2732A_INTEL.pdf) page 4 pulses OE/VPP of the M2732A to 21V (25V for the M2732) and says that exceeding 21.5V damages it; page 6 gives VPP = 21V +/- 0.5V. The 2732 and M2732 share the upstream row and program at 25V (page 5), so the 2732A and M2732A are a row of their own.",
+    "note": "Page 6, section D (2732A Programming): the 2732A is programmed exactly as the 2732 except that VPP = 21V +/- 0.5V. The Intel M2732A sheet (datasheets/Memory_Datasheets/47/M2732A_INTEL.pdf) page 4 pulses OE/VPP of the M2732A to 21V (25V for the M2732) and says that exceeding 21.5V damages it; page 6 gives VPP = 21V +/- 0.5V. The 2732 and M2732 share the upstream row and program at 25V (page 5), so the 2732A and M2732A are a row of their own. Both sheets program at VCC = 5V +/- 5% (M2732.pdf page 5, M2732A_INTEL.pdf page 6), so the program VCC is 5000 mV.",
     "split": ["2732A", "M2732A"],
     "fields": {
-      "electrical.vpp_mv": { "was": 18000, "is": 21000 }
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 },
+      "electrical.vdd_mv": { "was": 5500, "is": 5000 }
     }
   },
   "INTEL/27C020": {
@@ -268,9 +271,10 @@
   },
   "INTEL/M2732": {
     "datasheet": "datasheets/Memory_Datasheets/47/M2732.pdf",
-    "note": "Page 2 refers the M2732 programming to Intel's PROM/ROM programming instructions, which pages 4 to 6 reproduce. Page 4 programs the 2732 with VPP = 25V on OE/VPP, and page 5 gives the DC and AC Programming Characteristics at VCC = 5V +/- 5% and VPP = 25V +/- 1V. The 2732 and M2732 program at 25V. The 2732A and M2732A, which share the upstream row, program at 21V and are a row of their own.",
+    "note": "Page 2 refers the M2732 programming to Intel's PROM/ROM programming instructions, which pages 4 to 6 reproduce. Page 4 programs the 2732 with VPP = 25V on OE/VPP, and page 5 gives the DC and AC Programming Characteristics at VCC = 5V +/- 5% and VPP = 25V +/- 1V. The 2732 and M2732 program at 25V. The 2732A and M2732A, which share the upstream row, program at 21V and are a row of their own. The program VCC is the 5000 mV of VCC = 5V +/- 5%.",
     "fields": {
-      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 },
+      "electrical.vdd_mv": { "was": 5500, "is": 5000 }
     }
   },
   "INTEL/M28F256": {
