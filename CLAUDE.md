@@ -225,9 +225,13 @@ Key fields per chip entry:
   pin map has no `vpp-pin`, and the generator warns. A chip without it sends `vpp_mv` 0. See
   `tools/DECODE-NOTES.md` §14.
 - `pinout` — the DIP pinout key. The key set is in `chip_database.json`.
-- `vcc_mv` — the operating VCC. A 3 V part names it in the low nibble of the VPP byte. The shield
-  supplies 5 V, so `resolve_chip` refuses a chip below 4.5 V unless the operator gives `--force`.
-  See `tools/DECODE-NOTES.md` §9.6.
+- `vcc_mv` — the operating VCC. A 3 V part names it in the low nibble of the VPP byte. See
+  `tools/DECODE-NOTES.md` §9.6. `resolve_chip` puts it in the command dict as `CHIP_VCC_KEY`, a
+  host-only key that the encoder drops. The firmware sends its measured supply at the end of
+  `MSG_OK_READY`, and `setup_command` (`_validate_supply_vcc`) compares the two before it answers
+  the ack: a chip below 4.5 V needs a 3.3 V supply (at most 3.6 V), any other chip a 5 V supply
+  (at least 4.0 V). An ack without the supply field counts as 5 V. A mismatch, a reading between
+  the bands or a 0 reading raises `SupplyVoltageRefusedError` unless the operator gives `--force`.
 - `non_volatile` — SRAM-class rows only (`electrical`). `true` when the part keeps its data
   without power: battery-backed NVRAM, timekeeper RAM or FRAM. The infoic protocol of the row
   decides it, not a flag. See `tools/DECODE-NOTES.md` §12.
@@ -269,8 +273,9 @@ The pipeline skips a chip that has an unknown `protocol_id`, and shows a warning
 note, and the generator never changes a fact to express a policy. `resolve_chip` refuses a chip
 only when the shield cannot do the operation, and calculates each refusal from the facts: no
 algorithm, VPP above 25 V, CE/OE or an address line on a pin the shield cannot drive, too few
-address lines, or (unless `--force`) a VCC below 4.5 V. `info` shows the same reason. See
-`tools/DECODE-NOTES.md` §14.
+address lines. `info` shows the same reason. The VCC is not a refusal of `resolve_chip`: only the
+operation setup knows the programmer's supply (see `vcc_mv` above). See `tools/DECODE-NOTES.md`
+§14.
 
 ### 5V-EEPROM promotion to `0x0D`
 

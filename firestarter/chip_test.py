@@ -63,6 +63,7 @@ from firestarter.exceptions import (
     HardwareRevisionUnsupportedError,
     ProgrammerNotFoundError,
     SerialError,
+    SupplyVoltageRefusedError,
 )
 from firestarter.flash4_erase_gate import (
     FLASH4_PROTOCOL_ID,
@@ -2422,6 +2423,7 @@ def _run_step_untimed(
         ProgrammerNotFoundError,
         FirmwareOutdatedError,
         HardwareRevisionUnsupportedError,
+        SupplyVoltageRefusedError,
     ):
         # These SerialError subclasses are run-fatal
         # host-setup conditions ("no programmer attached", "firmware too
