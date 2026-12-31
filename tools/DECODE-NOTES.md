@@ -717,15 +717,15 @@ The filter is every row with `electrical.vpp_mv` at 18000 mV or more. The map is
 `programming.algorithm` to path, with the table in `eprom_params.cpp`. The result agrees with
 `tests/test_vpp_rail_classification.py`:
 
-- **34 rows**: **21 at 18000 mV, 7 at 21000 mV, 6 at 25000 mV**. All resolve.
+- **36 rows**: **15 at 18000 mV, 9 at 21000 mV, 12 at 25000 mV**. All resolve.
 - Fourteen rows are on the drop-resistor path: algorithm `0x07`, pinout `DIP28_2764`,
   `DIP28_27128` or `DIP28_27256`, `vpp-pin: [1]`.
-- Twenty rows are on the direct-VPE path: algorithm `0x0B`, pinout
+- Twenty-two rows are on the direct-VPE path: algorithm `0x0B`, pinout
   `DIP24_2716`/`DIP24_2732`/`DIP24_2532`, `vpp-pin: [21]`.
-- The measured drop-resistor ceiling of 17380 mV reaches **none** of the thirty-four. The nine
+- The measured drop-resistor ceiling of 17380 mV reaches **none** of the thirty-six. The nine
   rows at 18000 mV are 620 mV short. The five at 21000 mV (`FUJITSU/MBM27128`, `NEC/UPD27128`,
   `NEC/UPD27256`, `HITACHI/HN482764`, `MITSUBISHI/M5L2764K`) are 3620 mV short.
-- With the routing change, all thirty-four use the direct-VPE route. The measured direct value of
+- With the routing change, all thirty-six use the direct-VPE route. The measured direct value of
   22140 mV at socket pin 1 covers all fourteen former drop-resistor rows. The smallest margin is
   1140 mV, for the five drop-resistor rows at 21000 mV.
 
@@ -745,22 +745,24 @@ The filter is every row with `electrical.vpp_mv` at 18000 mV or more. The map is
 | drop-resistor | 18000 mV | MITSUBISHI | M5M27C128 | 0x07 | DIP28_27128 | Upstream decode, `0xF0` saturation, as above. |
 | drop-resistor | 18000 mV | NEC | UPD2764,UPD2764C,UPD2764D | 0x07 | DIP28_2764 | Upstream decode, `0xF0` saturation, as above. |
 | drop-resistor | 18000 mV | TI | TMS2764 | 0x07 | DIP28_2764 | Upstream decode, `0xF0` saturation, as above. |
-| direct-vpe | 25000 mV | INTEL | 2732,2732A,M2732,M2732A | 0x0B | DIP24_2732 | Changed from the Intel 2732 datasheet (`Memory_Datasheets/30/2732.pdf` p. 6), 18000 → 25000. This cite covers the 2732 and M2732 only. The 2732A and M2732A program at 21 V (`Memory_Datasheets/30/M2732A.pdf` pp. 3, 6), absolute maximum 22 V (`Memory_Datasheets/30/M2732A.pdf` p. 2, Table 2). henols/firestarter#413 tracks the 2732A and M2732A value. |
+| direct-vpe | 25000 mV | INTEL | 2732,M2732 | 0x0B | DIP24_2732 | Changed from its datasheet (`Memory_Datasheets/47/M2732.pdf` pp. 4, 5), 18000 → 25000. |
+| direct-vpe | 25000 mV | AMD | AM2732 | 0x0B | DIP24_2732 | Changed from its datasheet (`Memory_Datasheets/47/AM2732.pdf` p. 3), 18000 → 25000. |
+| direct-vpe | 25000 mV | FAIRCHILD | NMC27C16 | 0x0B | DIP24_2716 | Changed from its datasheet (`Memory_Datasheets/29/NMC27C16.pdf` p. 5), 18000 → 25000. |
+| direct-vpe | 25000 mV | FAIRCHILD | NMC27C16Q | 0x0B | DIP24_2716 | Changed from its datasheet (`Memory_Datasheets/47/NMC27C16Q.pdf` p. 4), 18000 → 25000. |
+| direct-vpe | 25000 mV | FAIRCHILD | NMC27C32,NMC27C32E,NMC27C32EH,NMC27C32H,NMC27C32Q | 0x0B | DIP24_2732 | Changed from its datasheet (`Memory_Datasheets/47/NMC27C32Q.pdf` p. 4), 18000 → 25000. |
+| direct-vpe | 25000 mV | NSC | NMC27C16 | 0x0B | DIP24_2716 | Changed from its datasheet (`Memory_Datasheets/29/NMC27C16.pdf` p. 5), 18000 → 25000. |
+| direct-vpe | 25000 mV | NSC | NMC27C16Q | 0x0B | DIP24_2716 | Changed from its datasheet (`Memory_Datasheets/47/NMC27C16Q.pdf` p. 4), 18000 → 25000. |
 | direct-vpe | 25000 mV | INTEL | M2716,M2716M | 0x0B | DIP24_2716 | Changed from its datasheet (`Memory_Datasheets/47/M2716M.pdf` p. 6), 18000 → 25000. |
 | direct-vpe | 25000 mV | SGS-THOMSON | ETC2716,M2716 | 0x0B | DIP24_2716 | Changed from its datasheet (`Memory_Datasheets/47/M2716.pdf` pp. 1, 6), 18000 → 25000. |
 | direct-vpe | 25000 mV | ST | ETC2716,M2716 | 0x0B | DIP24_2716 | Changed from its datasheet (`Memory_Datasheets/47/M2716.pdf` pp. 1, 6), 18000 → 25000. |
 | direct-vpe | 25000 mV | TEXAS INSTRUMENTS | 2516 | 0x0B | DIP24_2716 | Hardcoded in the supplement (`tools/extra_chips.json`), `UNVERIFIED`, no write proof. Not from the decode or the override file. |
 | direct-vpe | 25000 mV | TEXAS INSTRUMENTS | 2532 | 0x0B | DIP24_2532 | Hardcoded in the supplement (`tools/extra_chips.json`), `UNVERIFIED`, no write proof. Not from the decode or the override file. `resolve_chip` refuses it: the shield drives its pin 18 (A11) as CE. |
+| direct-vpe | 21000 mV | AMD | AM2732A | 0x0B | DIP24_2732 | Changed from its datasheet (`Memory_Datasheets/47/AM2732A.pdf` pp. 3, 5), 18000 → 21000. |
+| direct-vpe | 21000 mV | INTEL | 2732A,M2732A | 0x0B | DIP24_2732 | Changed from the Intel datasheets (`Memory_Datasheets/47/M2732.pdf` p. 6, `Memory_Datasheets/47/M2732A_INTEL.pdf` pp. 4, 6), 18000 → 21000. |
 | direct-vpe | 21000 mV | SGS-THOMSON | M2732A | 0x0B | DIP24_2732 | Changed from its datasheet (`Memory_Datasheets/30/M2732A.pdf` pp. 3, 6), 18000 → 21000. |
 | direct-vpe | 21000 mV | ST | M2732A | 0x0B | DIP24_2732 | Changed from its datasheet (`Memory_Datasheets/30/M2732A.pdf` pp. 3, 6), 18000 → 21000. |
 | direct-vpe | 18000 mV | AMD | AM2716 | 0x0B | DIP24_2716 | Upstream decode, `0xF0` saturation, as above. |
-| direct-vpe | 18000 mV | AMD | AM2732,AM2732A | 0x0B | DIP24_2732 | Upstream decode, `0xF0` saturation, as above. |
-| direct-vpe | 18000 mV | FAIRCHILD | NMC27C16 | 0x0B | DIP24_2716 | Upstream decode, `0xF0` saturation, as above. |
-| direct-vpe | 18000 mV | FAIRCHILD | NMC27C16Q | 0x0B | DIP24_2716 | Upstream decode, `0xF0` saturation, as above. |
-| direct-vpe | 18000 mV | FAIRCHILD | NMC27C32,NMC27C32E,NMC27C32EH,NMC27C32H,NMC27C32Q | 0x0B | DIP24_2732 | Upstream decode, `0xF0` saturation, as above. |
 | direct-vpe | 18000 mV | FUJITSU | MBM2732,MBM2732A,MBM27C32,MBM27C32A | 0x0B | DIP24_2732 | Upstream decode, `0xF0` saturation, as above. |
-| direct-vpe | 18000 mV | NSC | NMC27C16 | 0x0B | DIP24_2716 | Upstream decode, `0xF0` saturation, as above. |
-| direct-vpe | 18000 mV | NSC | NMC27C16Q | 0x0B | DIP24_2716 | Upstream decode, `0xF0` saturation, as above. |
 | direct-vpe | 18000 mV | SGS-THOMSON | ETC2732 | 0x0B | DIP24_2732 | Upstream decode, `0xF0` saturation, as above. |
 | direct-vpe | 18000 mV | ST | ETC2732 | 0x0B | DIP24_2732 | Upstream decode, `0xF0` saturation, as above. |
 | direct-vpe | 18000 mV | TI | TMS2716 | 0x0B | DIP24_2716 | Upstream decode, `0xF0` saturation, as above. |
@@ -791,10 +793,10 @@ for one Rev 2.0 shield, with the pot at maximum and the socket empty, in the ben
 - **The monitor wire format had whole volts and one tenths digit.** Each firmware value above is on
   a 100 mV grid, whatever its accuracy. Later firmware sends millivolts (`MSG_DATA_VPP_MV`,
   `MSG_DATA_VPE_MV`), so a new measurement is not limited to that grid.
-- **Nobody measured the direct-VPE-to-pin-21 destination.** The twenty direct-VPE rows get VPE
+- **Nobody measured the direct-VPE-to-pin-21 destination.** The twenty-two direct-VPE rows get VPE
   through `CTRL_VPE_ENABLE` to **pin 21**. This is a different pin from the socket-pin-1 value that
   this section uses. `CTRL_VPE_ENABLE` and `CTRL_VPP_P1_ENABLE` route to different pins. The
-  comparison is an approximation. Nothing here shows that the six rows at 25000 mV are out of reach.
+  comparison is an approximation. Nothing here shows that the twelve rows at 25000 mV are out of reach.
 - **The classification test copies a firmware table that the host cannot read.** It finds a change
   on the database side only. If the firmware moves an algorithm to a different rail, this test still
   passes.
@@ -805,7 +807,7 @@ for one Rev 2.0 shield, with the pot at maximum and the socket empty, in the ben
   The warning names the measured rail and the required voltage, and the operation continues. Its
   trigger is a 5 % window on a reading that is about 7.6 % high. A real shortfall smaller than that
   combined margin can pass with no warning.
-- **Nobody wrote to any of the thirty-four parts.** This section makes no claim that any of them
+- **Nobody wrote to any of the thirty-six parts.** This section makes no claim that any of them
   now programs. It records what a rail delivers and what the firmware decides. It does not record a
   write result.
 

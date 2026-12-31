@@ -1,4 +1,21 @@
 {
+  "AMD/AM2732": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AM2732.pdf",
+    "note": "Page 3 (Programming): the programming mode is entered when +25V is applied to the OE/VPP pin. The AM2732A, which shares the upstream row, programs at 21V and is a row of its own. Page 1 gives one +5V supply for all modes, and page 5 gives the supply voltage as +4.75V to +5.25V; the programming table on page 4 raises no VCC, so the program VCC is 5000 mV.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 },
+      "electrical.vdd_mv": { "was": 6500, "is": 5000 }
+    }
+  },
+  "AMD/AM2732A": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AM2732A.pdf",
+    "note": "Page 3 (Programming) enters the programming mode with +21V on OE/VPP, and page 5 gives +22V as the absolute maximum VPP during programming. The AM2732 shares the upstream row and programs at +25V (datasheets/Memory_Datasheets/47/AM2732.pdf page 3), above the AM2732A absolute maximum, so the AM2732A is a row of its own. Page 5 gives the Am2732A supply voltage as +4.75V to +5.25V, and the programming table on page 4 raises no VCC, so the program VCC is 5000 mV.",
+    "split": ["AM2732A"],
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 },
+      "electrical.vdd_mv": { "was": 6500, "is": 5000 }
+    }
+  },
   "AMIC/A27020": {
     "datasheet": "datasheets/Memory_Datasheets/47/A27020.pdf",
     "note": "AMIC A27020 datasheet, revision 1.1 dated June 16, 2005 (page 1). Page 8, Programming Mode DC Characteristics: VCC = 5.25V +/- 0.25V, VPP = 12.25V +/- 0.25V. The mode table on page 3 gives VPP 12.25V and VCC 5.25V for Program, Program Verify and Program Inhibit. The row VPP changes from the decoded 12000 mV to the 12250 mV nominal. The decoded 5000 mV program VCC is the inclusive lower limit of 5.25V +/- 0.25V.",
@@ -127,6 +144,27 @@
       "electrical.vpp_mv": { "was": 12000, "is": 12750 }
     }
   },
+  "FAIRCHILD/NMC27C16": {
+    "datasheet": "datasheets/Memory_Datasheets/29/NMC27C16.pdf",
+    "note": "Page 5 gives the DC and AC Programming Characteristics at VCC = 5V +/- 5% and VPP = 25V +/- 1V, and the AC Test Conditions give VPP 25V +/- 1V.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
+    }
+  },
+  "FAIRCHILD/NMC27C16Q": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NMC27C16Q.pdf",
+    "note": "The National NMC27C16 sheet covers the military NMC27C16Q (page 8 selection guide, page 9 military list). Page 4 gives the DC and AC Programming Characteristics at VPP = 25V +/- 1V and VCC = 5V +/- 5%.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
+    }
+  },
+  "FAIRCHILD/NMC27C32Q": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NMC27C32Q.pdf",
+    "note": "The National NMC27C32 sheet covers the military NMC27C32Q (page 8 selection guide, page 9 military list). Page 4 gives the DC and AC Programming Characteristics at VPP = 25V +/- 1V and VCC = 5V +/- 5%, for the NMC27C32 and the NMC27C32H-45.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
+    }
+  },
   "FUJITSU/MBM27128": {
     "datasheet": "datasheets/MBM27128.pdf",
     "note": "Figure 3, the Quick Pro flow chart on page 4-20, specifies TPW = 1 ms +/- 50 us with VCC = 6V +/- 0.25V, VPP = 21V +/- 0.5V and an X = 20 pulse ceiling. Page 4-19's conventional procedure specifies a 50 ms pulse and is the wrong reading here: the firmware consumes this field as the initial pulse width of a verify-per-pulse loop capped at 25 pulses with overprogram_factor = 0 on protocols 0x07 and 0x08, which is the fast Quick Pro algorithm's shape and not the conventional single-shot one. Note also that the corrected value still yields an incomplete Quick Pro, because the firmware never emits the datasheet's tOPW over-program pulse. This entry's electrical.vdd_mv field also comes from that same Figure 3 table's VCC = 6V +/- 0.25V figure. This entry's electrical.vpp_mv field also comes from that same Figure 3 Quick Pro table's VPP = 21V +/- 0.5V figure.",
@@ -199,6 +237,15 @@
       "electrical.vpp_mv": { "was": 12000, "is": 12500 }
     }
   },
+  "INTEL/2732A": {
+    "datasheet": "datasheets/Memory_Datasheets/47/M2732.pdf",
+    "note": "Page 6, section D (2732A Programming): the 2732A is programmed exactly as the 2732 except that VPP = 21V +/- 0.5V. The Intel M2732A sheet (datasheets/Memory_Datasheets/47/M2732A_INTEL.pdf) page 4 pulses OE/VPP of the M2732A to 21V (25V for the M2732) and says that exceeding 21.5V damages it; page 6 gives VPP = 21V +/- 0.5V. The 2732 and M2732 share the upstream row and program at 25V (page 5), so the 2732A and M2732A are a row of their own. Both sheets program at VCC = 5V +/- 5% (M2732.pdf page 5, M2732A_INTEL.pdf page 6), so the program VCC is 5000 mV.",
+    "split": ["2732A", "M2732A"],
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 },
+      "electrical.vdd_mv": { "was": 5500, "is": 5000 }
+    }
+  },
   "INTEL/27C020": {
     "datasheet": "datasheets/Memory_Datasheets/47/I27C020.pdf",
     "note": "Intel 27C020 (290226), p.9 DC Programming Characteristics: VPP 12.5/12.75/13.0 V and VCP 6.0/6.25/6.5 V during Quick-Pulse Programming (p.8 Figure 4). The decoded 12.0 V is below the VPP minimum.",
@@ -223,10 +270,11 @@
     }
   },
   "INTEL/M2732": {
-    "datasheet": "datasheets/Memory_Datasheets/30/2732.pdf",
-    "note": "The row also carries the 2732, 2732A and M2732A names. The Intel 2732 datasheet, page 6 (sheet 2-10), says that in the program mode the OE/VPP input is pulsed from a TTL level to 25 V. This 25 V cite covers the 2732 and M2732 only. The 2732A and M2732A program at 21 V +/- 0.5 V (30/M2732A.pdf, pages 3 and 6) and have an absolute maximum VPP of 22 V (30/M2732A.pdf, page 2, Table 2). henols/firestarter#413 tracks the 2732A and M2732A value.",
+    "datasheet": "datasheets/Memory_Datasheets/47/M2732.pdf",
+    "note": "Page 2 refers the M2732 programming to Intel's PROM/ROM programming instructions, which pages 4 to 6 reproduce. Page 4 programs the 2732 with VPP = 25V on OE/VPP, and page 5 gives the DC and AC Programming Characteristics at VCC = 5V +/- 5% and VPP = 25V +/- 1V. The 2732 and M2732 program at 25V. The 2732A and M2732A, which share the upstream row, program at 21V and are a row of their own. The program VCC is the 5000 mV of VCC = 5V +/- 5%.",
     "fields": {
-      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 },
+      "electrical.vdd_mv": { "was": 5500, "is": 5000 }
     }
   },
   "INTEL/M28F256": {
@@ -295,6 +343,20 @@
     "note": "National NM27P040 (TL/D/11367): p.6 Programming Characteristics give VCC 6.0/6.25/6.5 V during programming; p.7 Figure 1 and p.8 Table I program at VCC 6.25 V. The decoded 5.5 V is below the programming VCC minimum. The row VPP 13.0 V is inside the 12.5-13.0 V range of p.6.",
     "fields": {
       "electrical.vdd_mv": { "was": 5500, "is": 6250 }
+    }
+  },
+  "NSC/NMC27C16": {
+    "datasheet": "datasheets/Memory_Datasheets/29/NMC27C16.pdf",
+    "note": "Page 5 gives the DC and AC Programming Characteristics at VCC = 5V +/- 5% and VPP = 25V +/- 1V, and the AC Test Conditions give VPP 25V +/- 1V.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
+    }
+  },
+  "NSC/NMC27C16Q": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NMC27C16Q.pdf",
+    "note": "The National NMC27C16 sheet covers the military NMC27C16Q (page 8 selection guide, page 9 military list). Page 4 gives the DC and AC Programming Characteristics at VPP = 25V +/- 1V and VCC = 5V +/- 5%.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
     }
   },
   "OKI/MSM27C201": {
