@@ -203,19 +203,22 @@ that value. If the ack has no size, the host uses 512.
 
 ### Database Pipeline
 
-`tools/build_db.py` downloads the chip catalog, `infoic.xml`. `CHIP_CATALOG_URL` pins the
-revision to `a8efaedc` so the build is reproducible. This repository has
-no copy of the XML. The script writes `firestarter/data/chip_database.json`.
+`tools/build_db.py` downloads the latest chip catalog, `infoic.xml`, from the upstream default
+branch (`CHIP_CATALOG_URL`). This repository has no copy of the XML. The script writes
+`firestarter/data/chip_database.json`. Review the database diff before you commit it.
 
-Four files add to the generated data. Do not change a generated row in any other place:
+These files add to the generated data. Do not change a generated row in any other place. Each
+has the shape of `chip_database.json`, `{"MANUFACTURER": [row, ...]}` with manufacturers and part
+numbers sorted. A row holds the `part_number` of the generated row and only the fields that it
+sets, with their values. No file holds a citation, a note or an old value.
 
-- `tools/extra_chips.json` — adds a real chip that `infoic.xml` does not list.
-- `tools/datasheet_overrides.json` — changes a generated field value. Each entry records the old
-  value, the new value and a datasheet citation.
-- `tools/command_cycles.json` — adds `programming.unlock_addresses` to a protocol `0x06` row. Each
-  entry has a datasheet citation and a page.
-- `tools/margin_mode.json` — adds `programming.margin_mode` to a protocol `0x07` or `0x08` row.
-  Each entry has a datasheet citation and a page.
+- `tools/extra_chips.json` — full rows of real chips that `infoic.xml` does not list.
+- `tools/chip_overrides.json` — the corrected value of a generated field. A `part_number` with
+  some, but not all, names of an upstream row makes those names a row of their own. A value that
+  the decode already gives is printed as `REDUNDANT:`: remove it.
+- `tools/command_cycles.json` — `programming.unlock_addresses` of a protocol `0x06` row.
+- `tools/margin_mode.json` — `programming.margin_mode` of a protocol `0x07` or `0x08` row.
+- `tools/no_dip_names.json` — names whose part has no DIP package, one per row.
 
 Key fields per chip entry:
 

@@ -94,8 +94,8 @@ EXPECTED_DIVERGENCES = {
     "DIP32_28C040": (
         "28C512",
         "One ROM's 28C512 is a 16-line part with write on pin 30; ours is the "
-        "19-line map with WE on pin 31 (see the pinouts.json comment: One ROM's "
-        "own SST39SF040 on the same layout gives 31)",
+        "19-line map with WE on pin 31 (One ROM's own SST39SF040 on the same "
+        "layout gives 31)",
         {"address-bus-pins", "rw-pin"},
     ),
     "DIP28_27011": (

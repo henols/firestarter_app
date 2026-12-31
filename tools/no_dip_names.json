@@ -1,22 +1,25 @@
 {
-  "MITSUBISHI/M5M28F101A": {
-    "datasheet": "datasheets/Memory_Datasheets/37/M5M28F101AFP.pdf",
-    "note": "p.1 Outline: 32pin SOP (32P2M-A), 32pin PLCC (32P0) and 32pin TSOP type-I (32P3H-E, 32P3H-F) only. No DIP package."
-  },
-  "SGS-THOMSON/M28F201": {
-    "datasheet": "datasheets/Memory_Datasheets/37/M28F201.pdf",
-    "note": "p.1 packages and p.17 ordering information: PLCC32 (K) and TSOP32 (N) only. No DIP package."
-  },
-  "ST/M28F201": {
-    "datasheet": "datasheets/Memory_Datasheets/37/M28F201.pdf",
-    "note": "p.1 packages and p.17 ordering information: PLCC32 (K) and TSOP32 (N) only. No DIP package."
-  },
-  "TI/TMS28F010B": {
-    "datasheet": "datasheets/Memory_Datasheets/48/TMS28F010B.pdf",
-    "note": "p.1 and p.3: 32-lead PLCC (FM suffix), TSOP (DD suffix) and reverse-pinout TSOP (DU suffix) only. No DIP package."
-  },
-  "TI/TMS28F020": {
-    "datasheet": "datasheets/Memory_Datasheets/48/TMS28F020.pdf",
-    "note": "p.1 and p.2: 32-lead PLCC (FM suffix) and TSOP (DD suffix) only. No DIP package."
-  }
+  "MITSUBISHI": [
+    {
+      "part_number": "M5M28F101A"
+    }
+  ],
+  "SGS-THOMSON": [
+    {
+      "part_number": "M28F201"
+    }
+  ],
+  "ST": [
+    {
+      "part_number": "M28F201"
+    }
+  ],
+  "TI": [
+    {
+      "part_number": "TMS28F010B"
+    },
+    {
+      "part_number": "TMS28F020"
+    }
+  ]
 }

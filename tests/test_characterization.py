@@ -358,17 +358,8 @@ def test_info_mbm27c1000(snapshot):
 
 
 def test_info_mbm27c4001(snapshot):
-    """Pin info output for MBM27C4001 (datasheet-cited class).
-
-    MBM27C4001 is one of the elevated-supply rows whose `electrical.vdd_mv`
-    comes from a cited datasheet rather than a `VCC_VOLTAGES` rail slot.
-    `_EXPECTED_DATASHEET_CITED_KEYS` in test_programming_vcc_census.py is
-    the authoritative list (measured against `tools/datasheet_overrides.json`
-    with the `part_number` field comma-split first -- an exact-string match
-    misses multi-alias rows). Pinned alongside test_info_mbm27c1000 above so
-    the evidence for both the rail-slot class and the datasheet-backed class
-    is committed side by side.
-    """
+    """Pin info output for MBM27C4001, whose `electrical.vdd_mv` comes from
+    tools/chip_overrides.json rather than a `VCC_VOLTAGES` rail slot."""
     stdout, stderr, rc = run_firestarter("info", "MBM27C4001")
     assert rc == 0
     assert stdout == snapshot

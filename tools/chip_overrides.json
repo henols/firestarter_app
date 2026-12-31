@@ -1,0 +1,444 @@
+{
+  "AMIC": [
+    {
+      "part_number": "A27020",
+      "electrical": {
+        "vpp_mv": 12250
+      }
+    }
+  ],
+  "ATMEL": [
+    {
+      "part_number": "AT27BV010,AT27LV010A",
+      "electrical": {
+        "vpp_mv": 13000,
+        "vdd_mv": 6500
+      }
+    },
+    {
+      "part_number": "AT27BV020,AT27LV020A",
+      "electrical": {
+        "vpp_mv": 13000,
+        "vdd_mv": 6500
+      }
+    },
+    {
+      "part_number": "AT27BV040,AT27LV040A",
+      "electrical": {
+        "vpp_mv": 13000,
+        "vdd_mv": 6500
+      }
+    },
+    {
+      "part_number": "AT29LV256",
+      "programming": {
+        "chip_id_value": "0x00001fbc"
+      }
+    }
+  ],
+  "CATALYST(CSI)": [
+    {
+      "part_number": "CAT28C64B",
+      "programming": {
+        "page_size": 32
+      }
+    }
+  ],
+  "CYPRESS": [
+    {
+      "part_number": "CY27C010,CY27H010",
+      "electrical": {
+        "vpp_mv": 12500
+      }
+    }
+  ],
+  "EON": [
+    {
+      "part_number": "EN27C010",
+      "electrical": {
+        "vpp_mv": 12750
+      }
+    }
+  ],
+  "EXEL": [
+    {
+      "part_number": "XL2804A",
+      "electrical": {
+        "vcc_mv": 5000,
+        "vdd_mv": 5000
+      }
+    },
+    {
+      "part_number": "XL2816A,XLE28C16A,XLS28C16A",
+      "electrical": {
+        "vdd_mv": 5000
+      }
+    },
+    {
+      "part_number": "XLE2865A,XLS2865A",
+      "electrical": {
+        "vdd_mv": 5000
+      }
+    },
+    {
+      "part_number": "XLE28C16B,XLS28C16B",
+      "electrical": {
+        "vdd_mv": 5000
+      }
+    },
+    {
+      "part_number": "XLE28C256,XLS28C256",
+      "electrical": {
+        "vdd_mv": 5000
+      }
+    },
+    {
+      "part_number": "XLE28C64A,XLS28C64A",
+      "electrical": {
+        "vdd_mv": 5000
+      }
+    },
+    {
+      "part_number": "XLE28C64B,XLS28C64B",
+      "electrical": {
+        "vdd_mv": 5000
+      }
+    }
+  ],
+  "FAIRCHILD": [
+    {
+      "part_number": "FM27C010",
+      "programming": {
+        "pulse_duration_us": 50
+      },
+      "electrical": {
+        "vpp_mv": 12750
+      }
+    },
+    {
+      "part_number": "FM27C040",
+      "programming": {
+        "pulse_duration_us": 50
+      },
+      "electrical": {
+        "vpp_mv": 12750
+      }
+    },
+    {
+      "part_number": "NM27C020",
+      "programming": {
+        "pulse_duration_us": 50
+      }
+    }
+  ],
+  "FUJITSU": [
+    {
+      "part_number": "MBM27128",
+      "programming": {
+        "pulse_duration_us": 1000
+      },
+      "electrical": {
+        "vpp_mv": 21000,
+        "vdd_mv": 6000
+      }
+    },
+    {
+      "part_number": "MBM27C1000P,MBM27C1000",
+      "programming": {
+        "pulse_duration_us": 500
+      }
+    },
+    {
+      "part_number": "MBM27C1001",
+      "programming": {
+        "pulse_duration_us": 500
+      },
+      "electrical": {
+        "vpp_mv": 12500,
+        "vdd_mv": 6000
+      }
+    },
+    {
+      "part_number": "MBM27C4001",
+      "electrical": {
+        "vpp_mv": 12500,
+        "vdd_mv": 6000
+      }
+    }
+  ],
+  "HITACHI": [
+    {
+      "part_number": "HN27C101AG,HN27C101AP,HN27C101AFP,HN27C101ATT,HN27C101G,HN27C101P",
+      "programming": {
+        "pulse_duration_us": 200
+      },
+      "electrical": {
+        "vpp_mv": 12500,
+        "vdd_mv": 6000
+      }
+    },
+    {
+      "part_number": "HN27C4001G",
+      "programming": {
+        "pulse_duration_us": 50
+      },
+      "electrical": {
+        "vpp_mv": 12500,
+        "vdd_mv": 6250
+      }
+    }
+  ],
+  "HOLTEK": [
+    {
+      "part_number": "HT27C010",
+      "electrical": {
+        "vpp_mv": 12500
+      }
+    },
+    {
+      "part_number": "HT27C020",
+      "electrical": {
+        "vpp_mv": 12500
+      }
+    },
+    {
+      "part_number": "HT27C040",
+      "electrical": {
+        "vpp_mv": 12500
+      }
+    }
+  ],
+  "INTEL": [
+    {
+      "part_number": "2732,2732A,M2732,M2732A",
+      "electrical": {
+        "vpp_mv": 25000
+      }
+    },
+    {
+      "part_number": "27C020",
+      "electrical": {
+        "vpp_mv": 12750,
+        "vdd_mv": 6250
+      }
+    },
+    {
+      "part_number": "27C040",
+      "electrical": {
+        "vpp_mv": 12750,
+        "vdd_mv": 6250
+      }
+    },
+    {
+      "part_number": "M2716,M2716M",
+      "electrical": {
+        "vpp_mv": 25000
+      }
+    },
+    {
+      "part_number": "M28F256",
+      "electrical": {
+        "vpp_mv": 12750
+      }
+    }
+  ],
+  "ISSI": [
+    {
+      "part_number": "IS27C010,IS27HC010",
+      "electrical": {
+        "vpp_mv": 12750,
+        "vdd_mv": 6250
+      }
+    }
+  ],
+  "MACRONIX(MXIC)": [
+    {
+      "part_number": "MX26C1000",
+      "electrical": {
+        "vpp_mv": 12750
+      }
+    }
+  ],
+  "NEC": [
+    {
+      "part_number": "UPD27128",
+      "programming": {
+        "pulse_duration_us": 1000
+      },
+      "electrical": {
+        "vpp_mv": 21000,
+        "vdd_mv": 6000
+      }
+    },
+    {
+      "part_number": "UPD27256",
+      "programming": {
+        "pulse_duration_us": 1000
+      },
+      "electrical": {
+        "vpp_mv": 21000,
+        "vdd_mv": 6000
+      }
+    },
+    {
+      "part_number": "UPD27C1001A",
+      "electrical": {
+        "vpp_mv": 12500
+      }
+    },
+    {
+      "part_number": "UPD27C2001",
+      "electrical": {
+        "vpp_mv": 12500
+      }
+    },
+    {
+      "part_number": "UPD27C4001",
+      "electrical": {
+        "vpp_mv": 12500
+      }
+    }
+  ],
+  "NSC": [
+    {
+      "part_number": "NM27C020",
+      "programming": {
+        "pulse_duration_us": 50
+      }
+    },
+    {
+      "part_number": "NM27P040",
+      "electrical": {
+        "vdd_mv": 6250
+      }
+    }
+  ],
+  "OKI": [
+    {
+      "part_number": "MSM27C201",
+      "electrical": {
+        "vpp_mv": 11500
+      }
+    },
+    {
+      "part_number": "MSM27C401",
+      "electrical": {
+        "vpp_mv": 11500
+      }
+    }
+  ],
+  "PTC": [
+    {
+      "part_number": "PT28C020",
+      "electrical": {
+        "type": "UV-EPROM",
+        "vpp_mv": 12750
+      },
+      "programming": {
+        "pulse_duration_us": 10
+      }
+    }
+  ],
+  "RAMTRON": [
+    {
+      "part_number": "FM16W08",
+      "electrical": {
+        "vcc_mv": 5000
+      }
+    }
+  ],
+  "SGS-THOMSON": [
+    {
+      "part_number": "ETC2716,M2716",
+      "electrical": {
+        "vpp_mv": 25000
+      }
+    },
+    {
+      "part_number": "M2732A",
+      "electrical": {
+        "vpp_mv": 21000
+      }
+    },
+    {
+      "part_number": "M28C64,M28C64A",
+      "electrical": {
+        "vdd_mv": 5000
+      }
+    },
+    {
+      "part_number": "M28C64-xxW",
+      "electrical": {
+        "vdd_mv": 3300
+      }
+    }
+  ],
+  "ST": [
+    {
+      "part_number": "ETC2716,M2716",
+      "electrical": {
+        "vpp_mv": 25000
+      }
+    },
+    {
+      "part_number": "M2732A",
+      "electrical": {
+        "vpp_mv": 21000
+      }
+    },
+    {
+      "part_number": "M28C64,M28C64A",
+      "electrical": {
+        "vdd_mv": 5000
+      }
+    },
+    {
+      "part_number": "M28C64-xxW",
+      "electrical": {
+        "vdd_mv": 3300
+      }
+    },
+    {
+      "part_number": "M28LV64",
+      "electrical": {
+        "vdd_mv": 5000
+      }
+    }
+  ],
+  "TI": [
+    {
+      "part_number": "TMS27C010",
+      "electrical": {
+        "vpp_mv": 12500
+      },
+      "programming": {
+        "pulse_duration_us": 500
+      }
+    }
+  ],
+  "WINBOND": [
+    {
+      "part_number": "W27E257",
+      "electrical": {
+        "vpp_mv": 12000
+      }
+    }
+  ],
+  "WSI": [
+    {
+      "part_number": "WS27C010L",
+      "electrical": {
+        "vpp_mv": 12750,
+        "vdd_mv": 6250
+      }
+    }
+  ],
+  "XICOR": [
+    {
+      "part_number": "X2864AP",
+      "programming": {
+        "page_size": 16
+      }
+    }
+  ]
+}
