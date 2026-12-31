@@ -1407,7 +1407,9 @@
   | WE512K8             | WED              |   32 |            | Flash/EEPROM| -    |
   | WME128K8            | WED              |   32 |            | Flash/EEPROM| -    |
   | W27C01,W27C010,W27E…| WINBOND          |   32 | 0xDA01     | EEPROM      | 12.0v|
+  | W27L01,W27L010      | WINBOND          |   32 | 0xDA01     | EEPROM      | 12.0v|
   | W27C02,W27C020,W27E…| WINBOND          |   32 | 0xDA85     | EEPROM      | 12.0v|
+  | W27L02              | WINBOND          |   32 | 0xDA85     | EEPROM      | 12.0v|
   | W27C04,W27C040,W27E…| WINBOND          |   32 | 0xDA86     | EEPROM      | 12.0v|
   | W27C257             | WINBOND          |   28 | 0xDA02     | EEPROM      | 12.0v|
   | W27C512,W27E512     | WINBOND          |   28 | 0xDA08     | EEPROM      | 12.0v|
@@ -1536,7 +1538,9 @@
   | Name                | Manufacturer     | Pins | Chip ID    | Type        | VPP  |
   +---------------------+------------------+------+------------+-------------+------+
   | W27C01,W27C010,W27E…| WINBOND          |   32 | 0xDA01     | EEPROM      | 12.0v|
+  | W27L01,W27L010      | WINBOND          |   32 | 0xDA01     | EEPROM      | 12.0v|
   | W27C02,W27C020,W27E…| WINBOND          |   32 | 0xDA85     | EEPROM      | 12.0v|
+  | W27L02              | WINBOND          |   32 | 0xDA85     | EEPROM      | 12.0v|
   | W27C04,W27C040,W27E…| WINBOND          |   32 | 0xDA86     | EEPROM      | 12.0v|
   | W27C257             | WINBOND          |   28 | 0xDA02     | EEPROM      | 12.0v|
   | W27C512,W27E512     | WINBOND          |   28 | 0xDA08     | EEPROM      | 12.0v|

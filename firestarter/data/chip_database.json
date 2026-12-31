@@ -5331,7 +5331,7 @@
       "nc_pins": [
         30
       ],
-      "part_number": "NM27C010,NM27LC010,NM27LV010,NM27P010,NMC27C010",
+      "part_number": "NM27C010,NM27LC010,NM27P010,NMC27C010",
       "pinout": "DIP32_27C020",
       "programming": {
         "algorithm": 8,
@@ -15625,7 +15625,31 @@
       "nc_pins": [
         30
       ],
-      "part_number": "W27C01,W27C010,W27E01,W27E010,W27L01,W27L010",
+      "part_number": "W27C01,W27C010,W27E01,W27E010",
+      "pinout": "DIP32_27C020",
+      "programming": {
+        "algorithm": 8,
+        "chip_id_check": true,
+        "chip_id_value": "0x0000da01",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 100
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 32,
+        "size_bytes": 131072,
+        "type": "EEPROM",
+        "vcc_mv": 3300,
+        "vdd_mv": 5000,
+        "vpp_mv": 12000
+      },
+      "nc_pins": [
+        30
+      ],
+      "part_number": "W27L01,W27L010",
       "pinout": "DIP32_27C020",
       "programming": {
         "algorithm": 8,
@@ -15646,7 +15670,28 @@
         "vdd_mv": 5000,
         "vpp_mv": 12000
       },
-      "part_number": "W27C02,W27C020,W27E02,W27E020,W27L02",
+      "part_number": "W27C02,W27C020,W27E02,W27E020",
+      "pinout": "DIP32_27C020",
+      "programming": {
+        "algorithm": 8,
+        "chip_id_check": true,
+        "chip_id_value": "0x0000da85",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 100
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 32,
+        "size_bytes": 262144,
+        "type": "EEPROM",
+        "vcc_mv": 3300,
+        "vdd_mv": 5000,
+        "vpp_mv": 12000
+      },
+      "part_number": "W27L02",
       "pinout": "DIP32_27C020",
       "programming": {
         "algorithm": 8,
