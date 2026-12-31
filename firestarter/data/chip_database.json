@@ -113,10 +113,31 @@
         "size_bytes": 4096,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 6500,
-        "vpp_mv": 18000
+        "vdd_mv": 5000,
+        "vpp_mv": 25000
       },
-      "part_number": "AM2732,AM2732A",
+      "part_number": "AM2732",
+      "pinout": "DIP24_2732",
+      "programming": {
+        "algorithm": 11,
+        "chip_id_check": false,
+        "chip_id_value": "0x00000000",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 500
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 24,
+        "size_bytes": 4096,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 5000,
+        "vpp_mv": 21000
+      },
+      "part_number": "AM2732A",
       "pinout": "DIP24_2732",
       "programming": {
         "algorithm": 11,
@@ -5433,8 +5454,8 @@
         "size_bytes": 4096,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 13000
+        "vdd_mv": 5000,
+        "vpp_mv": 25000
       },
       "part_number": "NMC2732",
       "pinout": "DIP24_2732",
@@ -5445,7 +5466,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 500
+        "pulse_duration_us": 50000
       }
     },
     {
@@ -5455,7 +5476,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "NMC27C16",
       "pinout": "DIP24_2716",
@@ -5497,7 +5518,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5000,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "NMC27C16Q",
       "pinout": "DIP24_2716",
@@ -5518,9 +5539,9 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 5500,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
-      "part_number": "NMC27C32,NMC27C32E,NMC27C32EH,NMC27C32H,NMC27C32Q",
+      "part_number": "NMC27C32Q",
       "pinout": "DIP24_2732",
       "programming": {
         "algorithm": 11,
@@ -5530,6 +5551,48 @@
         "protect_off_before": false,
         "protect_on_after": false,
         "pulse_duration_us": 200
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 24,
+        "size_bytes": 4096,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 5000,
+        "vpp_mv": 25000
+      },
+      "part_number": "NMC27C32,NMC27C32E",
+      "pinout": "DIP24_2732",
+      "programming": {
+        "algorithm": 11,
+        "chip_id_check": false,
+        "chip_id_value": "0x00000000",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 50000
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 24,
+        "size_bytes": 4096,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 5000,
+        "vpp_mv": 25000
+      },
+      "part_number": "NMC27C32EH,NMC27C32H",
+      "pinout": "DIP24_2732",
+      "programming": {
+        "algorithm": 11,
+        "chip_id_check": false,
+        "chip_id_value": "0x00000000",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 10000
       }
     },
     {
@@ -5647,7 +5710,7 @@
         "vdd_mv": 5500,
         "vpp_mv": 18000
       },
-      "part_number": "MBM2732,MBM2732A,MBM27C32,MBM27C32A",
+      "part_number": "MBM27C32,MBM27C32A",
       "pinout": "DIP24_2732",
       "programming": {
         "algorithm": 11,
@@ -5657,6 +5720,48 @@
         "protect_off_before": false,
         "protect_on_after": false,
         "pulse_duration_us": 200
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 24,
+        "size_bytes": 4096,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 5000,
+        "vpp_mv": 25000
+      },
+      "part_number": "MBM2732",
+      "pinout": "DIP24_2732",
+      "programming": {
+        "algorithm": 11,
+        "chip_id_check": false,
+        "chip_id_value": "0x00000000",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 50000
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 24,
+        "size_bytes": 4096,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 5000,
+        "vpp_mv": 21000
+      },
+      "part_number": "MBM2732A",
+      "pinout": "DIP24_2732",
+      "programming": {
+        "algorithm": 11,
+        "chip_id_check": false,
+        "chip_id_value": "0x00000000",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 50000
       }
     },
     {
@@ -7054,10 +7159,10 @@
         "size_bytes": 4096,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
+        "vdd_mv": 5000,
         "vpp_mv": 25000
       },
-      "part_number": "2732,2732A,M2732,M2732A",
+      "part_number": "2732,M2732",
       "pinout": "DIP24_2732",
       "programming": {
         "algorithm": 11,
@@ -7066,7 +7171,28 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 500
+        "pulse_duration_us": 50000
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 24,
+        "size_bytes": 4096,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 5000,
+        "vpp_mv": 21000
+      },
+      "part_number": "2732A,M2732A",
+      "pinout": "DIP24_2732",
+      "programming": {
+        "algorithm": 11,
+        "chip_id_check": false,
+        "chip_id_value": "0x00000000",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 50000
       }
     },
     {
@@ -10419,8 +10545,8 @@
         "size_bytes": 4096,
         "type": "UV-EPROM",
         "vcc_mv": 5000,
-        "vdd_mv": 5500,
-        "vpp_mv": 12000
+        "vdd_mv": 5000,
+        "vpp_mv": 25000
       },
       "part_number": "NMC2732",
       "pinout": "DIP24_2732",
@@ -10431,7 +10557,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 500
+        "pulse_duration_us": 50000
       }
     },
     {
@@ -10441,7 +10567,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6250,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "NMC27C16",
       "pinout": "DIP24_2716",
@@ -10483,7 +10609,7 @@
         "type": "UV-EPROM",
         "vcc_mv": 5000,
         "vdd_mv": 6250,
-        "vpp_mv": 18000
+        "vpp_mv": 25000
       },
       "part_number": "NMC27C16Q",
       "pinout": "DIP24_2716",
@@ -11256,7 +11382,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 500
+        "pulse_duration_us": 50000
       }
     },
     {
@@ -13283,7 +13409,7 @@
         "infoic_page_size_raw": 0,
         "protect_off_before": false,
         "protect_on_after": false,
-        "pulse_duration_us": 500
+        "pulse_duration_us": 50000
       }
     },
     {

@@ -1,4 +1,21 @@
 {
+  "AMD/AM2732": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AM2732.pdf",
+    "note": "Page 3 (Programming): the programming mode is entered when +25V is applied to the OE/VPP pin. The AM2732A, which shares the upstream row, programs at 21V and is a row of its own. Page 1 gives one +5V supply for all modes, and page 5 gives the supply voltage as +4.75V to +5.25V; the programming table on page 4 raises no VCC, so the program VCC is 5000 mV.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 },
+      "electrical.vdd_mv": { "was": 6500, "is": 5000 }
+    }
+  },
+  "AMD/AM2732A": {
+    "datasheet": "datasheets/Memory_Datasheets/47/AM2732A.pdf",
+    "note": "Page 3 (Programming) enters the programming mode with +21V on OE/VPP, and page 5 gives +22V as the absolute maximum VPP during programming. The AM2732 shares the upstream row and programs at +25V (datasheets/Memory_Datasheets/47/AM2732.pdf page 3), above the AM2732A absolute maximum, so the AM2732A is a row of its own. Page 5 gives the Am2732A supply voltage as +4.75V to +5.25V, and the programming table on page 4 raises no VCC, so the program VCC is 5000 mV.",
+    "split": ["AM2732A"],
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 },
+      "electrical.vdd_mv": { "was": 6500, "is": 5000 }
+    }
+  },
   "AMIC/A27020": {
     "datasheet": "datasheets/Memory_Datasheets/47/A27020.pdf",
     "note": "AMIC A27020 datasheet, revision 1.1 dated June 16, 2005 (page 1). Page 8, Programming Mode DC Characteristics: VCC = 5.25V +/- 0.25V, VPP = 12.25V +/- 0.25V. The mode table on page 3 gives VPP 12.25V and VCC 5.25V for Program, Program Verify and Program Inhibit. The row VPP changes from the decoded 12000 mV to the 12250 mV nominal. The decoded 5000 mV program VCC is the inclusive lower limit of 5.25V +/- 0.25V.",
@@ -127,6 +144,56 @@
       "electrical.vpp_mv": { "was": 12000, "is": 12750 }
     }
   },
+  "FAIRCHILD/NMC2732": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NMC2732.pdf",
+    "note": "Page 4 (5-69) programming characteristics: VPP = 25V +/- 1V, VCC = 5V +/- 5%, tPW = 45/50/55 ms (min/typ/max). The NMC prefix is National's; no Fairchild sheet for the NMC2732 is in the archive, so this row takes the National NMC2732 sheet.",
+    "fields": {
+      "electrical.vdd_mv": { "was": 5500, "is": 5000 },
+      "electrical.vpp_mv": { "was": 13000, "is": 25000 },
+      "programming.pulse_duration_us": { "was": 500, "is": 50000 }
+    }
+  },
+  "FAIRCHILD/NMC27C16": {
+    "datasheet": "datasheets/Memory_Datasheets/29/NMC27C16.pdf",
+    "note": "Page 5 gives the DC and AC Programming Characteristics at VCC = 5V +/- 5% and VPP = 25V +/- 1V, and the AC Test Conditions give VPP 25V +/- 1V.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
+    }
+  },
+  "FAIRCHILD/NMC27C16Q": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NMC27C16Q.pdf",
+    "note": "The National NMC27C16 sheet covers the military NMC27C16Q (page 8 selection guide, page 9 military list). Page 4 gives the DC and AC Programming Characteristics at VPP = 25V +/- 1V and VCC = 5V +/- 5%.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
+    }
+  },
+  "FAIRCHILD/NMC27C32": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NMC27C32.pdf",
+    "note": "Page 5 (1-16) programming characteristics: VPP = 25V +/- 1V, VCC = 5V +/- 5%, tPW = 45/50/55 ms for the NMC27C32. Page 1 names the NMC27C32E as the extended-temperature NMC27C32. The NMC27C32H and NMC27C32EH program with a different pulse width and the NMC27C32Q has a sheet of its own, so the NMC27C32 and NMC27C32E are a row of their own.",
+    "split": ["NMC27C32", "NMC27C32E"],
+    "fields": {
+      "electrical.vdd_mv": { "was": 5500, "is": 5000 },
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 },
+      "programming.pulse_duration_us": { "was": 200, "is": 50000 }
+    }
+  },
+  "FAIRCHILD/NMC27C32H": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NMC27C32.pdf",
+    "note": "Page 5 (1-16) programming characteristics: VPP = 25V +/- 1V, VCC = 5V +/- 5%, tPW = 9/10/11 ms for the NMC27C32H, against 45/50/55 ms for the NMC27C32. Page 2 names the NMC27C32EH as the extended-temperature NMC27C32H. The NMC27C32 shares this upstream row with a different pulse width, so the NMC27C32H and NMC27C32EH are a row of their own.",
+    "split": ["NMC27C32EH", "NMC27C32H"],
+    "fields": {
+      "electrical.vdd_mv": { "was": 5500, "is": 5000 },
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 },
+      "programming.pulse_duration_us": { "was": 200, "is": 10000 }
+    }
+  },
+  "FAIRCHILD/NMC27C32Q": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NMC27C32Q.pdf",
+    "note": "The National NMC27C32 sheet covers the military NMC27C32Q (page 8 selection guide, page 9 military list). Page 4 gives the DC and AC Programming Characteristics at VPP = 25V +/- 1V and VCC = 5V +/- 5%, for the NMC27C32 and the NMC27C32H-45.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
+    }
+  },
   "FUJITSU/MBM27128": {
     "datasheet": "datasheets/MBM27128.pdf",
     "note": "Figure 3, the Quick Pro flow chart on page 4-20, specifies TPW = 1 ms +/- 50 us with VCC = 6V +/- 0.25V, VPP = 21V +/- 0.5V and an X = 20 pulse ceiling. Page 4-19's conventional procedure specifies a 50 ms pulse and is the wrong reading here: the firmware consumes this field as the initial pulse width of a verify-per-pulse loop capped at 25 pulses with overprogram_factor = 0 on protocols 0x07 and 0x08, which is the fast Quick Pro algorithm's shape and not the conventional single-shot one. Note also that the corrected value still yields an incomplete Quick Pro, because the firmware never emits the datasheet's tOPW over-program pulse. This entry's electrical.vdd_mv field also comes from that same Figure 3 table's VCC = 6V +/- 0.25V figure. This entry's electrical.vpp_mv field also comes from that same Figure 3 Quick Pro table's VPP = 21V +/- 0.5V figure.",
@@ -134,6 +201,26 @@
       "programming.pulse_duration_us": { "was": 200, "is": 1000 },
       "electrical.vpp_mv": { "was": 18000, "is": 21000 },
       "electrical.vdd_mv": { "was": 5500, "is": 6000 }
+    }
+  },
+  "FUJITSU/MBM2732": {
+    "datasheet": "datasheets/Memory_Datasheets/30/MBM2732.pdf",
+    "note": "Page 6 (4-12) programming conditions: VPP = 25V +/- 1V, VCC = 5V +/- 5%, tPW = 45/50/55 ms; VPP must not exceed 26V. The MBM2732A shares this upstream row and programs at 21V, so the MBM2732 is a row of its own.",
+    "split": ["MBM2732"],
+    "fields": {
+      "electrical.vdd_mv": { "was": 5500, "is": 5000 },
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 },
+      "programming.pulse_duration_us": { "was": 200, "is": 50000 }
+    }
+  },
+  "FUJITSU/MBM2732A": {
+    "datasheet": "datasheets/Memory_Datasheets/47/MBM2732A.pdf",
+    "note": "Page 5 (4-18) programming conditions: VPP = 21V +/- 0.5V, VCC = 5V +/- 5%, tPW = 45/50/55 ms (MBM2732A-35/-35X: VPP = 21V or 25V). VPP must not exceed 21.5V on the -20/-25/-30 grades, so 21V is the value that is safe for every grade. The MBM2732 shares this upstream row and programs at 25V, so the MBM2732A is a row of its own.",
+    "split": ["MBM2732A"],
+    "fields": {
+      "electrical.vdd_mv": { "was": 5500, "is": 5000 },
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 },
+      "programming.pulse_duration_us": { "was": 200, "is": 50000 }
     }
   },
   "FUJITSU/MBM27C1000": {
@@ -199,6 +286,16 @@
       "electrical.vpp_mv": { "was": 12000, "is": 12500 }
     }
   },
+  "INTEL/2732A": {
+    "datasheet": "datasheets/2732A.pdf",
+    "note": "Page 6 programming characteristics: VPP = 21V +/- 0.5V, VCC = 5V +/- 5%. datasheets/Memory_Datasheets/47/M2732A_INTEL.pdf page 6 gives the same VPP and VCC for the M2732A with tPW = 45/50/55 ms, and page 4 says that exceeding 21.5V damages the M2732A. The 2732 and M2732 share this upstream row and program at 25V, so the 2732A and M2732A are a row of their own.",
+    "split": ["2732A", "M2732A"],
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 },
+      "electrical.vdd_mv": { "was": 5500, "is": 5000 },
+      "programming.pulse_duration_us": { "was": 500, "is": 50000 }
+    }
+  },
   "INTEL/27C020": {
     "datasheet": "datasheets/Memory_Datasheets/47/I27C020.pdf",
     "note": "Intel 27C020 (290226), p.9 DC Programming Characteristics: VPP 12.5/12.75/13.0 V and VCP 6.0/6.25/6.5 V during Quick-Pulse Programming (p.8 Figure 4). The decoded 12.0 V is below the VPP minimum.",
@@ -223,10 +320,12 @@
     }
   },
   "INTEL/M2732": {
-    "datasheet": "datasheets/Memory_Datasheets/30/2732.pdf",
-    "note": "The row also carries the 2732, 2732A and M2732A names. The Intel 2732 datasheet, page 6 (sheet 2-10), says that in the program mode the OE/VPP input is pulsed from a TTL level to 25 V. This 25 V cite covers the 2732 and M2732 only. The 2732A and M2732A program at 21 V +/- 0.5 V (30/M2732A.pdf, pages 3 and 6) and have an absolute maximum VPP of 22 V (30/M2732A.pdf, page 2, Table 2). henols/firestarter#413 tracks the 2732A and M2732A value.",
+    "datasheet": "datasheets/Memory_Datasheets/47/M2732A_INTEL.pdf",
+    "note": "The Intel M2732A sheet, page 4 (7-11): programming of the M2732A is the same as that of the Intel M2732 except for the programming voltage, and OE/VPP is pulsed to 25V for the M2732. Table 1 on the same page gives VCC +5 in program mode, and the program pulse is a 50 ms active-low TTL pulse on CE, of at most 55 ms. The Intel 2732 sheet (datasheets/Memory_Datasheets/30/2732.pdf, page 6) gives the same 25V and 50 ms for the commercial part.",
     "fields": {
-      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 },
+      "electrical.vdd_mv": { "was": 5500, "is": 5000 },
+      "programming.pulse_duration_us": { "was": 500, "is": 50000 }
     }
   },
   "INTEL/M28F256": {
@@ -297,6 +396,29 @@
       "electrical.vdd_mv": { "was": 5500, "is": 6250 }
     }
   },
+  "NSC/NMC2732": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NMC2732.pdf",
+    "note": "Page 4 (5-69) programming characteristics: VPP = 25V +/- 1V, VCC = 5V +/- 5%, tPW = 45/50/55 ms (min/typ/max).",
+    "fields": {
+      "electrical.vdd_mv": { "was": 5500, "is": 5000 },
+      "electrical.vpp_mv": { "was": 12000, "is": 25000 },
+      "programming.pulse_duration_us": { "was": 500, "is": 50000 }
+    }
+  },
+  "NSC/NMC27C16": {
+    "datasheet": "datasheets/Memory_Datasheets/29/NMC27C16.pdf",
+    "note": "Page 5 gives the DC and AC Programming Characteristics at VCC = 5V +/- 5% and VPP = 25V +/- 1V, and the AC Test Conditions give VPP 25V +/- 1V.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
+    }
+  },
+  "NSC/NMC27C16Q": {
+    "datasheet": "datasheets/Memory_Datasheets/47/NMC27C16Q.pdf",
+    "note": "The National NMC27C16 sheet covers the military NMC27C16Q (page 8 selection guide, page 9 military list). Page 4 gives the DC and AC Programming Characteristics at VPP = 25V +/- 1V and VCC = 5V +/- 5%.",
+    "fields": {
+      "electrical.vpp_mv": { "was": 18000, "is": 25000 }
+    }
+  },
   "OKI/MSM27C201": {
     "datasheet": "datasheets/Memory_Datasheets/47/MSM27C201.pdf",
     "note": "OKI MSM27C201 datasheet, page 7, programming electrical characteristics: Vcc = 6.25V +/- 0.25V, Vpp = 11.5V +/- 0.25V. The high-speed programming flow chart on page 9 gives VCC = 6.25V and VPP = 11.5V. The decoded 12000 mV VPP is above the 11.75 V maximum. The decoded 6500 mV program VCC is the upper limit of the Vcc range.",
@@ -339,9 +461,10 @@
   },
   "SGS-THOMSON/M2732A": {
     "datasheet": "datasheets/Memory_Datasheets/30/M2732A.pdf",
-    "note": "The SGS-THOMSON M2732A datasheet, page 3, puts the part in the programming mode when the GVPP input is at 21 V, and page 6 gives the programming characteristics at VCC = 5 V +/- 5 % and VPP = 21 V +/- 0.5 V.",
+    "note": "The SGS-THOMSON M2732A sheet, page 6, Table 7 and Table 8 (programming mode): VCC = 5V +/- 5%, VPP = 21V +/- 0.5V, tPW (Chip Enable Program Pulse) 45 ms min, 55 ms max.",
     "fields": {
-      "electrical.vpp_mv": { "was": 18000, "is": 21000 }
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 },
+      "programming.pulse_duration_us": { "was": 500, "is": 50000 }
     }
   },
   "SGS-THOMSON/M28C64": {
@@ -367,9 +490,10 @@
   },
   "ST/M2732A": {
     "datasheet": "datasheets/Memory_Datasheets/30/M2732A.pdf",
-    "note": "The SGS-THOMSON M2732A datasheet, page 3, puts the part in the programming mode when the GVPP input is at 21 V, and page 6 gives the programming characteristics at VCC = 5 V +/- 5 % and VPP = 21 V +/- 0.5 V.",
+    "note": "The SGS-THOMSON M2732A sheet (ST is the successor company of SGS-THOMSON), page 6, Table 7 and Table 8 (programming mode): VCC = 5V +/- 5%, VPP = 21V +/- 0.5V, tPW (Chip Enable Program Pulse) 45 ms min, 55 ms max.",
     "fields": {
-      "electrical.vpp_mv": { "was": 18000, "is": 21000 }
+      "electrical.vpp_mv": { "was": 18000, "is": 21000 },
+      "programming.pulse_duration_us": { "was": 500, "is": 50000 }
     }
   },
   "ST/M28C64": {
