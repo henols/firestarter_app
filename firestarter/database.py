@@ -496,9 +496,6 @@ class EpromDatabase:
             "protect-off-before": bool(programming.get("protect_off_before")),
             # infoic flags bit 0x10: the catalog lists an erase for the chip.
             "can-erase": bool(programming.get("can_erase")),
-            # The datasheet gives the Chip Erase with VH on /OE and rates /OE
-            # for VH (tools/oe_chip_erase.json).
-            "oe-chip-erase": bool(programming.get("oe_chip_erase")),
         }
 
         # SRAM-class rows only. info shows it on the Type line.
@@ -805,9 +802,6 @@ class EpromDatabase:
         # flash4 auto-erases per page during the page write, and setting the flag
         # routes the firmware into an erase that asserts the VPP regulator on a
         # 5V-only chip. 12V on a 5V part.
-        #
-        # Algorithm 13 gets the flag only for a part with the datasheet Chip
-        # Erase that puts VH on /OE (`eeprom28c_erase_gate.oe_chip_erase`).
         #
         # The flag does NOT make `write` erase implicitly -- erase stays a
         # standalone step.

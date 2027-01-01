@@ -231,8 +231,8 @@ Run it once on an unchanged tree first, then review the diff of your change on t
 
 For each upstream row the generator removes the names of `no_dip_names.json`, decodes the fields
 (`tools/DECODE-NOTES.md` tells how), splits off the names of a `chip_overrides.json` row, and
-applies `chip_overrides.json`, `command_cycles.json`, `margin_mode.json`,
-`fast_algorithm.json` and `oe_chip_erase.json`. After the last upstream row it adds the rows of `extra_chips.json`.
+applies `chip_overrides.json`, `command_cycles.json`, `margin_mode.json` and
+`fast_algorithm.json`. After the last upstream row it adds the rows of `extra_chips.json`.
 
 The source files add to the generated data. Do not change a generated row in any other place. Each
 has the shape of `chip_database.json`, `{"MANUFACTURER": [row, ...]}` with manufacturers and part
@@ -250,8 +250,6 @@ sets, with their values. No file holds a citation, a note or an old value.
   manufacturer code `0x20` must have a row here: the catalog does not tell the two ST programming
   flows apart (see `margin_mode` below).
 - `tools/fast_algorithm.json` — `programming.fast_algorithm` of a protocol `0x07` or `0x08` row.
-- `tools/oe_chip_erase.json` — `programming.oe_chip_erase` of a protocol `0x0D` row with
-  `can_erase` and software data protection.
 - `tools/no_dip_names.json` — names whose part has no DIP package, one per row.
 
 **Fix the decode first.** A value that is wrong for a group of chips is a decode bug. Fix it in
@@ -264,7 +262,7 @@ for a fact that `infoic.xml` does not carry.
 **The generator checks the source files.**
 
 - It stops when a row of `chip_overrides.json`, `no_dip_names.json`, `command_cycles.json`,
-  `margin_mode.json`, `fast_algorithm.json` or `oe_chip_erase.json` matches no generated row, or when one override row
+  `margin_mode.json` or `fast_algorithm.json` matches no generated row, or when one override row
   matches a whole upstream row and splits another one.
 - It stops when a protocol `0x07`/`0x08` row with an ST chip ID (`0x20xx`) has no row in
   `margin_mode.json`. Read the programming flowchart of the datasheet. SET and RESET MARGIN MODE
@@ -311,19 +309,18 @@ Key fields per chip entry:
   the datasheet gives the command cycles at that pair. `convert_to_programmer` then sets
   `FLAG_UNLOCK_555` (`0x800`). A row without it uses 5555h/2AAAh. See `tools/DECODE-NOTES.md` §16.
 - `can_erase` — `programming`, from infoic `flags` bit `0x10`: the catalog lists an erase for the
-  chip. On protocol `0x0D` the host sets `FLAG_CAN_ERASE` only for a row with `can_erase`, and
-  without `protect_off_before`/`protect_on_after` or with `oe_chip_erase`
-  (`eeprom28c_erase_gate.py`). The firmware erase
-  of `0x0D` puts VH (12 V) on /OE, and only the datasheets of those rows rate /OE for it. See
-  `tools/DECODE-NOTES.md` §13.1. `rail_target` gives these rows the VPE target 12 V (11.5 V to
-  12.5 V).
+  chip. The erase rule (`erase_support.erase_accepted`) does not use it: the host sets
+  `FLAG_CAN_ERASE` for every electrically erasable row except flash4. The firmware erase of `0x0D`
+  is the Chip Erase with VH (12 V) on /OE (`eeprom28c_erase_gate.py`). The operator sets the rail.
+  See `tools/DECODE-NOTES.md` §13.1. `rail_target` gives the `0x0D` rows with an erase the VPE
+  target 12 V (11.5 V to 12.5 V).
 - `margin_mode` — protocol `0x07` and `0x08` rows only (`programming`). `true` when the
   datasheet programming flow sets MARGIN MODE before the first program pulse and resets it after
   the last. `convert_to_programmer` then sets `FLAG_MARGIN_MODE` (`0x1000`). MARGIN MODE puts VID
   on A9 and VPP on the VPP pin from the one rail of the shield, so `_map_data` sends `vpp_mv`
   `MARGIN_MODE_RAIL_MV` (12500), the one value in both ranges. The row keeps the datasheet VPP.
   `rail_target` gives the firmware edge: `low_mv` and `high_mv` are both 12500 (the firmware
-  warns below 12.50 V and refuses above it, also with `--force`).
+  warns below 12.50 V and refuses above it; `--force` makes that a warning).
 - `fast_algorithm` — protocol `0x07` and `0x08` rows only (`programming`). The name of the
   datasheet programming algorithm, a key of the generated `eprom_rows.ALGORITHMS`: `x25_3x`,
   `x15_4x` or `x20_1x` (the pulse count, then the overprogram factor). `convert_to_programmer`
@@ -331,10 +328,6 @@ Key fields per chip entry:
   each byte that verifies after X pulses one overprogram pulse of factor × X pulse widths, and
   `write_budget` counts it. A row without it sends code 0: the row default of `eprom_rows.toml`.
   A firmware without the field refuses the frame (`MSG_ERR_BAD_COMMAND`, undefined flag bit).
-- `oe_chip_erase` — protocol `0x0D` rows with `can_erase` and software data protection only
-  (`programming`). `true` when the datasheet gives the Chip Erase with VH (12 V) on /OE and rates
-  /OE for VH (AT28C256, AT28C010). The erase rule then accepts the row. A row with the SDP facts
-  and without it gets no erase: some of those datasheets rate /OE only to 6.5 V.
 
 `part_number` can hold more than one name in one comma-separated string, for example
 `W27C512,W27E512`. An exact-string match on one part number therefore misses rows. Split the field

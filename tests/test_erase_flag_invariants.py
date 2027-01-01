@@ -1,9 +1,9 @@
 """Exhaustive host-side proof that FLAG_CAN_ERASE for algorithm 13
-(0x0D / EEPROM_POLL) is SCOPED: this module walks every row in the
-generated database and asserts that the algorithm-13 rows carry the bit
-exactly when they have the /OE Chip Erase (catalog `can_erase` without the
-software data protection facts), and that every other row
-follows the general rule.
+(0x0D / EEPROM_POLL) follows the general rule: this module walks every row
+in the generated database and asserts that the algorithm-13 rows carry the
+bit exactly when their electrical type is erasable, with or without the
+software data protection facts, and that every other row follows the
+general rule.
 
 **Anti-vacuity rule, stated up front (the same trap
 `test_page_size_invariants.py`'s own selector docstring documents):** the
@@ -38,10 +38,10 @@ any of the rows checked here.
 
 Coverage (4 legs):
   1. The algorithm-13 selector reaches chip records: it returns rows both
-     with and without the /OE Chip Erase, so no leg below can pass on an
-     empty set.
+     with and without the software data protection facts, so no leg below
+     can pass on an empty set.
   2. An algorithm-13 row carries the erase capability bit after conversion
-     exactly when it has the /OE Chip Erase.
+     exactly when its electrical type is erasable.
   3. Every row that is NOT algorithm 13 has a bit value matching the
      general rule (set when electrical type is erasable AND algorithm
      is not 5, clear otherwise) -- the scope proof, expressed from the
@@ -106,51 +106,33 @@ def _erase_capability_bit(db: EpromDatabase, manufacturer: str, chip: dict) -> b
     return bool(wire["flags"] & FLAG_CAN_ERASE)
 
 
-# Leg 1: the selector reaches chip records on both sides of the
-# Chip Erase split.
+# Leg 1: the selector reaches chip records with and without the software
+# data protection facts.
 
 
-def _has_oe_chip_erase(chip: dict) -> bool:
+def _has_sdp(chip: dict) -> bool:
     prog = chip.get("programming", {})
-    return prog.get("can_erase") is True and (
-        prog.get("oe_chip_erase") is True
-        or not (prog.get("protect_off_before") or prog.get("protect_on_after"))
-    )
+    return bool(prog.get("protect_off_before") or prog.get("protect_on_after"))
 
 
-def test_algorithm_13_selector_reaches_rows_with_and_without_the_oe_chip_erase() -> (
-    None
-):
+def test_algorithm_13_selector_reaches_rows_with_and_without_sdp() -> None:
     """Every other leg filters `_select_algorithm_13_rows`; an empty or
     one-sided selection would let those legs pass vacuously."""
-    split = {_has_oe_chip_erase(chip) for _, chip in _select_algorithm_13_rows(REAL_DB)}
+    split = {_has_sdp(chip) for _, chip in _select_algorithm_13_rows(REAL_DB)}
     assert split == {True, False}
 
 
-# Leg 2: every algorithm-13 row with the /OE Chip Erase carries the bit.
+# Leg 2: an algorithm-13 row carries the bit exactly when it is erasable.
 
 
-def test_every_algorithm_13_row_with_the_oe_chip_erase_carries_the_bit() -> None:
+def test_every_algorithm_13_row_carries_the_bit_when_erasable() -> None:
     offenders = [
         f"{mfr}/{chip['part_number']}"
         for mfr, chip in _select_algorithm_13_rows(REAL_DB)
-        if _has_oe_chip_erase(chip) and not _erase_capability_bit(REAL_DB, mfr, chip)
+        if _erase_capability_bit(REAL_DB, mfr, chip)
+        != (chip.get("electrical", {}).get("type") in _ERASABLE_ELECTRICAL_TYPES)
     ]
-    assert not offenders, (
-        f"every algorithm-13 row with the /OE Chip Erase must carry the "
-        f"erase capability bit after conversion; rows missing it: {offenders}"
-    )
-
-
-def test_no_algorithm_13_row_without_the_oe_chip_erase_carries_the_bit() -> None:
-    """The firmware erase puts VH on /OE. A part whose datasheet does not rate
-    /OE for it must never get the flag."""
-    carrying = [
-        f"{mfr}/{chip['part_number']}"
-        for mfr, chip in _select_algorithm_13_rows(REAL_DB)
-        if not _has_oe_chip_erase(chip) and _erase_capability_bit(REAL_DB, mfr, chip)
-    ]
-    assert not carrying, carrying
+    assert not offenders, offenders
 
 
 # Leg 3: no non-algorithm-13 row's bit moved -- the scope proof.

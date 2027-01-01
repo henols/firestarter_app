@@ -98,9 +98,8 @@ def test_convert_uv_eprom_no_flag_can_erase(db: EpromDatabase) -> None:
 
 
 def test_convert_at28c16_flag_can_erase_set(db: EpromDatabase) -> None:
-    """AT28C16 (0x0D, `can_erase`, no software data protection) carries
-    FLAG_CAN_ERASE: its datasheet gives the Chip Erase with VH on /OE, which
-    `configure_eeprom28c` runs for `CMD_ERASE`.
+    """AT28C16 (0x0D) carries FLAG_CAN_ERASE: `configure_eeprom28c` runs the
+    Chip Erase with VH on /OE for `CMD_ERASE`.
     """
     full = db.get_eprom("AT28C16")
     assert full is not None
@@ -108,18 +107,15 @@ def test_convert_at28c16_flag_can_erase_set(db: EpromDatabase) -> None:
     assert out["flags"] & FLAG_CAN_ERASE
 
 
-@pytest.mark.parametrize(("chip", "flag"), [("AT28C256", True), ("AT28C040", False)])
-def test_convert_0x0d_with_sdp_flag_can_erase_follows_oe_chip_erase(
-    db: EpromDatabase, chip: str, flag: bool
-) -> None:
-    """A 0x0D row with software data protection has FLAG_CAN_ERASE only with
-    the `oe_chip_erase` datasheet fact (AT28C256). Without it (AT28C040) the
-    datasheet does not rate /OE for VH.
+@pytest.mark.parametrize("chip", ["AT28C256", "AT28C040"])
+def test_convert_0x0d_with_sdp_flag_can_erase_set(db: EpromDatabase, chip: str) -> None:
+    """A 0x0D row with software data protection carries FLAG_CAN_ERASE too: the
+    host sends the Chip Erase for every 0x0D EEPROM.
     """
     full = db.get_eprom(chip)
     assert full is not None
     out = db.convert_to_programmer(full)
-    assert bool(out["flags"] & FLAG_CAN_ERASE) is flag
+    assert out["flags"] & FLAG_CAN_ERASE
 
 
 def test_convert_w29c040_no_flag_can_erase(db: EpromDatabase) -> None:

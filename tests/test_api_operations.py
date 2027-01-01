@@ -7,7 +7,6 @@ import pytest
 from firestarter.api import (
     ChipNotFoundError,
     ChipOperations,
-    EraseUnsupportedError,
     OperationSupport,
     checks,
     chip_operations,
@@ -57,13 +56,9 @@ def test_chip_operations(db, chip, erase, blank, chip_id):
 
 
 @pytest.mark.parametrize("chip", ["AM28C16A", "AT28C64B", "AT28C040"])
-def test_a_28c_eeprom_without_the_oe_chip_erase_has_a_blank_check_but_no_erase(
-    db, chip
-):
+def test_a_28c_eeprom_has_an_erase_and_a_blank_check(db, chip):
     result = chip_operations(chip, db=db)
-    assert not result.erase.supported
-    assert chip in result.erase.reason
-    assert "no chip erase that the programmer can use" in result.erase.reason
+    assert result.erase == YES
     assert result.blank_check == YES
 
 
@@ -73,12 +68,9 @@ def test_an_unknown_chip_raises(db):
 
 
 def _erase_command_accepts(db: EpromDatabase, name: str) -> bool:
-    """What the `erase` command does: the erase flag of the data it sends, or a refusal."""
+    """What the `erase` command does: the erase flag of the data it sends."""
     record = db.get_eprom(name)
-    try:
-        data = checks.erase_chip_data(name, db.convert_to_programmer(record), record)
-    except EraseUnsupportedError:
-        return False
+    data = checks.erase_chip_data(name, db.convert_to_programmer(record), record)
     return bool(data.get("flags", 0) & FLAG_CAN_ERASE)
 
 

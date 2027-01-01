@@ -13,7 +13,6 @@ import pytest
 from firestarter.api import (
     Chip,
     ChipIdResult,
-    EraseUnsupportedError,
     FirmwareFrameVersionError,
     OperationCancelled,
     OperationFailedError,
@@ -171,12 +170,12 @@ def test_blank_check_reports_not_blank(make_comm, fake_serial):
 # --- erase ------------------------------------------------------------------
 
 
-def test_erase_of_a_0x0d_part_without_the_oe_chip_erase_is_unsupported():
+def test_erase_of_a_0x0d_part_reaches_the_operator():
     operator = Mock(spec=EpromOperator)
+    operator.erase_eprom.return_value = True
     chip = Chip(name="X2816", data=CHIP.data, record={"protocol-id": 0x0D})
-    with pytest.raises(EraseUnsupportedError):
-        _session(operator).erase(chip)
-    operator.erase_eprom.assert_not_called()
+    _session(operator).erase(chip)
+    operator.erase_eprom.assert_called_once()
 
 
 def test_sector_erase_with_blank_check_is_refused():

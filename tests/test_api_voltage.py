@@ -46,7 +46,7 @@ def test_rail_target_of_a_vpp_chip(algorithm, vpp_mv, rail, low, high):
     assert (t.rail, t.target_mv, t.low_mv, t.high_mv) == (rail, vpp_mv, low, high)
 
 
-@pytest.mark.parametrize("chip", ["AM28C16A", "AS29F002T"])
+@pytest.mark.parametrize("chip", ["62256", "AS29F002T"])
 def test_a_chip_with_no_programming_vpp_has_no_rail_target(db, chip):
     assert rail_target(chip, db=db) is None
 

@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from firestarter import eeprom28c_erase_gate, messages
+from firestarter import messages
 from firestarter.chip_resolver import resolve_chip
 from firestarter.compare import (
     _FF_RATIO_THRESHOLD,  # noqa: F401 -- re-exported; see comment below
@@ -635,14 +635,6 @@ def derive_plan(name: str, db: Any, *, write_scope: str) -> Plan:
     else:
         if etype == "UV-EPROM":
             reason = "UV-EPROM has no electrical erase (UV light only)"
-        elif eeprom28c_erase_gate.is_affected(full) and etype in (
-            "EEPROM",
-            "Flash/EEPROM",
-        ):
-            reason = (
-                "this 28C EEPROM has no chip erase that the programmer can use; "
-                "no erase step is planned for it"
-            )
         elif protocol == _PROTOCOL_EEPROM_28C:
             # DEFENSIVE FALLTHROUGH -- see `_PROTOCOL_EEPROM_28C`'s own comment above.
             # It fires only for a `0x0D` row whose `electrical-type` falls outside

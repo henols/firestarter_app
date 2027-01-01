@@ -2012,8 +2012,8 @@ class TestSdpOperationsWireShape:
         self, make_comm, fake_serial
     ) -> None:
         """The FLAG_CAN_ERASE bit of the composed command_dict["flags"] for an
-        at28c256 is the bit of its database row. The row has the datasheet
-        Chip Erase (`oe_chip_erase`), so the bit is set.
+        at28c256 is the bit of its database row. Every 0x0D EEPROM row has
+        the bit set.
 
         The bit is read only by the firmware's standalone-erase precondition
         (`eprom_erase`'s refusal gate in `eprom_operations.cpp`); sdp_unlock

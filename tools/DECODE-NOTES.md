@@ -935,19 +935,21 @@ from `INFOIC2PLUS`. A matching catalog row is not necessarily supported by Fires
 
 | Bit | Firestarter behavior |
 |---|---|
-| `0x10` | Becomes `programming.can_erase`: the catalog lists an erase for the chip. `classify()` also uses it as an erase-related heuristic, not a reliable EEPROM-family marker. See §1 for pinout-based classification. On protocol `0x0D` the host erases only a row with `can_erase` and neither `0x4000` nor `0x8000`, or a row with `can_erase` and `programming.oe_chip_erase` (`eeprom28c_erase_gate`). |
+| `0x10` | Becomes `programming.can_erase`: the catalog lists an erase for the chip. `classify()` also uses it as an erase-related heuristic, not a reliable EEPROM-family marker. See §1 for pinout-based classification. The erase rule does not use it. |
 | `0x20` | Becomes `programming.chip_id_check`. The host uses it to set the corresponding `info-flags` bit and to include entries with a numeric ID in reverse ID lookup. The numeric ID is carried separately from `chip_id`; a clear flag does not prove a chip has no ID. |
 | `0x4000` | Becomes `programming.protect_off_before`. |
 | `0x8000` | Becomes `programming.protect_on_after`. |
 
 **The `0x0D` erase rule.** The firmware erase of `0x0D` is the datasheet Chip Erase (Chip Clear):
-VH (12 V) on /OE, /CE low, a /WE pulse. The datasheets of the `0x0D` rows give this result:
+VH (12 V) on /OE, /CE low, a /WE pulse. The host sends it for every electrically erasable `0x0D`
+row. The operator sets the rail and decides if the part can take it. The datasheets of the `0x0D`
+rows give this result:
 
-| `flags` of a `0x0D` row | Datasheets | Erase |
+| `flags` of a `0x0D` row | Datasheets | Datasheet erase mode |
 |---|---|---|
 | `0x10` set, `0x4000`/`0x8000` clear | AT28C04, AT28C16, AT28C17, AT28C64, AT28PC64, Microchip 28C04A, 28C16A, 28C17A, 28C64A and UPD28C64 give the Chip Erase with /OE at 12.0 V +/- 0.5 V and rate /OE to 13.5 V (UPD28C64: 15 V) | Chip Erase |
-| `0x10` set, `0x4000`/`0x8000` set | Not the same for all parts: AT28C64B gives only the /OE mode; UPD28C256, M28010 and AT28C040 give only a software erase code and rate /OE to VCC + 0.3 V or 6.5 V; AT28C256 and AT28C010 give both; M28256, X28C64 and X28C010 give neither | Chip Erase for a row of `tools/oe_chip_erase.json` (`programming.oe_chip_erase`: AT28C256, AT28C010); none for the others |
-| `0x10` clear | No erase (CAT28C, Xicor X28 and X2864A, KM28C64). M28C64 gives the Chip Erase, but its row has no `0x10` | None |
+| `0x10` set, `0x4000`/`0x8000` set | Not the same for all parts: AT28C64B gives only the /OE mode; UPD28C256, M28010 and AT28C040 give only a software erase code and rate /OE to VCC + 0.3 V or 6.5 V; AT28C256 and AT28C010 give both; M28256, X28C64 and X28C010 give neither | Chip Erase for AT28C64B, AT28C256 and AT28C010 only |
+| `0x10` clear | No erase (CAT28C, Xicor X28 and X2864A, KM28C64). M28C64 gives the Chip Erase, but its row has no `0x10` | None, except M28C64 |
 
 Do not use unverified bit correlations as programming rules. Check the manufacturer's datasheet
 for the specific part before changing its behavior.

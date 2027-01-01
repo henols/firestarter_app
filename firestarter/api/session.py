@@ -502,8 +502,7 @@ class Session:
         """Erase the chip, or the sector at `sector`.
 
         With `blank_check` the whole chip is checked after the erase; that
-        cannot follow a sector erase (`RefusedError`). A chip the shield
-        cannot erase raises `EraseUnsupportedError`.
+        cannot follow a sector erase (`RefusedError`).
         """
         checks.check_erase_options(
             chip if isinstance(chip, str) else chip.name, _text(sector), blank_check

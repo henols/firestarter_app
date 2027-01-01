@@ -142,7 +142,7 @@ def test_uv_rows_say_uv_erase_only(rows: list[tuple[dict, dict, dict]]) -> None:
 @pytest.mark.parametrize(
     ("electrical_type", "algorithm", "expected"),
     [
-        ("EEPROM", 0x0D, False),
+        ("EEPROM", 0x0D, True),
         ("Flash/EEPROM", 0x06, True),
         ("Flash/EEPROM", flash4_erase_gate.FLASH4_PROTOCOL_ID, False),
         ("UV-EPROM", 0x07, False),
@@ -193,38 +193,29 @@ def test_a_low_vcc_erasable_chip_says_yes(db: EpromDatabase, chip: str) -> None:
     assert not data.get("cannot_program")
 
 
-def test_0x0d_rows_without_the_oe_chip_erase_say_not_supported(
+def test_0x0d_eeprom_rows_say_yes(
     db: EpromDatabase, rows: list[tuple[dict, dict, dict]]
 ) -> None:
-    """A 0x0D part without the /OE Chip Erase cannot be erased, so info says
-    so."""
-    refused = [
+    """Every 0x0D EEPROM has the Chip Erase, so info says Yes unless the
+    shield cannot program the chip."""
+    eeproms = [
         s
         for ic, _, s in rows
         if ic["programming"]["algorithm"] == 0x0D
-        and (
-            not ic["programming"].get("can_erase")
-            or (
-                ic["programming"].get("protect_on_after")
-                and not ic["programming"].get("oe_chip_erase")
-            )
-        )
+        and ic["electrical"]["type"] in ("EEPROM", "Flash/EEPROM")
     ]
-    assert refused
-    assert all(s["can_erase_str"] == CAN_ERASE_NOT_SUPPORTED for s in refused)
+    assert eeproms
+    assert all(
+        s["can_erase_str"] == CAN_ERASE_YES or s.get("cannot_program") for s in eeproms
+    )
 
 
 @pytest.mark.parametrize(
-    ("can_erase", "protect", "oe", "expected"),
-    [
-        (True, False, False, True),
-        (True, True, False, False),
-        (True, True, True, True),
-        (False, False, False, False),
-    ],
+    ("can_erase", "protect"),
+    [(True, False), (True, True), (False, False), (False, True)],
 )
-def test_erase_accepted_on_0x0d_needs_the_oe_chip_erase(
-    can_erase: bool, protect: bool, oe: bool, expected: bool
+def test_erase_accepted_on_0x0d_for_every_eeprom(
+    can_erase: bool, protect: bool
 ) -> None:
     record = {
         "electrical-type": "EEPROM",
@@ -232,9 +223,8 @@ def test_erase_accepted_on_0x0d_needs_the_oe_chip_erase(
         "can-erase": can_erase,
         "protect-off-before": protect,
         "protect-on-after": protect,
-        "oe-chip-erase": oe,
     }
-    assert erase_accepted(record) is expected
+    assert erase_accepted(record) is True
 
 
 def test_supported_erasable_chip_says_yes(db: EpromDatabase) -> None:
