@@ -929,19 +929,15 @@ def needs_margin_mode_decision(programming):
     return (int(chip_id, 16) >> 8) & 0xFF == MARGIN_MODE_DECISION_MANUFACTURER_ID
 
 
-def apply_margin_mode(entries, mfg_name, part_names, programming, used, undecided):
+def apply_margin_mode(entries, mfg_name, part_names, programming, used):
     """Set programming.margin_mode on a row that a MARGIN MODE row names.
 
     The programming flow of such a part sets MARGIN MODE before the first
     program pulse and resets it after the last. A row whose MARGIN MODE row
-    is false gets no field. A row that needs a decision
-    (needs_margin_mode_decision) and has no MARGIN MODE row goes into
-    ``undecided``.
+    is false gets no field.
     """
     key = (mfg_name, ",".join(part_names))
     if key not in entries:
-        if needs_margin_mode_decision(programming):
-            undecided.append(key)
         return
     if programming["algorithm"] not in MARGIN_MODE_PROTOCOLS:
         raise ValueError(
@@ -954,7 +950,16 @@ def apply_margin_mode(entries, mfg_name, part_names, programming, used, undecide
         programming["margin_mode"] = True
 
 
-def check_margin_mode_decided(undecided, path):
+def check_margin_mode_decided(db, entries, path):
+    """Stop when a row of ``db`` needs a MARGIN MODE decision
+    (needs_margin_mode_decision) and ``entries`` has no row for it."""
+    undecided = [
+        (mfg_name, chip["part_number"])
+        for mfg_name, chips in db.items()
+        for chip in chips
+        if needs_margin_mode_decision(chip["programming"])
+        and (mfg_name, chip["part_number"]) not in entries
+    ]
     if undecided:
         raise ValueError(
             f"{os.path.basename(path)}: {sorted(_row_label(k) for k in undecided)!r} "
@@ -1099,7 +1104,6 @@ def main():
     _used_command_cycles = set()
     _margin_mode = load_margin_mode(MARGIN_MODE_FILE)
     _used_margin_mode = set()
-    _undecided_margin_mode = []
     _fast_algorithm = load_fast_algorithm(FAST_ALGORITHM_FILE)
     _used_fast_algorithm = set()
     _oe_chip_erase = load_oe_chip_erase(OE_CHIP_ERASE_FILE)
@@ -1371,7 +1375,6 @@ def main():
                         _part_names,
                         chip_entry["programming"],
                         _used_margin_mode,
-                        _undecided_margin_mode,
                     )
                     apply_fast_algorithm(
                         _fast_algorithm,
@@ -1459,7 +1462,7 @@ def main():
     check_all_rows_used(_no_dip_names, _used_no_dip_names, NO_DIP_NAMES_FILE)
     check_all_rows_used(_command_cycles, _used_command_cycles, COMMAND_CYCLES_FILE)
     check_all_rows_used(_margin_mode, _used_margin_mode, MARGIN_MODE_FILE)
-    check_margin_mode_decided(_undecided_margin_mode, MARGIN_MODE_FILE)
+    check_margin_mode_decided(complete_db, _margin_mode, MARGIN_MODE_FILE)
     check_all_rows_used(_fast_algorithm, _used_fast_algorithm, FAST_ALGORITHM_FILE)
     check_all_rows_used(_oe_chip_erase, _used_oe_chip_erase, OE_CHIP_ERASE_FILE)
     check_split_or_matched(_split_overrides, _matched_overrides)
