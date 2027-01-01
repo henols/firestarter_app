@@ -17,8 +17,10 @@ rates /OE for VH, may get it. The catalog facts of the row tell which parts do:
   28C16A, 28C17A, 28C64A, UPD28C64).
 - `can_erase` set with software data protection: the datasheets do not agree.
   Some give only a software erase code and rate /OE to VCC + 0.3 V or 6.5 V
-  (UPD28C256, M28010, AT28C040), so VH on /OE can damage them. These rows get
-  no erase.
+  (UPD28C256, M28010, AT28C040), so VH on /OE can damage them. Such a row gets
+  the erase only with `oe_chip_erase`, a datasheet fact of
+  `tools/oe_chip_erase.json`: the datasheet gives the Chip Erase with VH on /OE
+  and rates /OE to 13.5 V (AT28C256, AT28C010).
 - `can_erase` clear: no erase.
 
 `erase_support.erase_accepted` uses this module, so the `FLAG_CAN_ERASE` bit,
@@ -49,8 +51,10 @@ def oe_chip_erase(record: Mapping[str, Any]) -> bool:
     return (
         record.get("protocol-id") == EEPROM_28C_PROTOCOL_ID
         and record.get("can-erase") is True
-        and not record.get("protect-off-before")
-        and not record.get("protect-on-after")
+        and (
+            record.get("oe-chip-erase") is True
+            or not (record.get("protect-off-before") or record.get("protect-on-after"))
+        )
     )
 
 

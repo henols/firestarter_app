@@ -204,7 +204,10 @@ def test_0x0d_rows_without_the_oe_chip_erase_say_not_supported(
         if ic["programming"]["algorithm"] == 0x0D
         and (
             not ic["programming"].get("can_erase")
-            or ic["programming"].get("protect_on_after")
+            or (
+                ic["programming"].get("protect_on_after")
+                and not ic["programming"].get("oe_chip_erase")
+            )
         )
     ]
     assert refused
@@ -212,11 +215,16 @@ def test_0x0d_rows_without_the_oe_chip_erase_say_not_supported(
 
 
 @pytest.mark.parametrize(
-    ("can_erase", "protect", "expected"),
-    [(True, False, True), (True, True, False), (False, False, False)],
+    ("can_erase", "protect", "oe", "expected"),
+    [
+        (True, False, False, True),
+        (True, True, False, False),
+        (True, True, True, True),
+        (False, False, False, False),
+    ],
 )
 def test_erase_accepted_on_0x0d_needs_the_oe_chip_erase(
-    can_erase: bool, protect: bool, expected: bool
+    can_erase: bool, protect: bool, oe: bool, expected: bool
 ) -> None:
     record = {
         "electrical-type": "EEPROM",
@@ -224,6 +232,7 @@ def test_erase_accepted_on_0x0d_needs_the_oe_chip_erase(
         "can-erase": can_erase,
         "protect-off-before": protect,
         "protect-on-after": protect,
+        "oe-chip-erase": oe,
     }
     assert erase_accepted(record) is expected
 

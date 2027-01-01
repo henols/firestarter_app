@@ -496,6 +496,9 @@ class EpromDatabase:
             "protect-off-before": bool(programming.get("protect_off_before")),
             # infoic flags bit 0x10: the catalog lists an erase for the chip.
             "can-erase": bool(programming.get("can_erase")),
+            # The datasheet gives the Chip Erase with VH on /OE and rates /OE
+            # for VH (tools/oe_chip_erase.json).
+            "oe-chip-erase": bool(programming.get("oe_chip_erase")),
         }
 
         # SRAM-class rows only. info shows it on the Type line.

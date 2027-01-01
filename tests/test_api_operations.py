@@ -56,7 +56,7 @@ def test_chip_operations(db, chip, erase, blank, chip_id):
     assert chip_operations(chip, db=db) == ChipOperations(chip, erase, blank, chip_id)
 
 
-@pytest.mark.parametrize("chip", ["AM28C16A", "AT28C64B", "AT28C256"])
+@pytest.mark.parametrize("chip", ["AM28C16A", "AT28C64B", "AT28C040"])
 def test_a_28c_eeprom_without_the_oe_chip_erase_has_a_blank_check_but_no_erase(
     db, chip
 ):
