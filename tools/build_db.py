@@ -39,6 +39,9 @@ COMMAND_CYCLES_FILE = os.path.join(os.path.dirname(__file__), "command_cycles.js
 # 0x07/0x08 rows whose datasheet programming flow sets MARGIN MODE (see
 # apply_margin_mode).
 MARGIN_MODE_FILE = os.path.join(os.path.dirname(__file__), "margin_mode.json")
+# 0x05 rows whose datasheet gives two boot blocks with a programming lockout
+# (see apply_boot_block_lockout).
+BOOT_BLOCK_LOCKOUT_FILE = os.path.join(os.path.dirname(__file__), "boot_block_lockout.json")
 # 0x07/0x08 rows whose datasheet gives the programming algorithm (see
 # apply_fast_algorithm).
 FAST_ALGORITHM_FILE = os.path.join(os.path.dirname(__file__), "fast_algorithm.json")
@@ -968,6 +971,40 @@ def check_margin_mode_decided(db, entries, path):
         )
 
 
+# The protocol whose chips can have boot blocks with a programming lockout.
+BOOT_BLOCK_LOCKOUT_PROTOCOL = 0x05
+
+
+def load_boot_block_lockout(path):
+    rows = load_rows(path, {"programming": ["boot_block_lockout"]})
+    for key, row in rows.items():
+        if row["programming"]["boot_block_lockout"] is not True:
+            raise ValueError(
+                f"{os.path.basename(path)}: {_row_label(key)}: boot_block_lockout is "
+                f"not true"
+            )
+    return rows
+
+
+def apply_boot_block_lockout(entries, mfg_name, part_names, programming, used):
+    """Set programming.boot_block_lockout on a row that a lockout row names.
+
+    The part has two boot blocks with a programming lockout, and gives their
+    status in software product-ID mode at 00002h and 14 below the top.
+    """
+    key = (mfg_name, ",".join(part_names))
+    if key not in entries:
+        return
+    if programming["algorithm"] != BOOT_BLOCK_LOCKOUT_PROTOCOL:
+        raise ValueError(
+            f"{_row_label(key)}: row has algorithm {programming['algorithm']:#04x}, "
+            f"but the boot block lockout applies to protocol 0x05 only — "
+            f"refusing to apply it"
+        )
+    used.add(key)
+    programming["boot_block_lockout"] = True
+
+
 # Protocols whose write path runs a datasheet algorithm of eprom_rows.ALGORITHMS.
 FAST_ALGORITHM_PROTOCOLS = (0x07, 0x08)
 
@@ -1056,6 +1093,8 @@ def main():
     _used_margin_mode = set()
     _fast_algorithm = load_fast_algorithm(FAST_ALGORITHM_FILE)
     _used_fast_algorithm = set()
+    _boot_block_lockout = load_boot_block_lockout(BOOT_BLOCK_LOCKOUT_FILE)
+    _used_boot_block_lockout = set()
 
     print("Processing and enriching data...")
 
@@ -1324,6 +1363,13 @@ def main():
                         chip_entry["programming"],
                         _used_margin_mode,
                     )
+                    apply_boot_block_lockout(
+                        _boot_block_lockout,
+                        mfg_name,
+                        _part_names,
+                        chip_entry["programming"],
+                        _used_boot_block_lockout,
+                    )
                     apply_fast_algorithm(
                         _fast_algorithm,
                         mfg_name,
@@ -1405,6 +1451,9 @@ def main():
     check_all_rows_used(_margin_mode, _used_margin_mode, MARGIN_MODE_FILE)
     check_margin_mode_decided(complete_db, _margin_mode, MARGIN_MODE_FILE)
     check_all_rows_used(_fast_algorithm, _used_fast_algorithm, FAST_ALGORITHM_FILE)
+    check_all_rows_used(
+        _boot_block_lockout, _used_boot_block_lockout, BOOT_BLOCK_LOCKOUT_FILE
+    )
     check_split_or_matched(_split_overrides, _matched_overrides)
     report_redundant_overrides(_redundant_overrides)
 

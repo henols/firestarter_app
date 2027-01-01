@@ -2750,6 +2750,7 @@
       "pinout": "DIP32_SST39SF040",
       "programming": {
         "algorithm": 5,
+        "boot_block_lockout": true,
         "can_erase": true,
         "chip_id_check": true,
         "chip_id_value": "0x00001fd5",
@@ -2775,6 +2776,7 @@
       "pinout": "DIP32_SST39SF040",
       "programming": {
         "algorithm": 5,
+        "boot_block_lockout": true,
         "can_erase": true,
         "chip_id_check": true,
         "chip_id_value": "0x00001fda",
@@ -2819,6 +2821,7 @@
       "pinout": "DIP32_SST39SF040",
       "programming": {
         "algorithm": 5,
+        "boot_block_lockout": true,
         "can_erase": true,
         "chip_id_check": true,
         "chip_id_value": "0x00001fa4",
@@ -16501,6 +16504,7 @@
       "pinout": "DIP32_SST39SF040",
       "programming": {
         "algorithm": 5,
+        "boot_block_lockout": true,
         "can_erase": true,
         "chip_id_check": true,
         "chip_id_value": "0x0000da45",
@@ -16523,6 +16527,7 @@
       "pinout": "DIP32_SST39SF040",
       "programming": {
         "algorithm": 5,
+        "boot_block_lockout": true,
         "can_erase": true,
         "chip_id_check": true,
         "chip_id_value": "0x0000da46",

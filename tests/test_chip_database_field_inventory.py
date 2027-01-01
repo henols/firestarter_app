@@ -28,6 +28,7 @@ _REQUIRED = {
 }
 _OPTIONAL = {
     "programming": {
+        "boot_block_lockout",
         "can_erase",
         "fast_algorithm",
         "infoic_page_size_raw",
