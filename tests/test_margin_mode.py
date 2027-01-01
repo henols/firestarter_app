@@ -21,8 +21,12 @@ from tools import build_db
 from .plan_corpus import REAL_DB
 
 
-def _row(part_number="B", **extra):
-    return {"part_number": part_number, "programming": {"margin_mode": True}, **extra}
+def _row(part_number="B", margin_mode=True, **extra):
+    return {
+        "part_number": part_number,
+        "programming": {"margin_mode": margin_mode},
+        **extra,
+    }
 
 
 def _write(tmp_path, data):
@@ -31,12 +35,8 @@ def _write(tmp_path, data):
     return str(path)
 
 
-def _false_row(part_number="B"):
-    return {"part_number": part_number, "programming": {"margin_mode": False}}
-
-
 def test_well_formed_file_loads(tmp_path):
-    path = _write(tmp_path, {"A": [_row("B"), _false_row("C,C2")]})
+    path = _write(tmp_path, {"A": [_row("B"), _row("C,C2", margin_mode=False)]})
     assert set(build_db.load_margin_mode(path)) == {("A", "B"), ("A", "C,C2")}
 
 
@@ -64,12 +64,12 @@ def test_malformed_row_raises(tmp_path, row, match):
         build_db.load_margin_mode(path)
 
 
-@pytest.mark.parametrize("row", [_row(), _false_row()])
+@pytest.mark.parametrize("row", [_row(), _row(margin_mode=False)])
 @pytest.mark.parametrize("algorithm", [0x0B, 0x0D, 0x06])
 def test_row_on_another_protocol_raises(algorithm, row):
     with pytest.raises(ValueError, match="0x07 and 0x08 only"):
         build_db.apply_margin_mode(
-            {("A", "B"): row}, "A", ["B"], {"algorithm": algorithm}, set(), []
+            {("A", "B"): row}, "A", ["B"], {"algorithm": algorithm}, set()
         )
 
 
@@ -78,7 +78,7 @@ def test_matching_row_sets_the_fact_and_is_used(algorithm):
     used: set[tuple[str, str]] = set()
     programming = {"algorithm": algorithm}
     build_db.apply_margin_mode(
-        {("A", "B,B2"): _row("B,B2")}, "A", ["B", "B2"], programming, used, []
+        {("A", "B,B2"): _row("B,B2")}, "A", ["B", "B2"], programming, used
     )
     assert programming["margin_mode"] is True
     assert used == {("A", "B,B2")}
@@ -88,13 +88,11 @@ def test_matching_row_sets_the_fact_and_is_used(algorithm):
 def test_false_row_is_used_and_sets_no_field(algorithm):
     used: set[tuple[str, str]] = set()
     programming = {"algorithm": algorithm, "chip_id_value": "0x0000208d"}
-    undecided: list[tuple[str, str]] = []
     build_db.apply_margin_mode(
-        {("A", "B"): _false_row()}, "A", ["B"], programming, used, undecided
+        {("A", "B"): _row(margin_mode=False)}, "A", ["B"], programming, used
     )
     assert "margin_mode" not in programming
     assert used == {("A", "B")}
-    assert undecided == []
 
 
 @pytest.mark.parametrize(
@@ -108,26 +106,31 @@ def test_false_row_is_used_and_sets_no_field(algorithm):
         (0x0D, "0x00002041", False),
     ],
 )
-def test_undecided_row_is_collected_only_for_an_st_chip_id(algorithm, chip_id, needs):
-    programming = {"algorithm": algorithm, "chip_id_value": chip_id}
-    undecided: list[tuple[str, str]] = []
-    build_db.apply_margin_mode({}, "A", ["B"], programming, set(), undecided)
-    assert "margin_mode" not in programming
-    assert undecided == ([("A", "B")] if needs else [])
-
-
-def test_undecided_rows_raise():
-    build_db.check_margin_mode_decided([], "margin_mode.json")
-    with pytest.raises(ValueError, match="A/B.*true or false"):
-        build_db.check_margin_mode_decided([("A", "B")], "margin_mode.json")
+def test_only_an_st_chip_id_needs_a_decision(algorithm, chip_id, needs):
+    db = {
+        "A": [
+            {
+                "part_number": "B",
+                "programming": {"algorithm": algorithm, "chip_id_value": chip_id},
+            }
+        ]
+    }
+    if needs:
+        with pytest.raises(ValueError, match="A/B.*true or false"):
+            build_db.check_margin_mode_decided(db, {}, "margin_mode.json")
+        build_db.check_margin_mode_decided(
+            db, {("A", "B"): _row(margin_mode=False)}, "margin_mode.json"
+        )
+    else:
+        build_db.check_margin_mode_decided(db, {}, "margin_mode.json")
 
 
 def test_every_st_eprom_row_of_the_shipped_database_is_decided():
-    decided = set(build_db.load_margin_mode(build_db.MARGIN_MODE_FILE))
-    for mfg, chips in REAL_DB.proms.items():
-        for chip in chips:
-            if build_db.needs_margin_mode_decision(chip["programming"]):
-                assert (mfg, chip["part_number"]) in decided, (mfg, chip)
+    build_db.check_margin_mode_decided(
+        REAL_DB.proms,
+        build_db.load_margin_mode(build_db.MARGIN_MODE_FILE),
+        build_db.MARGIN_MODE_FILE,
+    )
 
 
 def test_unused_row_raises():
