@@ -32,7 +32,6 @@ _OPTIONAL = {
         "fast_algorithm",
         "infoic_page_size_raw",
         "margin_mode",
-        "oe_chip_erase",
         "page_size",
         "protect_off_before",
         "protect_on_after",

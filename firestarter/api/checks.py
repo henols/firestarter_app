@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from firestarter import eeprom28c_erase_gate, flash4_erase_gate, ram_test
+from firestarter import flash4_erase_gate, ram_test
 from firestarter.address_parser import (
     parse_address,
     parse_size,
@@ -20,7 +20,6 @@ from firestarter.api.types import Notice
 from firestarter.constants import FIXED_VREFINT_MV
 from firestarter.database import EpromDatabase
 from firestarter.exceptions import (
-    EraseUnsupportedError,
     NegativeStartAddressError,
     RefusedError,
 )
@@ -186,14 +185,11 @@ def check_erase_options(
 def erase_chip_data(
     eprom: str, chip_data: Mapping[str, Any], record: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """The programmer data for an erase, or `EraseUnsupportedError`.
+    """The programmer data for an erase.
 
     The database leaves the erase flag clear for flash4, so `write` never
-    carries it; the erase sets it for this command only. A 0x0D part without
-    the /OE Chip Erase is refused.
+    carries it; the erase sets it for this command only.
     """
-    if eeprom28c_erase_gate.is_affected(record):
-        raise EraseUnsupportedError(eeprom28c_erase_gate.refusal_text(eprom))
     if flash4_erase_gate.is_flash4(chip_data):
         return flash4_erase_gate.with_erase_flag(chip_data)
     return dict(chip_data)

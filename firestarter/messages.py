@@ -12,7 +12,7 @@ tools/catalog/codegen.py from tools/catalog/messages.toml,
 then synced here. Edit the catalog there and re-sync.
 
 Catalog version: 1
-Total messages: 93
+Total messages: 94
 """
 
 from dataclasses import dataclass
@@ -95,6 +95,7 @@ MSG_WARN_VCC_IMPLAUSIBLE = 0x88
 MSG_WARN_NOT_CALIBRATED = 0x89
 MSG_WARN_VPP_LOW_MV = 0x8A
 MSG_WARN_VPP_HIGH_MV = 0x8B
+MSG_WARN_CALIBRATION = 0x8C
 MSG_ERR_BAD_FRAME = 0xA0
 MSG_ERR_NO_CMD = 0xA1
 MSG_ERR_SETUP = 0xA2
@@ -554,6 +555,15 @@ CATALOG: dict[int, MessageDef] = {
         format="VPP is high: %u mV > %u mV",
         params=(("u16", "dec"), ("u16", "dec")),
         param_bytes=4,
+        wire_format="id_frame",
+    ),
+    0x8C: MessageDef(
+        id=0x8C,
+        name="MSG_WARN_CALIBRATION",
+        severity=SEVERITY_WARN,
+        format="Divider calibration unusable: R1 %lu, R2 %lu. VPP is not measured. Run 'firestarter cal'.",
+        params=(("u32", "dec"), ("u32", "dec")),
+        param_bytes=8,
         wire_format="id_frame",
     ),
     0xA0: MessageDef(

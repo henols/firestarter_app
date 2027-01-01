@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from firestarter import eeprom28c_erase_gate, eprom_rows, protocols
 from firestarter.constants import MARGIN_MODE_RAIL_MV
 from firestarter.database import EpromDatabase
+from firestarter.erase_support import erase_supported
 from firestarter.exceptions import ChipNotFoundError
 from firestarter.vpp_display import shows_programming_vpp
 
@@ -69,9 +70,11 @@ def rail_target(chip: str, *, db: EpromDatabase | None = None) -> RailTarget | N
     record = db.get_eprom(chip)
     if not record:
         raise ChipNotFoundError(chip)
-    if eeprom28c_erase_gate.oe_chip_erase(record):
+    if record.get("protocol-id") == eeprom28c_erase_gate.EEPROM_28C_PROTOCOL_ID and (
+        erase_supported(record)
+    ):
         # The firmware Chip Erase puts the regulator output on /OE. It warns below VH min and
-        # refuses above VH max, also with `--force`.
+        # refuses above VH max; `--force` makes that a warning.
         return RailTarget(
             chip=str(record.get("name", chip)),
             rail="VPE",

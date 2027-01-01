@@ -8,6 +8,7 @@ import requests
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+from firestarter.eprom_rows import ALGORITHMS  # noqa: E402
 from firestarter.protocols import (  # noqa: E402
     EPROM_PROTOCOL_IDS,
     KNOWN_PROTOCOLS,
@@ -15,7 +16,6 @@ from firestarter.protocols import (  # noqa: E402
     SRAM_PROTOCOL_IDS,
 )
 from firestarter.vpp_display import shows_programming_vpp  # noqa: E402
-from firestarter.eprom_rows import ALGORITHMS  # noqa: E402
 
 # 1. CONFIGURATION
 # ==========================================
@@ -42,9 +42,6 @@ MARGIN_MODE_FILE = os.path.join(os.path.dirname(__file__), "margin_mode.json")
 # 0x07/0x08 rows whose datasheet gives the programming algorithm (see
 # apply_fast_algorithm).
 FAST_ALGORITHM_FILE = os.path.join(os.path.dirname(__file__), "fast_algorithm.json")
-# 0x0D rows with software data protection whose datasheet gives the Chip Erase
-# with VH on /OE and rates /OE for VH (see apply_oe_chip_erase).
-OE_CHIP_ERASE_FILE = os.path.join(os.path.dirname(__file__), "oe_chip_erase.json")
 
 # 2. PINOUT LIBRARY (The Missing Physical Layer)
 
@@ -1019,53 +1016,6 @@ def apply_fast_algorithm(entries, mfg_name, part_names, programming, used):
     used.add(key)
 
 
-# The protocol of the Chip Erase with VH on /OE.
-OE_CHIP_ERASE_PROTOCOL = 0x0D
-
-
-def check_oe_chip_erase(label, programming):
-    """Stop when programming.oe_chip_erase is not usable on the row.
-
-    The value must be true, the row must be on protocol 0x0D with can_erase,
-    and the row must have software data protection: a 0x0D row with
-    can_erase and without it gets the erase from the catalog facts alone.
-    """
-    if programming["oe_chip_erase"] is not True:
-        raise ValueError(f"{label}: oe_chip_erase must be true")
-    if programming.get("algorithm") != OE_CHIP_ERASE_PROTOCOL:
-        raise ValueError(
-            f"{label}: row has algorithm {programming.get('algorithm')!r}, but "
-            f"oe_chip_erase applies to protocol 0x0D only"
-        )
-    if programming.get("can_erase") is not True:
-        raise ValueError(f"{label}: oe_chip_erase needs can_erase")
-    if not (
-        programming.get("protect_off_before") or programming.get("protect_on_after")
-    ):
-        raise ValueError(
-            f"{label}: row has no software data protection, so the catalog "
-            f"facts already give the erase; remove it from oe_chip_erase"
-        )
-
-
-def load_oe_chip_erase(path):
-    return load_rows(path, {"programming": ["oe_chip_erase"]})
-
-
-def apply_oe_chip_erase(entries, mfg_name, part_names, programming, used):
-    """Set programming.oe_chip_erase on a row that an oe-chip-erase row names.
-
-    The part has the datasheet Chip Erase (VH on /OE, /CE low, a /WE pulse)
-    and rates /OE for VH.
-    """
-    key = (mfg_name, ",".join(part_names))
-    if key not in entries:
-        return
-    programming["oe_chip_erase"] = entries[key]["programming"]["oe_chip_erase"]
-    check_oe_chip_erase(_row_label(key), programming)
-    used.add(key)
-
-
 def main():
     print(f"Downloading the chip catalog: {CHIP_CATALOG_URL}")
     try:
@@ -1106,8 +1056,6 @@ def main():
     _used_margin_mode = set()
     _fast_algorithm = load_fast_algorithm(FAST_ALGORITHM_FILE)
     _used_fast_algorithm = set()
-    _oe_chip_erase = load_oe_chip_erase(OE_CHIP_ERASE_FILE)
-    _used_oe_chip_erase = set()
 
     print("Processing and enriching data...")
 
@@ -1383,13 +1331,6 @@ def main():
                         chip_entry["programming"],
                         _used_fast_algorithm,
                     )
-                    apply_oe_chip_erase(
-                        _oe_chip_erase,
-                        mfg_name,
-                        _part_names,
-                        chip_entry["programming"],
-                        _used_oe_chip_erase,
-                    )
                     # VPP is a fact of a chip only when its protocol drives a
                     # programming voltage. A row on such a protocol always has
                     # vpp_mv: the decoded value when its pin map has a VPP pin,
@@ -1464,7 +1405,6 @@ def main():
     check_all_rows_used(_margin_mode, _used_margin_mode, MARGIN_MODE_FILE)
     check_margin_mode_decided(complete_db, _margin_mode, MARGIN_MODE_FILE)
     check_all_rows_used(_fast_algorithm, _used_fast_algorithm, FAST_ALGORITHM_FILE)
-    check_all_rows_used(_oe_chip_erase, _used_oe_chip_erase, OE_CHIP_ERASE_FILE)
     check_split_or_matched(_split_overrides, _matched_overrides)
     report_redundant_overrides(_redundant_overrides)
 
@@ -1502,12 +1442,6 @@ def main():
                     )
                 if "fast_algorithm" in extra.get("programming", {}):
                     check_fast_algorithm(
-                        f"{os.path.basename(EXTRA_CHIPS_FILE)}: {mfg_name}/"
-                        f"{extra.get('part_number')}",
-                        extra["programming"],
-                    )
-                if "oe_chip_erase" in extra.get("programming", {}):
-                    check_oe_chip_erase(
                         f"{os.path.basename(EXTRA_CHIPS_FILE)}: {mfg_name}/"
                         f"{extra.get('part_number')}",
                         extra["programming"],

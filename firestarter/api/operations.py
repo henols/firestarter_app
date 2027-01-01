@@ -13,7 +13,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from firestarter import eeprom28c_erase_gate
 from firestarter.database import EpromDatabase
 from firestarter.erase_support import erase_supported, is_electrically_erasable
 from firestarter.exceptions import ChipNotFoundError
@@ -65,8 +64,6 @@ def _erase(chip: str, record: Mapping[str, Any]) -> OperationSupport:
         return OperationSupport(False, NO_ERASE_UV)
     if _is_sram(etype, protocol):
         return OperationSupport(False, NO_ERASE_SRAM)
-    if is_electrically_erasable(etype) and eeprom28c_erase_gate.is_affected(record):
-        return OperationSupport(False, eeprom28c_erase_gate.refusal_text(chip))
     return OperationSupport(False, NO_ERASE)
 
 

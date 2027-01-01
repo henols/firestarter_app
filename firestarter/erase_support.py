@@ -14,9 +14,6 @@ Algorithm 5 (flash4) is excluded from the database flag, so a `write` never carr
 page write erases each page internally. The `erase` command sets the flag for that one command
 (`flash4_erase_gate.with_erase_flag`), and refuses firmware older than 3.2.2, which cannot run that
 erase safely.
-
-A protocol 0x0D row is excluded unless the part has the datasheet Chip Erase with VH on /OE,
-which the catalog facts of the row tell. Refer to `eeprom28c_erase_gate`.
 """
 
 from __future__ import annotations
@@ -24,7 +21,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from firestarter import eeprom28c_erase_gate
 from firestarter.flash4_erase_gate import FLASH4_PROTOCOL_ID
 
 ELECTRICALLY_ERASABLE_TYPES = frozenset({"EEPROM", "Flash/EEPROM"})
@@ -44,7 +40,6 @@ def erase_accepted(record: Mapping[str, Any]) -> bool:
     return (
         is_electrically_erasable(record.get("electrical-type"))
         and algorithm != FLASH4_PROTOCOL_ID
-        and not eeprom28c_erase_gate.is_affected(record)
     )
 
 
