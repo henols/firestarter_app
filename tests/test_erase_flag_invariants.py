@@ -112,10 +112,9 @@ def _erase_capability_bit(db: EpromDatabase, manufacturer: str, chip: dict) -> b
 
 def _has_oe_chip_erase(chip: dict) -> bool:
     prog = chip.get("programming", {})
-    return (
-        prog.get("can_erase") is True
-        and not prog.get("protect_off_before")
-        and not prog.get("protect_on_after")
+    return prog.get("can_erase") is True and (
+        prog.get("oe_chip_erase") is True
+        or not (prog.get("protect_off_before") or prog.get("protect_on_after"))
     )
 
 

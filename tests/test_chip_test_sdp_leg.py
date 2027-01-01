@@ -1725,9 +1725,8 @@ def test_baseline_gate_closes_dead_write_path_allow_chip_full_leg():
     members) is NEVER itself gated by `baseline_gate_closed`: both baseline
     directions always run regardless of the gate's state, since they are
     what DECIDE it. Against this fixture, `write-baseline-a` reports OK.
-    The chip has no chip erase that the programmer can use, so erase is NA.
-    The blank-check runs before the write. Id and erase are the NA steps for
-    this chip.
+    The chip has the datasheet Chip Erase, so erase runs and reports OK.
+    The blank-check runs before the write. Id is the NA step for this chip.
     """
     name = "AT28C256"
     allowed, _reason = sdp_capability(name, REAL_DB)
@@ -1762,21 +1761,21 @@ def test_baseline_gate_closes_dead_write_path_allow_chip_full_leg():
     operator.sdp_lock.assert_not_called()
 
     erase_result = _result(results, OP_ERASE)
-    assert erase_result.verdict == VERDICT_NA, (
-        f"erase of a chip without a usable chip erase is NA, got "
+    assert erase_result.verdict == VERDICT_OK, (
+        f"erase of a chip with the datasheet Chip Erase is OK, got "
         f"{erase_result.verdict!r}"
     )
-    operator.erase_eprom.assert_not_called()
+    operator.erase_eprom.assert_called()
 
     counts = count_applicable(plan, results)
-    assert counts.n_ran == 6, (
-        f"measured n_ran={counts.n_ran}, expected 6 -- read, blank-check, "
-        "write, verify and the two baseline writes"
+    assert counts.n_ran == 7, (
+        f"measured n_ran={counts.n_ran}, expected 7 -- read, blank-check, "
+        "write, verify, erase and the two baseline writes"
     )
-    assert counts.m_applicable == 10, (
-        f"measured m_applicable={counts.m_applicable}, expected 10 "
-        "(4 shipped-supported [read/blank-check/write/verify] + 6 "
-        "SDP-leg-supported; id and erase are the NA steps for this chip)"
+    assert counts.m_applicable == 11, (
+        f"measured m_applicable={counts.m_applicable}, expected 11 "
+        "(5 shipped-supported [read/blank-check/write/verify/erase] + 6 "
+        "SDP-leg-supported; id is the NA step for this chip)"
     )
 
 

@@ -2875,14 +2875,13 @@ def _gated_allow_operator():
 def test_count_applicable_sdp_gated_allow_chip_ratio_drops():
     """For AT28C256 (an ALLOW chip) at `write_scope="full"` with the oracle
     gated (the dead-write-path shape), `count_applicable` measures
-    `m_applicable == 10` and `n_ran == 6`, so the headline ratio DROPS below
+    `m_applicable == 11` and `n_ran == 7`, so the headline ratio DROPS below
     a perfect one.
 
     The plan has twelve steps: id (NA), read, blank-check, write, verify,
-    erase (NA), then the six SDP-leg ops. Ten are supported: everything
-    except id and erase. The chip has no chip erase that the programmer can
-    use. Six run and report: read, blank-check, write and verify, plus
-    write-baseline-b/write-baseline-a, which report BAD/OK respectively. The four `_SDP_LEG_GATED_OPS` members
+    erase, then the six SDP-leg ops. Eleven are supported: everything
+    except id. Seven run and report: read, blank-check, write, verify and
+    erase, plus write-baseline-b/write-baseline-a, which report BAD/OK respectively. The four `_SDP_LEG_GATED_OPS` members
     SKIP once the baseline gate closes.
     """
     plan = derive_plan("AT28C256", REAL_DB, write_scope="full")
@@ -2890,12 +2889,12 @@ def test_count_applicable_sdp_gated_allow_chip_ratio_drops():
     results = run_plan(plan, operator, REAL_DB)
 
     counts = count_applicable(plan, results)
-    assert counts.m_applicable == 10, counts  # every step except id and erase
-    assert counts.n_ran == 6, counts  # four chip steps + two baselines
+    assert counts.m_applicable == 11, counts  # every step except id
+    assert counts.n_ran == 7, counts  # five chip steps + two baselines
     assert counts.n_ran < counts.m_applicable, counts
 
     erase_result = _result(results, OP_ERASE)
-    assert erase_result.verdict == VERDICT_NA, erase_result
+    assert erase_result.verdict == VERDICT_OK, erase_result
     write_baseline_b = _result(results, "write-baseline-b")
     assert write_baseline_b.verdict == VERDICT_BAD, write_baseline_b
     write_inhibited = _result(results, "write-inhibited")
@@ -2943,7 +2942,7 @@ def test_count_applicable_sdp_banner_row_renders_the_dropped_ratio():
     banner = count_applicable(plan, results)
     # See `test_count_applicable_sdp_gated_allow_chip_ratio_drops` for the
     # M/N accounting.
-    assert banner.n_ran == 6 and banner.m_applicable == 10
+    assert banner.n_ran == 7 and banner.m_applicable == 11
 
     auto_capture = AutoCapture(
         host_version=firestarter.__version__, chip="AT28C256", protocol="0x0D"
