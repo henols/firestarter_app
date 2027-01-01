@@ -231,8 +231,9 @@ Run it once on an unchanged tree first, then review the diff of your change on t
 
 For each upstream row the generator removes the names of `no_dip_names.json`, decodes the fields
 (`tools/DECODE-NOTES.md` tells how), splits off the names of a `chip_overrides.json` row, and
-applies `chip_overrides.json`, `command_cycles.json`, `margin_mode.json` and
-`fast_algorithm.json`. After the last upstream row it adds the rows of `extra_chips.json`.
+applies `chip_overrides.json`, `command_cycles.json`, `margin_mode.json`,
+`fast_algorithm.json` and `boot_block_lockout.json`. After the last upstream row it adds the rows
+of `extra_chips.json`.
 
 The source files add to the generated data. Do not change a generated row in any other place. Each
 has the shape of `chip_database.json`, `{"MANUFACTURER": [row, ...]}` with manufacturers and part
@@ -250,6 +251,8 @@ sets, with their values. No file holds a citation, a note or an old value.
   manufacturer code `0x20` must have a row here: the catalog does not tell the two ST programming
   flows apart (see `margin_mode` below).
 - `tools/fast_algorithm.json` — `programming.fast_algorithm` of a protocol `0x07` or `0x08` row.
+- `tools/boot_block_lockout.json` — `programming.boot_block_lockout` of a protocol `0x05` row,
+  `true` only.
 - `tools/no_dip_names.json` — names whose part has no DIP package, one per row.
 
 **Fix the decode first.** A value that is wrong for a group of chips is a decode bug. Fix it in
@@ -262,8 +265,8 @@ for a fact that `infoic.xml` does not carry.
 **The generator checks the source files.**
 
 - It stops when a row of `chip_overrides.json`, `no_dip_names.json`, `command_cycles.json`,
-  `margin_mode.json` or `fast_algorithm.json` matches no generated row, or when one override row
-  matches a whole upstream row and splits another one.
+  `margin_mode.json`, `fast_algorithm.json` or `boot_block_lockout.json` matches no generated
+  row, or when one override row matches a whole upstream row and splits another one.
 - It stops when a protocol `0x07`/`0x08` row with an ST chip ID (`0x20xx`) has no row in
   `margin_mode.json`. Read the programming flowchart of the datasheet. SET and RESET MARGIN MODE
   steps, with a MARGIN MODE AC table, give `true`. A margin circuit that is "automatically
@@ -308,6 +311,10 @@ Key fields per chip entry:
 - `unlock_addresses` — protocol `0x06` rows only (`programming`). `[1365, 682]` (555h/2AAh) when
   the datasheet gives the command cycles at that pair. `convert_to_programmer` then sets
   `FLAG_UNLOCK_555` (`0x800`). A row without it uses 5555h/2AAAh. See `tools/DECODE-NOTES.md` §16.
+- `boot_block_lockout` — protocol `0x05` rows only (`programming`). `true` when the datasheet
+  gives two boot blocks with a programming lockout, and their status in software product-ID mode
+  at 00002h and 14 below the top. `convert_to_programmer` then sets `FLAG_BOOT_BLOCK_LOCKOUT`
+  (`0x800`, the bit of `FLAG_UNLOCK_555` on `0x06`). See `tools/DECODE-NOTES.md` §17.
 - `can_erase` — `programming`, from infoic `flags` bit `0x10`: the catalog lists an erase for the
   chip. The erase rule (`erase_support.erase_accepted`) does not use it: the host sets
   `FLAG_CAN_ERASE` for every electrically erasable row except flash4. The firmware erase of `0x0D`

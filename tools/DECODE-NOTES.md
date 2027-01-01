@@ -1069,4 +1069,39 @@ matches no generated row stops the generator.
 
 `convert_to_programmer` sets `FLAG_UNLOCK_555` (`0x800`) for a row with the field. The firmware
 then sends the 5555h and 2AAAh cycles of the `0x06` sequences at 555h and 2AAh. The program data
-cycle and the sector address of a sector erase do not change. `0x05` ignores the flag.
+cycle and the sector address of a sector erase do not change. On `0x05` the same bit has another
+meaning (§17).
+
+## 17. Boot block lockout: `programming.boot_block_lockout`
+
+Some protocol `0x05` parts have two boot blocks, one in the first and one in the last 8 KiB or
+16 KiB. A lockout command locks a block: it cannot be programmed or erased, and a lock on either
+block disables the chip erase. No command unlocks it. In software product-ID mode a read of 00002h
+gives the status of the lower block and a read 14 below the top gives the upper one: FFh locked,
+FEh programmable. The Atmel datasheets give the upper address as FFFF2h; the address pins above
+the top of the part do not exist, so it is the same byte.
+
+A part without boot blocks defines only 00000h and 00001h in product-ID mode
+(`Memory_Datasheets/08/AT29C256.pdf` p.10). `infoic.xml` has no field that tells the two groups
+apart: every `0x05` row has the same variant (`0x7500`, except the 28-pin map), flags, `chip_info`
+and config, and the chip ID has the same form. `tools/boot_block_lockout.json` therefore names
+each row with boot blocks:
+
+| Row | Datasheet | Blocks |
+|---|---|---|
+| ATMEL AT29C010A | `AT29C010A.pdf` p.4 | 2 × 8 KiB |
+| ATMEL AT29C020 | `Memory_Datasheets/09/AT29C020.pdf` p.3, p.4 | 2 × 8 KiB |
+| ATMEL AT29C040A | `Memory_Datasheets/09/AT29C040A.pdf` p.4 | 2 × 16 KiB |
+| WINBOND W29C020, W29C020C, W29C022 | `W29C020C.pdf` p.4 | 2 × 8 KiB |
+| WINBOND W29C040, W29C042 | `Memory_Datasheets/10/W29C040.pdf` p.4 | 2 × 16 KiB |
+
+The two Winbond rows get the fact from the datasheet of one name. No datasheet of the W29C020,
+W29C022 or W29C042 was found. The datasheets of AT29C256, AT29C512, W29C010M, W29EE011 and
+W29C512A give no boot blocks. The other `0x05` rows have no datasheet here and no fact.
+
+The file accepts only `true`, and only on an algorithm `0x05` row. A row that matches no generated
+row stops the generator. `convert_to_programmer` sets `FLAG_BOOT_BLOCK_LOCKOUT` (`0x800`, the bit
+of `FLAG_UNLOCK_555`) for a `0x05` row with the field. The firmware then reads the two status bytes
+before a chip erase and before a write. A lock refuses the erase (a warning with `--force`), and a
+write reads each page back, so a page in a locked block fails with `MSG_ERR_VERIFY`. Firmware that
+does not know the flag ignores it on `0x05`.

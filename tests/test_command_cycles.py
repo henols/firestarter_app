@@ -103,6 +103,10 @@ def test_the_shipped_entries_are_exactly_the_rows_with_the_fact():
             addresses = chip["programming"].get("unlock_addresses")
             wire = REAL_DB.convert_to_programmer(REAL_DB.map_chip_record(chip, mfg))
             name = f"{mfg}/{chip['part_number']}"
+            if chip["programming"]["algorithm"] != 0x06:
+                # On 0x05 the bit is FLAG_BOOT_BLOCK_LOCKOUT.
+                assert addresses is None, name
+                continue
             assert bool(wire["flags"] & FLAG_UNLOCK_555) == (addresses is not None), (
                 name
             )

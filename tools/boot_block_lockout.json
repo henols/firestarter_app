@@ -1,0 +1,36 @@
+{
+  "ATMEL": [
+    {
+      "part_number": "AT29C010A",
+      "programming": {
+        "boot_block_lockout": true
+      }
+    },
+    {
+      "part_number": "AT29C020",
+      "programming": {
+        "boot_block_lockout": true
+      }
+    },
+    {
+      "part_number": "AT29C040A",
+      "programming": {
+        "boot_block_lockout": true
+      }
+    }
+  ],
+  "WINBOND": [
+    {
+      "part_number": "W29C020,W29C020C,W29C022",
+      "programming": {
+        "boot_block_lockout": true
+      }
+    },
+    {
+      "part_number": "W29C040,W29C042",
+      "programming": {
+        "boot_block_lockout": true
+      }
+    }
+  ]
+}

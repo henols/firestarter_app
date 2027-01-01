@@ -147,6 +147,12 @@ FLAG_OP_VOLTAGE = 0x400
 # chip whose database row has `unlock_addresses` [0x555, 0x2AA]. A part that
 # compares A14-A0 or A11-A0 in a command cycle ignores the other pair.
 FLAG_UNLOCK_555 = 0x800
+# Firmware sync: firestarter.h FLAG_BOOT_BLOCK_LOCKOUT, the same bit on
+# protocol 0x05. The 0x05 erase and write read the boot block lockout in
+# software product-ID mode (00002h, and 14 below the top) only with it: only a
+# part with boot blocks defines those addresses. Set for a chip whose database
+# row has `boot_block_lockout`.
+FLAG_BOOT_BLOCK_LOCKOUT = 0x800
 UNLOCK_555_ADDRESSES = [0x555, 0x2AA]
 
 # Firmware sync: firestarter.h FLAG_MARGIN_MODE. The 0x07/0x08 write sets
