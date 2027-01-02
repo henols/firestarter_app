@@ -210,9 +210,19 @@
   ],
   "INTEL": [
     {
-      "part_number": "2732,2732A,M2732,M2732A",
+      "part_number": "2732,M2732",
       "electrical": {
         "vpp_mv": 25000
+      }
+    },
+    {
+      "part_number": "2732A,M2732A",
+      "electrical": {
+        "vdd_mv": 5000,
+        "vpp_mv": 21000
+      },
+      "programming": {
+        "pulse_duration_us": 50000
       }
     },
     {

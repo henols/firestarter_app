@@ -1016,7 +1016,8 @@
   | IM29LV004T          | IMT              |   32 | 0x7FA7     | Flash/EEPROM| -    |
   | D27011              | INTEL            |   28 | 0x8985     | UV-EPROM    | 13.0v|
   | D27C011             | INTEL            |   28 | 0x8931     | UV-EPROM    | 13.0v|
-  | 2732,2732A,M2732,M…*| INTEL            |   24 |            | UV-EPROM    | 25.0v|
+  | 2732,M2732          | INTEL            |   24 |            | UV-EPROM    | 25.0v|
+  | 2732A,M2732A*       | INTEL            |   24 |            | UV-EPROM    | 21.0v|
   | 2764                | INTEL            |   28 | 0x8908     | UV-EPROM    | 18.0v|
   | 2764A               | INTEL            |   28 | 0x8908     | UV-EPROM    | 12.0v|
   | 27128,D27128        | INTEL            |   28 | 0x8989     | UV-EPROM    | 18.0v|

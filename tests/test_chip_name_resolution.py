@@ -116,7 +116,7 @@ def test_a_qualified_name_programs_with_that_manufacturers_row():
     intel_chip = next(c for c in REAL_DB.proms["INTEL"] if "M2732A" in c["part_number"])
     qualified = resolve_chip("M2732A@ST", db=REAL_DB)
     assert qualified == _resolved("ST", st_chip)
-    assert qualified["vpp_mv"] != _wire("INTEL", intel_chip)["vpp_mv"]
+    assert qualified != _resolved("INTEL", intel_chip)
 
 
 @pytest.mark.parametrize("name", ["M2732A", "27C256", "DS1220"])

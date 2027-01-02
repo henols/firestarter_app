@@ -7403,7 +7403,7 @@
         "vdd_mv": 5500,
         "vpp_mv": 25000
       },
-      "part_number": "2732,2732A,M2732,M2732A",
+      "part_number": "2732,M2732",
       "pinout": "DIP24_2732",
       "programming": {
         "algorithm": 11,
@@ -7414,6 +7414,28 @@
         "protect_off_before": false,
         "protect_on_after": false,
         "pulse_duration_us": 500
+      }
+    },
+    {
+      "electrical": {
+        "pin_count": 24,
+        "size_bytes": 4096,
+        "type": "UV-EPROM",
+        "vcc_mv": 5000,
+        "vdd_mv": 5000,
+        "vpp_mv": 21000
+      },
+      "part_number": "2732A,M2732A",
+      "pinout": "DIP24_2732",
+      "programming": {
+        "algorithm": 11,
+        "can_erase": false,
+        "chip_id_check": false,
+        "chip_id_value": "0x00000000",
+        "infoic_page_size_raw": 0,
+        "protect_off_before": false,
+        "protect_on_after": false,
+        "pulse_duration_us": 50000
       }
     },
     {
